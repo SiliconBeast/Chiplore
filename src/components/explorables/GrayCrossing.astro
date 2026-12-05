@@ -1,0 +1,171 @@
+---
+// A 4-bit count crosses into another clock domain on four wires of different
+// lengths. Sample while the change is still in flight and the receiver can read
+// a number the sender never had. Switch to Gray code and it can't.
+import './xp.css';
+const id = `gc-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-graycross>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Crossing clock domains</p>
+    <p class="caps quiet">4 wires · 4 different delays</p>
+  </figcaption>
+  <p class="xp-prompt">Domain A counts up by one. Domain B, on its own clock, can sample at any moment. Scrub the sample moment through the change. What numbers can B see?</p>
+  <div class="xp-btns" style="justify-content: space-between; margin-top: 10px">
+    <div class="xp-seg" role="group" aria-label="Encoding on the wires">
+      <button type="button" data-mode="bin" aria-pressed="true">Binary</button>
+      <button type="button" data-mode="gray" aria-pressed="false">Gray code</button>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center">
+      <button type="button" class="btn sm" data-step="-1" aria-label="Previous count">‹</button>
+      <span class="xp-v" data-from style="min-width: 76px; text-align: center">7 → 8</span>
+      <button type="button" class="btn sm" data-step="1" aria-label="Next count">›</button>
+    </div>
+  </div>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <label for={`${id}-t`}>B samples at</label>
+      <input id={`${id}-t`} type="range" min="0" max="1.5" step="0.01" value="0.7" data-t />
+      <output for={`${id}-t`} data-t-out>0.70 ns</output>
+    </div>
+  </div>
+  <div class="xp-btns"><button type="button" class="btn sm" data-sweep>Sweep through</button></div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, dragToRange, tween, still } from '../../lib/explorables/kit.js';
+
+  const DELAY = [0.62, 1.18, 0.35, 0.9];   // bit 3 (top) … bit 0, ns from A's edge to B's pin
+  const TMAX = 1.5;
+  const gray = (v: number) => v ^ (v >> 1);
+  const ungray = (g: number) => { let v = 0; for (; g; g >>= 1) v ^= g; return v; };
+  const bits = (v: number) => [3, 2, 1, 0].map((b) => (v >> b) & 1);
+
+  document.querySelectorAll<HTMLElement>('[data-graycross]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const rt = root.querySelector<HTMLInputElement>('[data-t]')!;
+    let mode: 'bin' | 'gray' = 'bin';
+    let from = 7;
+
+    // Layout: A's register on the left, B's on the right, four meandering wires between.
+    const XA = 70, XB = 600, Y0 = 34, DY = 36;
+    const rowY = (i: number) => Y0 + i * DY;
+    el('text', { x: XA - 30, y: 18, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = 'A';
+    el('text', { x: XB + 30, y: 18, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = 'B';
+    const wires: SVGPathElement[] = [], fronts: SVGPathElement[] = [];
+    const aCells: SVGTextElement[] = [], bCells: SVGTextElement[] = [], bBoxes: SVGRectElement[] = [];
+    for (let i = 0; i < 4; i++) {
+      const y = rowY(i);
+      // longer delay = longer wire, drawn as a meander
+      const n = Math.round((DELAY[i] - 0.3) * 9);
+      let d = `M${XA} ${y}H200`;
+      const w = n ? Math.min(30, 330 / n) : 0;
+      for (let k = 0; k < n; k++) d += `v-11h${w / 2}v22h${w / 2}v-11`;
+      d += `H${XB}`;
+      wires.push(el('path', { d, class: 'wire', 'stroke-linejoin': 'round' }, svg) as SVGPathElement);
+      const fr = el('path', { d, fill: 'none', 'stroke-width': 2.5, 'stroke-linejoin': 'round', pathLength: 1, 'stroke-dasharray': '0 1' }, svg) as SVGPathElement;
+      fr.style.stroke = 'var(--link)';
+      fronts.push(fr);
+      el('rect', { x: XA - 50, y: y - 14, width: 40, height: 28, rx: 3, fill: 'var(--bg)', stroke: 'var(--line3)', 'stroke-width': 1.2 }, svg);
+      aCells.push(el('text', { x: XA - 30, y: y + 5, 'text-anchor': 'middle', class: 'lbl' }, svg) as SVGTextElement);
+      bBoxes.push(el('rect', { x: XB + 10, y: y - 14, width: 40, height: 28, rx: 3, fill: 'var(--bg)', 'stroke-width': 1.2 }, svg) as SVGRectElement);
+      bCells.push(el('text', { x: XB + 30, y: y + 5, 'text-anchor': 'middle', class: 'lbl' }, svg) as SVGTextElement);
+      el('text', { x: XB + 58, y: y + 4 }, svg).textContent = `${DELAY[i].toFixed(2)} ns`;
+      el('text', { x: XA - 58, y: y + 4, 'text-anchor': 'end' }, svg).textContent = `b${3 - i}`;
+    }
+    el('line', { x1: XA - 10, x2: XA - 10, y1: Y0 - 14, y2: rowY(3) + 14, stroke: 'var(--line3)' }, svg);
+
+    // A strip of every possible read, against sample time.
+    const SX0 = 70, SX1 = 600, SY = 212;
+    const sx = (t: number) => SX0 + (t / TMAX) * (SX1 - SX0);
+    el('text', { x: 0, y: SY + 22, class: 'lbl' }, svg).textContent = 'B reads';
+    const strip = el('g', {}, svg);
+    for (let t = 0; t <= TMAX + 1e-9; t += 0.5) el('text', { x: sx(t), y: SY + 62, 'text-anchor': 'middle' }, svg).textContent = `${t.toFixed(1)} ns`;
+    const cur = el('line', { y1: Y0 - 20, y2: SY + 46, stroke: 'var(--amber)', 'stroke-width': 1.5 }, svg);
+    const handle = el('g', { class: 'handle' }, svg);
+    el('rect', { class: 'hit', x: -14, y: SY - 4, width: 28, height: 56 }, handle);
+    el('circle', { class: 'knob', cx: 0, cy: SY + 48, r: 5.5 }, handle);
+    dragToRange(svg, handle, rt, (x) => Math.round(((x - SX0) / (SX1 - SX0)) * TMAX * 100) / 100);
+
+    const enc = (v: number) => (mode === 'gray' ? gray(v) : v);
+    const dec = (w: number) => (mode === 'gray' ? ungray(w) : w);
+    // What B latches at time t: each bit is new if its change has arrived, else old.
+    function readAt(t: number) {
+      const a = bits(enc(from)), b = bits(enc((from + 1) & 15));
+      const got = a.map((ov, i) => (t >= DELAY[i] ? b[i] : ov));
+      const w = got.reduce((acc, x) => acc * 2 + x, 0);
+      return { got, value: dec(w), word: w };
+    }
+
+    function render() {
+      const t = +rt.value, to = (from + 1) & 15;
+      $('[data-t-out]').textContent = `${t.toFixed(2)} ns`;
+      $('[data-from]').textContent = `${from} → ${to}`;
+      root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+      const a = bits(enc(from)), b = bits(enc(to));
+      const r = readAt(t);
+      const ok = r.value === from || r.value === to;
+      for (let i = 0; i < 4; i++) {
+        const changes = a[i] !== b[i];
+        aCells[i].textContent = `${a[i]}→${b[i]}`;
+        aCells[i].style.fill = changes ? 'var(--text)' : 'var(--text3)';
+        const k = changes ? Math.min(1, t / DELAY[i]) : 0;
+        fronts[i].setAttribute('stroke-dasharray', `${k} 1`);
+        wires[i].style.stroke = changes ? 'var(--line3)' : 'var(--line2)';
+        bCells[i].textContent = String(r.got[i]);
+        const flipped = changes && t >= DELAY[i];
+        bCells[i].style.fill = flipped ? 'var(--link)' : 'var(--text2)';
+        bBoxes[i].style.stroke = ok ? 'var(--line3)' : changes ? 'var(--red)' : 'var(--line3)';
+      }
+      cur.setAttribute('x1', String(sx(t))); cur.setAttribute('x2', String(sx(t)));
+      handle.setAttribute('transform', `translate(${sx(t)} 0)`);
+
+      // Strip: split time at every bit's arrival, label each span with what B would read.
+      strip.replaceChildren();
+      const cutsT = [0, ...DELAY.filter((_, i) => a[i] !== b[i]).sort((x, y) => x - y), TMAX];
+      const uniq = [...new Set(cutsT)].sort((x, y) => x - y);
+      for (let s = 0; s < uniq.length - 1; s++) {
+        const t0 = uniq[s], t1 = uniq[s + 1];
+        if (t1 - t0 < 1e-6) continue;
+        const v = readAt((t0 + t1) / 2).value;
+        const good = v === from || v === to;
+        const x0 = sx(t0) + 1, x1 = sx(t1) - 1;
+        const seg = el('line', { x1: x0, x2: x1, y1: SY + 30, y2: SY + 30 }, strip) as SVGLineElement;
+        seg.style.stroke = good ? (v === to ? 'var(--accent)' : 'var(--text3)') : 'var(--red)';
+        seg.style.strokeWidth = '4';
+        el('text', { x: (x0 + x1) / 2, y: SY + 20, 'text-anchor': 'middle', class: good ? (v === to ? 'good' : 'lbl') : 'bad' }, strip).textContent = x1 - x0 > 16 ? String(v) : '';
+      }
+
+      const junk = new Set<number>();
+      for (const tt of uniq.slice(0, -1).map((u, i) => (u + uniq[i + 1]) / 2)) { const v = readAt(tt).value; if (v !== from && v !== to) junk.add(v); }
+      const changing = a.filter((x, i) => x !== b[i]).length;
+      let msg = '';
+      if (ok) {
+        msg = `B reads <b>${r.value}</b>${r.value === from ? ', the old count. The change hasn’t reached it yet, which is fine: it’ll get the new one next cycle.' : ', the new count. Fine.'}`;
+      } else {
+        msg = `B reads <b>${r.value}</b>. A never held ${r.value}: it went straight from ${from} to ${to}. Some bits of the new value had arrived and some hadn’t.`;
+      }
+      if (mode === 'bin') msg += changing > 1 ? ` In binary, ${from} → ${to} flips ${changing} bits at once${junk.size ? `, so along the strip B can also read ${[...junk].join(', ')}` : ''}. A synchronizer on each wire doesn’t help: it cleans up each bit, but not the order they arrive in.` : ` Only one bit flips this time, so this step is safe. Try 7 → 8 or 15 → 0.`;
+      else msg += ` In Gray code every step flips exactly one bit, so there’s nothing to arrive out of order: B always reads the old count or the new one. That’s why async FIFOs pass their pointers in Gray code.`;
+      const say = $('[data-say]');
+      say.innerHTML = msg;
+      say.className = `xp-say ${ok ? 'good' : 'bad'}`;
+    }
+
+    rt.addEventListener('input', render);
+    root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode as 'bin' | 'gray'; render(); }));
+    root.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => { from = (from + +b.dataset.step! + 16) & 15; render(); }));
+    let cancel = () => {};
+    root.querySelector('[data-sweep]')!.addEventListener('click', () => {
+      cancel();
+      if (still()) { rt.value = String(TMAX); render(); return; }
+      cancel = tween(2400, (k) => { rt.value = String(Math.round(k * TMAX * 100) / 100); render(); });
+    });
+    render();
+  });
+</script>
