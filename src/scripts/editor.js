@@ -6,6 +6,29 @@ function esc(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+// Python, for cocotb tests.
+const PY_KW = /^(async|await|def|for|in|range|while|if|elif|else|return|assert|import|from|as|with|not|and|or|is|try|except|finally|raise|class|lambda|pass|break|continue|yield)$/;
+const PY_CONST = /^(True|False|None)$/;
+
+export function highlightPy(src) {
+  const out = [];
+  const re = /(#[^\n]*)|("""[\s\S]*?"""|'[^'\n]*'|"[^"\n]*")|(@[A-Za-z_][\w.]*)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)|([\s\S])/g;
+  let m;
+  while ((m = re.exec(src))) {
+    if (m[1]) out.push(`<span class="cm">${esc(m[1])}</span>`);
+    else if (m[2]) out.push(`<span class="st">${esc(m[2])}</span>`);
+    else if (m[3]) out.push(`<span class="num">${esc(m[3])}</span>`);
+    else if (m[4]) out.push(`<span class="num">${m[4]}</span>`);
+    else if (m[5]) {
+      if (PY_KW.test(m[5])) out.push(`<span class="kw">${m[5]}</span>`);
+      else if (PY_CONST.test(m[5])) out.push(`<span class="num">${m[5]}</span>`);
+      else if (/^[A-Z]/.test(m[5])) out.push(`<span class="ty">${m[5]}</span>`);
+      else out.push(esc(m[5]));
+    } else out.push(esc(m[6]));
+  }
+  return out.join('') + '\n';
+}
+
 export function highlight(src) {
   const out = [];
   const re = /(\/\/[^\n]*)|(\d+'[bdh][0-9a-fA-F_xz]+|\b\d+\b)|([A-Za-z_][A-Za-z0-9_]*)|([\s\S])/g;
@@ -24,12 +47,14 @@ export function highlight(src) {
 }
 
 /** Wire up one editor: <div data-editor><pre data-gutter/><div class="ed"><pre data-hl/><textarea/></div></div> */
-export function mountEditor(root, onChange) {
+export function mountEditor(root, onChange, lang = 'verilog') {
+  const hi = lang === 'python' ? highlightPy : highlight;
+  const indent = lang === 'python' ? '    ' : '  ';
   const ta = root.querySelector('textarea');
   const hl = root.querySelector('[data-hl]');
   const gutter = root.querySelector('[data-gutter]');
   const paint = () => {
-    hl.innerHTML = highlight(ta.value);
+    hl.innerHTML = hi(ta.value);
     const lines = ta.value.split('\n').length;
     gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
     ta.style.height = `${lines * 24 + 4}px`;
@@ -39,14 +64,24 @@ export function mountEditor(root, onChange) {
     if (e.key === 'Tab' && !e.shiftKey) {
       e.preventDefault();
       const { selectionStart: s, selectionEnd: t } = ta;
-      ta.setRangeText('  ', s, t, 'end');
+      ta.setRangeText(indent, s, t, 'end');
       paint();
+    } else if (e.key === 'Enter' && lang === 'python' && !e.isComposing) {
+      // Keep the indent of the line above, one more after a colon.
+      e.preventDefault();
+      const s = ta.selectionStart;
+      const line = ta.value.slice(ta.value.lastIndexOf('\n', s - 1) + 1, s);
+      const lead = line.match(/^\s*/)[0] + (/:\s*$/.test(line) ? indent : '');
+      ta.setRangeText('\n' + lead, s, ta.selectionEnd, 'end');
+      paint();
+      onChange?.(ta.value);
     }
   });
   paint();
   return {
     get value() { return ta.value; },
     set value(v) { ta.value = v; paint(); },
+    clearMarks() { paint(); },
     markLine(n) { gutter.innerHTML = gutter.textContent.split('\n').map((x, i) => (i + 1 === n ? '<span style="color:#F0697F">●</span>' : x)).join('\n'); },
   };
 }
