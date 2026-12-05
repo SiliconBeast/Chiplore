@@ -1,0 +1,73 @@
+/* Explorable frame. Rows and hairlines, colour only where it means something:
+   green = captured / met, amber = in the danger window, red = broken, blue = a measurement. */
+.xp { margin: 40px 0; padding: 18px 0 22px; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); font-size: 16px; line-height: 1.55; color: var(--body); }
+.xp p { margin: 0; }
+.xp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+.xp-prompt { margin-top: 6px !important; font-size: 17px; color: var(--text); font-weight: 500; letter-spacing: -0.01em; }
+.xp-fig { margin: 16px 0 0; }
+.xp-fig svg { width: 100%; height: auto; overflow: visible; user-select: none; -webkit-user-select: none; }
+.xp text { font-family: var(--mono); font-size: 12px; fill: var(--text3); }
+.xp text.lbl { fill: var(--text2); }
+.xp .wire { fill: none; stroke: var(--line3); stroke-width: 1.5; }
+.xp .sig { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; }
+.xp .edge { stroke: var(--amber); stroke-width: 1; stroke-dasharray: 3 4; opacity: .7; }
+.xp .meas { stroke: var(--blue); stroke-width: 1.5; fill: none; }
+.xp text.meas-t { fill: var(--blue); }
+.xp .good { stroke: var(--accent); } .xp text.good { fill: var(--link); stroke: none; }
+.xp .warn { stroke: var(--amber); } .xp text.warn { fill: var(--amber); stroke: none; }
+.xp .bad { stroke: var(--red); } .xp text.bad { fill: var(--red); stroke: none; }
+.xp .handle { cursor: grab; touch-action: none; }
+.xp .handle.grab { cursor: grabbing; }
+.xp .handle .hit { fill: transparent; }
+.xp .handle .knob { fill: var(--bg); stroke: var(--link); stroke-width: 2; transition: r var(--fast) var(--ease); }
+.xp .handle:hover .knob, .xp .handle.grab .knob { r: 7; }
+
+/* Controls: one row per knob. Native ranges, so keyboard and screen readers just work. */
+.xp-ctrls { margin-top: 14px; border-top: 1px solid var(--line); }
+.xp-ctrl { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) 104px; align-items: center; gap: 0 18px; min-height: 46px; border-bottom: 1px solid var(--line); }
+.xp-ctrl label, .xp-k { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); }
+.xp-ctrl output, .xp-v { font-family: var(--dots); font-weight: 900; font-size: 19px; letter-spacing: .03em; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.xp input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; }
+.xp input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--line3); }
+.xp input[type="range"]::-moz-range-track { height: 2px; background: var(--line3); }
+.xp input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 20px; margin-top: -9px; border-radius: 3px; background: var(--accent); border: 0; transition: transform var(--fast) var(--ease); }
+.xp input[type="range"]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 3px; background: var(--accent); border: 0; }
+.xp input[type="range"]:hover::-webkit-slider-thumb { transform: scaleY(1.15); }
+.xp input[type="range"]:focus-visible { outline: none; }
+.xp input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--link); }
+.xp input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--link); }
+
+/* Readouts: label over a dot-matrix number, split by hairlines. */
+.xp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-top: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.xp-stat { padding: 10px 14px 10px 0; }
+.xp-stat + .xp-stat { padding-left: 14px; border-left: 1px solid var(--line); }
+.xp-stat .xp-v { display: block; text-align: left; margin-top: 2px; transition: color var(--base) var(--ease); }
+.xp-v.good { color: var(--link); } .xp-v.warn { color: var(--amber); } .xp-v.bad { color: var(--red); }
+
+.xp-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.xp-seg { display: inline-flex; gap: 22px; border-bottom: 1px solid var(--line); }
+.xp-seg button { height: 38px; padding: 0 2px; border: 0; background: none; color: var(--text3); font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: inset 0 0 0 var(--accent); transition: color var(--fast) var(--ease), box-shadow var(--base) var(--ease); }
+.xp-seg button:hover { color: var(--text); }
+.xp-seg button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* What the figure is telling you right now. A rule, never a tinted box. */
+.xp-say { margin-top: 16px !important; padding-left: 16px; border-left: 2px solid var(--line3); color: var(--body); min-height: 3.1em; transition: border-color var(--base) var(--ease); }
+.xp-say.good { border-color: var(--accent); } .xp-say.warn { border-color: var(--amber); } .xp-say.bad { border-color: var(--red); }
+.xp-say b { color: var(--text); font-weight: 600; }
+
+.xp pre.xp-report { margin: 14px 0 0; padding: 14px 0 14px 16px; border-left: 2px solid var(--line2); font-size: 13px; line-height: 1.6; color: var(--text2); overflow-x: auto; white-space: pre; }
+.xp-report .good { color: var(--link); } .xp-report .bad { color: var(--red); } .xp-report .dim { color: var(--text3); }
+
+@media (max-width: 640px) {
+  .xp-ctrl { grid-template-columns: 1fr 84px; padding: 6px 0; }
+  .xp-ctrl input { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp * { transition: none !important; animation: none !important; }
+}
+.xp .nocase { text-transform: none; }
+/* On phones the figure keeps a readable size and scrolls sideways instead of shrinking its text. */
+@media (max-width: 640px) {
+  .xp-fig { overflow-x: auto; margin-left: -20px; margin-right: -20px; padding: 0 20px; }
+  .xp-fig svg { min-width: 620px; }
+}

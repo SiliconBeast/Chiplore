@@ -1,0 +1,227 @@
+---
+// A cocotb test you can edit and run in the browser. Python runs in a Web Worker
+// (Pyodide); the design is a small model from src/lib/coco/models.js.
+import { labs } from '../data/coco-labs.js';
+import { designs } from '../lib/coco/models.js';
+import { highlight } from '../scripts/editor.js';
+
+interface Props { lab: keyof typeof labs }
+const { lab } = Astro.props;
+const L = labs[lab];
+const D = designs[L.design as keyof typeof designs];
+---
+<section class="coco" data-coco data-design={L.design} data-start={L.code} aria-label={`cocotb lab: ${L.file}`}>
+  <div class="bar">
+    <div role="tablist" aria-label="Files" class="files">
+      <button type="button" class="tab" role="tab" aria-selected="true" data-file="test">{L.file}</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-file="design">{D.top}.v</button>
+    </div>
+    <div style="flex: 1 1 auto"></div>
+    <button type="button" class="btn sm" data-reset>Reset</button>
+    <button type="button" class="btn go sm" data-run>
+      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"></path></svg>Run tests
+    </button>
+  </div>
+
+  <div data-pane="test">
+    <div class="editor" data-editor>
+      <pre data-gutter aria-hidden="true"></pre>
+      <div class="ed">
+        <pre data-hl aria-hidden="true"></pre>
+        <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Python test file ${L.file}`}>{L.code}</textarea>
+      </div>
+    </div>
+  </div>
+  <div data-pane="design" hidden>
+    <pre class="vsrc" set:html={highlight(D.verilog)}></pre>
+    <p class="caps vnote">Read only · the design under test</p>
+  </div>
+
+  <div class="task">
+    <p class="rule green"><b>Your turn.</b> <span set:html={L.task}></span></p>
+    {L.hint && (
+      <details class="hint">
+        <summary>Show a hint</summary>
+        <p set:html={L.hint}></p>
+      </details>
+    )}
+  </div>
+
+  <div class="out" data-out hidden>
+    <p class="summary mono" data-summary role="status" aria-live="polite"></p>
+    <ol class="results" data-results></ol>
+    <div class="cw" data-waves></div>
+    <details class="logwrap" data-logwrap>
+      <summary class="caps">Log</summary>
+      <pre class="log" data-log></pre>
+    </details>
+  </div>
+</section>
+
+<style>
+  .coco { margin: 36px 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+  .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .files { display: flex; gap: 22px; }
+  .files .tab { height: 48px; font-family: var(--mono); font-size: 13px; font-weight: 500; }
+  .vsrc { margin: 0; padding: 14px 16px; font-size: 14px; line-height: 24px; color: var(--text); overflow-x: auto; }
+  .vnote { padding: 0 16px 12px; font-size: 11px; }
+  .task { padding: 14px 0 16px; border-top: 1px solid var(--line); }
+  .task .rule { margin: 0; font-size: 15px; }
+  .task :global(code) { font-size: 13.5px; color: var(--text); }
+  .hint { margin: 10px 0 0 18px; font-size: 15px; color: var(--text2); }
+  .hint summary { cursor: pointer; color: var(--link); font-size: 14px; width: max-content; }
+  .hint p { margin: 8px 0 0; }
+  .out { border-top: 1px solid var(--line); padding: 14px 0 18px; }
+  .summary { margin: 0 0 10px; font-size: 13px; color: var(--text3); display: flex; align-items: center; gap: 8px; }
+  .summary.err { color: var(--red); }
+  .summary .pulse { width: 6px; height: 6px; background: var(--accent); animation: blink 900ms steps(1) infinite; }
+  .results { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .results :global(li) { border-bottom: 1px solid var(--line); }
+  .results :global(button) { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 4px; cursor: pointer; font-size: 15px; color: var(--text2); }
+  .results :global(button:hover), .results :global(button[aria-pressed="true"]) { color: var(--text); }
+  .results :global(button[aria-pressed="true"]) { box-shadow: inset 2px 0 0 var(--accent); padding-left: 12px; }
+  .results :global(button:focus-visible) { outline: 2px solid var(--link); }
+  .results :global(.nm) { font-family: var(--mono); font-size: 14px; }
+  .results :global(.doc) { color: var(--text3); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 0; min-width: 0; }
+  .results :global(.t) { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--text3); flex: none; }
+  .results :global(.why) { margin: 0 0 14px 30px; padding-left: 14px; border-left: 2px solid var(--red); font-size: 15px; line-height: 1.6; color: var(--body); }
+  .results :global(.why code) { font-size: 13.5px; color: var(--text); }
+  .results :global(.why .src) { display: block; margin-top: 6px; font-family: var(--mono); font-size: 13px; color: var(--text2); }
+  .results :global(.why .src b) { color: var(--red); font-weight: 500; }
+  .results :global(.why .val) { display: block; margin-top: 4px; font-family: var(--mono); font-size: 13px; color: var(--amber); }
+  .cw { position: relative; margin-top: 16px; touch-action: pan-y; }
+  .cw :global(.cw-grid) { display: grid; grid-template-columns: 72px var(--cw-w, 1fr); row-gap: 6px; align-items: center; }
+  .cw :global(.sig) { font-family: var(--mono); font-size: 13px; color: var(--text3); display: flex; flex-direction: column; line-height: 1.15; }
+  .cw :global(.sig b) { font-weight: 500; font-size: 11px; color: var(--amber); min-height: 1em; }
+  .cw :global(svg) { display: block; overflow: visible; font-family: var(--mono); font-size: 12px; }
+  .cw :global(.cw-axis) { position: relative; height: 18px; font-family: var(--mono); font-size: 11px; color: var(--text3); }
+  .cw :global(.cw-axis span) { position: absolute; top: 2px; transform: translateX(-50%); }
+  .cw :global(.cw-axis span:first-child) { transform: none; }
+  .cw :global(.cw-axis em) { display: none; }
+  .cw :global(.cw-cursor) { position: absolute; top: 0; bottom: 18px; width: 1px; background: var(--amber); pointer-events: none; }
+  .cw :global(.cw-cursor::after) { content: attr(data-t); position: absolute; bottom: -18px; left: 4px; font-family: var(--mono); font-size: 11px; color: var(--amber); white-space: nowrap; background: var(--bg); }
+  .cw :global(.wv.go) { stroke-dasharray: 1; animation: edgeDraw var(--slow) var(--ease) both; }
+  .logwrap { margin-top: 14px; }
+  .logwrap summary { cursor: pointer; width: max-content; }
+  .log { margin: 8px 0 0; max-height: 220px; overflow: auto; font-size: 12.5px; line-height: 20px; color: var(--text2); white-space: pre; }
+  .log :global(.lv-WARNING) { color: var(--amber); }
+  .log :global(.lv-ERROR) { color: var(--red); }
+  @media (max-width: 720px) {
+    .results :global(.doc) { display: none; }
+  }
+</style>
+
+<script>
+  import { mountEditor } from '../scripts/editor.js';
+  import { designs } from '../lib/coco/models.js';
+  import { drawWaves } from '../lib/coco/waves.js';
+  import { run, warm } from '../lib/coco/client.js';
+
+  const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fmt = (ps: number) => (ps >= 1e6 ? `${+(ps / 1e6).toFixed(2)} µs` : `${+(ps / 1e3).toFixed(2)} ns`);
+  const CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3FBF86" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+  const CROSS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F0697F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const SKIP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A94A6" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/></svg>';
+
+  function explain(f: any) {
+    if (!f) return '';
+    const kind = f.kind === 'AssertionError' ? 'The check failed.' : f.kind === 'Simulation' ? '' : `${esc(f.kind)}:`;
+    let h = `<div class="why">${kind} ${esc(f.message === 'The assertion failed.' ? '' : f.message)}`;
+    if (f.line) h += `<span class="src"><b>line ${f.line}</b>  ${esc(f.source ?? '')}</span>`;
+    if (f.detail) h += `<span class="val">${esc(f.detail)}</span>`;
+    return h + '</div>';
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-coco]').forEach((root) => {
+    const $ = (s: string) => root.querySelector(s) as HTMLElement;
+    const ed = mountEditor($('[data-editor]'), undefined, 'python');
+    const design = root.dataset.design!;
+    const signals = designs[design as keyof typeof designs].make().signals();
+    const out = $('[data-out]');
+    const summary = $('[data-summary]');
+    const list = $('[data-results]');
+    const wavesEl = $('[data-waves]');
+    const log = $('[data-log]');
+    const btn = $('[data-run]') as HTMLButtonElement;
+    let last: any = null;
+    let shown = -1;
+
+    // Start fetching Python the first time someone shows interest.
+    const once = () => { warm(); root.removeEventListener('focusin', once); root.removeEventListener('pointerenter', once); };
+    root.addEventListener('focusin', once);
+    root.addEventListener('pointerenter', once);
+
+    root.querySelectorAll<HTMLButtonElement>('[data-file]').forEach((b) => b.addEventListener('click', () => {
+      root.querySelectorAll('[data-file]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      root.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== b.dataset.file));
+    }));
+
+    function show(i: number, animate = false) {
+      shown = i;
+      const t = last.tests[i];
+      list.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+      if (!t || !t.trace) { wavesEl.innerHTML = ''; log.textContent = ''; return; }
+      drawWaves(wavesEl, t, signals);
+      if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        wavesEl.querySelectorAll('.wv').forEach((p) => { p.setAttribute('pathLength', '1'); p.classList.add('go'); });
+      }
+      log.innerHTML = t.logs.map((l: any) => `<span class="lv-${l.level}">${fmt(l.t).padStart(10)}  ${l.level.padEnd(8)}${esc(l.name).padEnd(10)} ${esc(l.msg)}</span>`).join('\n') || '<span class="quiet">Nothing logged. Try dut._log.info("hello")</span>';
+    }
+
+    function render(res: any) {
+      out.hidden = false;
+      list.innerHTML = '';
+      wavesEl.innerHTML = '';
+      log.textContent = '';
+      ed.clearMarks();
+      if (res.hung) {
+        summary.className = 'summary mono err';
+        summary.textContent = 'Stopped after 12 seconds.';
+        list.innerHTML = `<li>${explain({ kind: 'Simulation', message: 'The test never handed control back to the simulator. A loop with no await inside it runs forever. Put an await (a Timer or a clock edge) inside every loop.' })}</li>`;
+        return;
+      }
+      if (res.error) {
+        summary.className = 'summary mono err';
+        summary.textContent = res.error.kind === 'SyntaxError' ? "Python couldn't read the file." : 'No tests ran.';
+        list.innerHTML = `<li>${explain(res.error)}</li>`;
+        if (res.error.line) ed.markLine(res.error.line);
+        return;
+      }
+      last = res;
+      const pass = res.tests.filter((t: any) => t.status === 'pass').length;
+      const fail = res.tests.filter((t: any) => t.status === 'fail').length;
+      summary.className = `summary mono${fail ? ' err' : ''}`;
+      summary.textContent = `${pass} passed${fail ? ` · ${fail} failed` : ''} · ${res.wall} ms`;
+      list.innerHTML = res.tests.map((t: any, i: number) => `<li><button type="button" aria-pressed="false" data-i="${i}">${t.status === 'pass' ? CHECK : t.status === 'skip' ? SKIP : CROSS}<span class="nm">${esc(t.name)}</span><span class="doc">${esc(t.doc ?? '')}</span><span class="t">${t.time !== undefined ? fmt(t.time) : 'skipped'}</span></button>${t.status === 'fail' ? explain(t.failure) : ''}</li>`).join('');
+      list.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => show(+b.dataset.i!, true)));
+      const firstFail = res.tests.findIndex((t: any) => t.status === 'fail');
+      const f = res.tests[firstFail]?.failure;
+      if (f?.line) ed.markLine(f.line);
+      show(firstFail >= 0 ? firstFail : res.tests.length - 1, true);
+    }
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      out.hidden = false;
+      summary.className = 'summary mono';
+      summary.innerHTML = '<span class="pulse"></span>Starting…';
+      try {
+        const res = await run(design, ed.value, (s: string) => {
+          summary.innerHTML = s === 'loading'
+            ? '<span class="pulse"></span>Loading Python, about 12 MB. Only the first time.'
+            : '<span class="pulse"></span>Simulating…';
+        });
+        render(res);
+      } catch (err: any) {
+        summary.className = 'summary mono err';
+        summary.textContent = `Couldn't run: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    $('[data-reset]').addEventListener('click', () => { ed.value = root.dataset.start!; out.hidden = true; });
+
+    let rw = 0;
+    new ResizeObserver(() => { cancelAnimationFrame(rw); rw = requestAnimationFrame(() => last && shown >= 0 && show(shown)); }).observe(wavesEl);
+  });
+</script>
