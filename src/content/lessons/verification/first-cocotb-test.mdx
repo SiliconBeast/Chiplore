@@ -1,8 +1,8 @@
 ---
 title: Your first cocotb test
 course: verification
-unit: 1
-order: 2
+unit: 3
+order: 1
 minutes: 14
 art: verify
 skill: cocotb basics
@@ -17,7 +17,7 @@ import Quiz from '../../../components/Quiz.astro';
 
 [cocotb](https://www.cocotb.org/) lets you write testbenches in Python instead of Verilog. The simulator still runs your Verilog; cocotb sits beside it and pokes the signals from Python. That means you get Python's lists, dictionaries, `random`, and every library you already know, for free.
 
-It's used in industry and in a lot of open source silicon, including every [Tiny Tapeout](https://tinytapeout.com/) project template.
+It's used in industry and all over open-source silicon. [Tiny Tapeout](https://tinytapeout.com/) project templates come with a cocotb test folder ready to edit.[^1]
 
 ## Three ideas, then code
 
@@ -25,7 +25,7 @@ It's used in industry and in a lot of open source silicon, including every [Tiny
 
 **Tests are `async`.** Hardware happens over time, so a test spends most of its life waiting. `await RisingEdge(dut.clk)` means "pause me until the clock goes up". While you wait, the simulator runs.
 
-**Nothing moves until you wait.** Writing `dut.d.value = 1` doesn't change the pin straight away. It's applied when your test next hands control back with an `await`. This trips up everyone once.
+**Nothing moves until you wait.** Writing `dut.d.value = 1` doesn't change the pin straight away. It's applied when your test next hands control back with an `await`. This trips up everyone once. (cocotb 2.0 tidied up exactly when writes land; older tutorials online may differ.[^2])
 
 ## A flip-flop, tested
 
@@ -59,3 +59,6 @@ Click a test name in the results to see its waveform. Notice `count` starts as a
 />
 
 <p class="quiet" style="font-size: 14px">This page runs a teaching build of cocotb's API in your browser, using Python compiled to WebAssembly. The tests you write here are real cocotb 2 syntax and run unchanged with <code>pip install cocotb</code> and Icarus Verilog or Verilator on your own machine.</p>
+
+[^1]: Tiny Tapeout Verilog project template, `test/` folder. https://github.com/TinyTapeout/tt10-verilog-template
+[^2]: cocotb documentation, including the 2.0 upgrade guide. https://docs.cocotb.org/en/stable/upgrade-2.0.html

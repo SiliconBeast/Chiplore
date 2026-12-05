@@ -1,7 +1,7 @@
 ---
 title: UVM, drawn out
 course: verification
-unit: 2
+unit: 7
 order: 1
 minutes: 10
 art: verify
@@ -12,7 +12,7 @@ import UvmMap from '../../../components/UvmMap.astro';
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 
-Open a verification job listing and you'll see **UVM**, the Universal Verification Methodology. It's a SystemVerilog class library, maintained by Accellera, that almost every chip company uses to build big testbenches. People find it intimidating because the first real UVM environment you read has thirty files.
+Open a verification job listing and you'll see **UVM**, the Universal Verification Methodology. It's a SystemVerilog class library, written at Accellera and standardised as IEEE 1800.2,[^1] that most chip companies use to build big testbenches. People find it intimidating because the first real UVM environment you read has thirty files.
 
 The good news: it's the same five jobs from the first lesson. UVM just gives each one a class, a fixed place to live, and a long name.
 
@@ -43,3 +43,5 @@ Press **Run 1 item at a time** and leave it. Each gold square is a value the des
   right="Right. One agent per interface: you get a sequencer, driver and monitor for the new port in one go."
   wrong="Think about which box bundles everything that speaks to one interface."
 />
+
+[^1]: IEEE 1800.2-2020, Standard for Universal Verification Methodology Language Reference Manual. https://standards.ieee.org/ieee/1800.2/7567/
