@@ -118,6 +118,7 @@ sim.snapshot();                      // Uint8Array of every bit: 0, 1, 2 = X
 |---|---|---|
 | Chiplore simulator, runtime | MIT | ours |
 | YoWASP Yosys | ISC | bundled, runs in a worker |
+| elkjs (schematic layout) | EPL-2.0 | unmodified library, loaded on demand |
 
 GPL tools (Icarus Verilog, CircuitJS) are only ever separate pages or iframes, never imported into the site bundle.
 
