@@ -1,0 +1,168 @@
+---
+// How often does a synchronizer fail? Add a flip-flop and watch the answer jump
+// from "seconds" to "longer than the universe", along a log-time wire.
+import './xp.css';
+const id = `sy-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-syncmtbf>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Synchronizers</p>
+    <p class="mono quiet" style="margin:0;font-size:12px">MTBF = e<sup>t/τ</sup> / (T<sub>w</sub> · f<sub>clk</sub> · f<sub>data</sub>)</p>
+  </figcaption>
+  <p class="xp-prompt">A button press, a sensor, another chip's clock: some signal will arrive whenever it likes. How many flip-flops stand between it and your logic?</p>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 270" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <span class="xp-k" id={`${id}-n`}>Flip-flops in a row</span>
+      <div class="xp-seg" role="group" aria-labelledby={`${id}-n`} data-stages>
+        <button type="button" data-n="1" aria-pressed="false">1</button>
+        <button type="button" data-n="2" aria-pressed="true">2</button>
+        <button type="button" data-n="3" aria-pressed="false">3</button>
+      </div>
+      <span></span>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-f`}>Receiving clock</label>
+      <input id={`${id}-f`} type="range" min="50" max="2000" step="10" value="500" data-fclk />
+      <output for={`${id}-f`} data-fclk-out>500 MHz</output>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-d`}>Input changes</label>
+      <input id={`${id}-d`} type="range" min="0" max="3" step="0.01" value="1" data-fdat />
+      <output for={`${id}-d`} data-fdat-out>10 MHz</output>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-t`}><span class="nocase">τ</span> of the flip-flop</label>
+      <input id={`${id}-t`} type="range" min="8" max="60" step="1" value="20" data-tau />
+      <output for={`${id}-t`} data-tau-out>20 ps</output>
+    </div>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Time to settle</span><span class="xp-v" data-tr>—</span></div>
+    <div class="xp-stat"><span class="xp-k">One chip fails every</span><span class="xp-v" data-mtbf>—</span></div>
+    <div class="xp-stat"><span class="xp-k">A million chips: every</span><span class="xp-v" data-fleet>—</span></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, tween, humanTime, lerp, clamp, still } from '../../lib/explorables/kit.js';
+
+  const TW = 30e-12;       // width of the window where a flip-flop can go metastable, s
+  const OVERHEAD = 60e-12; // clk→q + setup of the next flop, s
+
+  document.querySelectorAll<HTMLElement>('[data-syncmtbf]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const fclk = root.querySelector<HTMLInputElement>('[data-fclk]')!;
+    const fdat = root.querySelector<HTMLInputElement>('[data-fdat]')!;
+    const tauR = root.querySelector<HTMLInputElement>('[data-tau]')!;
+    let N = 2;
+
+    // ---- Top: the chain. Async input → N flops → your logic.
+    const chain = el('g', {}, svg);
+    // ---- Bottom: a wire whose length is log time. Landmarks hang off it.
+    const W = { x0: 30, x1: 690, y: 214, lo: -3, hi: 30 }; // log10 seconds
+    const wx = (s: number) => W.x0 + (clamp(Math.log10(s), W.lo, W.hi) - W.lo) / (W.hi - W.lo) * (W.x1 - W.x0);
+    el('line', { x1: W.x0, x2: W.x1, y1: W.y, y2: W.y, class: 'wire' }, svg);
+    const marks: [number, string][] = [
+      [1e-3, '1 ms'], [1, '1 s'], [3600, '1 hour'], [3.156e7, '1 year'], [3.156e9, 'a lifetime'],
+      [4.35e17, 'age of the universe'], [1e30, 'off the scale'],
+    ];
+    marks.forEach(([s, t], i) => {
+      if (!t) return;
+      const x = wx(s);
+      el('line', { x1: x, x2: x, y1: W.y - 5, y2: W.y + 5, stroke: 'var(--line3)' }, svg);
+      el('text', { x, y: W.y + (i % 2 ? 36 : 22), 'text-anchor': i === 0 ? 'start' : i === marks.length - 1 ? 'end' : 'middle' }, svg).textContent = t;
+    });
+    el('text', { x: W.x0, y: W.y - 16, class: 'lbl' }, svg).textContent = 'mean time between failures';
+    const fill = el('line', { x1: W.x0, y1: W.y, y2: W.y, 'stroke-width': 2 }, svg);
+    const dot = el('circle', { cy: W.y, r: 6, 'stroke-width': 2 }, svg);
+    let shownX = W.x0, cancel = () => {};
+
+    function drawChain(pulse: boolean) {
+      chain.replaceChildren();
+      const y = 70, x0 = 70, x1 = 650;
+      const boxW = 46, gap = (x1 - x0 - 100) / (N + 1);
+      el('text', { x: 0, y: y + 4, class: 'lbl' }, chain).textContent = 'async';
+      el('text', { x: x1 + 10, y: y + 4, class: 'lbl' }, chain).textContent = 'logic';
+      el('line', { x1: x0 - 22, x2: x1, y1: y, y2: y, class: 'wire' }, chain);
+      el('line', { x1: x0 + 30, x2: x1 - 40, y1: y + 62, y2: y + 62, class: 'wire', 'stroke-dasharray': '2 4' }, chain);
+      el('text', { x: x0 + 30, y: y + 80 }, chain).textContent = `clk · ${fclk.value} MHz`;
+      const boxes: number[] = [];
+      for (let i = 0; i < N; i++) {
+        const cx = x0 + 50 + gap * (i + 1);
+        boxes.push(cx);
+        el('rect', { x: cx - boxW / 2, y: y - 26, width: boxW, height: 52, rx: 3, fill: 'var(--bg)', stroke: i === 0 ? 'var(--amber)' : 'var(--line3)', 'stroke-width': 1.5 }, chain);
+        el('path', { d: `M${cx - 8} ${y + 26}l8-9 8 9`, fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.2 }, chain);
+        el('line', { x1: cx, x2: cx, y1: y + 26, y2: y + 62, stroke: 'var(--line3)', 'stroke-dasharray': '2 4' }, chain);
+        el('text', { x: cx, y: y + 4, 'text-anchor': 'middle', class: 'lbl' }, chain).textContent = `ff${i + 1}`;
+        if (i === 0) el('text', { x: cx, y: y - 36, 'text-anchor': 'middle', class: 'warn' }, chain).textContent = 'may go metastable';
+        else el('text', { x: cx, y: y - 36, 'text-anchor': 'middle' }, chain).textContent = '+1 period to settle';
+      }
+      // A pulse that walks the chain, one hop per clock: the cost you pay is latency.
+      if (pulse && !still()) {
+        const p = el('circle', { r: 4, cy: y, fill: 'var(--link)' }, chain);
+        const stops = [x0 - 22, ...boxes, x1];
+        let hop = 0;
+        const go = () => {
+          if (hop >= stops.length - 1) { p.remove(); return; }
+          const a = stops[hop], b = stops[hop + 1];
+          tween(1200 / (stops.length - 1), (k) => p.setAttribute('cx', String(lerp(a, b, k))), () => { hop++; setTimeout(go, 90); });
+        };
+        go();
+      }
+    }
+
+    function render(pulse = false) {
+      const fc = +fclk.value * 1e6;
+      const fd = 10 ** (+fdat.value) * 1e6;
+      const tau = +tauR.value * 1e-12;
+      const T = 1 / fc;
+      // Time the first flop gets to settle before someone trusts its output.
+      // With one flop, logic straight after it eats most of the period.
+      const tr = N === 1 ? 0.15 * T : (N - 1) * T - (N - 1) * OVERHEAD;
+      const mtbf = Math.exp(tr / tau) / (TW * fc * fd);
+      const fleet = mtbf / 1e6;
+
+      $('[data-fclk-out]').textContent = fc >= 1e9 ? `${(fc / 1e9).toFixed(2)} GHz` : `${Math.round(fc / 1e6)} MHz`;
+      $('[data-fdat-out]').textContent = fd >= 1e6 ? `${(fd / 1e6).toPrecision(fd < 1e7 ? 2 : 3).replace(/\.0+$/, '')} MHz` : `${Math.round(fd / 1e3)} kHz`;
+      fdat.setAttribute('aria-valuetext', $('[data-fdat-out]').textContent!);
+      $('[data-tau-out]').textContent = `${tauR.value} ps`;
+      $('[data-tr]').textContent = `${(tr * 1e12).toFixed(0)} ps`;
+      const m = $('[data-mtbf]'), f = $('[data-fleet]');
+      m.textContent = humanTime(mtbf);
+      f.textContent = humanTime(fleet);
+      const tone = (s: number) => (s < 3.156e7 * 10 ? 'bad' : s < 3.156e9 * 10 ? 'warn' : 'good');
+      m.className = `xp-v ${tone(mtbf)}`;
+      f.className = `xp-v ${tone(fleet)}`;
+      root.querySelectorAll<HTMLButtonElement>('[data-n]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.n! === N)));
+      drawChain(pulse);
+
+      // Slide the dot along the wire to the new MTBF.
+      const color = `var(--${tone(fleet) === 'good' ? 'accent' : tone(fleet) === 'warn' ? 'amber' : 'red'})`;
+      dot.style.fill = 'var(--bg)'; dot.style.stroke = color; fill.style.stroke = color;
+      const target = wx(mtbf), from = shownX;
+      cancel();
+      cancel = tween(450, (k) => {
+        shownX = lerp(from, target, k);
+        dot.setAttribute('cx', String(shownX)); fill.setAttribute('x2', String(shownX));
+      });
+
+      let msg = '';
+      if (N === 1) msg = `With one flip-flop, logic reads its output in the same cycle, leaving it about ${(tr * 1e12).toFixed(0)} ps to settle. One chip fails every <b>${humanTime(mtbf)}</b>. That isn't a rare glitch you'll never see; it's a bug report waiting to happen. Add a second flip-flop.`;
+      else if (N === 2) msg = `The second flip-flop gives the first a whole period, ${(tr * 1e12).toFixed(0)} ps, to fall to one side before anyone listens. The failure time is exponential in that wait, so it jumps to <b>${humanTime(mtbf)}</b>. This is the two-flop synchronizer, and it's in nearly every chip you own.`;
+      else msg = `A third flip-flop buys another period: <b>${humanTime(mtbf)}</b>. Designers reach for it at very fast clocks or in parts that must not fail (cars, satellites, pacemakers). The price is one more cycle of latency.`;
+      if (fc > 1.2e9 && N === 2) msg += ' Push the clock up and watch the safety margin shrink: faster clocks give less time to settle.';
+      const say = $('[data-say]');
+      say.innerHTML = msg;
+      say.className = `xp-say ${tone(fleet)}`;
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-n]').forEach((b) => b.addEventListener('click', () => { N = +b.dataset.n!; render(true); }));
+    [fclk, fdat, tauR].forEach((r) => r.addEventListener('input', () => render()));
+    render();
+  });
+</script>
