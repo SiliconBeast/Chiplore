@@ -7,12 +7,17 @@ minutes: 14
 level: Intermediate
 art: flipflop
 skill: Metastability
+next:
+  title: The two-flop synchronizer
+  href: /learn/timing/synchronizers/
 summary: Sample a signal that isn't synchronized to your clock and sometimes a flip-flop hangs between 0 and 1. You can't prevent it. You can make it rare enough to never see.
 ---
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 import InSilicon from '../../../components/InSilicon.astro';
 import Hook from '../../../components/Hook.astro';
+import MetaResolve from '../../../components/explorables/MetaResolve.astro';
+import SyncMTBF from '../../../components/explorables/SyncMTBF.astro';
 import ResolveTraces from '../../../components/figures/ResolveTraces.astro';
 
 A button press. A UART line from another board. A signal from a block running on a different clock. None of these know when your clock edges are, so sooner or later one of them will change right inside a flip-flop's setup and hold window. Static timing can't help: there's no path to check, because the two sides don't share a clock. What happens next is one of the strangest things in digital design.
@@ -39,7 +44,7 @@ $\tau$ (tau) is the **resolution time constant** of the flip-flop. It depends on
 
 The tricky part is $\Delta V_0$. It depends on exactly how close to the edge the input changed, and that's random. Sometimes it's large and the flop decides almost immediately. Occasionally it's tiny and the flop hesitates for a long time. There is no upper bound on how long. There's only a probability, and it falls off exponentially with the time you're willing to wait.
 
-<Hook kind="explorable" id="metastability-resolve" title="Push d's edge into the window and watch how long q takes to decide" />
+<MetaResolve />
 
 ## Why "it eventually resolves" isn't good enough
 
@@ -81,7 +86,7 @@ $$
 
 About **ten hours**. Halving the settling time took you from "longer than since the dinosaurs died out" to "fails every night". That exponential is why synchronizer design is all about buying settling time, and why one clock period of waiting is the standard fix. The next lesson builds it.
 
-<Hook kind="explorable" id="two-flop-sync" title="Change the clock rate and number of synchronizer stages, and watch MTBF move" />
+<SyncMTBF />
 
 <InSilicon>
 MTBF numbers get multiplied by scale. If your design has 100 crossings and ships in a million devices, a 1,000-year MTBF per crossing means a failure somewhere in the fleet about every five minutes. Ginosar's tutorial walks through how $\tau$ and $T_W$ are measured on real silicon, and why they get worse at low supply voltage, which is exactly where battery-powered parts like to run.[^ginosar]

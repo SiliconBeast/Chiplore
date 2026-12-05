@@ -58,7 +58,7 @@ Short refreshers a learner can jump into from any course.
 
 **Unit 1. Bits and gates**
 1. What a logic gate really is — live
-2. Truth tables and Boolean algebra — next
+2. Truth tables and Boolean algebra — live
 3. From transistor to gate: CMOS inverter, NAND, NOR, why NAND is cheap
 4. Karnaugh maps and why tools do this for you now
 5. Multiplexers, decoders, encoders
@@ -69,7 +69,7 @@ Short refreshers a learner can jump into from any course.
 2. The D flip-flop — live
 3. Practice: draw the waveform — live
 4. Lab: rising-edge detector — live
-5. Setup and hold, gently — next
+5. Setup and hold, gently — live
 6. Latches vs flip-flops, and how a flip-flop is two latches back to back
 7. Registers, shift registers, counters
 
@@ -106,12 +106,12 @@ Short refreshers a learner can jump into from any course.
 The course nobody else teaches properly for free. It goes all the way from "why is a gate slow" to reading a sign-off timing report.
 
 **Unit 1. Why gates take time**
-1. Why gates take time: RC delay from first principles — next
+1. Why gates take time: RC delay from first principles — live
 2. Fan-out, load and logical effort (sizing a path by hand)
 3. Wires: why interconnect now dominates delay
 
 **Unit 2. Static timing**
-1. The timing equation: setup and hold as inequalities — next
+1. The timing equation: setup and hold as inequalities — live
 2. Critical paths and slack
 3. Clock skew and jitter: when they help, when they hurt
 4. Pipelining: trading latency for clock speed
@@ -125,14 +125,13 @@ The course nobody else teaches properly for free. It goes all the way from "why 
 3. Area, timing, power: the three-way trade
 
 **Unit 4. Metastability and clock domains**
-1. Metastability: the flip-flop that can't decide — next
-2. The two-flop synchronizer and MTBF
-3. Crossing a bus: handshakes, Gray codes and async FIFOs
+1. Metastability: the flip-flop that can't decide — live
+2. The two-flop synchronizer and MTBF — live
+3. Crossing a bus: handshakes, Gray codes and async FIFOs — live
 4. CDC bugs that passed simulation (war stories)
 
 **Unit 5. Resets**
-1. Synchronous vs asynchronous reset, honestly compared
-2. Reset synchronizers: assert async, release sync
+1. Synchronous vs asynchronous reset, and reset synchronizers — live
 3. Reset domain crossings
 
 ## 3. Computer architecture (course `computer-architecture`)
