@@ -16,6 +16,7 @@ import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 import InSilicon from '../../../components/InSilicon.astro';
 import Hook from '../../../components/Hook.astro';
+import TimingPath from '../../../components/explorables/TimingPath.astro';
 
 A chip with a billion transistors has millions of paths from one flip-flop to the next. Nobody simulates all of them with every possible input. Instead a tool checks two inequalities on every path, using only delays. If both hold everywhere, the chip meets timing at that clock speed. This lesson builds those two inequalities properly, including the part beginners skip: the clock doesn't arrive everywhere at the same time.
 
@@ -49,7 +50,7 @@ Positive skew now hurts. The capture flop is still holding its door open when th
 
 That's the whole tension of clock design. **Skew that helps setup hurts hold, and the other way round.** You can't fix both by moving clocks around.
 
-<Hook kind="explorable" id="clock-skew" title="Slide the capture clock later and watch setup slack grow while hold slack shrinks" />
+<TimingPath focus="skew" />
 
 ## Slack
 
@@ -93,7 +94,7 @@ $$
 
 Both pass. Now suppose the shortest path were a direct wire with 10 ps of delay. Hold slack becomes $(80 + 10) - 70 = 20$ ps. Still passing, but only just, and only because $t_{cq}$ carried it. That's why hold problems show up on the shortest paths, often a plain wire between two registers, while setup problems show up on the longest.
 
-<Hook kind="explorable" id="critical-path" title="Find the critical path in a small circuit and fix it" />
+<TimingPath />
 
 <Hook kind="problem" id="slack-with-skew" title="Compute setup and hold slack for four paths with skew and jitter" />
 

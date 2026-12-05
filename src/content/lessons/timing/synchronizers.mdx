@@ -1,0 +1,100 @@
+---
+title: The two-flop synchronizer
+course: timing
+unit: 4
+order: 2
+minutes: 14
+level: Intermediate
+art: flipflop
+skill: Synchronizers
+summary: Two flip-flops in a row turn a dangerous asynchronous input into a safe one. Here's why it works, what it costs, and the three things it can't do.
+next:
+  title: Crossing a bus between clocks
+  href: /learn/timing/crossing-a-bus/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+import SyncMTBF from '../../../components/explorables/SyncMTBF.astro';
+
+The last lesson ended with a number: give a metastable flop one full clock period to settle and its failure rate drops from "every night" to "never". The two-flop synchronizer is the circuit that buys that period. It's eight lines of Verilog, it's in almost every chip ever made, and it's also the most misused circuit in digital design.
+
+## The circuit
+
+```verilog
+module sync2 (
+  input  wire clk,     // the destination clock
+  input  wire async_in,
+  output wire sync_out
+);
+  reg meta, stable;
+  always @(posedge clk) begin
+    meta   <= async_in;  // may go metastable
+    stable <= meta;      // samples one full period later
+  end
+  assign sync_out = stable;
+endmodule
+```
+
+The first flop, `meta`, is the sacrifice. It samples the asynchronous input, and sometimes it goes metastable. Nothing reads it except the second flop. That second flop samples `meta` one clock period later. By then `meta` has had almost a full period to settle, and the chance it's still undecided is tiny.
+
+<Note term="Clock domain">The set of flip-flops driven by one clock. Signals moving between domains with unrelated clocks are called clock-domain crossings, or CDC.</Note>
+
+## Why it works, in the formula
+
+The settling time $S$ in the MTBF equation is the time from the first flop's clock edge until the second flop samples, minus what the second flop needs for itself:
+
+$$
+S \approx T_{clk} - t_{cq} - t_{su}
+$$
+
+There's no logic between the two flops on purpose. Every picosecond of logic would come straight out of $S$, and $S$ is in an exponent. Put even a single gate there and you can lose orders of magnitude of MTBF.
+
+Need more? Add a third flop. Each extra stage adds roughly another period to $S$:
+
+$$
+\text{MTBF}_{n\ \text{stages}} \approx \frac{e^{(n-1)\,S/\tau}}{T_W\,f_C\,f_D}
+$$
+
+Very fast clocks and safety-critical parts often use three.
+
+<SyncMTBF />
+
+## What it costs
+
+Latency. The input reaches the destination logic two to three destination clock cycles after it changed: up to one cycle waiting for an edge, then two through the flops. For a status flag that's nothing. For a handshake that goes back and forth, it adds up, and it's why CDC-heavy interfaces feel slow.
+
+## The three things it can't do
+
+A two-flop synchronizer makes **one bit** safe. Engineers get burned when they forget the fine print.
+
+**1. It can't carry a bus.** Put a synchronizer on each bit of a 4-bit counter going from 3 (`0011`) to 4 (`0100`). Three bits change at once. Each synchronizer resolves independently, so on the destination side you might see `0111`, `0000`, or any mix for one cycle. Each bit is "safe"; the value is garbage. That's the next lesson.
+
+**2. It can't catch a short pulse.** If the source domain is faster, a one-cycle pulse there might start and end between two destination edges. The synchronizer never sees it. You need to stretch the pulse, or convert it to a level that toggles, before crossing.
+
+**3. It can't fix glitches from logic.** If `async_in` comes from combinational logic in the source domain, it can glitch while that logic settles, and the destination might sample the glitch. Always drive a crossing straight from a flop in the source domain.
+
+<Hook kind="problem" id="cdc-spot-the-bug" title="Find the CDC bug in four small designs" />
+
+<InSilicon>
+Because simulation doesn't model metastability, CDC bugs pass every test you write. Teams catch them structurally instead. CDC checking tools trace every flop-to-flop connection, figure out which clock drives each end, and flag any crossing that doesn't go through a recognised synchronizer pattern, plus the subtler cases: logic between synchronizer stages, multi-bit crossings without Gray coding or a handshake, and one source bit synchronized twice into the same domain (the two copies can disagree for a cycle).[^cummings]
+
+Synthesis and place-and-route also need to know. Designers mark synchronizer flops so the tools don't merge, duplicate or move them apart, and they tell timing analysis not to check the crossing path, since it has no meaningful timing relationship. Get that constraint too broad and you can hide a real bug, which is why the timing course has a whole lesson on false paths.
+</InSilicon>
+
+<Quiz
+  skill="Synchronizers"
+  question="Someone puts an inverter between the two flops of a synchronizer 'to fix the polarity'. What's the problem?"
+  options={[
+    'None: an inverter is just a wire with a bubble',
+    'It eats into the settling time, which sits in an exponent, so MTBF can fall a lot',
+    'The second flop will always go metastable',
+    'It turns the synchronizer into a latch',
+  ]}
+  answer={1}
+  right="Right. Invert before the first flop or after the second, never between them."
+  wrong="Think about what S is: the time the first flop has to settle before the second one samples."
+/>
+
+[^cummings]: C. E. Cummings, "Clock Domain Crossing (CDC) Design & Verification Techniques Using SystemVerilog", SNUG Boston 2008. Available from sunburst-design.com.
