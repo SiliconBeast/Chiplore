@@ -28,7 +28,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
     <script type="application/json" data-problem-json set:html={JSON.stringify(problem).replace(/</g, '\\u003c')}></script>
     <section class="problem" aria-labelledby="problem-title">
       <a class="quiet back" href={u('/practice/')}>← All problems</a>
-      <p class="kicker" style="font-size: 14px; margin-top: 18px">{track.title}</p>
+      <p class="kicker" style="font-size: 14px; margin-top: 20px">{track.title}</p>
       <h1 id="problem-title" class="ptitle">{d.title}<span class="solved-tag mono" data-solved-tag hidden>SOLVED</span></h1>
       <p class="caps" style="margin-top: 10px">{difficulties[d.difficulty]}{interview && <span style="color: var(--amber)"> · interview</span>}{d.clock ? ' · clocked' : ' · combinational'} · {checks} checks</p>
       <div class="pbody prose-sm"><Content /></div>
@@ -124,7 +124,8 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
 <style>
   .lab { display: grid; grid-template-columns: minmax(340px, 440px) minmax(0, 1fr); min-height: calc(100vh - 77px); }
   .problem { padding: 28px 32px 44px; border-right: 1px solid var(--line); }
-  .back { font-size: 14px; }
+  .back { display: block; font-size: 14px; }
+  .problem > .kicker { display: flex; }
   .ptitle { margin-top: 12px; font-size: 30px; letter-spacing: -0.035em; line-height: 1.1; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
   .solved-tag { font-size: 12px; letter-spacing: .06em; color: var(--accent); font-weight: 500; }
   .pbody { margin-top: 14px; font-size: 16px; line-height: 1.65; color: var(--body); }
