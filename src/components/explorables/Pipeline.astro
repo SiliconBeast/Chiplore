@@ -1,0 +1,188 @@
+---
+// A long chain of logic with gaps where a register can go. Click the gaps.
+// Block widths are their delays, so the wire is a time axis: data visibly crawls
+// through slow blocks and waits at registers for the next edge.
+import './xp.css';
+const id = `pl-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-pipeline>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Pipelining</p>
+    <p class="caps quiet">each register costs 0.40 ns (clk→q + setup)</p>
+  </figcaption>
+  <p class="xp-prompt">Click a gap to drop a register into it. Watch how many results are in flight at once, and which stage ends up setting the clock.</p>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 210" data-svg aria-labelledby={`${id}-say`} role="group"></svg>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Stages</span><span class="xp-v" data-n>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Clock</span><span class="xp-v" data-f>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Latency</span><span class="xp-v" data-lat>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Results per µs</span><span class="xp-v" data-thr>—</span></div>
+  </div>
+  <div class="xp-btns">
+    <button type="button" class="btn sm" data-balance>Place them evenly for me</button>
+    <button type="button" class="btn sm" data-clear>Remove all</button>
+    <button type="button" class="btn sm" data-pause aria-pressed="false">Pause</button>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, frames, still } from '../../lib/explorables/kit.js';
+
+  const D = [1.2, 2.0, 0.8, 2.6, 1.4, 1.0, 1.8, 0.6];  // block delays, ns
+  const NAMES = ['decode', 'add', 'mux', 'multiply', 'shift', 'compare', 'round', 'pack'];
+  const TCQ = 0.25, TSU = 0.15, OVH = TCQ + TSU;
+  const NS_PER_S = 4.5;                                 // how fast simulated time runs
+
+  document.querySelectorAll<HTMLElement>('[data-pipeline]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const cuts = new Set<number>();                     // cut i sits after block i (0..6)
+
+    // Geometry: blocks are as wide as they are slow.
+    const X0 = 56, X1 = 664, GAP = 12, Y = 70, H = 44;
+    const PX = (X1 - X0 - GAP * (D.length - 1)) / D.reduce((a, b) => a + b, 0);
+    const bx: number[] = [];
+    D.reduce((x, d, i) => { bx[i] = x; return x + d * PX + GAP; }, X0);
+
+    const reg = (x: number, g: SVGElement, cls = '') => {
+      el('rect', { x: x - 5, y: Y - 8, width: 10, height: H + 16, rx: 2, fill: 'var(--bg)', stroke: cls === 'new' ? 'var(--link)' : 'var(--text2)', 'stroke-width': 1.5 }, g);
+      el('path', { d: `M${x - 4} ${Y + H + 8}l4-5 4 5`, fill: 'none', stroke: 'var(--line3)' }, g);
+    };
+
+    el('line', { x1: 20, x2: 700, y1: Y + H / 2, y2: Y + H / 2, class: 'wire' }, svg);
+    reg(30, svg); reg(690, svg);
+    el('text', { x: 30, y: Y - 16, 'text-anchor': 'middle' }, svg).textContent = 'in';
+    el('text', { x: 690, y: Y - 16, 'text-anchor': 'middle' }, svg).textContent = 'out';
+    D.forEach((d, i) => {
+      el('rect', { x: bx[i], y: Y, width: d * PX, height: H, rx: 3, fill: 'var(--bg)', stroke: 'var(--line3)', 'stroke-width': 1.2 }, svg);
+      el('text', { x: bx[i] + (d * PX) / 2, y: Y + 19, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = d * PX > 50 ? NAMES[i] : NAMES[i].slice(0, 3);
+      el('text', { x: bx[i] + (d * PX) / 2, y: Y + 35, 'text-anchor': 'middle' }, svg).textContent = d.toFixed(1);
+    });
+
+    // Gaps you can click (or tab to and press Enter).
+    const gaps: SVGGElement[] = [];
+    for (let i = 0; i < D.length - 1; i++) {
+      const gx = bx[i + 1] - GAP / 2;
+      const g = el('g', { class: 'handle', role: 'button', tabindex: 0, 'aria-pressed': 'false', 'aria-label': `Register between ${NAMES[i]} and ${NAMES[i + 1]}` }, svg) as SVGGElement;
+      el('rect', { class: 'hit', x: gx - 10, y: 14, width: 20, height: Y + H + 10 }, g);
+      el('line', { x1: gx, x2: gx, y1: 30, y2: Y - 10, stroke: 'var(--line2)', 'stroke-dasharray': '2 3' }, g);
+      el('circle', { class: 'knob', cx: gx, cy: 26, r: 5 }, g);
+      el('g', { 'data-reg': '' }, g);
+      const toggle = () => { cuts.has(i) ? cuts.delete(i) : cuts.add(i); update(); };
+      g.addEventListener('click', toggle);
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      gaps.push(g);
+    }
+    const brackets = el('g', {}, svg);
+    const tokens = el('g', {}, svg);
+
+    let stages: { from: number; to: number; d: number }[] = [];
+    let T = 0;
+    function update() {
+      const ends = [...cuts].sort((a, b) => a - b).map((c) => c + 1);
+      stages = [];
+      let s = 0;
+      for (const e of [...ends, D.length]) { stages.push({ from: s, to: e, d: D.slice(s, e).reduce((a, b) => a + b, 0) }); s = e; }
+      const slow = Math.max(...stages.map((x) => x.d));
+      T = slow + OVH;
+
+      gaps.forEach((g, i) => {
+        const on = cuts.has(i);
+        g.setAttribute('aria-pressed', String(on));
+        const slot = g.querySelector('[data-reg]')! as SVGGElement;
+        slot.replaceChildren();
+        if (on) reg(bx[i + 1] - GAP / 2, slot, 'new');
+      });
+
+      // Brackets: each stage's real work, and how long it sits idle waiting for the slowest one.
+      brackets.replaceChildren();
+      stages.forEach((st) => {
+        const a = bx[st.from], b = bx[st.to - 1] + D[st.to - 1] * PX;
+        const crit = st.d === slow && stages.length > 1;
+        const cls = crit ? 'warn' : '';
+        const y = Y + H + 26;
+        el('path', { d: `M${a + 2} ${y - 5}V${y}H${b - 2}V${y - 5}`, fill: 'none', stroke: crit ? 'var(--amber)' : 'var(--line3)', 'stroke-width': 1.2 }, brackets);
+        const idle = slow - st.d;
+        el('text', { x: (a + b) / 2, y: y + 16, 'text-anchor': 'middle', class: cls }, brackets).textContent = `${st.d.toFixed(1)} ns`;
+        if (stages.length > 1 && b - a > 54) el('text', { x: (a + b) / 2, y: y + 30, 'text-anchor': 'middle' }, brackets).textContent = crit ? 'sets the clock' : `idle ${idle.toFixed(1)}`;
+      });
+
+      const n = stages.length, lat = n * T, f = 1000 / T;
+      $('[data-n]').textContent = String(n);
+      $('[data-f]').textContent = `${Math.round(f)} MHz`;
+      $('[data-lat]').textContent = `${lat.toFixed(1)} ns`;
+      $('[data-thr]').textContent = `${Math.round(f)}`;
+      const total = D.reduce((a, b) => a + b, 0);
+      const base = total + OVH;
+      const fastest = Math.min(...stages.map((x) => x.d));
+      let msg = '';
+      if (n === 1) msg = `One stage: every result crawls through all ${total.toFixed(1)} ns of logic before the next one may start. ${Math.round(1000 / base)} results per microsecond. Most of the logic sits idle most of the time, because <b>decode</b> finished long ago and has nothing to do.`;
+      else if (cuts.size === D.length - 1) msg = `Every gap has a register. The clock is ${Math.round(f)} MHz, but ${((OVH / T) * 100).toFixed(0)}% of each cycle is now register overhead, and the latency has grown from ${base.toFixed(1)} to ${lat.toFixed(1)} ns. Deep pipelines hit this wall: Intel's Pentium 4 went to 31 stages, and the designs that followed went shallower.`;
+      else if (slow - fastest > 1.2) msg = `${n} stages and ${Math.round(f / (1000 / base) * 10) / 10}× the throughput, but they're lopsided: the slowest takes ${slow.toFixed(1)} ns and the fastest ${fastest.toFixed(1)}. The clock has to wait for the slowest, so the others idle. Move a register to split the amber stage.`;
+      else msg = `${n} stages, each close to ${slow.toFixed(1)} ns. A new result now leaves every ${T.toFixed(1)} ns, ${(base / T).toFixed(1)}× more often than with no registers. Each one still takes ${lat.toFixed(1)} ns from start to finish: pipelining makes the factory faster, not any single product.`;
+      const say = $('[data-say]');
+      say.innerHTML = msg;
+      say.className = `xp-say ${n === 1 || slow - fastest > 1.2 ? 'warn' : 'good'}`;
+      if (still()) drawTokens(T * 2.6);
+    }
+
+    // x on the wire for a point `ns` into stage s
+    function xAt(s: number, ns: number) {
+      const st = stages[s];
+      let left = ns;
+      for (let b = st.from; b < st.to; b++) {
+        if (left <= D[b]) return bx[b] + left * PX;
+        left -= D[b];
+      }
+      return bx[st.to - 1] + D[st.to - 1] * PX;
+    }
+
+    // Token k launches from "in" at k·T, spends one clock in each stage, waits at each register.
+    function drawTokens(t: number) {
+      tokens.replaceChildren();
+      const n = stages.length;
+      const kHi = Math.floor(t / T), kLo = kHi - n;
+      for (let k = Math.max(0, kLo); k <= kHi; k++) {
+        const age = t - k * T;
+        const s = Math.floor(age / T);
+        if (s < 0 || s >= n) continue;
+        const e = age - s * T - TCQ;
+        const x = e < 0 ? (s === 0 ? 30 : bx[stages[s].from] - GAP / 2) : xAt(s, Math.min(e, stages[s].d));
+        const waiting = e >= stages[s].d;
+        const c = el('circle', { cx: x, cy: Y + H / 2, r: 4.5 }, tokens);
+        c.style.fill = waiting ? 'var(--text2)' : 'var(--link)';
+      }
+    }
+
+    let t = 0, paused = false;
+    const loop = frames(root, (dt) => { if (!paused) { t += (dt / 1000) * NS_PER_S; drawTokens(t); } });
+
+    root.querySelector('[data-balance]')!.addEventListener('click', () => {
+      // Best spots for the same number of registers: try every combination (7 gaps, so at most 35).
+      const k = Math.max(1, cuts.size);
+      let best: number[] = [], bestMax = Infinity;
+      const pick = (start: number, chosen: number[]) => {
+        if (chosen.length === k) {
+          const ends = [...chosen.map((c) => c + 1), D.length];
+          let s = 0, m = 0;
+          for (const e of ends) { m = Math.max(m, D.slice(s, e).reduce((a, b) => a + b, 0)); s = e; }
+          if (m < bestMax) { bestMax = m; best = [...chosen]; }
+          return;
+        }
+        for (let i = start; i < D.length - 1; i++) pick(i + 1, [...chosen, i]);
+      };
+      pick(0, []);
+      cuts.clear(); best.forEach((c) => cuts.add(c)); update();
+    });
+    root.querySelector('[data-clear]')!.addEventListener('click', () => { cuts.clear(); update(); });
+    const pauseBtn = root.querySelector<HTMLButtonElement>('[data-pause]')!;
+    pauseBtn.addEventListener('click', () => { paused = !paused; pauseBtn.textContent = paused ? 'Play' : 'Pause'; pauseBtn.setAttribute('aria-pressed', String(paused)); });
+    if (still()) pauseBtn.hidden = true;
+
+    update();
+    if (!still()) loop.start();
+  });
+</script>

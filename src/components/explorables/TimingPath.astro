@@ -1,0 +1,218 @@
+---
+// One register-to-register path: the race between data and the next clock edge.
+// Shows setup and hold slack on a timeline and as a static-timing report.
+// focus="skew" opens with the capture clock late, so the hold check is the story.
+import './xp.css';
+interface Props { focus?: 'setup' | 'skew' }
+const { focus = 'setup' } = Astro.props;
+const id = `tp-${Math.random().toString(36).slice(2, 8)}`;
+const init = focus === 'skew' ? { T: 2.0, logic: 1.75, skew: 0.3 } : { T: 2.0, logic: 1.4, skew: 0 };
+---
+<figure class="xp" data-timingpath data-focus={focus}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · {focus === 'skew' ? 'Clock skew' : 'A timing path'}</p>
+    <p class="caps quiet">clk→q 0.25 · setup 0.15 · hold 0.08 · fastest path 0.20 ns</p>
+  </figcaption>
+  <p class="xp-prompt">{focus === 'skew'
+    ? 'The clock reaches r2 a little late. That seems to help: slide the skew up and the setup slack grows. Keep going and find what it costs.'
+    : 'Data leaves r1 on one clock edge and has to reach r2 before the next. Make the logic slower or the clock faster until it loses the race.'}</p>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 330" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <label for={`${id}-T`}>Clock period</label>
+      <input id={`${id}-T`} type="range" min="0.8" max="4" step="0.05" value={init.T} data-T />
+      <output for={`${id}-T`} data-T-out></output>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-L`}>Slowest logic path</label>
+      <input id={`${id}-L`} type="range" min="0.2" max="4" step="0.05" value={init.logic} data-L />
+      <output for={`${id}-L`} data-L-out></output>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-S`}>Clock skew to r2</label>
+      <input id={`${id}-S`} type="range" min="-0.6" max="0.8" step="0.05" value={init.skew} data-S />
+      <output for={`${id}-S`} data-S-out></output>
+    </div>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Setup slack</span><span class="xp-v" data-ss>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Hold slack</span><span class="xp-v" data-hs>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Fastest clock</span><span class="xp-v" data-fmax>—</span></div>
+  </div>
+  <div class="xp-btns" style="justify-content: space-between">
+    <div class="xp-seg" role="group" aria-label="Which check the report shows">
+      <button type="button" data-rep="max" aria-pressed="true">Setup report</button>
+      <button type="button" data-rep="min" aria-pressed="false">Hold report</button>
+    </div>
+    <button type="button" class="btn sm" data-launch>Launch an edge</button>
+  </div>
+  <pre class="xp-report" data-report aria-label="Static timing report"></pre>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, tween, lerp, still } from '../../lib/explorables/kit.js';
+
+  const TCQ = 0.25, TSU = 0.15, TH = 0.08, MINP = 0.2;
+
+  document.querySelectorAll<HTMLElement>('[data-timingpath]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const rT = root.querySelector<HTMLInputElement>('[data-T]')!;
+    const rL = root.querySelector<HTMLInputElement>('[data-L]')!;
+    const rS = root.querySelector<HTMLInputElement>('[data-S]')!;
+    let rep: 'max' | 'min' = root.dataset.focus === 'skew' ? 'min' : 'max';
+
+    // ---- Schematic: r1 → logic → r2, with a clock tree underneath.
+    const sch = el('g', {}, svg);
+    const ff = (x: number, name: string) => {
+      el('rect', { x, y: 22, width: 54, height: 60, rx: 3, fill: 'var(--bg)', stroke: 'var(--line3)', 'stroke-width': 1.5 }, sch);
+      el('path', { d: `M${x + 19} 82l8-9 8 9`, fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.2 }, sch);
+      el('text', { x: x + 27, y: 56, 'text-anchor': 'middle', class: 'lbl' }, sch).textContent = name;
+    };
+    ff(60, 'r1'); ff(590, 'r2');
+    const dataWire = el('path', { class: 'wire', d: 'M114 52H250M470 52H590' }, sch);
+    el('path', { d: 'M250 52c0-26 30-34 50-26 12-14 46-16 60-2 20-12 56-6 60 12 26-2 40 18 30 32 10 18-12 32-34 26-12 14-48 14-60 2-18 12-52 10-62-4-26 6-48-8-44-24-10-4-10-12 0-16z', fill: 'var(--bg)', stroke: 'var(--line3)', 'stroke-width': 1.5 }, sch);
+    el('text', { x: 360, y: 56, 'text-anchor': 'middle' }, sch).textContent = 'logic';
+    const logicT = el('text', { x: 360, y: 72, 'text-anchor': 'middle', class: 'meas-t' }, sch);
+    // Clock tree. The branch to r2 has extra buffers when skew is positive.
+    el('text', { x: 0, y: 122, class: 'lbl' }, sch).textContent = 'clk';
+    const tree = el('g', {}, sch);
+    const clkDot = el('circle', { r: 4, fill: 'var(--amber)', opacity: 0 }, sch);
+    const dataDot = el('circle', { r: 4.5, fill: 'var(--link)', opacity: 0 }, sch);
+
+    // ---- Timeline.
+    const TL = { x0: 70, x1: 700, t0: -0.4, t1: 5.0 };
+    const tx = (t: number) => TL.x0 + ((t - TL.t0) / (TL.t1 - TL.t0)) * (TL.x1 - TL.x0);
+    const rows = { l: 168, c: 206, d: 250, h: 296 };
+    const names: [number, string][] = [[rows.l, 'r1 clk'], [rows.c, 'r2 clk'], [rows.d, 'setup'], [rows.h, 'hold']];
+    names.forEach(([y, n]) => { el('text', { x: 0, y: y + 4, class: 'lbl' }, svg).textContent = n; el('line', { x1: TL.x0, x2: TL.x1, y1: y, y2: y, stroke: 'var(--line)' }, svg); });
+    const dyn = el('g', {}, svg);
+
+    function drawTree(skew: number) {
+      tree.replaceChildren();
+      el('path', { class: 'wire', d: 'M30 118H87V82M87 118H617', stroke: 'var(--line3)' }, tree);
+      // buffers on the r2 branch, one per 0.1 ns of skew
+      const n = Math.max(0, Math.round(skew / 0.1));
+      for (let i = 0; i < n; i++) {
+        const bx = 520 - i * 24;
+        el('path', { d: `M${bx} 110l14 8-14 8z`, fill: 'var(--bg)', stroke: 'var(--amber)', 'stroke-width': 1.2 }, tree);
+      }
+      el('path', { class: 'wire', d: 'M617 118V82' }, tree);
+      if (skew < 0) el('text', { x: 450, y: 140, class: 'warn' }, tree).textContent = 'r1 clock is late instead';
+    }
+
+    const line = (x1: number, x2: number, y: number, cls: string, w = 2, extra: Record<string, string | number> = {}) => {
+      const n = el('line', { x1, x2, y1: y, y2: y, class: cls, ...extra }, dyn) as SVGLineElement;
+      n.style.strokeWidth = String(w);
+    };
+    const tick = (t: number, y: number, cls = 'edge') => el('line', { x1: tx(t), x2: tx(t), y1: y - 12, y2: y + 12, class: cls }, dyn);
+    const label = (x: number, y: number, s: string, cls = '', anchor = 'middle') => { el('text', { x, y, 'text-anchor': anchor, class: cls }, dyn).textContent = s; };
+
+    function render() {
+      const T = +rT.value, L = +rL.value, S = +rS.value;
+      const arrive = TCQ + L, need = T + S - TSU;
+      const setup = need - arrive;
+      const early = TCQ + MINP, holdNeed = S + TH;
+      const hold = early - holdNeed;
+      const fmax = 1 / (TCQ + L + TSU - S);
+
+      $('[data-T-out]').textContent = `${T.toFixed(2)} ns`;
+      $('[data-L-out]').textContent = `${L.toFixed(2)} ns`;
+      $('[data-S-out]').textContent = `${S >= 0 ? '+' : '−'}${Math.abs(S).toFixed(2)} ns`;
+      rT.setAttribute('aria-valuetext', `${T.toFixed(2)} nanoseconds, ${(1000 / T).toFixed(0)} megahertz`);
+      logicT.textContent = `${L.toFixed(2)} ns`;
+      drawTree(S);
+
+      const ss = $('[data-ss]'), hs = $('[data-hs]'), fm = $('[data-fmax]');
+      ss.textContent = `${setup >= 0 ? '+' : '−'}${Math.abs(setup).toFixed(2)}`; ss.className = `xp-v ${setup >= 0 ? 'good' : 'bad'}`;
+      hs.textContent = `${hold >= 0 ? '+' : '−'}${Math.abs(hold).toFixed(2)}`; hs.className = `xp-v ${hold >= 0 ? 'good' : 'bad'}`;
+      fm.textContent = fmax > 0 && isFinite(fmax) ? `${Math.round(fmax * 1000)} MHz` : '—';
+
+      // Timeline
+      dyn.replaceChildren();
+      tick(0, rows.l); tick(T, rows.l); label(tx(0), rows.l - 16, 'launch', 'warn'); label(tx(T), rows.l - 16, 'next edge', 'warn');
+      tick(S, rows.c); tick(T + S, rows.c);
+      // setup: data arrives, must beat the next capture edge minus setup
+      line(tx(0), tx(TCQ), rows.d, 'meas', 6, { 'stroke-linecap': 'butt', opacity: 0.45 });
+      line(tx(TCQ), tx(arrive), rows.d, 'meas', 6, { 'stroke-linecap': 'butt' });
+      label((tx(TCQ) + tx(arrive)) / 2, rows.d - 10, 'logic', 'meas-t');
+      el('line', { x1: tx(need), x2: tx(need), y1: rows.c, y2: rows.d + 12, class: 'edge' }, dyn);
+      label(tx(need), rows.d + 26, 'required', 'warn');
+      const sCls = setup >= 0 ? 'good' : 'bad';
+      line(tx(Math.min(arrive, need)), tx(Math.max(arrive, need)), rows.d + 10, sCls, 2);
+      label((tx(arrive) + tx(need)) / 2, rows.d + 26 + (Math.abs(tx(arrive) - tx(need)) < 70 ? 14 : 0), `${setup >= 0 ? '+' : '−'}${Math.abs(setup).toFixed(2)}`, sCls);
+      // hold: the fastest new data must not arrive before the capture edge + hold
+      line(tx(0), tx(early), rows.h, 'meas', 6, { 'stroke-linecap': 'butt', opacity: 0.45 });
+      el('line', { x1: tx(holdNeed), x2: tx(holdNeed), y1: rows.c, y2: rows.h + 12, class: 'edge' }, dyn);
+      const hCls = hold >= 0 ? 'good' : 'bad';
+      line(tx(Math.min(early, holdNeed)), tx(Math.max(early, holdNeed)), rows.h + 10, hCls, 2);
+      label(tx(Math.max(early, holdNeed)) + 8, rows.h + 4, `${hold >= 0 ? '+' : '−'}${Math.abs(hold).toFixed(2)}`, hCls, 'start');
+
+      // Report, in the shape a real STA tool prints.
+      const f = (v: number) => v.toFixed(2).padStart(7);
+      const lines: string[] = [];
+      if (rep === 'max') {
+        lines.push('Startpoint: r1 (rising edge-triggered flip-flop clocked by clk)', 'Endpoint:   r2 (rising edge-triggered flip-flop clocked by clk)', 'Path Type:  max', '',
+          '  Delay    Time   Description', '<span class="dim">' + '-'.repeat(46) + '</span>',
+          `${f(0)} ${f(0)}   clock clk (rise edge)`, `${f(TCQ)} ${f(TCQ)} ^ r1/Q (DFF)`, `${f(L)} ${f(arrive)} ^ u_logic/Y`, `        ${f(arrive)}   data arrival time`, '',
+          `${f(T)} ${f(T)}   clock clk (rise edge)`, `${f(S)} ${f(T + S)}   clock network delay (r2)`, `${f(-TSU)} ${f(need)}   library setup time`, `        ${f(need)}   data required time`,
+          '<span class="dim">' + '-'.repeat(46) + '</span>', `        ${f(need)}   data required time`, `        ${f(-arrive)}   data arrival time`, '<span class="dim">' + '-'.repeat(46) + '</span>',
+          `        <span class="${sCls}">${f(setup)}   slack (${setup >= 0 ? 'MET' : 'VIOLATED'})</span>`);
+      } else {
+        lines.push('Startpoint: r1 (rising edge-triggered flip-flop clocked by clk)', 'Endpoint:   r2 (rising edge-triggered flip-flop clocked by clk)', 'Path Type:  min', '',
+          '  Delay    Time   Description', '<span class="dim">' + '-'.repeat(46) + '</span>',
+          `${f(0)} ${f(0)}   clock clk (rise edge)`, `${f(TCQ)} ${f(TCQ)} ^ r1/Q (DFF)`, `${f(MINP)} ${f(early)} ^ u_logic/Y (fastest)`, `        ${f(early)}   data arrival time`, '',
+          `${f(0)} ${f(0)}   clock clk (rise edge)`, `${f(S)} ${f(S)}   clock network delay (r2)`, `${f(TH)} ${f(holdNeed)}   library hold time`, `        ${f(holdNeed)}   data required time`,
+          '<span class="dim">' + '-'.repeat(46) + '</span>', `        ${f(early)}   data arrival time`, `        ${f(-holdNeed)}   data required time`, '<span class="dim">' + '-'.repeat(46) + '</span>',
+          `        <span class="${hCls}">${f(hold)}   slack (${hold >= 0 ? 'MET' : 'VIOLATED'})</span>`);
+      }
+      $('[data-report]').innerHTML = lines.join('\n');
+      root.querySelectorAll<HTMLButtonElement>('[data-rep]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rep === rep)));
+
+      let msg = '', tone = 'good';
+      if (hold < 0) {
+        tone = 'bad';
+        msg = `<b>Hold is broken.</b> r2's clock arrives ${S.toFixed(2)} ns late, so it is still taking this cycle's snapshot when the fastest new data from r1 shows up ${early.toFixed(2)} ns after the edge. The old value gets trampled. No clock period fixes this: slowing the clock doesn't move either arrow. Real tools fix it by adding delay to the short path, or by balancing the clock tree.`;
+      } else if (setup < 0) {
+        tone = 'bad';
+        msg = `<b>Setup is broken by ${(-setup).toFixed(2)} ns.</b> The data needs ${arrive.toFixed(2)} ns to get through, but r2 wants it by ${need.toFixed(2)} ns. Three ways out: a slower clock (this path can run at ${Math.round(fmax * 1000)} MHz), faster logic, or cut the logic in two with a register. That last one is pipelining.`;
+      } else if (S > 0.05) {
+        tone = setup < 0.1 || hold < 0.1 ? 'warn' : 'good';
+        msg = `The late clock at r2 lends this path ${S.toFixed(2)} ns of setup time, which is why designers sometimes skew clocks on purpose. But the same ${S.toFixed(2)} ns comes straight out of the hold slack, which is now ${hold.toFixed(2)} ns. Push it further.`;
+      } else if (setup < 0.15) {
+        tone = 'warn';
+        msg = `It works, with ${setup.toFixed(2)} ns to spare. That's tight: a hot chip or a low supply voltage slows the gates, and this margin is the first thing to go.`;
+      } else {
+        msg = `Both checks pass. Setup asks "did the slow data get there in time?" against the <i>next</i> edge. Hold asks "did the fast data wait long enough?" against the <i>same</i> edge. Every path in a chip gets both questions.`;
+      }
+      const say = $('[data-say]');
+      say.innerHTML = msg;
+      say.className = `xp-say ${tone}`;
+    }
+
+    // Launch: the clock edge runs down the tree, then the data runs through the logic.
+    const tracePath = el('path', { d: 'M30 118H617V82', fill: 'none' }, svg) as SVGPathElement;
+    const dataPath = el('path', { d: 'M114 52H590', fill: 'none' }, svg) as SVGPathElement;
+    function launch() {
+      if (still()) return;
+      const lt = tracePath.getTotalLength(), ld = dataPath.getTotalLength();
+      clkDot.setAttribute('opacity', '1');
+      tween(600, (k) => { const p = tracePath.getPointAtLength(k * lt); clkDot.setAttribute('cx', String(p.x)); clkDot.setAttribute('cy', String(p.y)); }, () => clkDot.setAttribute('opacity', '0'));
+      setTimeout(() => {
+        dataDot.setAttribute('opacity', '1');
+        const T = +rT.value, L = +rL.value;
+        // The data dot's speed is the real race: it covers the wire in (clk→q + logic), the clock gives it T.
+        const ms = 1200 * Math.min(1.6, (TCQ + L) / T);
+        tween(ms, (k) => { const p = dataPath.getPointAtLength(lerp(0, ld, k)); dataDot.setAttribute('cx', String(p.x)); dataDot.setAttribute('cy', String(p.y)); }, () => dataDot.setAttribute('opacity', '0'));
+      }, 120);
+    }
+
+    [rT, rL, rS].forEach((r) => r.addEventListener('input', render));
+    root.querySelectorAll<HTMLButtonElement>('[data-rep]').forEach((b) => b.addEventListener('click', () => { rep = b.dataset.rep as 'max' | 'min'; render(); }));
+    root.querySelector('[data-launch]')!.addEventListener('click', launch);
+    render();
+  });
+</script>
