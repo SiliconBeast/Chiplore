@@ -104,6 +104,13 @@ export function showValue(bits) {
 export function grade({ problem, stimulus, ref, user, mistakes = {} }) {
   const outs = problem.ports.filter((p) => p.dir === 'out' && (!problem.compare || problem.compare.includes(p.name)));
   const want = Object.fromEntries(outs.map((p) => [p.name, series(ref, p.name)]));
+  // dontcare: { dout: { when: 'empty', is: 1 } } masks an output while another reference signal has a value.
+  for (const [name, rule] of Object.entries(problem.dontcare ?? {})) {
+    if (!want[name]) continue;
+    const cond = series(ref, rule.when);
+    const is = Number(rule.is).toString(2);
+    want[name] = want[name].map((v, i) => (cond[i] != null && parseInt(cond[i], 2).toString(2) === is && !isX(cond[i]) ? v.replace(/./g, 'x') : v));
+  }
   const got = Object.fromEntries(outs.map((p) => [p.name, series(user, p.name)]));
   const result = [];
   for (const ph of stimulus.phases) {
