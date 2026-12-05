@@ -130,7 +130,9 @@ const SIM = { period: 80, cycles: 8, timed: { sig: [[0, 0], [125, 1], [365, 0], 
     const steps = trace.steps;
     for (let i = 0; i < steps.length; i++) {
       const t0 = steps[i].t, t1 = steps[i + 1]?.t ?? t0;
-      if (t1 > t0 && got(t0) !== want(t0)) marks.push({ t0, t1 });
+      if (!(t1 > t0 && got(t0) !== want(t0))) continue;
+      const last = marks[marks.length - 1];
+      if (last && last.t1 === t0) last.t1 = t1; else marks.push({ t0, t1 });
     }
     const merged = { ...trace, signals: [...trace.signals, { name: 'expected', width: 1, direction: 'output' }],
       steps: trace.steps.map((s: any) => ({ t: s.t, values: { ...s.values, expected: want(s.t) } })) };
