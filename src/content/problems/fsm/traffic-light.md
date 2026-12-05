@@ -6,6 +6,7 @@ difficulty: medium
 tags: [fsm, timer]
 top: traffic
 clock: clk
+skills: ["Traffic light FSM", "States and transitions"]
 summary: Green, yellow, red, with timers, and a button for pedestrians.
 ports:
   - { name: clk, dir: in, about: "Clock (think one tick per second)" }

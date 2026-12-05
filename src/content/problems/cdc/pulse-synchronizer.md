@@ -6,6 +6,7 @@ difficulty: medium
 tags: [interview, cdc, handshake]
 top: pulse_sync
 clock: clk
+skills: ["Synchronizers"]
 summary: A one-cycle pulse would slip right past a synchronizer. Turn it into a level first.
 ports:
   - { name: clk, dir: in, about: "One clock for both sides here (see below)" }

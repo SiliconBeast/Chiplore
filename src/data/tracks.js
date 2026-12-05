@@ -1,11 +1,13 @@
 // The problem bank's tracks, in the order they're shown.
+// skills: signal-lock skills (names from src/data/courses.js) a solve counts towards,
+// unless a problem lists its own `skills`.
 export const tracks = [
-  { id: 'combinational', title: 'Combinational logic', blurb: 'No clock, no memory. Inputs in, outputs out, settled before you blink.' },
-  { id: 'sequential', title: 'Registers and counters', blurb: 'Flip-flops, resets and enables. Everything that remembers starts here.' },
-  { id: 'fsm', title: 'State machines', blurb: 'Detectors, controllers and a serial port. Name your states well and the rest follows.' },
-  { id: 'arbiters', title: 'Arbiters and handshakes', blurb: 'Who goes next, and how data moves between blocks without getting lost.' },
-  { id: 'memory', title: 'Memories and FIFOs', blurb: 'Register files, stacks and the FIFO every interviewer asks about.' },
-  { id: 'cdc', title: 'Crossing clock domains', blurb: 'Synchronizers, Gray code and pulses that must not slip through the cracks.' },
+  { id: 'combinational', skills: ['Combinational circuits'], title: 'Combinational logic', blurb: 'No clock, no memory. Inputs in, outputs out, settled before you blink.' },
+  { id: 'sequential', skills: ['Registers'], title: 'Registers and counters', blurb: 'Flip-flops, resets and enables. Everything that remembers starts here.' },
+  { id: 'fsm', skills: ['States and transitions'], title: 'State machines', blurb: 'Detectors, controllers and a serial port. Name your states well and the rest follows.' },
+  { id: 'arbiters', skills: [], title: 'Arbiters and handshakes', blurb: 'Who goes next, and how data moves between blocks without getting lost.' },
+  { id: 'memory', skills: [], title: 'Memories and FIFOs', blurb: 'Register files, stacks and the FIFO every interviewer asks about.' },
+  { id: 'cdc', skills: ['Synchronizers'], title: 'Crossing clock domains', blurb: 'Synchronizers, Gray code and pulses that must not slip through the cracks.' },
 ];
 
 export const difficulties = { warmup: 'Warm-up', easy: 'Easy', medium: 'Medium', hard: 'Hard' };

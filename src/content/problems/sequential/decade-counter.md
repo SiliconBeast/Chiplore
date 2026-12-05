@@ -6,6 +6,7 @@ difficulty: easy
 tags: [interview, counter]
 top: dec_count
 clock: clk
+skills: ["Counters"]
 summary: Count 0 to 9, wrap, and tell the next digit when you do.
 ports:
   - { name: clk, dir: in, about: "Clock" }

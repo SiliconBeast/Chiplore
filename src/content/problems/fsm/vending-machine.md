@@ -6,6 +6,7 @@ difficulty: medium
 tags: [interview, fsm, mealy]
 top: vend
 clock: clk
+skills: ["Moore vs Mealy", "States and transitions"]
 summary: Takes 5 and 10 cent coins, sells a 15 cent snack, gives change.
 ports:
   - { name: clk, dir: in, about: "Clock" }

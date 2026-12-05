@@ -72,6 +72,7 @@ why: "Why interviewers ask it."
 debrief: |                         # shown after solving, with the reference
   What the solution teaches, in a paragraph or two.
 learn: { title: "The D flip-flop", href: "/learn/digital-logic/d-flip-flop/" }
+skills: ["Counters"]                # signal-lock skills a solve counts towards (default: the track's)
 ---
 
 The statement, in Markdown. Say exactly what happens on reset, when outputs are checked, and what is not checked.
@@ -133,5 +134,5 @@ Write originals. These are good places to find *ideas* and check behaviour, not 
 
 - Problems that need two clocks (async FIFO, real pulse synchronizer) once the simulator has multiple clock domains.
 - Swap `waves.js` for the shared `WaveView` (src/sim/ui) with marks on failing cycles.
-- Tie solved problems into signal-lock mastery (each problem raises a skill).
+- More problems per skill, so every Registers, FSM and CDC skill has graded practice.
 - Testbench-writing problems: the learner writes stimulus, we run it against seeded buggy designs.
