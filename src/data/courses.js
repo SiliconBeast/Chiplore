@@ -54,7 +54,44 @@ export const courses = [
     ],
   },
   { slug: 'computer-architecture', title: 'Computer architecture', art: 'arch', blurb: "How a CPU really runs your code: pipelines, caches and buses. You'll build a small RISC-V core.", meta: 'After digital logic', status: 'writing' },
-  { slug: 'verification', title: 'Verification', art: 'verify', blurb: "Prove a design works before it's built: testbenches, cocotb, SystemVerilog, UVM and formal.", meta: 'After digital logic', status: 'writing' },
+  {
+    slug: 'verification',
+    title: 'Verification',
+    art: 'verify',
+    blurb: "Prove a design works before it's built: testbenches, cocotb, SystemVerilog, UVM and formal.",
+    meta: 'After digital logic',
+    status: 'open',
+    units: [
+      {
+        title: 'Testbenches that check themselves',
+        skills: ['Testbench anatomy', 'cocotb basics', 'Finding bugs'],
+        items: [
+          { kind: 'lesson', title: 'What a testbench does', href: '/learn/verification/what-a-testbench-does/', minutes: 7 },
+          { kind: 'lesson', title: 'Your first cocotb test', href: '/learn/verification/first-cocotb-test/', minutes: 14 },
+          { kind: 'lesson', title: "A passing test isn't proof", href: '/learn/verification/passing-isnt-proof/', minutes: 12 },
+        ],
+      },
+      {
+        title: 'Testbench architecture',
+        skills: ['UVM architecture', 'Drivers and monitors', 'Scoreboards', 'Functional coverage'],
+        items: [
+          { kind: 'lesson', title: 'UVM, drawn out', href: '/learn/verification/uvm-drawn-out/', minutes: 10 },
+          { kind: 'lesson', title: 'Drivers and monitors in cocotb', minutes: 15 },
+          { kind: 'lab', title: 'Scoreboard a FIFO', minutes: 20 },
+        ],
+      },
+      {
+        title: 'SystemVerilog for verification',
+        skills: ['Classes', 'Constrained random', 'Assertions'],
+        items: [{ kind: 'lesson', title: 'Constrained random, gently', minutes: 12 }],
+      },
+      {
+        title: 'Formal',
+        skills: ['Properties', 'SymbiYosys'],
+        items: [{ kind: 'lesson', title: 'Proving instead of testing', minutes: 14 }],
+      },
+    ],
+  },
   { slug: 'fpga', title: 'FPGA design', art: 'fpga', blurb: 'Put your designs on real hardware with open tools: UART, video output and a soft CPU.', meta: 'After digital logic', status: 'writing' },
   { slug: 'chip-design', title: 'Chip design', art: 'wafer', blurb: 'From RTL to GDS with open tools, finishing with a real tapeout on a shared shuttle.', meta: 'After timing', status: 'writing' },
   { slug: 'timing', title: 'Timing and synthesis', art: 'timing', blurb: 'What your code turns into, how fast it can run, and why clocks crossing domains is scary.', meta: 'After digital logic', status: 'writing' },

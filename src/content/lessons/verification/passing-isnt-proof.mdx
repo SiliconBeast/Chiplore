@@ -1,0 +1,46 @@
+---
+title: A passing test isn't proof
+course: verification
+unit: 1
+order: 3
+minutes: 12
+art: verify
+skill: Finding bugs
+summary: A green test only proves the cases you tried. Find a bug that a passing test missed, then let random numbers do the trying.
+next:
+  title: UVM, drawn out
+  href: /learn/verification/uvm-drawn-out/
+---
+import CocoLab from '../../../components/CocoLab.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+Green ticks feel good. They mean less than they look like. A test passing tells you one thing: **for the inputs you tried, at the times you looked, the design agreed with you.** Everything else is still unknown.
+
+## Hunt the bug
+
+This counter should count 0 to 9 and wrap back to 0, like the digit on a clock. The test passes. Read the Verilog tab, run the test, and then go and find the problem.
+
+<CocoLab lab="decade-bug" />
+
+Once you've caught it, look at the waveform at the point where it fails. The bug only shows up for one clock cycle out of every eleven. Bugs that live at boundaries, where something wraps, overflows or runs out, are the most common kind there is. Testers check edges first for exactly this reason.
+
+## Let the computer pick
+
+Picking cases by hand has a blind spot: you only test what you thought of. If you'd thought of it, you probably wouldn't have written the bug. The standard fix is to throw random inputs at the design and check every answer against a model.
+
+<CocoLab lab="adder-random" />
+
+The two tests work as a team. `corners` covers the values people forget, chosen on purpose. `random_sums` covers the ones nobody thought of. Most real testbenches have both.
+
+## How do you know when you're done?
+
+You don't, exactly. You measure instead. **Coverage** keeps count of which interesting situations the tests actually reached: every value of `digit`, a carry out of the adder, the wrap from 9 to 0. When a planned situation never happens, that's a hole in the testing, and you write stimulus to reach it. The UVM lesson shows this with bins that fill in as a test runs.
+
+<Quiz
+  skill="Finding bugs"
+  question="Your random test has passed 10,000 times. What do you know for sure?"
+  options={['The design is correct', 'The design is correct for the inputs that were generated', 'The design has no bugs at boundaries', 'Coverage is 100%']}
+  answer={1}
+  right="Exactly. To say more than that, measure coverage and look at what was never tried."
+  wrong="That's more than a passing test can tell you. It only speaks for the inputs it actually saw."
+/>

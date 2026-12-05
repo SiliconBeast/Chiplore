@@ -1,0 +1,216 @@
+---
+// The UVM testbench layout, drawn as nested frames. Items travel from the
+// sequence to the design and back out to the scoreboard and coverage. A toggle
+// renames every part to what you'd write in cocotb, because the shape is the same.
+const W = {
+  seqSqr: 'M118 296V158',
+  sqrDrv: 'M178 124H220',
+  drvSqr: 'M220 144H178',
+  drvDut: 'M330 132H566',
+  dutMon: 'M566 214H330',
+  monSb: 'M262 236V296',
+  monCov: 'M288 236V264H442V286',
+};
+const bins = Array.from({ length: 16 }, (_, i) => i);
+---
+<figure class="uvm" data-uvm>
+  <svg viewBox="0 0 720 400" role="img" aria-labelledby="uvm-cap">
+    <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
+      <g class="fr" data-f="test"><rect x="8" y="8" width="530" height="384" rx="8"></rect><text x="22" y="30" data-n="test">uvm_test</text></g>
+      <g class="fr" data-f="env"><rect x="28" y="40" width="490" height="340" rx="8"></rect><text x="42" y="62" data-n="env">uvm_env</text></g>
+      <g class="fr" data-f="agent"><rect x="48" y="72" width="300" height="182" rx="8"></rect><text x="62" y="94" data-n="agent">uvm_agent</text></g>
+
+      <g class="wires" fill="none" stroke="#3A4A5E" stroke-width="1.5">
+        {Object.entries(W).map(([k, d]) => <path data-w={k} d={d}></path>)}
+      </g>
+      <text x="448" y="124" class="sub" data-n="vif">virtual interface</text>
+      <text x="300" y="276" class="sub" data-n="ap">analysis port</text>
+
+      <g class="blk" data-b="sqr"><rect x="66" y="108" width="112" height="50" rx="6"></rect><text x="122" y="138" text-anchor="middle" data-n="sqr">uvm_sequencer</text></g>
+      <g class="blk" data-b="drv"><rect x="220" y="108" width="110" height="50" rx="6"></rect><text x="275" y="138" text-anchor="middle" data-n="drv">uvm_driver</text></g>
+      <g class="blk" data-b="mon"><rect x="220" y="190" width="110" height="46" rx="6"></rect><text x="275" y="218" text-anchor="middle" data-n="mon">uvm_monitor</text></g>
+      <g class="blk" data-b="seq"><rect x="48" y="296" width="140" height="50" rx="6"></rect><text x="118" y="326" text-anchor="middle" data-n="seq">uvm_sequence</text></g>
+      <g class="blk" data-b="sb"><rect x="208" y="296" width="120" height="50" rx="6"></rect><text x="268" y="326" text-anchor="middle" data-n="sb">uvm_scoreboard</text></g>
+      <g class="blk" data-b="cov">
+        <rect x="362" y="286" width="140" height="74" rx="6"></rect>
+        <text x="376" y="306" data-n="cov">covergroup</text>
+        {bins.map((i) => <rect class="bin" data-bin={i} x={376 + (i % 8) * 14.5} y={318 + Math.floor(i / 8) * 16} width="11" height="11" rx="1.5"></rect>)}
+      </g>
+      <g class="blk dut" data-b="dut">
+        <path d="M588 96v-8M608 96v-8M628 96v-8M648 96v-8M668 96v-8M588 250v8M608 250v8M628 250v8M648 250v8M668 250v8" stroke="#E7A93A" stroke-width="2"></path>
+        <rect x="566" y="96" width="126" height="154" rx="6"></rect>
+        <text x="629" y="168" text-anchor="middle">design</text>
+        <text x="629" y="186" text-anchor="middle" class="sub">under test</text>
+      </g>
+      <g data-layer></g>
+    </g>
+  </svg>
+  <figcaption id="uvm-cap">
+    <div class="ctl">
+      <button type="button" class="btn sm" data-step>Step through</button>
+      <button type="button" class="btn go sm" data-play>Run 1 item at a time</button>
+      <div role="group" aria-label="Names" class="names">
+        <button type="button" class="tab" aria-pressed="true" data-lang="0">UVM</button>
+        <button type="button" class="tab" aria-pressed="false" data-lang="1">cocotb</button>
+      </div>
+      <span class="tally mono" aria-live="polite"><span class="dots" data-items>0</span> items · <span class="dots" data-cov>0</span>/16 bins</span>
+    </div>
+    <p class="say" data-say>Each box is a class with one job. Press <b>Step through</b> to watch the testbench build itself and send one item, or flip the names to <b>cocotb</b>: same boxes, plainer words.</p>
+  </figcaption>
+</figure>
+
+<style>
+  .uvm { margin: 32px 0; }
+  .uvm svg { width: 100%; height: auto; overflow: visible; }
+  .fr rect { fill: none; stroke: #273242; stroke-width: 1.2; transition: stroke var(--base) var(--ease); }
+  .fr text { fill: var(--text3); font-size: 11px; letter-spacing: .04em; transition: fill var(--base) var(--ease); }
+  .fr.on rect { stroke: var(--accent); }
+  .fr.on text { fill: var(--link); }
+  .blk rect:not(.bin) { fill: #141C27; stroke: #3A4A5E; stroke-width: 1.5; transition: stroke var(--base) var(--ease); }
+  .blk text { fill: var(--text2); transition: fill var(--base) var(--ease); }
+  .blk.dut rect { stroke: #2C9A66; }
+  .blk.on rect:not(.bin), .blk.lit rect:not(.bin) { stroke: var(--accent); }
+  .blk.on text, .blk.lit text { fill: var(--text); }
+  .sub { fill: var(--text3); font-size: 11px; }
+  .bin { fill: none; stroke: #3A4A5E; stroke-width: 1; transition: fill var(--morph) var(--ease), stroke var(--morph) var(--ease); }
+  .bin.hit { fill: var(--gold); stroke: var(--gold); }
+  .bin.new { fill: #F6D38A; }
+  .wires path { transition: stroke var(--base) var(--ease); }
+  .wires path.on { stroke: var(--accent); }
+  .ctl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
+  .names { display: flex; gap: 18px; margin-left: 6px; }
+  .names .tab { height: 36px; font-size: 14px; }
+  .tally { margin-left: auto; font-size: 13px; color: var(--text3); }
+  .tally .dots { font-size: 18px; color: var(--text); }
+  .say { margin: 14px 0 0; min-height: 3.3em; font-size: 16px; line-height: 1.65; color: var(--body); max-width: 640px; }
+  .say b { color: var(--text); font-weight: 600; }
+  .say code { font-size: 14px; }
+</style>
+
+<script>
+  import { travel, flash, wait, still } from '../scripts/wires.js';
+  import { decode } from '../scripts/motion.js';
+
+  const NAMES: Record<string, [string, string]> = {
+    test: ['uvm_test', '@cocotb.test()'], env: ['uvm_env', 'class Env'], agent: ['uvm_agent', 'class Agent'],
+    seq: ['uvm_sequence', 'def items()'], sqr: ['uvm_sequencer', 'Queue'], drv: ['uvm_driver', 'async def drive'],
+    mon: ['uvm_monitor', 'async def watch'], sb: ['uvm_scoreboard', 'compare()'], cov: ['covergroup', 'Counter()'],
+    vif: ['virtual interface', 'the dut handle'], ap: ['analysis port', 'callbacks'],
+  };
+
+  // [highlight, wire, UVM words, cocotb words]
+  const STEPS: [string[], string | null, string, string][] = [
+    [['test'], null, 'It starts with the <b>test</b>. In its build phase it creates the environment, and nothing else.', 'It starts with a <b>test</b>: an <code>async def</code> with <code>@cocotb.test()</code> on top.'],
+    [['env'], null, 'The <b>env</b> builds what it needs: an agent, a scoreboard, a coverage collector. Each layer only builds the layer below.', 'The <b>env</b> is a plain Python class that makes the pieces in its <code>__init__</code>. Nothing magic.'],
+    [['agent'], null, 'The <b>agent</b> owns everything that speaks one interface: a sequencer, a driver and a monitor. Reuse the agent and you reuse all three.', 'The <b>agent</b> groups the code for one interface, so the next project can import it.'],
+    [['seq'], 'seqSqr', 'A <b>sequence</b>, started by the test, makes items: small objects that say what should happen, like "send the value 9". Not pins, not clocks. Just intent.', 'A generator makes items, one per <code>yield</code>. Intent only, no pins.'],
+    [['sqr', 'drv'], 'sqrDrv', 'The <b>sequencer</b> hands one item to the driver when the driver asks for it with <code>get_next_item()</code>.', 'Items wait in an <code>asyncio</code>-style queue until the driver pulls the next one.'],
+    [['drv', 'dut'], 'drvDut', 'The <b>driver</b> is the only part that touches the input pins. It wiggles them through the virtual interface, then says <code>item_done()</code>.', 'The driver coroutine writes <code>dut.data.value = 9</code> and awaits the clock edge.'],
+    [['mon'], 'dutMon', 'The <b>monitor</b> watches the output pins and rebuilds what happened as a new item. It never drives anything.', 'The monitor coroutine loops on <code>await RisingEdge(dut.clk)</code> and reads the outputs.'],
+    [['sb', 'cov'], 'monSb', 'One <b>analysis port</b> write reaches every listener. The scoreboard checks the value; the covergroup marks which value it saw.', 'The monitor calls each callback in a list. One checks the answer, one counts which values turned up.'],
+  ];
+
+  document.querySelectorAll<HTMLElement>('[data-uvm]').forEach((root) => {
+    const q = (s: string) => root.querySelector(s) as any;
+    const layer = q('[data-layer]');
+    const wire = (k: string) => q(`[data-w="${k}"]`) as SVGPathElement;
+    const part = (k: string) => q(`[data-b="${k}"]`) ?? q(`[data-f="${k}"]`);
+    const say = q('[data-say]');
+    const stepBtn = q('[data-step]');
+    const playBtn = q('[data-play]');
+    let lang = 0, step = -1, running = false, busy = false, items = 0;
+    const seen = new Set<number>();
+
+    const tally = () => { q('[data-items]').textContent = String(items); q('[data-cov]').textContent = String(seen.size); };
+    const clearOn = () => root.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
+    function hit(v: number) {
+      const b = q(`[data-bin="${v}"]`);
+      if (!seen.has(v)) { seen.add(v); b.classList.add('hit', 'new'); setTimeout(() => b.classList.remove('new'), 600); }
+      tally();
+    }
+
+    async function one(v: number, ms: number) {
+      flash(part('seq'));
+      await travel(layer, wire('seqSqr'), { label: `item ${v}`, ms });
+      flash(part('sqr'));
+      await travel(layer, wire('sqrDrv'), { label: String(v), ms: ms * 0.5 });
+      flash(part('drv'));
+      await travel(layer, wire('drvDut'), { label: `data=${v}`, color: '#C9D0DC', ms });
+      travel(layer, wire('drvSqr'), { label: 'done', color: '#8A94A6', ms: ms * 0.5 });
+      flash(part('dut'));
+      await travel(layer, wire('dutMon'), { label: String(v), color: '#C9D0DC', ms });
+      flash(part('mon'));
+      await Promise.all([
+        travel(layer, wire('monSb'), { label: String(v), ms: ms * 0.7 }).then(() => flash(part('sb'))),
+        travel(layer, wire('monCov'), { label: String(v), color: '#E7A93A', ms: ms * 0.9 }).then(() => { flash(part('cov')); hit(v); }),
+      ]);
+      items++; tally();
+    }
+
+    async function loop() {
+      while (running) {
+        await one((Math.random() * 16) | 0, Math.max(110, 420 - items * 40));
+        if (seen.size === 16) {
+          running = false;
+          playBtn.textContent = 'Start over';
+          say.innerHTML = `All 16 bins took <b>${items}</b> random items. The first half fill fast; the last few take ages, because random keeps picking values you already have. That's why real testbenches steer the random toward the holes.`;
+          return;
+        }
+        await wait(still() ? 300 : 60);
+      }
+    }
+
+    playBtn.addEventListener('click', () => {
+      if (seen.size === 16) {
+        seen.clear(); items = 0; tally();
+        root.querySelectorAll('.bin').forEach((b) => b.classList.remove('hit'));
+      }
+      running = !running;
+      playBtn.textContent = running ? 'Pause' : 'Keep going';
+      clearOn(); step = -1; stepBtn.textContent = 'Step through';
+      if (running) {
+        say.innerHTML = 'Random items, one after another. Watch the coverage bins: each gold square is a value the design has actually been tested with.';
+        loop();
+      }
+    });
+
+    stepBtn.addEventListener('click', async () => {
+      if (busy) return;
+      if (running) playBtn.click();
+      busy = true;
+      step = (step + 1) % STEPS.length;
+      const [parts, w, uvm, coco] = STEPS[step];
+      clearOn();
+      parts.forEach((p) => part(p)?.classList.add('on'));
+      say.innerHTML = lang ? coco : uvm;
+      if (w) wire(w).classList.add('on');
+      const v = 9;
+      if (w === 'seqSqr') await travel(layer, wire(w), { label: `item ${v}` });
+      if (w === 'sqrDrv') await travel(layer, wire(w), { label: String(v) });
+      if (w === 'drvDut') { await travel(layer, wire(w), { label: `data=${v}`, color: '#C9D0DC' }); wire('drvSqr').classList.add('on'); await travel(layer, wire('drvSqr'), { label: 'done', color: '#8A94A6', ms: 500 }); }
+      if (w === 'dutMon') await travel(layer, wire(w), { label: String(v), color: '#C9D0DC' });
+      if (w === 'monSb') {
+        wire('monCov').classList.add('on');
+        await Promise.all([travel(layer, wire('monSb'), { label: String(v) }), travel(layer, wire('monCov'), { label: String(v), color: '#E7A93A' })]);
+        hit(v); items++; tally();
+      }
+      stepBtn.textContent = step === STEPS.length - 1 ? 'From the top' : 'Next';
+      busy = false;
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+      lang = +b.dataset.lang!;
+      root.querySelectorAll('[data-lang]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      root.querySelectorAll<SVGTextElement>('[data-n]').forEach((t) => {
+        const name = NAMES[t.dataset.n!][lang];
+        t.textContent = name;
+        (t as any).dataset.text = name;
+        decode(t as any, 380);
+      });
+      if (step >= 0) say.innerHTML = lang ? STEPS[step][3] : STEPS[step][2];
+      else say.innerHTML = lang
+        ? 'Same boxes, cocotb words. cocotb has no built-in classes for these, so you write each one as a coroutine or a small class. The shape is the part worth learning.'
+        : 'Back to the UVM names. These are SystemVerilog classes you extend, and the library wires them up in phases.';
+    }));
+  });
+</script>

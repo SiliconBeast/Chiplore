@@ -1,0 +1,192 @@
+---
+// How a self-checking testbench is wired. Values travel along the wires:
+// stimulus -> driver -> design -> monitor -> scoreboard, with a reference model
+// working out the right answer on the side. Tour it step by step, or let it run.
+const W = {
+  stimDrv: 'M118 96H176',
+  drvDut: 'M272 96H330',
+  dutMon: 'M450 96H508',
+  monSb: 'M604 96H636V150',
+  stimRef: 'M70 120V226H330',
+  refSb: 'M450 226H636V194',
+};
+---
+<figure class="tbf" data-tbf>
+  <svg viewBox="0 0 720 270" role="img" aria-labelledby="tbf-cap">
+    <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
+      <g class="wires" fill="none" stroke="#3A4A5E" stroke-width="1.5">
+        {Object.entries(W).map(([k, d]) => <path data-w={k} d={d}></path>)}
+      </g>
+      <g class="blk" data-b="stim"><rect x="22" y="72" width="96" height="48" rx="6"></rect><text x="70" y="101" text-anchor="middle">stimulus</text></g>
+      <g class="blk" data-b="drv"><rect x="176" y="72" width="96" height="48" rx="6"></rect><text x="224" y="101" text-anchor="middle">driver</text></g>
+      <g class="blk dut" data-b="dut">
+        <path d="M346 66v-8M362 66v-8M378 66v-8M394 66v-8M410 66v-8M426 66v-8M346 134v-8M362 134v-8M378 134v-8M394 134v-8M410 134v-8M426 134v-8" stroke="#E7A93A" stroke-width="2"></path>
+        <rect x="330" y="66" width="120" height="60" rx="6"></rect>
+        <text x="390" y="92" text-anchor="middle">design</text>
+        <text x="390" y="110" text-anchor="middle" class="sub">under test</text>
+      </g>
+      <g class="blk" data-b="mon"><rect x="508" y="72" width="96" height="48" rx="6"></rect><text x="556" y="101" text-anchor="middle">monitor</text></g>
+      <g class="blk" data-b="sb"><rect x="588" y="150" width="96" height="44" rx="6"></rect><text x="636" y="177" text-anchor="middle">scoreboard</text></g>
+      <g class="blk" data-b="ref"><rect x="330" y="204" width="120" height="44" rx="6"></rect><text x="390" y="231" text-anchor="middle">reference model</text></g>
+      <text x="390" y="40" text-anchor="middle" class="sub" data-pins></text>
+      <g data-layer></g>
+      <g data-verdict transform="translate(636 216)"></g>
+    </g>
+  </svg>
+  <figcaption id="tbf-cap">
+    <div class="ctl">
+      <button type="button" class="btn go sm" data-play>Run it</button>
+      <button type="button" class="btn sm" data-step>Step through</button>
+      <button type="button" class="tab bug" aria-pressed="false" data-bug>Plant a bug</button>
+      <span class="tally mono" aria-live="polite"><span class="dots" data-n>0</span> checked · <span class="dots bad" data-bad>0</span> wrong</span>
+    </div>
+    <p class="say" data-say>A testbench is everything around the design that tries it out and checks the answers. Press <b>Step through</b> to follow one value around the loop.</p>
+  </figcaption>
+</figure>
+
+<style>
+  .tbf { margin: 32px 0; }
+  .tbf svg { width: 100%; height: auto; overflow: visible; }
+  .blk rect { fill: #141C27; stroke: #3A4A5E; stroke-width: 1.5; transition: stroke var(--base) var(--ease); }
+  .blk text { fill: var(--text2); transition: fill var(--base) var(--ease); }
+  .blk .sub, .sub { fill: var(--text3); font-size: 11px; }
+  .blk.dut rect { stroke: #2C9A66; }
+  .blk.on rect, .blk.lit rect { stroke: var(--accent); }
+  .blk.on text, .blk.lit text { fill: var(--text); }
+  .blk.bad rect { stroke: var(--red); }
+  .wires path { transition: stroke var(--base) var(--ease); }
+  .wires path.on { stroke: var(--accent); }
+  .ctl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
+  .bug { height: 36px; font-size: 14px; }
+  .bug[aria-pressed="true"] { color: var(--red); box-shadow: inset 0 -2px 0 var(--red); }
+  .tally { margin-left: auto; font-size: 13px; color: var(--text3); }
+  .tally .dots { font-size: 18px; color: var(--text); }
+  .tally .bad { color: var(--text3); }
+  .tally .bad.hot { color: var(--red); }
+  .say { margin: 14px 0 0; min-height: 3.3em; font-size: 16px; line-height: 1.65; color: var(--body); max-width: 640px; }
+  .say b { color: var(--text); font-weight: 600; }
+</style>
+
+<script>
+  import { travel, flash, wait, el, still } from '../scripts/wires.js';
+
+  const STEPS = [
+    ['stim', null, 'The <b>stimulus</b> decides what to try. This time: add 3 and 4.'],
+    ['drv', 'stimDrv', 'The <b>driver</b> turns that idea into pin wiggles: put 3 on <code>a</code>, 4 on <code>b</code>, wait for the clock.'],
+    ['dut', 'drvDut', 'The <b>design</b> does its job. It has no idea it is being tested, which is the point.'],
+    ['mon', 'dutMon', 'The <b>monitor</b> only watches. It reads the output pins and turns them back into a value.'],
+    ['ref', 'stimRef', 'Meanwhile the <b>reference model</b> works out the right answer a different way. In cocotb that is often one line of Python: <code>a + b</code>.'],
+    ['sb', 'monSb', 'The <b>scoreboard</b> compares the two. Same answer, on to the next one. Different answer, the test fails and tells you where.'],
+  ];
+
+  document.querySelectorAll<HTMLElement>('[data-tbf]').forEach((root) => {
+    const q = (s: string) => root.querySelector(s) as any;
+    const layer = q('[data-layer]');
+    const wire = (k: string) => q(`[data-w="${k}"]`) as SVGPathElement;
+    const blk = (k: string) => q(`[data-b="${k}"]`) as SVGGElement;
+    const say = q('[data-say]');
+    const pins = q('[data-pins]');
+    const verdict = q('[data-verdict]');
+    const bugBtn = q('[data-bug]');
+    const playBtn = q('[data-play]');
+    const stepBtn = q('[data-step]');
+    let n = 0, bad = 0, step = -1, running = false, busy = false;
+    let cur = { a: 3, b: 4 };
+
+    const dutSays = (a: number, b: number) => {
+      const bug = bugBtn.getAttribute('aria-pressed') === 'true';
+      // The planted bug: the carry out of bit 2 is lost, so some sums come out 8 short.
+      return bug && ((a & 7) + (b & 7)) > 7 ? (a + b) - 8 : a + b;
+    };
+    const clearOn = () => root.querySelectorAll('.on').forEach((e) => e.classList.remove('on'));
+    const tally = () => {
+      q('[data-n]').textContent = String(n);
+      q('[data-bad]').textContent = String(bad);
+      q('[data-bad]').classList.toggle('hot', bad > 0);
+    };
+    function mark(ok: boolean, text: string) {
+      verdict.replaceChildren();
+      const t = el('text', { x: 0, y: 0, 'text-anchor': 'middle', fill: ok ? '#3FBF86' : '#F0697F', 'font-size': 12 }, verdict);
+      t.textContent = text;
+      flash(blk('sb'), ok ? 'lit' : 'bad', ok ? 520 : 1400);
+    }
+
+    async function one(a: number, b: number, fast: boolean) {
+      const ms = fast ? 520 : 900;
+      const got = dutSays(a, b);
+      const pkt = `${a}+${b}`;
+      flash(blk('stim'));
+      const ref = travel(layer, wire('stimRef'), { label: pkt, color: '#9DB8FF', ms: ms * 2 }).then(() => flash(blk('ref')));
+      await travel(layer, wire('stimDrv'), { label: pkt, ms });
+      flash(blk('drv'));
+      await travel(layer, wire('drvDut'), { label: `a=${a} b=${b}`, color: '#C9D0DC', ms });
+      flash(blk('dut'));
+      await travel(layer, wire('dutMon'), { label: `${got}`, color: '#C9D0DC', ms });
+      flash(blk('mon'));
+      await Promise.all([ref, travel(layer, wire('monSb'), { label: `${got}`, ms })]);
+      await travel(layer, wire('refSb'), { label: `${a + b}`, color: '#9DB8FF', ms: ms * 0.5 });
+      n++;
+      if (got === a + b) mark(true, `${got} = ${a + b}`);
+      else { bad++; mark(false, `got ${got}, expected ${a + b}`); }
+      tally();
+      return got === a + b;
+    }
+
+    async function loop() {
+      while (running) {
+        const a = (Math.random() * 16) | 0, b = (Math.random() * 16) | 0;
+        await one(a, b, true);
+        await wait(still() ? 700 : 160);
+      }
+    }
+
+    playBtn.addEventListener('click', () => {
+      running = !running;
+      playBtn.textContent = running ? 'Pause' : 'Run it';
+      step = -1; clearOn(); pins.textContent = '';
+      if (running) {
+        say.innerHTML = bugBtn.getAttribute('aria-pressed') === 'true'
+          ? 'Random values pour through. Most sums come out right, which is exactly why one hand-picked test would miss this bug. Watch the wrong count.'
+          : 'Random pairs of numbers, one after another. Nobody had to write the expected answers down: the reference model works them out.';
+        loop();
+      }
+    });
+
+    stepBtn.addEventListener('click', async () => {
+      if (busy) return;
+      if (running) playBtn.click();
+      busy = true;
+      step = (step + 1) % STEPS.length;
+      if (step === 0) { cur = { a: 3, b: 4 }; verdict.replaceChildren(); }
+      const [b, w, text] = STEPS[step];
+      clearOn();
+      blk(b).classList.add('on');
+      if (w) wire(w).classList.add('on');
+      say.innerHTML = text.replace('add 3 and 4', `add ${cur.a} and ${cur.b}`);
+      const got = dutSays(cur.a, cur.b);
+      const pkt = `${cur.a}+${cur.b}`;
+      if (w === 'stimDrv') await travel(layer, wire(w), { label: pkt });
+      if (w === 'drvDut') { pins.textContent = `a = ${cur.a}   b = ${cur.b}`; await travel(layer, wire(w), { label: `a=${cur.a} b=${cur.b}`, color: '#C9D0DC' }); }
+      if (w === 'dutMon') { pins.textContent = `sum = ${got}`; await travel(layer, wire(w), { label: String(got), color: '#C9D0DC' }); }
+      if (w === 'stimRef') await travel(layer, wire(w), { label: pkt, color: '#9DB8FF', ms: 1400 });
+      if (w === 'monSb') {
+        wire('refSb').classList.add('on');
+        await Promise.all([travel(layer, wire('monSb'), { label: String(got) }), travel(layer, wire('refSb'), { label: String(cur.a + cur.b), color: '#9DB8FF' })]);
+        n++; if (got !== cur.a + cur.b) bad++; tally();
+        mark(got === cur.a + cur.b, got === cur.a + cur.b ? `${got} = ${cur.a + cur.b}` : `got ${got}, expected ${cur.a + cur.b}`);
+        stepBtn.textContent = 'Again';
+      } else stepBtn.textContent = 'Next';
+      busy = false;
+    });
+
+    bugBtn.addEventListener('click', () => {
+      const on = bugBtn.getAttribute('aria-pressed') !== 'true';
+      bugBtn.setAttribute('aria-pressed', String(on));
+      n = 0; bad = 0; tally();
+      cur = on ? { a: 5, b: 6 } : { a: 3, b: 4 };
+      if (!running) say.innerHTML = on
+        ? 'The design now drops a carry, but only for some inputs. Step through with 5 + 6, or press <b>Run it</b> and let random values find it.'
+        : 'Bug removed. Every answer should match again.';
+    });
+  });
+</script>
