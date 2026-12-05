@@ -1,0 +1,100 @@
+---
+title: Why gates take time
+course: timing
+unit: 1
+order: 1
+minutes: 12
+level: Intermediate
+art: timing
+skill: Gate delay
+summary: A gate's delay is a capacitor filling through a resistor. Once you see that, fan-out, voltage and temperature all make sense.
+next:
+  title: The timing equation
+  href: /learn/timing/the-timing-equation/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+import RCCharge from '../../../components/figures/RCCharge.astro';
+
+The setup check says your clock period has to cover the slowest path through the logic. So where does a path's delay come from? A gate doesn't think. Its output is a wire, and to change that wire from 0 to 1 something has to move charge onto it. Moving charge takes time.
+
+## The picture: a bucket and a pipe
+
+Every wire in a chip has **capacitance**. It's a tiny bucket for charge. The bucket is the wire itself plus the gates of every transistor the wire connects to. A logic 1 means the bucket is full (at the supply voltage, $V_{DD}$). A logic 0 means it's empty.
+
+When a gate switches its output high, a transistor connects the bucket to $V_{DD}$. That transistor isn't a perfect switch. While it's on, it behaves roughly like a **resistor**: a narrow pipe that limits how fast charge can flow.
+
+So a gate driving a wire is, to a first approximation, a resistor charging a capacitor. That's the whole model.
+
+<Note term="Capacitance, C">How much charge a node must take to change its voltage. Measured in farads; on chips, femtofarads (fF, 10<sup>-15</sup> F).</Note>
+
+## The rule
+
+Charge a capacitor $C$ through a resistor $R$ from 0 V towards $V_{DD}$, and its voltage follows
+
+$$
+V(t) = V_{DD}\left(1 - e^{-t/RC}\right)
+$$
+
+The product $RC$ has units of time and is called the **time constant**, $\tau$. The next gate down the line flips its own output when this voltage crosses about halfway, so we measure delay to the 50% point. Set $V(t) = V_{DD}/2$ and solve:
+
+$$
+t_{pd} = RC\ln 2 \approx 0.69\,RC
+$$
+
+<RCCharge />
+
+That's the propagation delay of one gate. A path through the logic is a chain of these, so its delay is roughly the sum of the delays of every gate along it.
+
+## Run the numbers
+
+These values are illustrative, chosen to be the right order of magnitude for a small gate in an older process. Say the pull-up transistor acts like $R = 5\ \text{k}\Omega$, and the output wire plus the one gate it drives add up to $C = 4\ \text{fF}$:
+
+$$
+t_{pd} \approx 0.69 \times (5\times10^{3}) \times (4\times10^{-15}) \approx 14\ \text{ps}
+$$
+
+Now connect the same output to four gates instead of one. Each input adds roughly the same capacitance, so the load roughly quadruples, and so does the delay: about 55 ps. Nothing about the gate changed. It's slower only because it has more to fill.
+
+<Note term="Fan-out">How many gate inputs a single output drives. More fan-out means more capacitance means more delay.</Note>
+
+This is why designers quote process speed as an **FO4 delay**: the delay of an inverter driving four copies of itself. It's a yardstick that lets you compare processes and reason about paths in units of "gate delays" rather than picoseconds.[^harris]
+
+<Hook kind="sim" id="inverter-rc-spice" title="Run a SPICE simulation of an inverter driving 1, 2 and 4 loads" />
+
+## What changes R and C
+
+The model makes the usual surprises predictable.
+
+**More load (fan-out, longer wires).** C goes up, delay goes up in proportion.
+
+**Bigger transistor.** A wider transistor is a wider pipe: lower R, faster. But its own input is a bigger bucket, so it slows down whatever drives *it*. Sizing a path is a balancing act. The method for doing it by hand is called logical effort, and it's the next lesson.
+
+**Lower supply voltage.** A transistor conducts more strongly the further its gate voltage is above its threshold. Drop $V_{DD}$ and you reduce that overdrive, so R goes up and gates get slower. That's the core trade of low-power design: lower voltage saves energy and costs speed.
+
+**Higher temperature.** Electrons move less freely through hot silicon, so R goes up and gates usually get slower.
+
+## Where the model stops being right
+
+The RC model treats the transistor as a fixed resistor. It isn't: its current depends on both its gate and its output voltage, and the input doesn't switch instantly either. A slow, lazy input edge makes the gate slower than a sharp one. The model gets the direction of every effect right, and the magnitudes to within a factor of two or so. For anything more exact you simulate.
+
+<InSilicon>
+Foundries don't hand you an R and a C. They characterize every cell in their library with SPICE across a grid of conditions and publish the results in **Liberty** (`.lib`) files. For each cell there's a table of delay indexed by two numbers: how fast the input is switching (input slew) and how much capacitance the output drives (load). A static timing tool looks up each gate on a path in that table, interpolating between grid points, and adds the results.[^opensta]
+
+Those tables exist for each **corner**: a combination of process (fast or slow transistors), voltage and temperature. SkyWater's open SKY130 PDK ships Liberty files for its standard cells at corners like `tt_025C_1v80` (typical transistors, 25 °C, 1.8 V) and `ss_100C_1v60` (slow transistors, 100 °C, 1.6 V), which you can open and read in a text editor.[^sky130]
+</InSilicon>
+
+<Quiz
+  skill="Gate delay"
+  question="An inverter drives two gates and has a delay of 30 ps. You make it drive six identical gates. Roughly what's the new delay? (Ignore the inverter's own output capacitance.)"
+  options={['30 ps', '60 ps', '90 ps', '180 ps']}
+  answer={2}
+  right="Right. Three times the load, three times the capacitance to fill, about three times the delay."
+  wrong="Delay is proportional to RC. R didn't change. By how much did C change?"
+/>
+
+[^harris]: FO4 delay and logical effort: Harvey Mudd E158, Introduction to CMOS VLSI Design (D. Harris), lecture notes on delay. https://pages.hmc.edu/harris/class/e158/11/index.html
+[^opensta]: OpenSTA, the static timing engine used by OpenROAD, reads Liberty timing models. https://github.com/The-OpenROAD-Project/OpenSTA
+[^sky130]: SkyWater SKY130 PDK documentation, standard cell libraries and their corners. https://skywater-pdk.readthedocs.io/en/main/

@@ -1,0 +1,30 @@
+---
+// The window around a rising edge where D must not move.
+---
+<figure class="fig">
+  <svg viewBox="0 0 640 210" role="img" aria-label="A rising clock edge. Before it, the setup time; after it, the hold time. Together they form a window where the data input must stay still. Q changes one clock-to-Q delay after the edge.">
+    <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
+      <text x="0" y="44" fill="#8A94A6">clk</text>
+      <path d="M48 60H320V20H600" fill="none" stroke="#E7EAF0" stroke-width="2"></path>
+      <path d="M320 10V200" stroke="#F2B35A" stroke-width="1" stroke-dasharray="3 4"></path>
+      <text x="0" y="112" fill="#9DB8FF">d</text>
+      <path d="M48 92H200L212 124H600M48 124H200L212 92H600" fill="none" stroke="#9DB8FF" stroke-width="2"></path>
+      <path d="M262 84V132M352 84V132" stroke="#F2B35A" stroke-width="1.5"></path>
+      <path d="M262 140H320M320 140H352" stroke="#F2B35A" stroke-width="1.5"></path>
+      <path d="M262 136V144M352 136V144" stroke="#F2B35A" stroke-width="1.5"></path>
+      <text x="291" y="158" text-anchor="middle" fill="#F2B35A">t_su</text>
+      <text x="336" y="158" text-anchor="middle" fill="#F2B35A">t_h</text>
+      <text x="307" y="80" text-anchor="middle" fill="#F2B35A" font-size="11">keep still</text>
+      <text x="0" y="188" fill="#62D6A2">q</text>
+      <path class="reveal" pathLength="1" d="M48 198H400L410 172H600" fill="none" stroke="#62D6A2" stroke-width="2"></path>
+      <path d="M320 186H405" stroke="#C3A6FF" stroke-width="1.2"></path>
+      <text x="362" y="180" text-anchor="middle" fill="#C3A6FF" font-size="11">t_cq</text>
+    </g>
+  </svg>
+  <figcaption>d may change whenever it likes, except inside the window around the edge. Here it settled early, so q picks up the new value one clock-to-Q delay later.</figcaption>
+</figure>
+<style>
+  .fig { margin: 32px 0; }
+  .fig svg { width: 100%; height: auto; }
+  figcaption { margin-top: 10px; font-size: 14px; line-height: 1.6; color: var(--text3); max-width: 600px; }
+</style>
