@@ -1,0 +1,111 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { tracks, difficulties, topics } from '../../data/tracks.js';
+import { u, REPO } from '../../lib/url.js';
+
+const all = (await getCollection('problems')).sort((a, b) => a.data.order - b.data.order);
+const byTrack = tracks.map((t) => ({ ...t, items: all.filter((p) => p.data.track === t.id) })).filter((t) => t.items.length);
+const interview = all.filter((p) => p.data.tags.includes('interview')).length;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<Base title="Practice" description="Graded Verilog problems that run in your browser: FSMs, FIFOs, arbiters, clock crossing and the rest of the interview classics." active="Practice">
+  <section class="wrap bank-head">
+    <p class="kicker" data-scramble>Practice</p>
+    <h1 class="display" style="margin-top: 14px">Write it, run it, <span class="it">get graded.</span></h1>
+    <p class="lead" style="max-width: 640px; margin: 18px 0 0">{all.length} problems, from a two-way switch to a skid buffer. Your Verilog runs against a hidden reference, cycle by cycle, right in this tab. When something's off, you get the cycle, the inputs and a guess at what went wrong, not just a red cross.</p>
+    <p class="caps" style="margin-top: 22px"><span data-solved-count>0</span> of {all.length} solved · {interview} tagged for interviews · nothing leaves your browser</p>
+
+    <div class="tabs filters" role="group" aria-label="Filter by topic">
+      <button type="button" class="tab" aria-pressed="true" data-topic="">All</button>
+      {topics.map((t) => <button type="button" class="tab" aria-pressed="false" data-topic={t.tags.join(',')}>{t.label}</button>)}
+    </div>
+  </section>
+
+  <section class="wrap" aria-label="Before you start">
+    <a class="row-link warm" href={u('/practice/draw-the-waveform/')}>
+      <span class="idx">00</span>
+      <span class="grow"><span class="ptitle">Warm up: draw the waveform</span><span class="psum quiet">No code. Click the clock cycles to predict what a flip-flop does.</span></span>
+      <span class="meta mono">WARM-UP</span>
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+  </section>
+
+  {byTrack.map((t, ti) => (
+    <section class="wrap track" data-track aria-labelledby={`t-${t.id}`}>
+      <div class="track-head">
+        <span class="sec-num"><b>{pad(ti + 1)}</b> / {pad(byTrack.length)}</span>
+        <h2 class="h2" id={`t-${t.id}`}>{t.title}</h2>
+        <p class="muted" style="margin: 8px 0 0; max-width: 560px">{t.blurb}</p>
+      </div>
+      <ol class="plist">
+        {t.items.map((p, i) => (
+          <li data-tags={p.data.tags.join(',')}>
+            <a class="row-link" href={u(`/practice/${p.id}/`)}>
+              <span class="idx">{pad(i + 1)}</span>
+              <span class="grow">
+                <span class="ptitle">{p.data.title}</span>
+                <span class="psum quiet">{p.data.summary}</span>
+              </span>
+              <span class="meta mono">
+                {p.data.tags.includes('interview') && <span style="color: var(--amber)">INTERVIEW · </span>}
+                {difficulties[p.data.difficulty].toUpperCase()}
+              </span>
+              <span class="mark" data-solved-mark={p.id} aria-label="Not solved yet">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
+  ))}
+
+  <section class="wrap" style="margin-top: 56px">
+    <p class="rule" style="max-width: 640px">Every problem is a Markdown file with a reference solution and a list of test phases. If you know a good interview question that isn't here, <a href={`${REPO}/blob/main/docs/problem-bank.md`}>write one up</a> and send a pull request.</p>
+  </section>
+</Base>
+
+<style>
+  .bank-head { padding-top: 56px; }
+  .filters { margin-top: 36px; }
+  .warm { margin-top: 8px; }
+  .track { margin-top: 64px; }
+  .track-head { margin-bottom: 14px; }
+  .plist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .plist li[hidden] { display: none; }
+  .grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 14px 0; }
+  .ptitle { font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+  .psum { font-size: 14px; }
+  .meta { flex: none; font-size: 12px; letter-spacing: .04em; color: var(--text3); }
+  .mark { flex: none; width: 18px; }
+  .mark svg { stroke: var(--line2); transition: stroke var(--base) var(--ease); }
+  .mark.is-solved svg { stroke: var(--accent); }
+  .row-link .idx { width: 32px; flex: none; }
+  @media (max-width: 720px) { .meta { display: none; } .bank-head { padding-top: 36px; } }
+</style>
+
+<script>
+  import { solved } from '../../scripts/practice-store.js';
+  const s = solved();
+  let n = 0;
+  document.querySelectorAll<HTMLElement>('[data-solved-mark]').forEach((el) => {
+    if (s[el.dataset.solvedMark!]) { el.classList.add('is-solved'); el.setAttribute('aria-label', 'Solved'); n++; }
+  });
+  document.querySelector('[data-solved-count]')!.textContent = String(n);
+
+  const buttons = document.querySelectorAll<HTMLButtonElement>('[data-topic]');
+  buttons.forEach((b) => b.addEventListener('click', () => {
+    buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const want = b.dataset.topic ? b.dataset.topic.split(',') : null;
+    document.querySelectorAll<HTMLElement>('[data-track]').forEach((sec) => {
+      let shown = 0;
+      sec.querySelectorAll<HTMLElement>('li[data-tags]').forEach((li) => {
+        const ok = !want || li.dataset.tags!.split(',').some((t) => want.includes(t));
+        li.hidden = !ok;
+        if (ok) shown++;
+      });
+      sec.hidden = shown === 0;
+    });
+  }));
+</script>
