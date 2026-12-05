@@ -27,7 +27,7 @@ to give learners somewhere to go next. Links checked December 2026.
 - ZipCPU, [Some simple clock-domain crossing solutions](https://zipcpu.com/blog/2017/10/20/cdc.html) and [Moving values and strobes across clock domains](https://zipcpu.com/blog/2020/10/03/tfrvalue.html) — Verilog you can read, with formal proofs.
 - Eric LaForest, [A primer on clock domain crossing theory](https://fpgacpu.ca/fpga/cdc.html) — careful, precise, free.
 - Nandland, [Crossing clock domains in an FPGA](https://nandland.com/lesson-14-crossing-clock-domains/)
-- Dan Gisselquist's and others' async FIFO notes, e.g. [async FIFO notes (ferris)](https://yupferris.github.io/blog/2021/08/10/async-fifo-notes.html)
+- Jake "ferris" Taylor, [Async FIFO notes](https://yupferris.github.io/blog/2021/08/10/async-fifo-notes.html)
 - UBC EECE lecture, [Clock domain crossing](https://people.ece.ubc.ca/~edc/7660.jan2018/lec11.pdf); University of Oslo IN3160, [Clock domains](https://uio.no/studier/emner/matnat/ifi/IN3160/v22/forelesningsfoiler/in3160-clock-domains.pdf)
 - Cambridge Computer Lab, [SoC D/M notes on CDC](https://www.cl.cam.ac.uk/teaching/1516/SysOnChip/sp1rtl/zhp20197de3c.html)
 - Berkeley SSL, [Clock domain crossings in the FPGA world](https://research.ssl.berkeley.edu/~teq/research/Clock%20Domain%20Crossings%20in%20the%20FPGA%20World.pdf)
