@@ -1,0 +1,60 @@
+---
+title: From Verilog to a chip you can hold
+course: chip-design
+unit: 1
+order: 1
+minutes: 12
+art: wafer
+skill: The ASIC flow
+summary: Eight steps turn a text file into shapes a factory can print on silicon. Walk through each one, then see how a student design ends up on a real chip.
+next:
+  title: Inside a standard cell
+  href: /learn/chip-design/standard-cell/
+---
+import FlowStepper from '../../../components/FlowStepper.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+A few years ago, making your own chip meant working at a company with a licence for tools that cost more than a house. That changed. Today a student can write Verilog on a laptop, push it through a fully open-source toolchain, and get back a real packaged chip with their design on it. Hundreds of people do it every year.
+
+This lesson is the map. Each later lesson zooms into one step.
+
+## The flow
+
+Chip designers call the path from code to layout **the flow**, and every company has its own. The open-source one is built from a few tools, glued together by a project called LibreLane (the community continuation of OpenLane). Step through it:
+
+<FlowStepper />
+
+## What actually gets made
+
+The output of the last step is a **GDS** file. It's not code and it's not a netlist. It's a pile of polygons, each one on a numbered layer, measured in nanometres. The foundry turns each layer into a mask, and each mask into one step of printing on the wafer. Everything the chip does is decided by those shapes.
+
+<Note term="PDK">Process design kit. Everything a foundry tells you about its process: the layers, the design rules, transistor models for SPICE, and a library of ready-made standard cells. SkyWater's 130 nm PDK was the first to be fully open source, in 2020.</Note>
+
+<Note term="Standard cell">A small, pre-drawn layout for one gate (an inverter, a NAND, a flip-flop), all the same height so they line up in rows. You'll open one in the next lesson.</Note>
+
+## Sharing a chip
+
+Making masks for a whole wafer costs a lot. So designs share. On a **multi-project wafer**, or shuttle, many unrelated designs go on the same masks and split the cost.
+
+[Tiny Tapeout](https://tinytapeout.com) takes this further. Each person gets a small tile, roughly 160 by 100 micrometres on its SkyWater 130 nm shuttles, enough for a few hundred to a few thousand gates. Hundreds of tiles go on one chip, with a tiny on-chip multiplexer that lets you switch on your design. You write Verilog in a template repository, GitHub Actions runs the whole flow for you, and you can see your tile's layout in a browser before you submit. Shuttles have run on SkyWater 130 nm, IHP and GlobalFoundries 180 nm processes.
+
+## Why learn the steps if a tool runs them?
+
+Because when it goes wrong, the error comes from one step and makes sense only if you know what that step was trying to do. "Hold violation on `count_reg[3]`" is a clock tree and placement problem. "Routing congestion" means placement packed things too tightly. And most interview questions in physical design are about exactly these steps.
+
+## Go further
+
+- [Tiny Tapeout](https://tinytapeout.com) has a free online course and a "draw a MOSFET" workshop that builds on the next lesson.
+- [Zero to ASIC](https://www.zerotoasiccourse.com/) by Matt Venn is the long-form course on this whole flow.
+- The [SkyWater PDK documentation](https://skywater-pdk.readthedocs.io/) lists every layer and every standard cell.
+- The [OpenROAD project](https://theopenroadproject.org/) explains placement, clock tree and routing in its docs and papers.
+
+<Quiz
+  skill="The ASIC flow"
+  question="Your design passes synthesis but the layout won't fit: wires can't find a path between some cells. Which step needs another look?"
+  options={['RTL', 'Placement', 'Sign-off', 'Tapeout']}
+  answer={1}
+  right="Right. Congested routing usually means placement packed too many connected cells into one area, or the die is too small."
+  wrong="Not quite. Routing draws wires between cells that are already placed. Which step decided where they are?"
+/>
