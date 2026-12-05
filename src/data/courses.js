@@ -78,7 +78,7 @@ export const courses = [
         title: 'Static timing',
         skills: ['The timing equation', 'Slack', 'Clock skew', 'Pipelining', 'Timing reports', 'SDC constraints'],
         items: [
-          { kind: 'lesson', title: 'The timing equation', minutes: 12 },
+          { kind: 'lesson', title: 'The timing equation', href: '/learn/timing/the-timing-equation/', minutes: 12 },
           { kind: 'lesson', title: 'Clock skew and jitter', minutes: 12 },
           { kind: 'lesson', title: 'Pipelining: buying speed with latency', minutes: 12 },
           { kind: 'lesson', title: 'Reading a timing report', minutes: 15 },
@@ -94,7 +94,7 @@ export const courses = [
         title: 'Metastability and clock domains',
         skills: ['Metastability', 'Synchronizers', 'Multi-bit crossings', 'Async FIFOs'],
         items: [
-          { kind: 'lesson', title: "Metastability: the flip-flop that can't decide", minutes: 14 },
+          { kind: 'lesson', title: "Metastability: the flip-flop that can't decide", href: '/learn/timing/metastability/', minutes: 14 },
           { kind: 'lesson', title: 'The two-flop synchronizer and MTBF', minutes: 14 },
           { kind: 'lesson', title: 'Crossing a bus between clocks', minutes: 16 },
         ],
