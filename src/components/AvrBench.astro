@@ -1,0 +1,275 @@
+---
+// A simulated ATmega328P running real compiled C. LEDs hang off PORTB, a button off PD2.
+// Engine: avr8js (MIT). Firmware: firmware/avr/*.c, built by firmware/avr/build.sh.
+// Learners can pause and write the registers by hand: a register is just a memory address.
+interface Props { programs?: string[]; start?: string }
+const { programs = ['blink', 'count', 'button'], start = programs[0] } = Astro.props;
+const LEDS = [0, 1, 2, 3, 4, 5];
+const ledY = (i: number) => 34 + (5 - i) * 30;
+const bits = [7, 6, 5, 4, 3, 2, 1, 0];
+const regs = [
+  { name: 'DDRB', addr: '0x24', note: 'direction: 1 = output', poke: true, port: 'B' },
+  { name: 'PORTB', addr: '0x25', note: 'output value', poke: true, port: 'B' },
+  { name: 'PINB', addr: '0x23', note: 'what the pins read', poke: false, port: 'B' },
+  { name: 'DDRD', addr: '0x2A', note: 'direction', poke: true, port: 'D' },
+  { name: 'PORTD', addr: '0x2B', note: 'output, or pull-up if input', poke: true, port: 'D' },
+  { name: 'PIND', addr: '0x29', note: 'what the pins read', poke: false, port: 'D' },
+];
+---
+<section class="avr" data-avr data-programs={programs.join(',')} data-start={start} aria-label="Simulated microcontroller">
+  <div class="bar">
+    <div role="group" aria-label="Program" class="files">
+      {programs.map((p) => <button type="button" class="tab" aria-pressed={String(p === start)} data-prog={p}>{p}.c</button>)}
+    </div>
+    <span class="status mono" data-status role="status" aria-live="off">not loaded</span>
+  </div>
+
+  <div class="body">
+    <pre class="src" data-src aria-label="C source"></pre>
+    <div class="board">
+      <svg viewBox="0 0 300 220" role="img" aria-label="Board: ATmega328P with six LEDs on PB0 to PB5 and a button on PD2" data-board>
+        <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="10">
+          <rect x="70" y="16" width="96" height="188" rx="4" fill="#141C27" stroke="#3A4A5E" />
+          <text x="118" y="112" text-anchor="middle" fill="#8A94A6" font-size="9" transform="rotate(-90 118 112)">ATmega328P · 16 MHz</text>
+          {LEDS.map((i) => (
+            <g data-led={i}>
+              <path class="wire" d={`M166 ${ledY(i)}H214`} />
+              <path class="pulse" data-pulse={i} d={`M166 ${ledY(i)}H214`} pathLength="1" />
+              <text x="160" y={ledY(i) + 3.5} text-anchor="end" fill="#8A94A6">PB{i}</text>
+              <rect x="214" y={ledY(i) - 4} width="22" height="8" rx="1" fill="none" stroke="#3A4A5E" />
+              <path class="wire" d={`M236 ${ledY(i)}H254`} />
+              <circle class="led" cx="262" cy={ledY(i)} r="7" />
+              <path class="wire" d={`M269 ${ledY(i)}H286`} />
+            </g>
+          ))}
+          <path class="wire" d="M286 28V196" />
+          <text x="290" y="210" text-anchor="end" fill="#8A94A6">GND</text>
+          <path class="wire" d="M70 160H40" />
+          <path class="pulse" data-pulse="d2" d="M70 160H40" pathLength="1" />
+          <text x="76" y="163.5" fill="#8A94A6">PD2</text>
+          <g data-btn>
+            <path class="wire" d="M40 160V172" />
+            <path class="sw" d="M32 172L48 172" data-sw />
+            <path class="wire" d="M40 182V196H286" />
+            <circle cx="40" cy="182" r="1.8" fill="#64708A" />
+          </g>
+        </g>
+      </svg>
+      <button type="button" class="btn sm press" data-press aria-pressed="false" hidden>Hold to press the button</button>
+    </div>
+  </div>
+
+  <div class="ctl">
+    <button type="button" class="btn go sm" data-run>
+      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"></path></svg><span>Run</span>
+    </button>
+    <button type="button" class="btn sm" data-step disabled>Step 1 ms</button>
+    <button type="button" class="btn sm" data-reset disabled>Reset</button>
+    <span class="quiet" style="font-size: 13px">Pause, then click any bit of a register to write it yourself.</span>
+  </div>
+
+  <table class="regs" aria-label="I/O registers">
+    <thead>
+      <tr><th>Register</th><th>Address</th>{bits.map((b) => <th class="b">{b}</th>)}<th>Hex</th></tr>
+    </thead>
+    <tbody>
+      {regs.map((r) => (
+        <tr data-reg={r.name} data-port={r.port}>
+          <th scope="row"><span class="mono">{r.name}</span><span class="quiet note">{r.note}</span></th>
+          <td class="mono quiet">{r.addr}</td>
+          {bits.map((b) => (
+            <td class="b">{r.poke
+              ? <button type="button" class="bit" data-bit={b} aria-label={`${r.name} bit ${b}`} aria-pressed="false" disabled>0</button>
+              : <span class="bit" data-bit={b}>0</span>}</td>
+          ))}
+          <td class="mono hex" data-hex>0x00</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <p class="explain" data-explain></p>
+</section>
+
+<style>
+  .avr { margin: 32px 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .files { display: flex; gap: 22px; }
+  .files .tab { height: 42px; font-family: var(--mono); font-size: 13px; font-weight: 500; }
+  .status { font-size: 12px; color: var(--text3); font-variant-numeric: tabular-nums; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; padding: 18px 0; }
+  .src { margin: 0; font-size: 13px; line-height: 21px; color: var(--text); overflow-x: auto; white-space: pre; }
+  .src :global(.cm) { color: var(--text3); }
+  .src :global(.kw) { color: var(--purple); }
+  .src :global(.num) { color: var(--amber); }
+  .src :global(.reg) { color: var(--link); }
+  .board svg { width: 100%; height: auto; }
+  .wire { fill: none; stroke: #3A4A5E; stroke-width: 1.4; }
+  .pulse { fill: none; stroke: var(--link); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: .18 1; stroke-dashoffset: .18; opacity: 0; }
+  .pulse.go { animation: run 520ms var(--ease) both; }
+  @keyframes run { 0% { stroke-dashoffset: .18; opacity: 1; } 85% { opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+  .led { fill: #1F2937; stroke: #3A4A5E; transition: fill var(--fast) var(--ease), filter var(--fast) var(--ease); }
+  .led.on { fill: var(--accent); stroke: var(--link); filter: drop-shadow(0 0 6px rgba(63,191,134,.75)); }
+  .sw { stroke: #8A94A6; stroke-width: 2; stroke-linecap: round; transform-origin: 32px 172px; transform: rotate(-18deg); transition: transform var(--fast) var(--ease); }
+  .sw.down { transform: rotate(0deg) translateY(10px); stroke: var(--link); }
+  .press { width: 100%; margin-top: 10px; touch-action: none; user-select: none; }
+  .press[aria-pressed="true"] { border-color: var(--accent); color: var(--link); }
+  .ctl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+  .regs { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .regs th, .regs td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+  .regs thead th { font-family: var(--mono); font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .04em; border-bottom-color: var(--line2); }
+  .regs .b { text-align: center; width: 30px; padding: 2px; }
+  .regs th[scope="row"] { display: flex; flex-direction: column; gap: 0; }
+  .regs th .mono { color: var(--text); font-size: 13px; }
+  .note { font-size: 11px; }
+  .regs tr.dim { opacity: .45; }
+  .bit { display: inline-grid; place-items: center; width: 26px; height: 28px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--text3); font-family: var(--mono); font-size: 15px; padding: 0; }
+  button.bit:not([disabled]) { border-color: var(--line2); cursor: pointer; }
+  button.bit:not([disabled]):hover { border-color: var(--line3); }
+  .bit.one { color: var(--link); }
+  .bit.flash { animation: flash 420ms var(--ease); }
+  @keyframes flash { from { background: rgba(63,191,134,.28); } to { background: transparent; } }
+  .hex { color: var(--amber); }
+  .explain { margin: 14px 0 18px; font-size: 15px; line-height: 1.65; color: var(--text2); max-width: 640px; }
+  @media (max-width: 720px) { .body { grid-template-columns: 1fr; } .note { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .pulse.go { animation: none; } .bit.flash { animation: none; } }
+</style>
+
+<script>
+  const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const ADDR: Record<string, number> = { PINB: 0x23, DDRB: 0x24, PORTB: 0x25, PIND: 0x29, DDRD: 0x2a, PORTD: 0x2b };
+  const STORY: Record<string, string> = {
+    blink: 'The program sets bit 5 of DDRB once, then flips bit 5 of PORTB every 250 ms. Watch the PORTB row: that one bit is the LED.',
+    count: 'PORTB is just a number. Each time it goes up by one, the six LEDs show it in binary. PB0 is the 1s place, PB5 is the 32s.',
+    button: 'PD2 is an input with its pull-up on, so it reads 1 until you press the button and short it to ground. Hold the button and watch bit 2 of PIND drop to 0.',
+  };
+
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function highlight(src: string) {
+    return src.split('\n').map((line) => {
+      const i = line.indexOf('//');
+      const code = i >= 0 ? line.slice(0, i) : line;
+      const cm = i >= 0 ? `<span class="cm">${esc(line.slice(i))}</span>` : '';
+      const c = esc(code)
+        .replace(/\b(int|void|for|if|else|uint8_t|return|#define|#include)\b/g, '<span class="kw">$1</span>')
+        .replace(/\b(DDR[BD]|PORT[BD]|PIN[BD]|P[BD]\d)\b/g, '<span class="reg">$1</span>')
+        .replace(/\b(0x[0-9A-Fa-f]+|\d+)\b/g, '<span class="num">$1</span>');
+      return c + cm;
+    }).join('\n');
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-avr]').forEach((root) => {
+    const $ = (s: string) => root.querySelector(s) as any;
+    const $$ = (s: string) => [...root.querySelectorAll(s)] as any[];
+    const status = $('[data-status]');
+    const runBtn = $('[data-run]');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let prog = root.dataset.start!;
+    let avr: any = null;
+    let hexText = '';
+    let last: Record<string, number> = {};
+
+    async function load(name: string) {
+      prog = name;
+      avr?.stop();
+      $$('[data-prog]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.prog === name)));
+      $('[data-press]').hidden = name !== 'button';
+      $('[data-btn]').style.opacity = name === 'button' ? '1' : '.35';
+      $$('tr[data-port="D"]').forEach((r) => r.classList.toggle('dim', name !== 'button'));
+      $('[data-explain]').textContent = STORY[name] ?? '';
+      const [src, hex] = await Promise.all([
+        fetch(`${BASE}/firmware/avr/${name}.c`).then((r) => r.text()),
+        fetch(`${BASE}/firmware/avr/${name}.hex`).then((r) => r.text()),
+      ]);
+      $('[data-src]').innerHTML = highlight(src.trimEnd());
+      hexText = hex;
+      if (avr) { await boot(); avr.start(); setRunning(true); }
+    }
+
+    async function boot() {
+      status.textContent = 'loading simulator…';
+      const { Avr } = await import('../lib/engines/avr.js');
+      avr?.stop();
+      avr = new Avr(hexText);
+      avr.portD.setPin(2, true); // button released: the pull-up wins
+      avr.onFrame = paint;
+      last = {};
+      paint();
+    }
+
+    function pulse(id: string) {
+      if (reduce) return;
+      const p = root.querySelector(`[data-pulse="${id}"]`);
+      if (!p) return;
+      p.classList.remove('go'); void (p as any).getBoundingClientRect(); p.classList.add('go');
+    }
+
+    function paint() {
+      if (!avr) return;
+      for (const [name, addr] of Object.entries(ADDR)) {
+        const v = avr.read(addr);
+        const row = root.querySelector(`tr[data-reg="${name}"]`)!;
+        const prev = last[name];
+        row.querySelectorAll<HTMLElement>('[data-bit]').forEach((el) => {
+          const b = Number(el.dataset.bit);
+          const on = (v >> b) & 1;
+          if (el.textContent !== String(on)) {
+            el.textContent = String(on);
+            el.classList.toggle('one', !!on);
+            if (prev !== undefined && !reduce) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+            if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', String(!!on));
+            if (name === 'PORTB' && prev !== undefined && b < 6) pulse(String(b));
+            if (name === 'PIND' && b === 2 && prev !== undefined) pulse('d2');
+          }
+        });
+        (row.querySelector('[data-hex]') as HTMLElement).textContent = '0x' + v.toString(16).toUpperCase().padStart(2, '0');
+        last[name] = v;
+      }
+      const ddrb = last.DDRB, portb = last.PORTB;
+      $$('[data-led]').forEach((g) => {
+        const i = Number(g.dataset.led);
+        g.querySelector('.led').classList.toggle('on', !!((ddrb >> i) & 1) && !!((portb >> i) & 1));
+      });
+      status.textContent = `t = ${Math.floor(avr.ms).toLocaleString('en')} ms · ${avr.cpu.cycles.toLocaleString('en')} cycles`;
+    }
+
+    function setRunning(on: boolean) {
+      runBtn.querySelector('span').textContent = on ? 'Pause' : 'Run';
+      runBtn.classList.toggle('go', !on);
+      $('[data-step]').disabled = on;
+      $('[data-reset]').disabled = false;
+      $$('button.bit').forEach((b) => (b.disabled = on));
+    }
+
+    runBtn.addEventListener('click', async () => {
+      if (!avr) await boot();
+      if (avr.running) { avr.stop(); setRunning(false); paint(); }
+      else { avr.start(); setRunning(true); }
+    });
+    $('[data-step]').addEventListener('click', () => { avr?.step(16000); paint(); });
+    $('[data-reset]').addEventListener('click', async () => { const was = avr?.running; await boot(); if (was) avr.start(); setRunning(!!was); });
+    $$('[data-prog]').forEach((b) => b.addEventListener('click', () => load(b.dataset.prog)));
+    $$('button.bit').forEach((b) => b.addEventListener('click', () => {
+      const name = b.closest('tr').dataset.reg;
+      const v = avr.read(ADDR[name]) ^ (1 << Number(b.dataset.bit));
+      avr.write(ADDR[name], v);
+      paint();
+    }));
+
+    const press = $('[data-press]');
+    const setBtn = (down: boolean) => {
+      press.setAttribute('aria-pressed', String(down));
+      $('[data-sw]').classList.toggle('down', down);
+      avr?.portD.setPin(2, !down);
+      if (avr && !avr.running) { avr.step(1600); paint(); }
+    };
+    press.addEventListener('pointerdown', (e: PointerEvent) => { press.setPointerCapture(e.pointerId); setBtn(true); });
+    press.addEventListener('pointerup', () => setBtn(false));
+    press.addEventListener('pointercancel', () => setBtn(false));
+    press.addEventListener('keydown', (e: KeyboardEvent) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); setBtn(true); } });
+    press.addEventListener('keyup', (e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') setBtn(false); });
+
+    // Stop burning CPU when the bench scrolls out of view.
+    new IntersectionObserver(([e]) => { if (!e.isIntersecting && avr?.running) { avr.stop(); setRunning(false); } }).observe(root);
+    load(prog);
+  });
+</script>
