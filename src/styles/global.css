@@ -161,7 +161,7 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 .code textarea, .code pre { flex: 1 1 auto; margin: 0; padding: 0 16px 0 0; font: inherit; color: var(--text); background: transparent; border: 0; resize: none; outline: none; overflow: auto; white-space: pre; tab-size: 2; }
 .code textarea:focus-visible { outline: none; }
 .code-wrap:focus-within { box-shadow: inset 0 0 0 1px var(--line3); }
-.kw { color: var(--purple); } .ty { color: var(--link); } .num { color: var(--amber); } .cm { color: var(--text3); }
+.kw { color: var(--purple); } .st { color: var(--blue); } .ty { color: var(--link); } .num { color: var(--amber); } .cm { color: var(--text3); }
 
 /* Scroll progress: a grey clock trace under the header that turns green as you read. */
 .scan { --p: 0; position: relative; height: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }

@@ -1,0 +1,106 @@
+# Explorables
+
+Interactive figures that teach timing by letting you break things. They live in
+`src/components/explorables/`, drop into any MDX lesson, and are all on one page at
+[`/explorables/`](../src/pages/explorables.astro).
+
+| Component | Use it in a lesson | What the learner finds out |
+| --- | --- | --- |
+| `SetupHold.astro` | `<SetupHold />` | Data that changes inside the setup/hold window gives a late or random answer. "Clock it 20 times" shows the same input disagreeing with itself. |
+| `MetaResolve.astro` | `<MetaResolve />` | Metastable flip-flops resolve exponentially: the survivors fall on a straight line on a log plot, and its slope is τ. |
+| `SyncMTBF.astro` | `<SyncMTBF />` | Why the two-flop synchronizer exists. One extra flop moves the failure time from seconds to longer than the universe. |
+| `GrayCrossing.astro` | `<GrayCrossing />` | A multi-bit value sampled mid-change reads as a number nobody sent. Gray code makes every step flip one bit, so it can't. |
+| `TimingPath.astro` | `<TimingPath />` | Setup and hold slack on a timeline and as an STA report, in the layout OpenSTA prints. |
+| `TimingPath.astro` | `<TimingPath focus="skew" />` | Same figure, opened on clock skew: a late capture clock helps setup and breaks hold. |
+| `Pipeline.astro` | `<Pipeline />` | Registers raise the clock and the latency at once; unbalanced stages waste time; overhead caps the gain. |
+
+Import with a relative path from the lesson, for example
+`import SetupHold from '../../../components/explorables/SetupHold.astro';`.
+Every component works with no props and can appear more than once on a page.
+
+Placeholder ids used by the theory lessons map like this: `setup-hold-window` → `SetupHold`,
+`critical-path` → `TimingPath`, `clock-skew` → `TimingPath focus="skew"`,
+`metastability-resolve` → `MetaResolve`, `two-flop-sync` → `SyncMTBF`.
+
+## Design rules they follow
+
+These come from the platform brief and apply to any new explorable.
+
+- **Motion teaches or it doesn't happen.** Things move along wires: the change front on
+  each bus wire, tokens through pipeline stages, the clock edge down the clock tree, the
+  MTBF dot along a log-time wire. No decorative loops.
+- **Colour carries meaning only.** Green = captured / met. Amber = the danger window or the
+  stage that sets the clock. Red = broken. Blue = a measurement. Everything else is grey.
+- **Rows and hairlines.** Controls are rows with a label, a native range and a Doto readout.
+  No boxes, no tinted callouts. The narration line uses the 2px coloured rule.
+- **Motion tokens** from `global.css` (`fast 120 / base 240 / morph 450 / slow 600 ms`,
+  `signal 1.2 s`, ease `cubic-bezier(.2,.8,.2,1)`), exported as `MS` and `ease` in the kit.
+- **No Lottie, no Rive, no libraries.** Plain SVG and a few hundred lines of script each.
+- **Reduced motion.** Under `prefers-reduced-motion: reduce`, nothing animates: bursts
+  draw at once, sweeps jump to the end, the pipeline shows a still snapshot.
+- **Accessible.** Every draggable handle drives a native `<input type="range">`, so keyboard
+  and screen readers get the same control. The narration line is `aria-live="polite"` and
+  also labels the figure. Pipeline gaps are focusable buttons with `aria-pressed`.
+- **The narration is the lesson.** Each figure has a line under it that says what the
+  current state means, in plain words, and nudges toward the next thing to try.
+- **Phones.** Below 640 px the figure scrolls sideways at a readable size rather than
+  shrinking its labels to 6 px.
+
+## The kit
+
+`src/lib/explorables/kit.js`, shared by every figure:
+
+- `el(tag, attrs, parent)`, `pts(points)` — build SVG.
+- `dragToRange(svg, handle, range, toValue)` — a pointer drag on an SVG handle sets a range
+  input, which stays the single source of truth.
+- `frames(root, tick)` — a rAF loop that sleeps when the figure is off screen.
+- `tween(ms, set, done)` — one eased animation; instant under reduced motion.
+- `still()`, `MS`, `ease`, `clamp`, `lerp`, `rng(seed)`, `humanTime(seconds)`.
+
+`src/components/explorables/xp.css` holds the frame: `.xp`, `.xp-ctrl`, `.xp-stats`,
+`.xp-seg`, `.xp-say`, `.xp-report`, plus SVG classes `.wire .sig .edge .meas .good .warn .bad .handle`.
+
+## Models and their honesty
+
+The numbers are chosen to teach, not to match a datasheet. What each one assumes:
+
+- **SetupHold.** tsu 1.2, th 0.6, clk→q 0.8 ns (props). Inside the window the output
+  starts near ½ with a head start that shrinks toward the window's middle, plus noise, and
+  grows as e^(t/τ) with τ = 0.32 ns. Real windows are tens of picoseconds.
+- **MetaResolve.** Each capture gets a uniform random head start in (−½, ½). That makes the
+  fraction still undecided after t exactly e^(−t/τ), which is the textbook result
+  (Ginosar 2011) and what measurements show.
+- **SyncMTBF.** MTBF = e^(t_r/τ) / (T_w · f_clk · f_data), T_w = 30 ps. Settling time
+  t_r: one flop = 15% of the period (logic eats the rest); N flops = (N−1)·(T − 60 ps).
+- **GrayCrossing.** Fixed per-bit delays of 0.62, 1.18, 0.35, 0.90 ns. It shows skew
+  between bits, not metastability, which is the point: a synchronizer per bit doesn't fix it.
+- **TimingPath.** clk→q 0.25, setup 0.15, hold 0.08, fastest path 0.20 ns; ideal clock
+  except for the skew you add. The report mirrors OpenSTA's `report_checks` layout.
+- **Pipeline.** Eight blocks totalling 11.4 ns; 0.40 ns per register. "Place them evenly"
+  brute-forces the best positions for the current register count.
+
+## Adding one
+
+1. Copy the smallest existing component as a start (`GrayCrossing.astro` is a good one).
+2. Wrap it in `<figure class="xp" data-yourname>` with a caption row, a one-line prompt
+   that asks a question, the SVG, controls, readouts and an `xp-say` line.
+3. Put state in range inputs or `aria-pressed` buttons; render everything from that state.
+4. Write the narration for every state the learner can reach. Say what happened and why,
+   then what to try. Write like you'd explain it at a whiteboard: short sentences, no
+   "Let's dive in", no "crucial", no exclamation marks.
+5. Check: keyboard only, reduced motion, 390 px wide, no console errors.
+6. Add it to `src/pages/explorables.astro` and the table above.
+
+## Ideas for the next ones
+
+- **Pulse across clocks:** a one-cycle pulse from a fast domain vanishes in a slow one;
+  fix it with a toggle + synchronizer + edge detect.
+- **Async FIFO:** read and write pointers in Gray code, full/empty flags, what happens when
+  they are compared too early.
+- **Clock jitter and the eye:** pile up edges to make an eye diagram (ties into mastery).
+- **Retiming:** drag logic across a register and watch both stages' delays change.
+- **Hold fixing:** insert delay buffers on a short path until hold passes without breaking setup.
+- **PVT corners:** one path, slow/typical/fast corners, and why sign-off checks all of them.
+- **Reset synchronizer:** asynchronous assert, synchronous de-assert.
+
+See [`timing-resources.md`](timing-resources.md) for the reading behind all of these.
