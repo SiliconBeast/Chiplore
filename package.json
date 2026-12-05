@@ -6,10 +6,12 @@
   "description": "Free, open-source, hands-on lessons from a single logic gate to your own chip and the board it sits on.",
   "license": "MIT",
   "scripts": {
+    "predev": "node scripts/copy-engines.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/copy-engines.mjs",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test \"tests/**/*.test.js\"",
     "test:coco": "node scripts/coco-test.mjs"
   },
   "dependencies": {
@@ -19,9 +21,11 @@
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
+    "@yowasp/yosys": "0.71.1284",
     "astro": "^7.4.13",
     "avr8js": "^0.21.1",
     "eecircuit-engine": "^1.9.0",
+    "elkjs": "^0.12.2",
     "katex": "^0.19.1",
     "pyodide": "^314.0.8"
   }
