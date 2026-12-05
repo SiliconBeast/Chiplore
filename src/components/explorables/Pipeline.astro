@@ -18,7 +18,7 @@ const id = `pl-${Math.random().toString(36).slice(2, 8)}`;
     <div class="xp-stat"><span class="xp-k">Stages</span><span class="xp-v" data-n>—</span></div>
     <div class="xp-stat"><span class="xp-k">Clock</span><span class="xp-v" data-f>—</span></div>
     <div class="xp-stat"><span class="xp-k">Latency</span><span class="xp-v" data-lat>—</span></div>
-    <div class="xp-stat"><span class="xp-k">Results per µs</span><span class="xp-v" data-thr>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Million results/s</span><span class="xp-v" data-thr>—</span></div>
   </div>
   <div class="xp-btns">
     <button type="button" class="btn sm" data-balance>Place them evenly for me</button>
@@ -52,14 +52,14 @@ const id = `pl-${Math.random().toString(36).slice(2, 8)}`;
       el('path', { d: `M${x - 4} ${Y + H + 8}l4-5 4 5`, fill: 'none', stroke: 'var(--line3)' }, g);
     };
 
-    el('line', { x1: 20, x2: 700, y1: Y + H / 2, y2: Y + H / 2, class: 'wire' }, svg);
+    el('line', { x1: 20, x2: 700, y1: Y + 10, y2: Y + 10, class: 'wire' }, svg);
     reg(30, svg); reg(690, svg);
     el('text', { x: 30, y: Y - 16, 'text-anchor': 'middle' }, svg).textContent = 'in';
     el('text', { x: 690, y: Y - 16, 'text-anchor': 'middle' }, svg).textContent = 'out';
     D.forEach((d, i) => {
       el('rect', { x: bx[i], y: Y, width: d * PX, height: H, rx: 3, fill: 'var(--bg)', stroke: 'var(--line3)', 'stroke-width': 1.2 }, svg);
-      el('text', { x: bx[i] + (d * PX) / 2, y: Y + 19, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = d * PX > 50 ? NAMES[i] : NAMES[i].slice(0, 3);
-      el('text', { x: bx[i] + (d * PX) / 2, y: Y + 35, 'text-anchor': 'middle' }, svg).textContent = d.toFixed(1);
+      el('text', { x: bx[i] + (d * PX) / 2, y: Y + 27, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = d * PX > 50 ? NAMES[i] : NAMES[i].slice(0, 3);
+      el('text', { x: bx[i] + (d * PX) / 2, y: Y + 39, 'text-anchor': 'middle' }, svg).textContent = d.toFixed(1);
     });
 
     // Gaps you can click (or tab to and press Enter).
@@ -78,6 +78,23 @@ const id = `pl-${Math.random().toString(36).slice(2, 8)}`;
     }
     const brackets = el('g', {}, svg);
     const tokens = el('g', {}, svg);
+
+    // Best spots for k registers: try every combination (7 gaps, so at most 35).
+    function bestFor(k: number) {
+      let cutsBest: number[] = [], max = Infinity;
+      const pick = (start: number, chosen: number[]) => {
+        if (chosen.length === k) {
+          const ends = [...chosen.map((c) => c + 1), D.length];
+          let s = 0, m = 0;
+          for (const e of ends) { m = Math.max(m, D.slice(s, e).reduce((a, b) => a + b, 0)); s = e; }
+          if (m < max) { max = m; cutsBest = [...chosen]; }
+          return;
+        }
+        for (let i = start; i < D.length - 1; i++) pick(i + 1, [...chosen, i]);
+      };
+      pick(0, []);
+      return { cuts: cutsBest, max };
+    }
 
     let stages: { from: number; to: number; d: number }[] = [];
     let T = 0;
@@ -121,11 +138,12 @@ const id = `pl-${Math.random().toString(36).slice(2, 8)}`;
       let msg = '';
       if (n === 1) msg = `One stage: every result crawls through all ${total.toFixed(1)} ns of logic before the next one may start. ${Math.round(1000 / base)} results per microsecond. Most of the logic sits idle most of the time, because <b>decode</b> finished long ago and has nothing to do.`;
       else if (cuts.size === D.length - 1) msg = `Every gap has a register. The clock is ${Math.round(f)} MHz, but ${((OVH / T) * 100).toFixed(0)}% of each cycle is now register overhead, and the latency has grown from ${base.toFixed(1)} to ${lat.toFixed(1)} ns. Deep pipelines hit this wall: Intel's Pentium 4 went to 31 stages, and the designs that followed went shallower.`;
-      else if (slow - fastest > 1.2) msg = `${n} stages and ${Math.round(f / (1000 / base) * 10) / 10}× the throughput, but they're lopsided: the slowest takes ${slow.toFixed(1)} ns and the fastest ${fastest.toFixed(1)}. The clock has to wait for the slowest, so the others idle. Move a register to split the amber stage.`;
+      else if (slow > bestFor(cuts.size).max + 0.05) msg = `${n} stages and ${(base / T).toFixed(1)}× the throughput, but they're lopsided: the slowest takes ${slow.toFixed(1)} ns and the fastest ${fastest.toFixed(1)}. The clock has to wait for the slowest, so the others idle. The same number of registers in better spots would get the slowest stage down to ${bestFor(cuts.size).max.toFixed(1)} ns.`;
+      else if (slow - fastest > 1.2) msg = `${n} stages, ${(base / T).toFixed(1)}× the throughput, and this is the best ${cuts.size === 1 ? 'one register' : `${cuts.size} registers`} can do. The blocks don't split evenly, so some stages still idle. Real designers move logic between stages to even them out (it's called retiming), or add another register.`;
       else msg = `${n} stages, each close to ${slow.toFixed(1)} ns. A new result now leaves every ${T.toFixed(1)} ns, ${(base / T).toFixed(1)}× more often than with no registers. Each one still takes ${lat.toFixed(1)} ns from start to finish: pipelining makes the factory faster, not any single product.`;
       const say = $('[data-say]');
       say.innerHTML = msg;
-      say.className = `xp-say ${n === 1 || slow - fastest > 1.2 ? 'warn' : 'good'}`;
+      say.className = `xp-say ${n === 1 || slow > bestFor(cuts.size).max + 0.05 ? 'warn' : 'good'}`;
       if (still()) drawTokens(T * 2.6);
     }
 
@@ -152,7 +170,7 @@ const id = `pl-${Math.random().toString(36).slice(2, 8)}`;
         const e = age - s * T - TCQ;
         const x = e < 0 ? (s === 0 ? 30 : bx[stages[s].from] - GAP / 2) : xAt(s, Math.min(e, stages[s].d));
         const waiting = e >= stages[s].d;
-        const c = el('circle', { cx: x, cy: Y + H / 2, r: 4.5 }, tokens);
+        const c = el('circle', { cx: x, cy: Y + 10, r: 4.5 }, tokens);
         c.style.fill = waiting ? 'var(--text2)' : 'var(--link)';
       }
     }
@@ -161,21 +179,8 @@ const id = `pl-${Math.random().toString(36).slice(2, 8)}`;
     const loop = frames(root, (dt) => { if (!paused) { t += (dt / 1000) * NS_PER_S; drawTokens(t); } });
 
     root.querySelector('[data-balance]')!.addEventListener('click', () => {
-      // Best spots for the same number of registers: try every combination (7 gaps, so at most 35).
-      const k = Math.max(1, cuts.size);
-      let best: number[] = [], bestMax = Infinity;
-      const pick = (start: number, chosen: number[]) => {
-        if (chosen.length === k) {
-          const ends = [...chosen.map((c) => c + 1), D.length];
-          let s = 0, m = 0;
-          for (const e of ends) { m = Math.max(m, D.slice(s, e).reduce((a, b) => a + b, 0)); s = e; }
-          if (m < bestMax) { bestMax = m; best = [...chosen]; }
-          return;
-        }
-        for (let i = start; i < D.length - 1; i++) pick(i + 1, [...chosen, i]);
-      };
-      pick(0, []);
-      cuts.clear(); best.forEach((c) => cuts.add(c)); update();
+      const best = bestFor(Math.max(1, cuts.size));
+      cuts.clear(); best.cuts.forEach((c) => cuts.add(c)); update();
     });
     root.querySelector('[data-clear]')!.addEventListener('click', () => { cuts.clear(); update(); });
     const pauseBtn = root.querySelector<HTMLButtonElement>('[data-pause]')!;

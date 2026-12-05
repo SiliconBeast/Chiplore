@@ -7,7 +7,7 @@ const id = `sy-${Math.random().toString(36).slice(2, 8)}`;
 <figure class="xp" data-syncmtbf>
   <figcaption class="xp-head">
     <p class="caps">Explorable · Synchronizers</p>
-    <p class="caps quiet">MTBF = e^(t/τ) / (Tw · fclk · fdata)</p>
+    <p class="mono quiet" style="margin:0;font-size:12px">MTBF = e<sup>t/τ</sup> / (T<sub>w</sub> · f<sub>clk</sub> · f<sub>data</sub>)</p>
   </figcaption>
   <p class="xp-prompt">A button press, a sensor, another chip's clock: some signal will arrive whenever it likes. How many flip-flops stand between it and your logic?</p>
   <div class="xp-fig">
@@ -34,7 +34,7 @@ const id = `sy-${Math.random().toString(36).slice(2, 8)}`;
       <output for={`${id}-d`} data-fdat-out>10 MHz</output>
     </div>
     <div class="xp-ctrl">
-      <label for={`${id}-t`}>τ of the flip-flop</label>
+      <label for={`${id}-t`}><span class="nocase">τ</span> of the flip-flop</label>
       <input id={`${id}-t`} type="range" min="8" max="60" step="1" value="20" data-tau />
       <output for={`${id}-t`} data-tau-out>20 ps</output>
     </div>

@@ -65,3 +65,9 @@
 @media (prefers-reduced-motion: reduce) {
   .xp * { transition: none !important; animation: none !important; }
 }
+.xp .nocase { text-transform: none; }
+/* On phones the figure keeps a readable size and scrolls sideways instead of shrinking its text. */
+@media (max-width: 640px) {
+  .xp-fig { overflow-x: auto; margin-left: -20px; margin-right: -20px; padding: 0 20px; }
+  .xp-fig svg { min-width: 620px; }
+}

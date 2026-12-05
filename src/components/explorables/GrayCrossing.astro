@@ -53,7 +53,7 @@ const id = `gc-${Math.random().toString(36).slice(2, 8)}`;
     let from = 7;
 
     // Layout: A's register on the left, B's on the right, four meandering wires between.
-    const XA = 70, XB = 600, Y0 = 34, DY = 36;
+    const XA = 100, XB = 600, Y0 = 34, DY = 36;
     const rowY = (i: number) => Y0 + i * DY;
     el('text', { x: XA - 30, y: 18, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = 'A';
     el('text', { x: XB + 30, y: 18, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = 'B';
@@ -63,8 +63,8 @@ const id = `gc-${Math.random().toString(36).slice(2, 8)}`;
       const y = rowY(i);
       // longer delay = longer wire, drawn as a meander
       const n = Math.round((DELAY[i] - 0.3) * 9);
-      let d = `M${XA} ${y}H200`;
-      const w = n ? Math.min(30, 330 / n) : 0;
+      let d = `M${XA} ${y}H220`;
+      const w = n ? Math.min(30, 320 / n) : 0;
       for (let k = 0; k < n; k++) d += `v-11h${w / 2}v22h${w / 2}v-11`;
       d += `H${XB}`;
       wires.push(el('path', { d, class: 'wire', 'stroke-linejoin': 'round' }, svg) as SVGPathElement);
@@ -81,7 +81,7 @@ const id = `gc-${Math.random().toString(36).slice(2, 8)}`;
     el('line', { x1: XA - 10, x2: XA - 10, y1: Y0 - 14, y2: rowY(3) + 14, stroke: 'var(--line3)' }, svg);
 
     // A strip of every possible read, against sample time.
-    const SX0 = 70, SX1 = 600, SY = 212;
+    const SX0 = 100, SX1 = 600, SY = 212;
     const sx = (t: number) => SX0 + (t / TMAX) * (SX1 - SX0);
     el('text', { x: 0, y: SY + 22, class: 'lbl' }, svg).textContent = 'B reads';
     const strip = el('g', {}, svg);
