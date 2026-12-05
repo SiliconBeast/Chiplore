@@ -27,8 +27,8 @@ export function signalOrder(trace, signals) {
 }
 
 export function drawWaves(root, run, signals) {
-  const width = Math.max(280, root.clientWidth - 72);
-  const total = Math.max(run.time, 1000);
+  const width = Math.max(260, root.clientWidth - 72 - 18);
+  const total = Math.max(Math.ceil(run.time * 1.06), run.time + 1000, 1000);
   const xs = (t) => (t / total) * width;
   const names = signalOrder(run.trace, signals);
   const info = Object.fromEntries(signals.map((s) => [s.name, s]));

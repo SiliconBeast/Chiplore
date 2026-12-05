@@ -1,0 +1,45 @@
+---
+title: UVM, drawn out
+course: verification
+unit: 2
+order: 1
+minutes: 10
+art: verify
+skill: UVM architecture
+summary: The industry's standard testbench layout, one box at a time, with the cocotb words for each part beside it.
+---
+import UvmMap from '../../../components/UvmMap.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+Open a verification job listing and you'll see **UVM**, the Universal Verification Methodology. It's a SystemVerilog class library, maintained by Accellera, that almost every chip company uses to build big testbenches. People find it intimidating because the first real UVM environment you read has thirty files.
+
+The good news: it's the same five jobs from the first lesson. UVM just gives each one a class, a fixed place to live, and a long name.
+
+## The map
+
+<UvmMap />
+
+Step through it once with the UVM names, then flip to **cocotb** and step again. Same boxes, same arrows. If you can draw this picture from memory, you understand UVM's architecture better than most people who list it on a CV. The rest is syntax.
+
+<Note term="Transaction">The item that flows through a testbench, like "write 9 to address 4". It says what happened, not how the pins moved. Drivers turn transactions into pin wiggles; monitors turn pin wiggles back into transactions.</Note>
+
+## What the extra layers buy you
+
+- **Agents** are packaged per interface. Write an APB agent once and every block with an APB port reuses it, driver, monitor and all. Companies have libraries of them.
+- **Sequences** are separate from drivers, so a test can say "do ten writes, then a read" without knowing anything about pins.
+- **Analysis ports** let one monitor feed any number of listeners. Add a new checker and nothing else changes.
+- **Phases** (build, connect, run, report) mean every component gets built in the right order, which matters when there are hundreds of them.
+
+## Coverage, filling in
+
+Press **Run 1 item at a time** and leave it. Each gold square is a value the design has really been tested with. The first eight fill fast. The last two or three can take ages, because random keeps landing on values you already have. That slowdown is real, and it's why verification engineers spend so much time steering their random stimulus toward the holes.
+
+<Quiz
+  skill="UVM architecture"
+  question="Your design gets a second, identical bus port. What do you add to the UVM environment?"
+  options={['A second driver only', 'A second agent', 'A second env', 'A second test']}
+  answer={1}
+  right="Right. One agent per interface: you get a sequencer, driver and monitor for the new port in one go."
+  wrong="Think about which box bundles everything that speaks to one interface."
+/>
