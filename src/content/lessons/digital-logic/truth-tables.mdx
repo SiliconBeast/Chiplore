@@ -1,0 +1,121 @@
+---
+title: Truth tables and Boolean algebra
+course: digital-logic
+unit: 1
+order: 2
+minutes: 10
+art: gate
+skill: Truth tables
+summary: A truth table is the whole specification of a logic block. Boolean algebra is how you make the circuit that meets it smaller.
+next:
+  title: Setup and hold, gently
+  href: /learn/digital-logic/setup-and-hold/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+
+Satellites get hit by radiation. Sometimes a particle flips a bit in a register, and the computer quietly goes wrong. One old fix: keep three copies of every important bit and let them vote. You need a circuit that outputs whatever at least two of its three inputs say. How do you design it, and how do you know it's right?
+
+## Write down every case
+
+With three inputs there are only $2^3 = 8$ possible combinations. List them all and write the output you want next to each one. That list is a **truth table**, and it's the complete specification. Nothing about the circuit's behaviour is left out.
+
+| a | b | c | majority |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 |
+| 0 | 0 | 1 | 0 |
+| 0 | 1 | 0 | 0 |
+| 0 | 1 | 1 | 1 |
+| 1 | 0 | 0 | 0 |
+| 1 | 0 | 1 | 1 |
+| 1 | 1 | 0 | 1 |
+| 1 | 1 | 1 | 1 |
+
+You can check every row against what you meant, one by one. Nothing is left to interpretation, which is why verification engineers love truth tables.
+
+<Note term="Truth table">A list of every input combination with the output for each. With n inputs it has 2<sup>n</sup> rows.</Note>
+
+## From table to circuit
+
+Here's a method that always works. Take each row where the output is 1 and write an AND term that's true only on that row. Then OR those terms together.
+
+Row `011` is true when a is 0 and b and c are 1: $\bar{a}\,b\,c$. Do the same for the other three rows with a 1:
+
+$$
+M = \bar{a}bc + a\bar{b}c + ab\bar{c} + abc
+$$
+
+Here $+$ means OR, writing letters side by side means AND, and the bar means NOT. This form is called **sum of products**.
+
+It's correct. It's also bigger than it needs to be: four 3-input ANDs, three inverters and a 4-input OR.
+
+## Boolean algebra shrinks it
+
+Boolean algebra is a short list of rules that let you rewrite an expression without changing its truth table. The ones you'll use most:
+
+$$
+\begin{aligned}
+x + x &= x && \text{(saying it twice changes nothing)}\\
+x + \bar{x} &= 1 && \text{(something is either true or not)}\\
+x(y + z) &= xy + xz && \text{(AND distributes over OR)}\\
+\overline{xy} &= \bar{x} + \bar{y} && \text{(De Morgan)}\\
+\overline{x + y} &= \bar{x}\,\bar{y} && \text{(De Morgan)}
+\end{aligned}
+$$
+
+Now the trick. Since $x + x = x$, you can copy the $abc$ term as many times as you like. Make three copies and pair one with each of the other terms:
+
+$$
+M = (\bar{a}bc + abc) + (a\bar{b}c + abc) + (ab\bar{c} + abc)
+$$
+
+Factor each pair. The first is $bc(\bar{a} + a) = bc \cdot 1 = bc$. The others work the same way:
+
+$$
+M = bc + ac + ab
+$$
+
+Three 2-input ANDs and one 3-input OR. Read it back in English and it's obvious: the output is 1 if any two inputs are both 1. The algebra found the sentence you'd have said in the first place.
+
+<Hook kind="problem" id="majority-truth-table" title="Fill in the truth table for a 3-input XOR, then simplify it" />
+
+## Why De Morgan matters more than it looks
+
+De Morgan's laws say an AND with inverted output is the same as an OR with inverted inputs. That sounds like trivia. It isn't, because of how transistors work.
+
+In CMOS, the cheapest gates are the **inverting** ones. A 2-input NAND takes 4 transistors. A 2-input AND is a NAND followed by an inverter, so it takes 6. The transistors naturally pull the output the opposite way from the inputs, so inversion comes free and non-inversion costs extra.[^weste]
+
+So chip designers rarely build $ab + bc + ac$ from ANDs and an OR. They apply De Morgan twice and build it from NANDs:
+
+$$
+M = \overline{\overline{ab}\;\cdot\;\overline{bc}\;\cdot\;\overline{ac}}
+$$
+
+Three 2-input NANDs feeding one 3-input NAND. Same truth table, fewer transistors, one less level of delay.
+
+<InSilicon>
+Nobody simplifies by hand at scale. Synthesis tools turn your logic into an **and-inverter graph**: a network of 2-input ANDs and NOT flags on the wires. Then they rewrite it millions of times using the same algebra above, looking for smaller or faster versions. The open-source tool that does this is ABC from UC Berkeley, and Yosys calls it for you when you synthesize.[^abc][^yosys] Finally the graph is mapped onto whatever cells the foundry offers, which in a library like SkyWater's SKY130 means lots of NANDs, NORs and compound gates like AND-OR-INVERT.[^sky130]
+
+You still need the algebra. It's how you read what the tool built, and how you spot when two expressions that look different are the same.
+</InSilicon>
+
+<Quiz
+  skill="Truth tables"
+  question="Which expression has the same truth table as NOT (a AND b)?"
+  options={[
+    '(NOT a) AND (NOT b)',
+    '(NOT a) OR (NOT b)',
+    'a OR b',
+    'NOT a OR b',
+  ]}
+  answer={1}
+  right="Right. That's De Morgan: the output is 1 unless both inputs are 1."
+  wrong="Not quite. Try a = 1, b = 0. NOT (a AND b) is 1. Which option also gives 1?"
+/>
+
+[^weste]: CMOS gate structure and transistor counts: Harvey Mudd E158, Introduction to CMOS VLSI Design, lecture notes by David Harris. https://pages.hmc.edu/harris/class/e158/11/index.html
+[^abc]: ABC: A System for Sequential Synthesis and Verification, Berkeley Logic Synthesis and Verification Group. https://people.eecs.berkeley.edu/~alanmi/abc/
+[^yosys]: Yosys Open SYnthesis Suite documentation, the `abc` pass. https://yosyshq.readthedocs.io/projects/yosys/en/latest/
+[^sky130]: SkyWater SKY130 PDK documentation, standard cell libraries. https://skywater-pdk.readthedocs.io/en/main/

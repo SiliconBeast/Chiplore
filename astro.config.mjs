@@ -1,11 +1,16 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
+import { satteri } from '@astrojs/markdown-satteri';
+import { katexPlugin } from './src/lib/math.js';
 
 // GitHub Pages project site: https://siliconbeast.github.io/Chiplore/
+// Math: $t_{pd}$ inline, $$ ... $$ for display. KaTeX renders it at build time
+// (src/lib/math.js), so lessons ship plain HTML + CSS and no math JavaScript.
 export default defineConfig({
   site: 'https://siliconbeast.github.io',
   base: '/Chiplore',
   trailingSlash: 'always',
+  markdown: { processor: satteri({ features: { math: true }, mdastPlugins: [katexPlugin] }) },
   integrations: [mdx()],
 });

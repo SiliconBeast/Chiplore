@@ -16,7 +16,7 @@ export const courses = [
         skills: ['Binary and bits', 'Logic gates', 'Truth tables', 'Boolean algebra', 'Combinational circuits'],
         items: [
           { kind: 'lesson', title: 'What a logic gate really is', href: '/learn/digital-logic/logic-gates/', minutes: 8 },
-          { kind: 'lesson', title: 'Truth tables and Boolean algebra', minutes: 10 },
+          { kind: 'lesson', title: 'Truth tables and Boolean algebra', href: '/learn/digital-logic/truth-tables/', minutes: 10 },
           { kind: 'practice', title: 'Build a 2-to-1 multiplexer' },
         ],
       },
@@ -28,7 +28,7 @@ export const courses = [
           { kind: 'lesson', title: 'The D flip-flop', href: '/learn/digital-logic/d-flip-flop/', minutes: 12 },
           { kind: 'practice', title: 'Draw the waveform', href: '/practice/draw-the-waveform/' },
           { kind: 'lab', title: 'Rising-edge detector', href: '/lab/' },
-          { kind: 'lesson', title: 'Setup and hold, gently', minutes: 10 },
+          { kind: 'lesson', title: 'Setup and hold, gently', href: '/learn/digital-logic/setup-and-hold/', minutes: 10 },
         ],
       },
       {
@@ -57,7 +57,55 @@ export const courses = [
   { slug: 'verification', title: 'Verification', art: 'verify', blurb: "Prove a design works before it's built: testbenches, cocotb, SystemVerilog, UVM and formal.", meta: 'After digital logic', status: 'writing' },
   { slug: 'fpga', title: 'FPGA design', art: 'fpga', blurb: 'Put your designs on real hardware with open tools: UART, video output and a soft CPU.', meta: 'After digital logic', status: 'writing' },
   { slug: 'chip-design', title: 'Chip design', art: 'wafer', blurb: 'From RTL to GDS with open tools, finishing with a real tapeout on a shared shuttle.', meta: 'After timing', status: 'writing' },
-  { slug: 'timing', title: 'Timing and synthesis', art: 'timing', blurb: 'What your code turns into, how fast it can run, and why clocks crossing domains is scary.', meta: 'After digital logic', status: 'writing' },
+  {
+    slug: 'timing',
+    title: 'Timing and synthesis',
+    art: 'timing',
+    blurb: 'What your code turns into, how fast it can run, and why clocks crossing domains is scary.',
+    meta: 'After digital logic',
+    status: 'open',
+    units: [
+      {
+        title: 'Why gates take time',
+        skills: ['Gate delay', 'Logical effort', 'Wire delay'],
+        items: [
+          { kind: 'lesson', title: 'Why gates take time', href: '/learn/timing/why-gates-take-time/', minutes: 12 },
+          { kind: 'lesson', title: 'Sizing a path with logical effort', minutes: 14 },
+          { kind: 'lesson', title: 'Wires are the slow part now', minutes: 10 },
+        ],
+      },
+      {
+        title: 'Static timing',
+        skills: ['The timing equation', 'Slack', 'Clock skew', 'Pipelining', 'Timing reports', 'SDC constraints'],
+        items: [
+          { kind: 'lesson', title: 'The timing equation', minutes: 12 },
+          { kind: 'lesson', title: 'Clock skew and jitter', minutes: 12 },
+          { kind: 'lesson', title: 'Pipelining: buying speed with latency', minutes: 12 },
+          { kind: 'lesson', title: 'Reading a timing report', minutes: 15 },
+          { kind: 'lesson', title: 'Constraints: telling the tool what you meant', minutes: 14 },
+        ],
+      },
+      {
+        title: 'Synthesis',
+        skills: ['What synthesis does', 'Standard cells', 'Area, timing, power'],
+        items: [{ kind: 'lesson', title: 'What synthesis does to your Verilog', minutes: 14 }],
+      },
+      {
+        title: 'Metastability and clock domains',
+        skills: ['Metastability', 'Synchronizers', 'Multi-bit crossings', 'Async FIFOs'],
+        items: [
+          { kind: 'lesson', title: "Metastability: the flip-flop that can't decide", minutes: 14 },
+          { kind: 'lesson', title: 'The two-flop synchronizer and MTBF', minutes: 14 },
+          { kind: 'lesson', title: 'Crossing a bus between clocks', minutes: 16 },
+        ],
+      },
+      {
+        title: 'Resets',
+        skills: ['Sync vs async reset', 'Reset synchronizers'],
+        items: [{ kind: 'lesson', title: 'Resets, honestly compared', minutes: 12 }],
+      },
+    ],
+  },
   { slug: 'pcb', title: 'PCB design', art: 'board', blurb: 'Schematics, layout, power and bring-up in KiCad. Design a board and order it.', meta: 'No prerequisites', status: 'writing' },
   { slug: 'rf', title: 'RF basics', art: 'rf', blurb: 'Transmission lines, the Smith chart and matching, with calculators you can play with.', meta: 'After PCB design', status: 'writing' },
   { slug: 'firmware', title: 'Embedded firmware', art: 'mcu', blurb: 'Bare-metal C, registers, interrupts and drivers. Simulated boards included.', meta: 'No prerequisites', status: 'writing' },
