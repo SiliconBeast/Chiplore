@@ -162,3 +162,16 @@ test('timed stimulus: a blip between edges is never captured', async () => {
   assert.equal(trace.valueAt('q', 365), '0');
   assert.equal(trace.valueAt('d', 310), '1');
 });
+
+test('contract used by the cocotb backend: set() does not propagate until settle(); getInt() is null on X', async () => {
+  const { r } = await run(`module t(input a, output y); assign y = ~a; endmodule`);
+  const sim = new Simulator(r.netlist);
+  sim.set('a', 0); sim.settle();
+  assert.equal(sim.get('y'), '1');
+  sim.set('a', 1);
+  assert.equal(sim.get('y'), '1', 'unchanged before settle');
+  sim.settle();
+  assert.equal(sim.get('y'), '0');
+  sim.set('a', 'x'); sim.settle();
+  assert.equal(sim.getInt('y'), null);
+});

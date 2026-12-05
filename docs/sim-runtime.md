@@ -95,6 +95,8 @@ sim.signals();                       // [{ name, width, direction }]
 sim.snapshot();                      // Uint8Array of every bit: 0, 1, 2 = X
 ```
 
+`set()` only stores the new value; nothing propagates until `settle()`. `getInt()` returns `null` if any bit is X. The cocotb backend (`src/lib/coco/sim-backend.js`) relies on both, and a test pins them.
+
 `settle()` propagates changes and fires every flip-flop whose clock moved in its active direction since the last settle, then repeats until nothing new fires. That handles gated and divided clocks (a ripple counter works). All flip-flops that fire together sample D before any of them update.
 
 ## Semantics
