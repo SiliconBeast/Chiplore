@@ -1,0 +1,117 @@
+---
+title: Crossing a bus between clocks
+course: timing
+unit: 4
+order: 3
+minutes: 16
+level: Advanced
+art: timing
+skill: Multi-bit crossings
+summary: A synchronizer per bit doesn't work for a bus. Three patterns that do, Gray codes, handshakes and async FIFOs, and when to reach for each.
+next:
+  title: Resets, honestly compared
+  href: /learn/timing/resets/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+
+A camera sensor writes pixels at its own clock. The video pipeline reads them at another. Somewhere in between, a whole word of data and a count of how many words are waiting have to cross from one clock domain to the other. The last lesson showed why you can't just put a synchronizer on every bit: bits that change together resolve separately, and for a cycle the destination sees a value that never existed. Here are the three patterns real designs use instead.
+
+## Pattern 1: Gray code, for counters
+
+The problem with binary counting is that one step can flip many bits. Going from 7 to 8 flips all four: `0111` to `1000`. Sample that mid-change and you might read anything from 0 to 15.
+
+**Gray code** reorders the numbers so that each step flips exactly one bit:
+
+| Value | Binary | Gray |
+| --- | --- | --- |
+| 0 | 0000 | 0000 |
+| 1 | 0001 | 0001 |
+| 2 | 0010 | 0011 |
+| 3 | 0011 | 0010 |
+| 4 | 0100 | 0110 |
+| 5 | 0101 | 0111 |
+| 6 | 0110 | 0101 |
+| 7 | 0111 | 0100 |
+| 8 | 1000 | 1100 |
+
+If only one bit is changing, only one synchronizer can be undecided. Whichever way it resolves, the destination reads either the old count or the new one. Both are real values. Being one count behind is fine; reading 15 when the truth is 8 is not.
+
+Converting takes nothing but XOR gates. Binary to Gray shifts right by one and XORs:
+
+$$
+g = b \oplus (b \gg 1)
+$$
+
+Going back, each binary bit is the XOR of all the Gray bits at or above it:
+
+$$
+b_i = g_{n-1} \oplus g_{n-2} \oplus \cdots \oplus g_i
+$$
+
+The catch: Gray only helps if the value moves by **one step at a time** in the source domain, and wraps cleanly. That makes it perfect for pointers and counters, and useless for arbitrary data.
+
+<Hook kind="explorable" id="gray-crossing" title="Send a counter across clocks in binary, then in Gray, and count the bad reads" />
+
+## Pattern 2: hold the data, synchronize a flag
+
+For arbitrary data, flip the problem around. Don't synchronize the data at all. Instead:
+
+1. The source puts the data on the bus and **holds it still**.
+2. It then raises a single-bit request, `req`.
+3. `req` crosses through a two-flop synchronizer.
+4. When the destination sees `req`, the data has been stable for at least two destination cycles. It captures the whole word safely, because nothing on the bus is changing.
+5. The destination sends `ack` back through its own synchronizer, and the source is free to change the data.
+
+Only `req` and `ack` ever cross while changing, and each is one bit. The data bus crosses only while it's frozen.
+
+<Note term="Handshake">A request/acknowledge pair that lets two sides agree when data is valid, without sharing a clock.</Note>
+
+It's safe and simple. It's also slow: each word costs a round trip through two synchronizers, several cycles on each side. Use it for configuration registers and status words, not for streams.
+
+## Pattern 3: the async FIFO, for streams
+
+When data flows continuously, you want the source to keep writing while the destination keeps reading. An **asynchronous FIFO** does this with a small dual-port memory between the domains:
+
+- The writer writes into the memory at its own clock and bumps a **write pointer**.
+- The reader reads at its own clock and bumps a **read pointer**.
+- Each pointer is a counter that moves by one at a time, so each is sent to the other side **in Gray code**, through synchronizers.
+- The reader compares the synchronized write pointer to its read pointer to decide **empty**. The writer compares the synchronized read pointer to its write pointer to decide **full**.
+
+The clever part is what the synchronizer delay does. The reader always sees a slightly old write pointer, so it thinks the FIFO holds *fewer* items than it does. It might say "empty" when one word has just arrived, but never "not empty" when it is. The writer likewise sees an old read pointer, so it might say "full" a little early but never late. The delay makes the flags cautious, never wrong.[^cummings-fifo]
+
+<Hook kind="problem" id="async-fifo-flags" title="Trace pointers through an async FIFO and say when empty and full go high" />
+
+## Choosing
+
+| Situation | Use |
+| --- | --- |
+| A single control bit or level | Two-flop synchronizer |
+| A counter or pointer that steps by one | Gray code + synchronizers |
+| Occasional words (config, status) | Handshake |
+| A stream of data | Async FIFO |
+
+<InSilicon>
+Async FIFOs are so common that most teams use one vetted implementation everywhere instead of writing their own, and CDC checking tools recognise the pattern. The classic reference design, with Gray pointers and the full/empty logic worked out, is Cummings' "Simulation and Synthesis Techniques for Asynchronous FIFO Design" (SNUG 2002); the 2008 CDC paper covers handshakes and multi-bit rules.[^cummings-cdc]
+
+One detail that bites in the field: Gray pointers only work if the FIFO depth is a power of two, so the pointer wraps from the last code back to the first with a single bit flip. A depth of 6 or 10 breaks the one-bit-change rule at the wrap, and the bug shows up only when the FIFO fills past that point.
+</InSilicon>
+
+<Quiz
+  skill="Multi-bit crossings"
+  question="Why does an async FIFO's reader sometimes report 'empty' when a word has just been written?"
+  options={[
+    'Metastability corrupted the write pointer',
+    'The synchronized write pointer it sees is a few cycles old, so it underestimates how full the FIFO is',
+    'Gray code skips values',
+    'The memory has not finished writing',
+  ]}
+  answer={1}
+  right="Right. The delay makes the empty flag cautious: late to clear, never early."
+  wrong="Think about what the reader actually sees of the write pointer, and how old it is."
+/>
+
+[^cummings-fifo]: C. E. Cummings, "Simulation and Synthesis Techniques for Asynchronous FIFO Design", SNUG San Jose 2002. Available from sunburst-design.com.
+[^cummings-cdc]: C. E. Cummings, "Clock Domain Crossing (CDC) Design & Verification Techniques Using SystemVerilog", SNUG Boston 2008. Available from sunburst-design.com.

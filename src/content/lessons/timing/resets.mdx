@@ -1,0 +1,109 @@
+---
+title: Resets, honestly compared
+course: timing
+unit: 5
+order: 1
+minutes: 12
+level: Intermediate
+art: flipflop
+skill: Reset synchronizers
+summary: "Synchronous or asynchronous reset is an old argument. The answer most chips use is both: assert asynchronously, release synchronously."
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+
+In the D flip-flop lesson, `q <= ~q` stayed at X forever because the flop had no known starting value. Reset is how a design gets one. It sounds like the easiest signal in the chip: hold it, everything goes to zero, let go, everything starts. The trouble is entirely in the "let go".
+
+## Two ways to wire it
+
+A **synchronous reset** is just more logic in front of D. The flop only looks at it on a clock edge:
+
+```verilog
+always @(posedge clk)
+  if (rst) q <= 1'b0;
+  else     q <= d;
+```
+
+An **asynchronous reset** goes to a dedicated pin on the flop and acts immediately, clock or no clock:
+
+```verilog
+always @(posedge clk or posedge rst)
+  if (rst) q <= 1'b0;
+  else     q <= d;
+```
+
+## The honest comparison
+
+**Synchronous reset**
+
+- Every reset path is an ordinary timed path. Static timing checks it like any other.
+- Glitches on the reset line between clock edges are ignored.
+- It needs a running clock. If the clock isn't up yet, nothing resets.
+- It adds logic in front of D, which can lengthen a critical path.
+
+**Asynchronous reset**
+
+- Works with no clock, so outputs go to a safe state the moment power is good. That matters for things like output drivers that shouldn't fight at power-up.
+- No logic in front of D.
+- A glitch on the reset line resets the flop. The reset net has to be clean.
+- **Releasing** it is dangerous. That's the real issue.
+
+## Why releasing an async reset is dangerous
+
+An asynchronous reset is itself an input that changes with no regard for the clock. If it lets go right next to a clock edge, the flop faces the same problem as a data input changing inside its setup/hold window. The flop's reset pin has its own version of setup and hold:
+
+<Note term="Recovery time">How long before a clock edge an asynchronous reset must be released for the flop to act normally on that edge. Like setup time, for reset.</Note>
+
+<Note term="Removal time">How long after a clock edge the reset must stay asserted. Like hold time, for reset.</Note>
+
+Break those and one flop might come out of reset on this edge while its neighbour comes out on the next, or a flop might go metastable. Picture a one-hot state machine: two flops leave reset a cycle apart, and for one cycle the machine is in a state with two bits hot. It may never recover.
+
+## The fix: assert async, release sync
+
+Feed the external reset into a small synchronizer that resets instantly but releases on the clock:
+
+```verilog
+module reset_sync (
+  input  wire clk,
+  input  wire arst_n,   // external reset, active low, asynchronous
+  output wire rst_n     // safe reset for this clock domain
+);
+  reg r1, r2;
+  always @(posedge clk or negedge arst_n)
+    if (!arst_n) {r2, r1} <= 2'b00;      // assert: immediately
+    else         {r2, r1} <= {r1, 1'b1}; // release: shift a 1 in
+  assign rst_n = r2;
+endmodule
+```
+
+When `arst_n` goes low, both flops clear at once and `rst_n` asserts with no clock needed. When `arst_n` goes high, a 1 shifts in over two clock edges. If the first flop goes metastable on release, the second one shields everyone downstream, just like the two-flop synchronizer. The rest of the domain sees reset release cleanly, aligned to a clock edge, and static timing can check those recovery and removal paths like any other.
+
+Each clock domain needs its own reset synchronizer. A reset released in sync with one clock is still asynchronous to every other clock.
+
+<Hook kind="problem" id="reset-release-bug" title="Spot why a one-hot FSM wakes up in two states at once" />
+
+<InSilicon>
+Async-assert, sync-release is the standard answer in ASIC design, laid out with the trade-offs in Cummings, Mills and Golson's reset paper.[^resets] Two more things real teams do:
+
+**Not every flop gets reset.** Datapath registers that are always written before they're read often have no reset at all. That saves area and routing, because a reset net reaching every flop on a large chip is a huge, high-fanout net that has to be buffered like a clock. Control flops, state machines and valid bits always get one.
+
+**On FPGAs, the bitstream already sets initial values.** Every flop starts in a known state when the device is configured, so many FPGA designers reset only control logic and let the configuration take care of the rest.
+</InSilicon>
+
+<Quiz
+  skill="Reset synchronizers"
+  question="A design has two clock domains and one external reset button. How many reset synchronizers does it need?"
+  options={[
+    'None: the button is slow, so it is safe',
+    'One, shared by both domains',
+    'Two, one per clock domain',
+    'One per flip-flop',
+  ]}
+  answer={2}
+  right="Right. Each domain needs a reset that releases in step with its own clock."
+  wrong="A reset synchronized to clock A is still asynchronous to clock B."
+/>
+
+[^resets]: C. E. Cummings, D. Mills, S. Golson, "Asynchronous & Synchronous Reset Design Techniques — Part Deux", SNUG Boston 2003. https://docenti.ing.unipi.it/~a011468/didattica/SE/Ppt/CummingsSNUG2003Boston_Resets.pdf

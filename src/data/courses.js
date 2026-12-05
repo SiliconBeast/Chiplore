@@ -95,14 +95,14 @@ export const courses = [
         skills: ['Metastability', 'Synchronizers', 'Multi-bit crossings', 'Async FIFOs'],
         items: [
           { kind: 'lesson', title: "Metastability: the flip-flop that can't decide", href: '/learn/timing/metastability/', minutes: 14 },
-          { kind: 'lesson', title: 'The two-flop synchronizer and MTBF', minutes: 14 },
-          { kind: 'lesson', title: 'Crossing a bus between clocks', minutes: 16 },
+          { kind: 'lesson', title: 'The two-flop synchronizer', href: '/learn/timing/synchronizers/', minutes: 14 },
+          { kind: 'lesson', title: 'Crossing a bus between clocks', href: '/learn/timing/crossing-a-bus/', minutes: 16 },
         ],
       },
       {
         title: 'Resets',
         skills: ['Sync vs async reset', 'Reset synchronizers'],
-        items: [{ kind: 'lesson', title: 'Resets, honestly compared', minutes: 12 }],
+        items: [{ kind: 'lesson', title: 'Resets, honestly compared', href: '/learn/timing/resets/', minutes: 12 }],
       },
     ],
   },
