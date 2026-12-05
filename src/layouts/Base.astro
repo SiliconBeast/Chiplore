@@ -11,7 +11,7 @@ import { clockPath } from '../lib/bitsim.js';
 interface Props {
   title?: string;
   description?: string;
-  active?: 'Courses' | 'Roadmaps' | 'Practice' | 'Lab' | '';
+  active?: 'Courses' | 'Roadmaps' | 'Practice' | 'Lab' | 'Review' | '';
   footer?: boolean;
   header?: boolean;
 }
@@ -29,6 +29,7 @@ const nav = [
   ['Roadmaps', '/roadmaps/'],
   ['Practice', '/practice/'],
   ['Lab', '/lab/'],
+  ['Review', '/review/'],
 ];
 ---
 <!doctype html>
@@ -59,7 +60,7 @@ const nav = [
           </a>
           <nav class="main-nav" aria-label="Main">
             {nav.map(([name, href]) => (
-              <a href={u(href)} aria-current={active === name ? 'page' : undefined}>{name}</a>
+              <a href={u(href)} aria-current={active === name ? 'page' : undefined}>{name}{name === 'Review' && <span class="nav-count dots" data-review-count hidden></span>}</a>
             ))}
           </nav>
           <a class="header-gh" href={REPO}>

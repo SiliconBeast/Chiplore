@@ -153,3 +153,25 @@ test('initial values from reg declarations', async () => {
   const { trace } = await run(`module t(input clk, output reg [2:0] n = 3'd5); always @(posedge clk) n <= n + 1; endmodule`, { cycles: 3 });
   assert.equal(col(trace, 'n'), '101 110 111');
 });
+
+test('timed stimulus: a blip between edges is never captured', async () => {
+  const { trace } = await run(`module dff(input clk, input d, output reg q); always @(posedge clk) q <= d; endmodule`,
+    { period: 80, cycles: 8, timed: { d: [[0, 0], [70, 1], [230, 0], [300, 1], [330, 0], [450, 1], [580, 0]] } });
+  // edges at 40, 120, ..., 600
+  assert.equal(col(trace, 'q'), 'x 0 1 1 0 0 0 1');
+  assert.equal(trace.valueAt('q', 365), '0');
+  assert.equal(trace.valueAt('d', 310), '1');
+});
+
+test('contract used by the cocotb backend: set() does not propagate until settle(); getInt() is null on X', async () => {
+  const { r } = await run(`module t(input a, output y); assign y = ~a; endmodule`);
+  const sim = new Simulator(r.netlist);
+  sim.set('a', 0); sim.settle();
+  assert.equal(sim.get('y'), '1');
+  sim.set('a', 1);
+  assert.equal(sim.get('y'), '1', 'unchanged before settle');
+  sim.settle();
+  assert.equal(sim.get('y'), '0');
+  sim.set('a', 'x'); sim.settle();
+  assert.equal(sim.getInt('y'), null);
+});
