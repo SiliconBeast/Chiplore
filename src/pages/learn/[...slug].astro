@@ -5,6 +5,7 @@ import CourseArt from '../../components/CourseArt.astro';
 import Eye from '../../components/Eye.astro';
 import { courses } from '../../data/courses.js';
 import { u, REPO } from '../../lib/url.js';
+import 'katex/dist/katex.min.css';
 
 export async function getStaticPaths() {
   const lessons = await getCollection('lessons');
@@ -86,6 +87,23 @@ const here = `/learn/${entry.id}/`;
   .prose :global(strong) { color: var(--text); font-weight: 600; }
   .prose :global(code) { font-size: .88em; color: var(--amber); }
   .prose :global(a) { text-decoration: underline; text-decoration-color: var(--line3); text-underline-offset: 4px; }
+  .prose :global(h3) { margin: 32px 0 0; font-size: 19px; letter-spacing: -0.01em; color: var(--text); }
+  .prose :global(ol) { margin: 14px 0 0; padding-left: 22px; }
+  /* Math: KaTeX, set in the body colour, display maths gets room and scrolls on phones. */
+  .prose :global(.katex) { font-size: 1.05em; color: var(--text); }
+  .prose :global(.katex-display) { margin: 22px 0; padding: 4px 0; overflow-x: auto; overflow-y: hidden; }
+  /* Tables: rows and hairlines, mono numbers. */
+  .prose :global(table) { margin: 20px 0 0; border-collapse: collapse; font-size: 16px; }
+  .prose :global(th) { font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); text-align: left; padding: 8px 18px 8px 0; border-bottom: 1px solid var(--line2); }
+  .prose :global(td) { padding: 8px 18px 8px 0; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 15px; }
+  /* Citations: GFM footnotes become a "Sources" list at the end. */
+  .prose :global(sup a) { font-family: var(--mono); font-size: 12px; text-decoration: none; padding: 0 1px; }
+  .prose :global(.footnotes) { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.6; color: var(--text2); }
+  .prose :global(.footnotes)::before { content: 'Sources'; display: block; font-family: var(--mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); }
+  .prose :global(.footnotes ol) { padding-left: 20px; }
+  .prose :global(.footnotes li) { margin: 8px 0; }
+  .prose :global(.footnotes p) { margin: 0; }
+  .prose :global(.data-footnote-backref) { margin-left: 6px; text-decoration: none; }
   .lesson-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); }
   .next { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
   .next:hover { text-decoration: none; }

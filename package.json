@@ -11,9 +11,10 @@
     "prebuild": "node scripts/copy-engines.mjs",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "node --test tests/**/*.test.js"
+    "test": "node --test \"tests/**/*.test.js\""
   },
   "dependencies": {
+    "@astrojs/markdown-satteri": "^0.4.10",
     "@astrojs/mdx": "^8.1.6",
     "@fontsource-variable/doto": "^5.3.0",
     "@fontsource-variable/geist": "^5.3.0",
@@ -21,6 +22,7 @@
     "@fontsource/instrument-serif": "^5.3.0",
     "@yowasp/yosys": "0.71.1284",
     "astro": "^7.4.13",
-    "elkjs": "^0.12.2"
+    "elkjs": "^0.12.2",
+    "katex": "^0.19.1"
   }
 }

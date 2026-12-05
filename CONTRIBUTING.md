@@ -27,6 +27,13 @@ Thanks for helping make hardware more accessible. The most useful thing you can 
 
 ## Lesson style
 
+Read [docs/writing-lessons.md](docs/writing-lessons.md) for the full voice and structure guide, [docs/curriculum.md](docs/curriculum.md) for what's planned, and [docs/resources.md](docs/resources.md) for sources you can lean on (and which ones you can't).
+
+- **Maths:** write `$t_{su}$` inline and `$$ ... $$` on their own lines. It renders with KaTeX at build time.
+- **Sources:** cite with Markdown footnotes (`[^1]`). They show up as a Sources list at the end of the lesson.
+- **Real practice:** wrap "how real chips do it" in `<InSilicon>`.
+- **Slots for interactive parts:** `<Hook kind="explorable|sim|problem" id="..." title="..." />` until the real component exists.
+
 - **Start with why.** The first paragraph says why this matters, in plain words.
 - **Short sentences, short paragraphs.** Define a term the first time you use it (use `<Note term="...">`).
 - **Let the learner do something.** End with at least one `<Quiz>`, and add a runnable or interactive part when you can.

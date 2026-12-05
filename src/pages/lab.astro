@@ -142,7 +142,7 @@ endmodule`;
 <script>
   import { compile, extract, clockPath, signalPath, SimError } from '../lib/bitsim.js';
   import { mountEditor } from '../scripts/editor.js';
-  import { raise } from '../scripts/progress.js';
+  import { record } from '../scripts/progress.js';
 
   const root = document.querySelector<HTMLElement>('[data-lab]')!;
   const $ = (s: string) => root.querySelector(s) as any;
@@ -238,10 +238,11 @@ endmodule`;
       if (ok) {
         solved.style.color = 'var(--link)';
         solved.textContent = 'Solved. All four checks pass. This is a classic interview question, and you now know why the inverter matters.';
-        raise('the-d-flip-flop', 2);
+        record('the-d-flip-flop', { kind: 'lab', ok: true });
       } else {
         solved.style.color = 'var(--red)';
         solved.textContent = `${4 - passed} check${4 - passed === 1 ? '' : 's'} still failing. Open the waves to see exactly where.`;
+        record('the-d-flip-flop', { kind: 'lab', ok: false });
       }
     }
   }
