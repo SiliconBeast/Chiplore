@@ -9,9 +9,6 @@ export const LEVELS = [
   { id: 4, key: 'taped', name: 'Taped out', rule: 'You passed the unit test and a later review.', dx: 2, dy: 2, color: '#E7A93A', opacity: 1 },
 ];
 
-/** Drifting: earned level stays, but the eye blurs until reviewed. */
-export const DRIFT = { dx: 26, dy: 30, opacity: 0.7 };
-
 const NOISE = (() => {
   let seed = 7;
   const out = [];
@@ -44,14 +41,30 @@ export function eyePath(dx, dy) {
   return d;
 }
 
-/** Everything needed to draw one skill's glyph. */
-export function glyph(level = 0, drifting = false) {
+/** How far a fully unlocked eye closes, added on top of the level's own jitter and noise. */
+export const BLUR = { dx: 40, dy: 48, fade: 0.35 };
+
+/** Jitter, noise and opacity for a level at a given lock (1 sharp, 0 blurred). Used for tweening too. */
+export function eyeParams(level = 0, lockValue = 1) {
   const L = LEVELS[Math.max(0, Math.min(4, level))];
-  const src = drifting && level > 0 ? DRIFT : L;
+  if (L.id === 0) return { dx: L.dx, dy: L.dy, opacity: 1 };
+  const k = 1 - Math.max(0, Math.min(1, lockValue));
+  return { dx: L.dx + k * BLUR.dx, dy: L.dy + k * BLUR.dy, opacity: 1 - k * BLUR.fade };
+}
+
+/**
+ * Everything needed to draw one skill's glyph.
+ * The second argument is a lock value (0..1), or a boolean for the old "drifting" flag (drifting = 0.5).
+ */
+export function glyph(level = 0, lockOrDrifting = 1) {
+  const L = LEVELS[Math.max(0, Math.min(4, level))];
+  const lk = typeof lockOrDrifting === 'boolean' ? (lockOrDrifting ? 0.5 : 1) : lockOrDrifting;
+  const p = eyeParams(L.id, lk);
+  const drifting = L.id > 0 && lk <= 0.5;
   return {
-    d: eyePath(src.dx, src.dy),
+    d: eyePath(p.dx, p.dy),
     color: L.color,
-    opacity: drifting && level > 0 ? DRIFT.opacity : L.opacity,
-    label: drifting && level > 0 ? `${L.name}, drifting` : L.name,
+    opacity: +p.opacity.toFixed(3),
+    label: drifting ? `${L.name}, drifting` : L.name,
   };
 }

@@ -1,0 +1,104 @@
+---
+title: Setup and hold, gently
+course: digital-logic
+unit: 2
+order: 5
+minutes: 10
+art: clock
+skill: Setup and hold
+summary: A flip-flop needs its input to sit still for a moment around the clock edge. That one rule sets how fast every chip can run.
+next:
+  title: Why gates take time
+  href: /learn/timing/why-gates-take-time/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+import SetupHoldWindow from '../../../components/figures/SetupHoldWindow.astro';
+
+In the last lesson the flip-flop looked at `d` at the exact instant of the rising edge. Real flip-flops can't do anything in zero time. If `d` is still changing when the edge arrives, the flip-flop might catch the old value, the new value, or for a short while neither. This lesson is about the small window where `d` has to keep still.
+
+## Why there's a window at all
+
+Inside a flip-flop is a loop of two inverters that holds a bit by feeding it back to itself. Storing a new bit means overpowering that loop. On the clock edge, a switch closes, the new value of `d` pushes into the loop, and then the loop is closed again to hold it.
+
+That push takes time. If `d` changes just before the edge, the new value hasn't finished travelling through the input stage. If it changes just after the edge, the switch hasn't fully closed and the new value leaks in. Either way the loop gets a value that's neither clearly 0 nor clearly 1.
+
+So every flip-flop comes with two numbers:
+
+<Note term="Setup time, t_su">How long before the clock edge d must already be stable.</Note>
+
+<Note term="Hold time, t_h">How long after the clock edge d must stay stable.</Note>
+
+And a third, about the output:
+
+<Note term="Clock-to-Q, t_cq">How long after the edge q shows the new value.</Note>
+
+<SetupHoldWindow />
+
+<Hook kind="explorable" id="setup-hold-window" title="Drag d's transition towards the edge and watch q go wrong" />
+
+## The rule that sets your clock speed
+
+Now put two flip-flops in a row with some logic between them. On one edge the first flip-flop launches a new value. It appears at its output after $t_{cq}$, ripples through the logic, and must arrive at the second flip-flop at least $t_{su}$ before the **next** edge. That gives the setup check:
+
+$$
+t_{cq} + t_{logic,\max} + t_{su} \le T_{clk}
+$$
+
+$T_{clk}$ is the clock period. $t_{logic,\max}$ is the slowest path through the logic, because that's the one that arrives last.
+
+The hold check is about the same edge. The new value launched by the first flip-flop must not reach the second flip-flop so fast that it corrupts what the second one is capturing right now:
+
+$$
+t_{cq} + t_{logic,\min} \ge t_h
+$$
+
+Here we use the **fastest** path, $t_{logic,\min}$, because that's the one that arrives first.
+
+Notice what isn't in the hold equation: $T_{clk}$. Keep that in mind.
+
+## Run the numbers
+
+Say your flip-flops have $t_{cq} = 0.3$ ns, $t_{su} = 0.2$ ns and $t_h = 0.1$ ns, and the slowest logic path between them takes 9 ns. The shortest period that works is
+
+$$
+T_{clk} \ge 0.3 + 9 + 0.2 = 9.5\ \text{ns}
+$$
+
+so the fastest clock is $f = 1/T \approx 105$ MHz. At 100 MHz you have 10 ns, leaving 0.5 ns to spare. That spare time is called **slack**. Positive slack passes. Negative slack fails.
+
+For hold, suppose the shortest path is a direct wire with almost no delay, $t_{logic,\min} \approx 0$. Then $0.3 + 0 \ge 0.1$, which passes because the flip-flop's own $t_{cq}$ is longer than its hold time. Flip-flop libraries are usually designed so that a back-to-back connection passes hold on its own, when the clock arrives at both flip-flops at the same moment. The timing course covers what happens when it doesn't.
+
+## Two kinds of failure
+
+A setup violation means your logic is too slow for the clock. You can fix it after the fact by slowing the clock down. The chip works, just at a lower speed.
+
+A hold violation means a signal arrived too fast. Slowing the clock does nothing, because $T_{clk}$ isn't in the equation. The chip fails at every frequency.
+
+<InSilicon>
+This is why hold violations are feared. A setup bug found in silicon costs you speed: the part gets binned and sold at a lower frequency. A hold bug found in silicon usually costs you the chip.
+
+So timing tools check hold with the fastest corner (cold, high voltage, fast transistors) and setup with the slowest (hot, low voltage, slow transistors), on every path in the design. When hold fails, the fix in physical design is to insert small delay cells on the fast path. In open-source flows, OpenROAD's repair step does exactly this after clock tree synthesis.[^openroad]
+</InSilicon>
+
+<Hook kind="problem" id="setup-slack-basic" title="Find the slack and the fastest clock for three paths" />
+
+<Quiz
+  skill="Setup and hold"
+  question="Your chip comes back from the fab with a hold violation on one path. What fixes it?"
+  options={[
+    'Run the clock slower',
+    'Run the clock faster',
+    'Neither: the clock period is not part of the hold check',
+    'Raise the supply voltage so the logic gets faster',
+  ]}
+  answer={2}
+  right="Right. Hold compares two delays from the same edge. Changing the period doesn't move either one."
+  wrong="Look at the hold inequality again. Which term would the clock change?"
+/>
+
+The timing course takes this further: where the delays come from in the first place, what happens when the clock reaches two flip-flops at different times, and how tools check millions of paths at once.
+
+[^openroad]: OpenROAD documentation, timing repair (`repair_timing`) and clock tree synthesis. https://openroad.readthedocs.io/en/latest/main/README.html

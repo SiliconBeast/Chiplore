@@ -1,0 +1,38 @@
+---
+// What a scope shows when a flip-flop goes metastable: each trace starts near
+// the balance point with a tiny offset and runs away exponentially,
+// dV(t) = dV0 * e^(t/tau). Smaller offsets take longer to decide.
+const W = 620, H = 220, X0 = 60, MID = 110, HALF = 80, TAU = 38; // px per tau
+const offsets = [24, -12, 5, -2.2, 0.8, -0.3, 0.09];
+const trace = (d0: number) => {
+  const pts: string[] = [];
+  for (let x = 0; x <= W - X0 - 20; x += 4) {
+    const dv = Math.max(-HALF, Math.min(HALF, d0 * Math.exp(x / TAU)));
+    pts.push(`${X0 + x} ${(MID - dv).toFixed(1)}`);
+  }
+  return `M${X0 - 30} ${MID - d0}L${pts.join('L')}`;
+};
+---
+<figure class="fig">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Seven output traces start near the middle voltage. Each one drifts away and snaps to either 0 or 1. Traces that start closer to the middle take longer to leave it.">
+    <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
+      <path d={`M${X0 - 30} ${MID - HALF}H${W - 20}M${X0 - 30} ${MID + HALF}H${W - 20}`} stroke="#273242" stroke-width="1" stroke-dasharray="3 4"></path>
+      <path d={`M${X0 - 30} ${MID}H${W - 20}`} stroke="#3A4A5E" stroke-width="1"></path>
+      <text x="0" y={MID - HALF + 4} fill="#8A94A6">1</text>
+      <text x="0" y={MID + 4} fill="#F0697F">?</text>
+      <text x="0" y={MID + HALF + 4} fill="#8A94A6">0</text>
+      <path d={`M${X0} 12V${H - 16}`} stroke="#F2B35A" stroke-width="1" stroke-dasharray="3 4"></path>
+      <text x={X0 - 6} y="16" text-anchor="end" fill="#F2B35A">edge</text>
+      <path d={`M${X0 + 150} 12V${H - 16}`} stroke="#C3A6FF" stroke-width="1" stroke-dasharray="3 4"></path>
+      <text x={X0 + 156} y="16" fill="#C3A6FF">next flop samples</text>
+      {offsets.map((d) => <path class="reveal" pathLength="1" d={trace(d)} fill="none" stroke={Math.abs(d) < 1 ? '#F0697F' : '#62D6A2'} stroke-width="1.6" opacity={Math.abs(d) < 1 ? 1 : 0.8}></path>)}
+      <text x={W - 20} y={H - 2} text-anchor="end" fill="#8A94A6">time →</text>
+    </g>
+  </svg>
+  <figcaption>Each trace is one capture where d changed inside the window. The closer it starts to the middle, the longer it hesitates. Red traces are the ones still undecided when the next flip-flop looks.</figcaption>
+</figure>
+<style>
+  .fig { margin: 32px 0; }
+  .fig svg { width: 100%; height: auto; }
+  figcaption { margin-top: 10px; font-size: 14px; line-height: 1.6; color: var(--text3); max-width: 600px; }
+</style>
