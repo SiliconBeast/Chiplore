@@ -1,0 +1,182 @@
+---
+// A scope's eye view of metastability. Thousands of captures with data landing
+// near the clock edge: most decide at once, a few hang. Count the stragglers
+// and they fall off as a straight line on a log scale. Its slope is tau.
+import './xp.css';
+const id = `mr-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-metaresolve>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Metastability</p>
+    <p class="caps quiet" data-count>0 captures</p>
+  </figcaption>
+  <p class="xp-prompt">Every trace is one clock edge where the data arrived right on top of it. Drag the cursor: how long do you have to wait before nearly all of them have made up their minds?</p>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <label for={`${id}-w`}>Wait after edge</label>
+      <input id={`${id}-w`} type="range" min="0" max="300" step="1" value="60" data-wait />
+      <output for={`${id}-w`} data-wait-out>60 ps</output>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-t`}><span class="nocase">τ</span> of this process</label>
+      <input id={`${id}-t`} type="range" min="8" max="45" step="1" value="20" data-tau />
+      <output for={`${id}-t`} data-tau-out>20 ps</output>
+    </div>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Waited</span><span class="xp-v" data-taus>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Still undecided</span><span class="xp-v" data-left>—</span></div>
+  </div>
+  <div class="xp-btns">
+    <button type="button" class="btn sm" data-run>Capture 600 more</button>
+    <button type="button" class="btn sm" data-reset>Clear the scope</button>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, pts, dragToRange, still, rng, frames } from '../../lib/explorables/kit.js';
+
+  document.querySelectorAll<HTMLElement>('[data-metaresolve]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const wait = root.querySelector<HTMLInputElement>('[data-wait]')!;
+    const tauR = root.querySelector<HTMLInputElement>('[data-tau]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const rand = rng(23);
+    const TMAX = 300; // ps on screen
+
+    // Left: the scope. Right: survivors on a log scale.
+    const S = { x0: 44, x1: 444, y0: 34, y1: 234 };
+    const L = { x0: 492, x1: 660, y0: 34, y1: 234, decades: 5 };
+    const sx = (t: number) => S.x0 + (t / TMAX) * (S.x1 - S.x0);
+    const sy = (v: number) => S.y1 - v * (S.y1 - S.y0);
+    const lx = (t: number) => L.x0 + (t / TMAX) * (L.x1 - L.x0);
+    const ly = (f: number) => L.y0 + (-Math.log10(Math.max(f, 1e-9)) / L.decades) * (L.y1 - L.y0);
+
+    // Frames
+    el('text', { x: S.x0, y: 18, class: 'lbl' }, svg).textContent = 'q after the clock edge';
+    el('text', { x: L.x0, y: 18, class: 'lbl' }, svg).textContent = 'still undecided (log)';
+    for (const [v, t] of [[1, '1'], [0.5, '½'], [0, '0']] as const) {
+      el('line', { x1: S.x0, x2: S.x1, y1: sy(v), y2: sy(v), stroke: v === 0.5 ? 'var(--line2)' : 'var(--line)', 'stroke-dasharray': v === 0.5 ? '2 4' : undefined }, svg);
+      el('text', { x: S.x0 - 10, y: sy(v) + 4, 'text-anchor': 'end' }, svg).textContent = t;
+    }
+    for (let d = 0; d <= L.decades; d++) {
+      const y = ly(10 ** -d);
+      el('line', { x1: L.x0, x2: L.x1, y1: y, y2: y, stroke: 'var(--line)' }, svg);
+      el('text', { x: L.x1 + 4, y: y + 4 }, svg).textContent = ['all', '1/10', '1/100', '1/1k', '1/10k', '1/100k'][d];
+    }
+    for (let t = 0; t <= TMAX; t += 100) {
+      el('text', { x: sx(t), y: S.y1 + 20, 'text-anchor': 'middle' }, svg).textContent = `${t} ps`;
+      el('text', { x: lx(t), y: L.y1 + 20, 'text-anchor': 'middle' }, svg).textContent = `${t}`;
+    }
+
+    const traces = el('g', { opacity: 1 }, svg);
+    const theory = el('path', { class: 'meas', 'stroke-dasharray': '4 4' }, svg);
+    const dots = el('g', {}, svg);
+    const theoryT = el('text', { class: 'meas-t' }, svg);
+
+    // The cursor, shared by both plots.
+    const cur = el('g', {}, svg);
+    const curL = el('line', { y1: S.y0 - 6, y2: S.y1, stroke: 'var(--link)', 'stroke-width': 1.5 }, cur);
+    const curR = el('line', { y1: L.y0, y2: L.y1, stroke: 'var(--link)', 'stroke-width': 1, 'stroke-dasharray': '2 3' }, cur);
+    const curDot = el('circle', { r: 3.5, fill: 'var(--link)' }, cur);
+    const handle = el('g', { class: 'handle' }, svg);
+    el('rect', { class: 'hit', x: -16, y: S.y0 - 14, width: 32, height: S.y1 - S.y0 + 14 }, handle);
+    el('circle', { class: 'knob', cx: 0, cy: S.y0 - 6, r: 5.5 }, handle);
+    dragToRange(svg, handle, wait, (x) => Math.round(((x - S.x0) / (S.x1 - S.x0)) * TMAX));
+
+    let tr: number[] = [];       // resolution time of every capture, ps
+    const paths: SVGPathElement[] = [];
+    const tau = () => +tauR.value;
+
+    // One capture. The data lands at a random spot near the edge, which leaves the
+    // flip-flop's loop a random head start e0 in (−½, ½). It grows as e0·exp(t/τ).
+    function capture() {
+      const e0 = (rand() - 0.5) || 1e-6;
+      const T = tau();
+      const t = T * Math.log(0.5 / Math.abs(e0));
+      tr.push(t);
+      if (paths.length < 260) {
+        const p: [number, number][] = [];
+        for (let k = 0; k <= TMAX; k += 4) {
+          const v = 0.5 + e0 * Math.exp(k / T);
+          p.push([sx(k), sy(Math.min(1, Math.max(0, v)))]);
+          if (v >= 1 || v <= 0) { p.push([sx(TMAX), sy(v >= 1 ? 1 : 0)]); break; }
+        }
+        const path = el('path', { d: pts(p), fill: 'none', 'stroke-width': 1, opacity: 0.16 }, traces) as SVGPathElement;
+        path.style.stroke = t > +wait.value ? 'var(--amber)' : 'var(--text)';
+        paths.push(path);
+      }
+    }
+
+    function plotSurvivors() {
+      dots.replaceChildren();
+      const n = tr.length;
+      if (!n) return;
+      for (let t = 0; t <= TMAX; t += 10) {
+        let k = 0;
+        for (const r of tr) if (r > t) k++;
+        if (!k) break;
+        el('circle', { cx: lx(t), cy: ly(k / n), r: 2.2, fill: 'var(--text)' }, dots);
+      }
+    }
+
+    function render() {
+      const w = +wait.value, T = tau();
+      $('[data-wait-out]').textContent = `${w} ps`;
+      $('[data-tau-out]').textContent = `${T} ps`;
+      wait.setAttribute('aria-valuetext', `${w} picoseconds after the clock edge`);
+      curL.setAttribute('x1', String(sx(w))); curL.setAttribute('x2', String(sx(w)));
+      curR.setAttribute('x1', String(lx(w))); curR.setAttribute('x2', String(lx(w)));
+      const f = Math.exp(-w / T);
+      curDot.setAttribute('cx', String(lx(w))); curDot.setAttribute('cy', String(ly(f)));
+      handle.setAttribute('transform', `translate(${sx(w)} 0)`);
+      const end = Math.min(TMAX, T * L.decades * Math.LN10);
+      theory.setAttribute('d', `M${lx(0)} ${ly(1)}L${lx(end)} ${ly(Math.exp(-end / T))}`);
+      theoryT.setAttribute('x', String(lx(end * 0.45) + 8)); theoryT.setAttribute('y', String(ly(Math.exp(-(end * 0.45) / T)) - 8));
+      theoryT.textContent = 'e^(−t/τ)';
+      paths.forEach((p, i) => { p.style.stroke = tr[i] > w ? 'var(--amber)' : 'var(--text)'; p.setAttribute('opacity', tr[i] > w ? '0.5' : '0.14'); });
+
+      const nTau = w / T;
+      $('[data-taus]').textContent = `${nTau.toFixed(1)} τ`;
+      const oneIn = 1 / f;
+      const left = $('[data-left]');
+      left.textContent = oneIn < 1.05 ? 'all' : `1 in ${oneIn < 1e6 ? Math.round(oneIn).toLocaleString('en') : oneIn.toExponential(1).replace('e+', '×10^')}`;
+      left.className = `xp-v ${nTau < 3 ? 'bad' : nTau < 8 ? 'warn' : 'good'}`;
+      $('[data-count]').textContent = `${tr.length.toLocaleString('en')} captures`;
+
+      const say = $('[data-say]');
+      let msg = '';
+      if (nTau < 1) msg = `You're looking ${w} ps after the edge, less than one τ. Plenty of traces are still near the middle line. Anything that reads <b>q</b> now could see a 0, a 1, or a voltage that's neither.`;
+      else if (nTau < 8) msg = `${nTau.toFixed(1)} τ in, about 1 in ${Math.round(oneIn).toLocaleString('en')} captures is still undecided. Notice the dots on the right fall on a straight line: every extra τ of waiting divides the stragglers by e, about 2.7. Waiting buys reliability exponentially.`;
+      else msg = `At ${nTau.toFixed(1)} τ only about 1 in ${oneIn.toExponential(0).replace('e+', '×10^')} is left, which is why a second flip-flop works: it gives the first one a whole clock period to settle before anybody trusts the answer. There is no wait after which the odds are zero, only odds small enough to ignore.`;
+      if (+tauR.value !== 20 && tr.length) msg += ` A faster process (smaller τ) gets there sooner for the same wait.`;
+      say.innerHTML = msg;
+      say.className = `xp-say ${nTau < 3 ? 'bad' : nTau < 8 ? 'warn' : 'good'}`;
+    }
+
+    // Capture in a stream so you watch the picture build up.
+    let todo = 0;
+    const loop = frames(root, () => {
+      for (let i = 0; i < 12 && todo > 0; i++, todo--) capture();
+      plotSurvivors(); render();
+      return todo > 0;
+    });
+    function run(n: number) {
+      if (still()) { for (let i = 0; i < n; i++) capture(); plotSurvivors(); render(); return; }
+      todo += n; loop.start();
+    }
+    function reset() { tr = []; paths.splice(0).forEach((p) => p.remove()); todo = 0; dots.replaceChildren(); render(); }
+
+    wait.addEventListener('input', render);
+    tauR.addEventListener('input', () => { reset(); run(600); });
+    root.querySelector('[data-run]')!.addEventListener('click', () => run(600));
+    root.querySelector('[data-reset]')!.addEventListener('click', reset);
+    render();
+    // Start filling when it first scrolls into view.
+    new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); run(600); } }).observe(root);
+  });
+</script>
