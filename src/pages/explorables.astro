@@ -1,0 +1,60 @@
+---
+// Every explorable on one page: for learners who want to play, and for
+// lesson writers who want to see what they can drop into an MDX file.
+import Base from '../layouts/Base.astro';
+import SetupHold from '../components/explorables/SetupHold.astro';
+import MetaResolve from '../components/explorables/MetaResolve.astro';
+import SyncMTBF from '../components/explorables/SyncMTBF.astro';
+import GrayCrossing from '../components/explorables/GrayCrossing.astro';
+import TimingPath from '../components/explorables/TimingPath.astro';
+import Pipeline from '../components/explorables/Pipeline.astro';
+import { REPO } from '../lib/url.js';
+
+const items = [
+  { id: 'setup-hold', n: '01', title: 'Setup and hold', tag: 'SetupHold', blurb: 'A flip-flop asks its input to sit still for a moment around the clock edge. Move the input into that moment and see what you get back.' },
+  { id: 'metastability', n: '02', title: 'Metastability', tag: 'MetaResolve', blurb: 'Catch the input at exactly the wrong moment and a flip-flop balances on a knife edge. It always falls eventually. The question is how long you wait to find out.' },
+  { id: 'synchronizers', n: '03', title: 'Synchronizers', tag: 'SyncMTBF', blurb: 'One extra flip-flop turns a failure every few seconds into one you will never see. Here is the arithmetic, on a wire measured in log time.' },
+  { id: 'crossing', n: '04', title: 'Moving a number between clocks', tag: 'GrayCrossing', blurb: 'Bits that leave together do not arrive together. Catch them mid-flight and the receiver reads a number nobody sent, unless only one bit is ever allowed to change.' },
+  { id: 'timing-path', n: '05', title: 'A timing path', tag: 'TimingPath', blurb: 'Every register-to-register path is a race against the next clock edge, and a second race against the same one. This is what a static timing report is counting.' },
+  { id: 'clock-skew', n: '06', title: 'Clock skew', tag: 'TimingPath skew', blurb: 'The clock does not arrive everywhere at once. A late clock lends one check time and takes it from the other.' },
+  { id: 'pipelining', n: '07', title: 'Pipelining', tag: 'Pipeline', blurb: 'Too much logic for one clock? Cut it with registers. Each answer takes longer, yet more answers come out. Find where it stops paying.' },
+];
+---
+<Base title="Explorables" description="Interactive figures for timing: setup and hold, metastability, clock-domain crossing, pipelining and timing paths.">
+  <div class="wrap narrow" style="padding-top: 56px">
+    <p class="kicker" data-scramble>Explorables</p>
+    <h1 class="title" style="margin-top: 12px">Timing, with your <span class="it hl">hands</span> on it.</h1>
+    <p class="lead" style="margin: 16px 0 0">Timing is the part of hardware that textbooks draw as frozen diagrams. Here every diagram has a handle. Drag it until something breaks, then read why.</p>
+
+    <nav class="toc" aria-label="On this page">
+      {items.map((it) => <a href={`#${it.id}`}><span class="idx">{it.n}</span>{it.title}</a>)}
+    </nav>
+
+    {items.map((it, i) => (
+      <section class="xp-sec" id={it.id} aria-labelledby={`${it.id}-t`}>
+        <h2 id={`${it.id}-t`} class="h2"><span class="sec-num" aria-hidden="true"><b>{it.n}</b> / {String(items.length).padStart(2, '0')}</span>{it.title}</h2>
+        <p class="muted blurb">{it.blurb}</p>
+        {it.tag === 'SetupHold' && <SetupHold />}
+        {it.tag === 'MetaResolve' && <MetaResolve />}
+        {it.tag === 'SyncMTBF' && <SyncMTBF />}
+        {it.tag === 'GrayCrossing' && <GrayCrossing />}
+        {it.tag === 'TimingPath' && <TimingPath />}
+        {it.tag === 'TimingPath skew' && <TimingPath focus="skew" />}
+        {it.tag === 'Pipeline' && <Pipeline />}
+        <p class="quiet use">In a lesson: <code>&lt;{it.tag === 'TimingPath skew' ? 'TimingPath focus="skew"' : it.tag} /&gt;</code> from <code>components/explorables/{it.tag.split(' ')[0]}.astro</code></p>
+      </section>
+    ))}
+
+    <p class="quiet" style="margin: 56px 0 0; font-size: 15px">Something wrong, or an idea for one? <a href={`${REPO}/issues`}>Open an issue</a>. How these are built: <a href={`${REPO}/blob/main/docs/explorables.md`}>docs/explorables.md</a>.</p>
+  </div>
+</Base>
+<style>
+  .toc { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 32px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 15px; }
+  .toc a { display: inline-flex; align-items: baseline; gap: 10px; color: var(--text2); }
+  .toc a:hover { color: var(--text); text-decoration: none; }
+  .toc .idx { font-size: 15px; }
+  .xp-sec { margin-top: 72px; scroll-margin-top: 96px; }
+  .blurb { margin: 12px 0 0; font-size: 17px; line-height: 1.65; max-width: 640px; }
+  .use { margin: 0; font-size: 13px; }
+  .use code { color: var(--amber); font-size: 12.5px; }
+</style>
