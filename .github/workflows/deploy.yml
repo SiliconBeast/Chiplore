@@ -20,6 +20,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+      - name: Fetch the Surfer waveform viewer (optional, EUPL-1.2)
+        # Copies Surfer's web build into public/engines/surfer/. If it fails the
+        # site still builds; lessons just don't show the Surfer tab.
+        run: node scripts/fetch-surfer.mjs
       - name: Install, build, and upload site
         uses: withastro/action@v6
 

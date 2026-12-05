@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tests (simulator, views, mastery)
+        run: npm test
+      - name: Fetch Surfer (same step as deploy, to catch breakage early)
+        run: |
+          node scripts/fetch-surfer.mjs
+          ls -la public/engines/surfer || echo "::warning::Surfer was not fetched; the site builds without the Surfer tab"
+      - name: Build (compiles every lesson's Verilog with Yosys)
+        run: npm run build

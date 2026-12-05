@@ -18,6 +18,15 @@ const MB = (n) => (n / 1e6).toFixed(0);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3FBF86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"></path></svg>';
 
+// Surfer (full waveform viewer) is optional: the deploy workflow fetches it into
+// /engines/surfer/. Check once per page whether it's there.
+const BASE = (import.meta.env?.BASE_URL ?? '/').replace(/\/?$/, '/');
+let surferAvailable = null;
+function hasSurfer() {
+  surferAvailable ??= fetch(`${BASE}engines/surfer/index.html`, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+  return surferAvailable;
+}
+
 export function mountBench(root, cfg, initialNetlist, hooks = {}) {
   const $ = (s) => root.querySelector(s);
   const link = new Link();
@@ -87,8 +96,35 @@ export function mountBench(root, cfg, initialNetlist, hooks = {}) {
     root.querySelectorAll('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== id));
     if (id === 'schematic') drawSchematic();
     if (id === 'waves') waves.draw();
+    if (id === 'surfer') openSurfer();
   };
   tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+
+  // ---- Surfer: same-origin iframe, fed the run's VCD through a blob URL ----
+  let surferFrame = null, surferReady = null, vcdURL = null, surferShown = null;
+  hasSurfer().then((ok) => { const t = root.querySelector('[data-tab="surfer"]'); if (t && ok) t.hidden = false; });
+  function openSurfer() {
+    if (!current) return;
+    const box = $('[data-surfer]');
+    if (!surferFrame) {
+      surferFrame = document.createElement('iframe');
+      surferFrame.title = 'Surfer waveform viewer';
+      surferReady = new Promise((resolve) => {
+        const onMsg = (e) => { if (e.source === surferFrame.contentWindow && e.data?.command === 'surfer-loaded') { window.removeEventListener('message', onMsg); resolve(); } };
+        window.addEventListener('message', onMsg);
+        // Older builds don't send "loaded"; give the WASM a moment after the frame loads.
+        surferFrame.addEventListener('load', () => setTimeout(resolve, 2500), { once: true });
+      });
+      surferFrame.src = `${BASE}engines/surfer/index.html`;
+      box.appendChild(surferFrame);
+    }
+    if (surferShown === current) return;
+    surferShown = current;
+    if (vcdURL) URL.revokeObjectURL(vcdURL);
+    vcdURL = URL.createObjectURL(new Blob([current.trace.toVCD()], { type: 'text/plain' }));
+    const url = vcdURL;
+    surferReady.then(() => surferFrame.contentWindow.postMessage({ command: 'LoadUrl', url }, location.origin));
+  }
 
   async function drawSchematic() {
     if (!current || !schemDirty) return;
@@ -151,6 +187,7 @@ export function mountBench(root, cfg, initialNetlist, hooks = {}) {
     schemDirty = true;
     lastSnap = null;
     if (!$('[data-pane="schematic"]').hidden) drawSchematic();
+    if (!$('[data-pane="surfer"]').hidden) openSurfer();
     const { total } = cellCounts(netlist, cfg.top);
     const warns = diagnostics.filter((d) => d.severity === 'warning').length;
     const end = trace.steps.at(-1)?.t ?? 0;

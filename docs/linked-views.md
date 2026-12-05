@@ -83,4 +83,10 @@ Layout is [ELK](https://eclipse.dev/elk/) (`elkjs`, EPL-2.0, used unmodified as 
 
 ## Surfer
 
-The plan is a "Open in Surfer" button that loads the run's VCD into a self-hosted copy of [Surfer](https://surfer-project.org)'s web build (EUPL-1.2, kept as a separate page in an iframe). The web build couldn't be fetched from this development environment, so it isn't wired up yet. Until then, "Download .vcd" gives a file that Surfer (desktop or web) and GTKWave open directly.
+[Surfer](https://surfer-project.org) is a full waveform viewer (zoom, search, many signals). It appears as a fourth tab, **Surfer**, next to Waves and Schematic, and shows the same run.
+
+- `scripts/fetch-surfer.mjs` runs in the deploy workflow (and in PR CI) and copies Surfer's web build into `public/engines/surfer/`. It tries the pre-compiled `pages_build` artifact the Surfer README points to, then falls back to copying the files `app.surfer-project.org` serves.
+- If the fetch fails, the site still builds; the tab stays hidden and "Download .vcd" remains.
+- The bench loads Surfer in a same-origin iframe and sends `{ command: 'LoadUrl', url }` with a `blob:` URL of the run's VCD (Surfer's documented `postMessage` API, `surfer/assets/integration.js`).
+- Licence: EUPL-1.2. Surfer stays a separate program in its own iframe and folder, with `LICENSE-EUPL-1.2.txt` and `SOURCE.md` (source link, fetch date, our changes) next to it. Our only changes to its `index.html`: the GoatCounter analytics script is removed, because Chiplore makes no third-party calls, and the setup hook tells the parent page when Surfer has loaded.
+- Not run on `npm run dev`. To try it locally: `node scripts/fetch-surfer.mjs && npm run dev`.
