@@ -6,6 +6,7 @@ difficulty: easy
 tags: [interview, counter, clocking]
 top: tick5
 clock: clk
+skills: ["Counters"]
 summary: The right way to "divide a clock" is to not divide the clock at all.
 ports:
   - { name: clk, dir: in, about: "Clock" }
