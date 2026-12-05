@@ -21,6 +21,7 @@ const CLOCK_NAMES = ['clk', 'clock', 'clk_i', 'i_clk', 'aclk', 'CLK'];
  * @param {number} [opts.cycles]
  * @param {string[]} [opts.probe]  Signals to record. Defaults to every named net.
  * @param {number} [opts.period]   ns per cycle (default 10).
+ * @param {Record<string, Array<[number, any]>>} [opts.timed]  Changes at exact times in ns, e.g. a glitch between edges.
  * @param {string} [opts.top]
  */
 export function simulate(netlist, opts = {}) {
@@ -88,19 +89,39 @@ export function simulate(netlist, opts = {}) {
   for (const n of inputNames) if (n !== clock) sim.set(n, 0);
   if (clock) sim.set(clock, 0);
 
+  // Timed changes, for inputs that move between clock edges: { d: [[t, v], ...] } in ns.
+  const timed = opts.timed ?? {};
+  for (const n of Object.keys(timed)) {
+    if (!inputNames.includes(n)) throw new SimError(`Your module has no input called "${n}". Inputs: ${inputNames.join(', ') || 'none'}.`, { code: 'no-input', name: n });
+  }
+  const end = cycles * period;
+  const events = new Map(); // t -> [[name, value]]
+  const at = (t) => { if (!events.has(t)) events.set(t, []); return events.get(t); };
   for (let k = 0; k < cycles; k++) {
     const t = k * period;
-    if (clock) sim.set(clock, 0);
-    for (const [n, val] of Object.entries(vectorFor(k))) sim.set(n, val);
-    sim.settle();
-    samples.push({ cycle: k, t, values: record(t) });
-    if (clock) {
-      sim.set(clock, 1);
-      sim.settle();
-      record(t + period / 2);
-    }
+    if (clock) at(t).push([clock, 0]);
+    for (const [n, val] of Object.entries(vectorFor(k))) at(t).push([n, val]);
+    if (clock) at(t + period / 2).push([clock, 1]);
   }
-  if (clock) { sim.set(clock, 0); sim.settle(); record(cycles * period); }
+  if (clock) at(end).push([clock, 0]);
+  for (const [n, pts] of Object.entries(timed)) for (const [t, val] of pts) if (t <= end) at(t).push([n, val]);
+  const times = [...events.keys()].sort((a, b) => a - b);
+
+  let k = 0;
+  for (const t of times) {
+    // Sample cycle k just before its rising edge (or at the next cycle start without a clock).
+    while (k < cycles && (clock ? k * period + period / 2 <= t : (k + 1) * period <= t)) {
+      samples.push({ cycle: k, t: k * period, values: Object.fromEntries(signals.map((s) => [s.name, sim.get(s.name)])) });
+      k++;
+    }
+    for (const [n, val] of events.get(t)) sim.set(n, val);
+    sim.settle();
+    record(t);
+  }
+  while (k < cycles) {
+    samples.push({ cycle: k, t: k * period, values: Object.fromEntries(signals.map((s) => [s.name, sim.get(s.name)])) });
+    k++;
+  }
 
   const trace = { signals, steps, cycles: samples, period, clock, top: sim.top };
   Object.defineProperties(trace, {

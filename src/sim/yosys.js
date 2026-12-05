@@ -61,7 +61,9 @@ function getWorker() {
 
 let nodeQueue = Promise.resolve();
 async function runInNode(files, args) {
-  const { runYosys: run } = await import('@yowasp/yosys');
+  // A variable specifier keeps bundlers from copying the 80 MB WASM into the client build.
+  const pkg = '@yowasp/yosys';
+  const { runYosys: run } = await import(/* @vite-ignore */ pkg);
   let log = '';
   const dec = new TextDecoder();
   const sink = (b) => { if (b) log += dec.decode(b, { stream: true }); };

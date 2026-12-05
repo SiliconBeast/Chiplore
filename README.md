@@ -23,6 +23,7 @@ The lesson and Lab simulations use a small teaching simulator (`src/lib/bitsim.j
 npm install
 npm run dev      # http://localhost:4321/Chiplore/
 npm run build    # static site in dist/
+npm test         # mastery engine tests
 ```
 
 Built with [Astro](https://astro.build) and MDX. Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`.
@@ -33,9 +34,12 @@ Built with [Astro](https://astro.build) and MDX. Pushing to `main` deploys to Gi
 src/
   content/lessons/<course>/<lesson>.mdx   lessons (frontmatter: title, unit, skill, next...)
   data/courses.js                         courses, units, skills, roadmaps
+  data/review.js                          review cards per skill
   components/                             TryIt, Quiz, GatePlay, Zoom, Eye, CourseArt...
   lib/bitsim.js                           teaching simulator
   lib/eye.js                              mastery glyphs
+  lib/mastery.js                          signal lock rules: levels, drift, review schedule
+  scripts/progress.js                     record() API + localStorage (see docs/mastery.md)
   pages/                                  routes
 ```
 
