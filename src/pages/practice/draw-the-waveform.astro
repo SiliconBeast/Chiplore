@@ -79,7 +79,7 @@ const lock = glyph(2);
 </style>
 
 <script>
-  import { raise } from '../../scripts/progress.js';
+  import { record } from '../../scripts/progress.js';
   const root = document.querySelector<HTMLElement>('[data-practice]')!;
   const ANSWER = [0, 1, 1, 0, 0, 0, 1, 0];
   const q = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -110,8 +110,7 @@ const lock = glyph(2);
   root.querySelector('[data-check]')!.addEventListener('click', () => {
     checked = true;
     const n = render();
-    if (n === 0) raise('the-d-flip-flop', 2);
-    else raise('the-d-flip-flop', 1);
+    record('the-d-flip-flop', { kind: 'practice', ok: n === 0 });
   });
   const hintBtn = root.querySelector<HTMLButtonElement>('[data-hint-btn]')!;
   hintBtn.addEventListener('click', () => {
