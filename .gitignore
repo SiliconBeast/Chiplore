@@ -6,3 +6,6 @@ dist/
 # Engines copied from node_modules at build time (scripts/copy-engines.mjs)
 public/engines/
 public/pyodide/
+
+# Engines copied from node_modules at build time (scripts/copy-engines.mjs)
+public/engines/
