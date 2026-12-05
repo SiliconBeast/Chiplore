@@ -1,0 +1,190 @@
+---
+// A runnable Verilog block with linked waves and schematic.
+//
+//   <Verilog file="dff.v" code={`module dff ...`} sim={{ inputs: { d: [0, 1, 1, 0] } }} />
+//
+// The design is compiled with Yosys at build time, so the page shows real
+// waves and a real schematic straight away. Yosys loads in the browser only
+// when the learner edits and runs. See docs/sim-runtime.md and docs/linked-views.md.
+import { elaborate } from '../../sim/index.js';
+
+interface Props {
+  code: string;
+  file?: string;
+  top?: string;
+  mode?: 'rtl' | 'opt' | 'synth';
+  /** Options for simulate(): clock, reset, inputs, timed, cycles, period, probe. */
+  sim?: Record<string, unknown>;
+  /** Row order in the wave view; defaults to ports then internal nets. */
+  order?: string[];
+  labels?: Record<string, string>;
+  colors?: Record<string, string>;
+  /** Initial wave cursor in ns. */
+  cursor?: number;
+  /** Which tab opens first. */
+  view?: 'waves' | 'schematic';
+  label?: string;
+  /** An extra first tab (e.g. Tests in the Lab), filled from the "pane" slot. */
+  extraTab?: { id: string; label: string };
+  /** Don't mount automatically: the page calls mountBench itself (with hooks). */
+  manual?: boolean;
+  /** 'lab' fills the column and keeps the editor tall. */
+  variant?: 'lesson' | 'lab';
+}
+const { code, file = 'design.v', top, mode = 'rtl', sim = {}, order, labels, colors, cursor, view = 'waves', label, extraTab, manual = false, variant = 'lesson' } = Astro.props;
+const first = extraTab ? extraTab.id : view;
+const pre = await elaborate({ files: { [file]: code }, top, mode });
+if (!pre.ok) {
+  throw new Error(`<Verilog file="${file}"> doesn't compile:\n${pre.diagnostics.map((d) => `  ${d.line ?? ''} ${d.message}`).join('\n')}`);
+}
+const cfg = { code, file, top: pre.top, mode, sim, order, labels, colors, cursor };
+---
+<section class={`vbench ${variant}`} data-verilog data-manual={manual ? '' : undefined} aria-label={label ?? `Runnable Verilog: ${file}`}>
+  <div class="bar">
+    <span class="mono fname">{file}</span>
+    <span class="quiet hint">editable · runs real Yosys in your browser</span>
+    <div style="flex: 1 1 auto"></div>
+    <button type="button" class="btn sm" data-reset>Reset</button>
+    <button type="button" class={`btn sm ${Astro.slots.has('actions') ? '' : 'go'}`} data-run title="Run (Ctrl+Enter)">
+      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"></path></svg>Run
+    </button>
+    <slot name="actions" />
+  </div>
+  <div class="editor" data-editor>
+    <pre data-gutter aria-hidden="true"></pre>
+    <div class="ed">
+      <pre data-hl aria-hidden="true"></pre>
+      <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Verilog code, ${file}`}>{code}</textarea>
+    </div>
+  </div>
+  <div class="diags" data-diags role="list" aria-label="Messages from Yosys"></div>
+  <div class="out">
+    <div class="out-bar">
+      <div class="tabs" role="tablist" aria-label="Output">
+        {extraTab && <button type="button" role="tab" class="tab" aria-selected="true" data-tab={extraTab.id}><span data-extra-label>{extraTab.label}</span></button>}
+        <button type="button" role="tab" class="tab" aria-selected={String(first === 'waves')} data-tab="waves">Waves</button>
+        <button type="button" role="tab" class="tab" aria-selected={String(first === 'schematic')} data-tab="schematic">Schematic</button>
+        <button type="button" role="tab" class="tab" aria-selected="false" data-tab="log">Log</button>
+      </div>
+      <span class="status" data-status role="status"></span>
+    </div>
+    {extraTab && <div data-pane={extraTab.id} role="tabpanel"><slot name="pane" /></div>}
+    <div data-pane="waves" role="tabpanel" hidden={first !== 'waves'}>
+      <div data-waves></div>
+      <p class="help quiet">Click a signal to find it in the code and the schematic. Drag across the waves to move through time.
+        <button type="button" class="linkish" data-download>Download .vcd</button></p>
+    </div>
+    <div data-pane="schematic" role="tabpanel" hidden={first !== 'schematic'}>
+      <div class="schem-scroll"><div data-schematic></div></div>
+      <p class="help quiet">Laid out from the netlist Yosys built. Wires show their value at the wave cursor: <span style="color: var(--link)">1</span>, <span style="color: #6B778A">0</span>, <span style="color: var(--red)">X</span>.</p>
+    </div>
+    <div data-pane="log" role="tabpanel" hidden><pre class="log" data-log>Compiled at build time. Press Run to compile your own version.</pre></div>
+  </div>
+  <slot />
+  <script type="application/json" data-cfg set:html={JSON.stringify(cfg).replace(/</g, '\\u003c')}></script>
+  <script type="application/json" data-netlist set:html={JSON.stringify(pre.netlist).replace(/</g, '\\u003c')}></script>
+</section>
+
+<style is:global>
+  .vbench { margin: 32px 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+  .vbench .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .vbench .fname { font-size: 13px; color: var(--body); }
+  .vbench .hint { font-size: 12px; }
+  .vbench .ed { position: relative; }
+  .vbench .ed-marks { position: absolute; inset: 0; pointer-events: none; }
+  .vbench .ed-marks span { position: absolute; left: -60px; right: 0; height: 24px; background: rgba(63, 191, 134, .09); box-shadow: inset 2px 0 0 var(--accent); transition: top var(--fast) var(--ease); }
+  .vbench .g-err { color: var(--red); }
+  .vbench .g-warn { color: var(--amber); }
+  .vbench .diags:empty { display: none; }
+  .vbench .diags { border-top: 1px solid var(--line); }
+  .vbench .diag { display: flex; gap: 14px; width: 100%; padding: 10px 0 10px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; font-size: 14px; line-height: 1.5; color: var(--body); box-shadow: inset 2px 0 0 var(--red); }
+  .vbench .diag.warning { box-shadow: inset 2px 0 0 var(--amber); }
+  .vbench .diag .where { flex: none; min-width: 52px; font-family: var(--mono); font-size: 12px; color: var(--text3); padding-top: 2px; }
+  .vbench .diag:hover .msg { color: var(--text); }
+  .vbench .out { border-top: 1px solid var(--line); padding: 0 0 18px; }
+  .vbench .out-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .vbench .out-bar .tabs { border-bottom: 0; gap: 22px; }
+  .vbench .out-bar .tab { height: 42px; font-size: 14px; }
+  .vbench .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text3); font-family: var(--mono); }
+  .vbench .status.err { color: var(--red); }
+  .vbench .help { margin: 12px 0 0; font-size: 13px; line-height: 1.6; }
+  .vbench .linkish { border: 0; background: none; padding: 0; margin-left: 10px; color: var(--link); cursor: pointer; font-size: 13px; }
+  .vbench .log { margin: 14px 0 0; font-size: 12px; line-height: 1.7; color: var(--body); white-space: pre-wrap; max-height: 320px; overflow: auto; }
+  .vbench .schem-scroll { overflow-x: auto; padding: 14px 0 4px; }
+  .vbench.lab { margin: 0; border: 0; display: flex; flex-direction: column; min-height: 100%; }
+  .vbench.lab .bar { padding: 0 20px; min-height: 52px; gap: 14px; }
+  .vbench.lab .editor { flex: 1 1 auto; min-height: 320px; }
+  .vbench.lab .diags, .vbench.lab .out { padding-left: 20px; padding-right: 20px; }
+  .vbench.lab .diag { margin-left: -20px; padding-left: 34px; width: calc(100% + 40px); }
+  .vbench[data-stale] [data-pane="waves"] .wv, .vbench[data-stale] .schem-scroll { opacity: .45; transition: opacity var(--base) var(--ease); }
+
+  /* Waves */
+  .wv { display: grid; grid-template-columns: 128px minmax(0, 1fr); column-gap: 12px; margin-top: 14px; }
+  .wv-names { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; }
+  .wv-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; padding: 0 0 0 10px; border: 0; background: none; cursor: pointer; font-family: var(--mono); font-size: 13px; color: var(--c, var(--text3)); box-shadow: inset 2px 0 0 transparent; transition: box-shadow var(--fast) var(--ease), color var(--fast) var(--ease); text-align: left; }
+  .wv-name .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wv-name .v { color: var(--text2); font-size: 12px; }
+  .wv-name .v.x { color: var(--red); }
+  .wv-name:hover, .wv-name.hv { box-shadow: inset 2px 0 0 var(--line3); }
+  .wv-name.on { box-shadow: inset 2px 0 0 var(--accent); }
+  .wv-plot { position: relative; min-width: 0; cursor: crosshair; touch-action: none; }
+  .wv-plot:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  .wv-svg { display: block; width: 100%; overflow: visible; }
+  .wv-row { transition: opacity var(--base) var(--ease); }
+  .wv-row.dim { opacity: .35; }
+  .wv-row.on .wv-line { stroke-width: 2.75; }
+  .wv-val { font-family: var(--mono); font-size: 11px; }
+  .wv-tlabel { font-family: var(--mono); font-size: 11px; }
+  .wv-in { animation: wvIn 1.2s var(--ease) both; }
+  @keyframes wvIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  .wv-axis { display: flex; justify-content: space-between; margin-top: 6px; font-family: var(--mono); font-size: 11px; color: var(--text3); }
+  @media (max-width: 560px) { .wv { grid-template-columns: 92px minmax(0, 1fr); } .wv-name .v { display: none; } }
+
+  /* Schematic */
+  .sv-svg { display: block; max-width: none; }
+  .sv-wire .w { fill: none; stroke: #64708A; transition: stroke var(--base) var(--ease), stroke-width var(--fast) var(--ease); }
+  .sv-wire .hit { fill: none; stroke: transparent; stroke-width: 10; cursor: pointer; }
+  .sv-wire .dot { fill: #64708A; transition: fill var(--base) var(--ease); }
+  .sv-wire .slash { stroke: #8A94A6; stroke-width: 1.2; }
+  .sv-wire .bw { font-family: var(--mono); font-size: 9px; fill: var(--text3); }
+  .sv-wire[data-v="1"] .w { stroke: var(--link); } .sv-wire[data-v="1"] .dot { fill: var(--link); }
+  .sv-wire[data-v="0"] .w { stroke: #4A5668; } .sv-wire[data-v="0"] .dot { fill: #4A5668; }
+  .sv-wire[data-v="x"] .w { stroke: var(--red); } .sv-wire[data-v="x"] .dot { fill: var(--red); }
+  .sv-wire[data-v="bus"] .w { stroke: #8A94A6; }
+  .sv-wire .pulse { fill: none; stroke: #E7EAF0; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 10 100000; stroke-dashoffset: 10; opacity: 0; pointer-events: none; }
+  .sv-wire .pulse.go { animation: svPulse var(--morph) var(--ease) both; }
+  @keyframes svPulse { 0% { opacity: .9; stroke-dashoffset: 10; } 100% { opacity: 0; stroke-dashoffset: -600; } }
+  .sv-wire.on .w { stroke: var(--accent); stroke-width: 3; }
+  .sv-wire.dim, .sv-cell.dim { opacity: .3; }
+  .sv-wire, .sv-cell { transition: opacity var(--base) var(--ease); }
+  .sv-cell { cursor: pointer; }
+  .sv-cell .sym { fill: var(--raised); stroke: #A9B2C1; stroke-width: 1.5; stroke-linejoin: round; transition: stroke var(--fast) var(--ease); }
+  .sv-cell.k-ff .sym, .sv-cell.k-latch .sym { stroke: var(--accent); }
+  .sv-cell.k-op .sym, .sv-cell.k-box .sym { stroke: var(--purple); }
+  .sv-cell.on .sym { stroke: var(--accent); stroke-width: 2.25; }
+  .sv-cell .pin { fill: none; stroke: var(--line3); }
+  .sv-cell.k-in .pname { fill: var(--blue); } .sv-cell.k-out .pname { fill: var(--link); }
+  .sv-cell[data-v="x"] .pin { stroke: var(--red); } .sv-cell[data-v="1"] .pin { stroke: var(--link); }
+  .sv-cell.on .pin { stroke: var(--accent); stroke-width: 2; }
+  .sv-cell text { font-family: var(--mono); }
+  .sv-cell .pname { font-size: 12px; }
+  .sv-cell .lbl { font-size: 11px; fill: var(--text2); }
+  .sv-cell .opsym { font-size: 14px; fill: var(--purple); }
+  .sv-cell .tiny { font-size: 9px; fill: var(--text3); }
+  .sv-cell .cap { font-size: 9px; fill: var(--text3); }
+  .sv-cell .const { font-size: 11px; fill: var(--amber); }
+  @media (prefers-reduced-motion: reduce) { .sv-wire .pulse { display: none; } .wv-in { animation: none; } }
+</style>
+
+<script>
+  import { mountBench } from '../../sim/ui/bench.js';
+  document.querySelectorAll<HTMLElement>('[data-verilog]').forEach((root) => {
+    if (root.dataset.mounted || root.dataset.manual !== undefined) return;
+    root.dataset.mounted = '1';
+    const cfg = JSON.parse(root.querySelector('[data-cfg]')!.textContent!);
+    const netlist = JSON.parse(root.querySelector('[data-netlist]')!.textContent!);
+    const bench = mountBench(root, cfg, netlist);
+    (root as any).bench = bench;
+    root.dispatchEvent(new CustomEvent('sim:ready', { detail: bench }));
+  });
+</script>
