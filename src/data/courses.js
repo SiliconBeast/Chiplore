@@ -119,7 +119,38 @@ export const courses = [
     ],
   },
   { slug: 'fpga', title: 'FPGA design', art: 'fpga', blurb: 'Put your designs on real hardware with open tools: UART, video output and a soft CPU.', meta: 'After digital logic', status: 'writing' },
-  { slug: 'chip-design', title: 'Chip design', art: 'wafer', blurb: 'From RTL to GDS with open tools, finishing with a real tapeout on a shared shuttle.', meta: 'After timing', status: 'writing' },
+  {
+    slug: 'chip-design', title: 'Chip design', art: 'wafer', blurb: 'From RTL to GDS with open tools, finishing with a real tapeout on a shared shuttle.', meta: 'After timing', status: 'open',
+    units: [
+      {
+        title: 'From RTL to silicon',
+        skills: ['The ASIC flow', 'Synthesis', 'Standard cells', 'Layout layers'],
+        items: [
+          { kind: 'lesson', title: 'From Verilog to a chip you can hold', href: '/learn/chip-design/verilog-to-chip/', minutes: 12 },
+          { kind: 'lesson', title: 'What synthesis turns your code into', minutes: 12 },
+          { kind: 'lesson', title: 'Inside a standard cell', href: '/learn/chip-design/standard-cell/', minutes: 14 },
+        ],
+      },
+      {
+        title: 'Your first tapeout',
+        skills: ['Tiny Tapeout tiles', 'Pins and I/O', 'Submitting a design'],
+        items: [
+          { kind: 'lesson', title: 'Make a Tiny Tapeout design', minutes: 20 },
+          { kind: 'practice', title: 'Find your design in the GDS' },
+        ],
+      },
+      {
+        title: 'Physical design',
+        skills: ['Floorplanning', 'Placement', 'Clock trees', 'Routing'],
+        items: [{ kind: 'lesson', title: 'Place and route, step by step', minutes: 16 }],
+      },
+      {
+        title: 'Sign-off',
+        skills: ['Static timing', 'DRC and LVS'],
+        items: [{ kind: 'lesson', title: 'Reading a timing report', minutes: 14 }],
+      },
+    ],
+  },
   {
     slug: 'timing',
     title: 'Timing and synthesis',
@@ -169,9 +200,85 @@ export const courses = [
       },
     ],
   },
-  { slug: 'pcb', title: 'PCB design', art: 'board', blurb: 'Schematics, layout, power and bring-up in KiCad. Design a board and order it.', meta: 'No prerequisites', status: 'writing' },
-  { slug: 'rf', title: 'RF basics', art: 'rf', blurb: 'Transmission lines, the Smith chart and matching, with calculators you can play with.', meta: 'After PCB design', status: 'writing' },
-  { slug: 'firmware', title: 'Embedded firmware', art: 'mcu', blurb: 'Bare-metal C, registers, interrupts and drivers. Simulated boards included.', meta: 'No prerequisites', status: 'writing' },
+  {
+    slug: 'pcb', title: 'PCB design', art: 'board', blurb: 'Schematics, layout, power and bring-up in KiCad. Design a board and order it.', meta: 'No prerequisites', status: 'open',
+    units: [
+      {
+        title: 'Reading a board',
+        skills: ['Board layers', 'Footprints and pads', 'Traces and vias'],
+        items: [
+          { kind: 'lesson', title: 'Read a real board', href: '/learn/pcb/read-a-board/', minutes: 12 },
+          { kind: 'lesson', title: 'From schematic to layout', minutes: 12 },
+        ],
+      },
+      {
+        title: 'Schematics in KiCad',
+        skills: ['Symbols and nets', 'Reading datasheets'],
+        items: [{ kind: 'lesson', title: 'Draw your first schematic', minutes: 15 }],
+      },
+      {
+        title: 'Layout',
+        skills: ['Placement', 'Routing', 'Power and decoupling'],
+        items: [{ kind: 'lesson', title: 'Where decoupling capacitors go, and why', minutes: 12 }],
+      },
+      {
+        title: 'Making it real',
+        skills: ['Gerbers and ordering', 'Bring-up'],
+        items: [{ kind: 'lesson', title: 'Order a board and bring it up', minutes: 15 }],
+      },
+    ],
+  },
+  {
+    slug: 'rf', title: 'RF basics', art: 'rf', blurb: 'Transmission lines, the Smith chart and matching, with calculators you can play with.', meta: 'After PCB design', status: 'open',
+    units: [
+      {
+        title: 'Waves on wires',
+        skills: ['Reflections', 'Characteristic impedance', 'Termination'],
+        items: [
+          { kind: 'lesson', title: 'Why a wire talks back', href: '/learn/rf/reflections/', minutes: 14 },
+          { kind: 'lesson', title: 'Termination in practice', minutes: 10 },
+        ],
+      },
+      {
+        title: 'The Smith chart',
+        skills: ['Reading the Smith chart', 'Matching networks'],
+        items: [{ kind: 'lesson', title: 'The Smith chart without fear', minutes: 16 }],
+      },
+      {
+        title: 'Filters and frequency',
+        skills: ['RC and LC filters', 'Bode plots'],
+        items: [{ kind: 'lesson', title: 'Your first filter, in SPICE', minutes: 12 }],
+      },
+    ],
+  },
+  {
+    slug: 'firmware', title: 'Embedded firmware', art: 'mcu', blurb: 'Bare-metal C, registers, interrupts and drivers. Simulated boards included.', meta: 'No prerequisites', status: 'open',
+    units: [
+      {
+        title: 'Talking to hardware',
+        skills: ['Memory-mapped I/O', 'Bits and masks', 'Inputs and pull-ups'],
+        items: [
+          { kind: 'lesson', title: 'Registers are just memory', href: '/learn/firmware/registers-are-memory/', minutes: 12 },
+          { kind: 'practice', title: 'Set one bit, leave the rest alone' },
+        ],
+      },
+      {
+        title: 'Time and interrupts',
+        skills: ['Timers', 'Interrupts'],
+        items: [{ kind: 'lesson', title: 'Blink without waiting', minutes: 14 }],
+      },
+      {
+        title: 'Serial buses',
+        skills: ['UART', 'SPI', 'I2C'],
+        items: [{ kind: 'lesson', title: 'Send a byte over UART', minutes: 14 }],
+      },
+      {
+        title: '32-bit microcontrollers',
+        skills: ['RP2040 basics', 'DMA'],
+        items: [{ kind: 'lesson', title: 'The same blink on an RP2040', minutes: 14 }],
+      },
+    ],
+  },
 ];
 
 export const roadmaps = [

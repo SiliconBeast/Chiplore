@@ -1,0 +1,63 @@
+---
+title: Registers are just memory
+course: firmware
+unit: 1
+order: 1
+minutes: 12
+art: mcu
+skill: Memory-mapped I/O
+summary: Blinking an LED is one write to one address. Run real compiled C on a simulated chip and flip the bits yourself.
+---
+import AvrBench from '../../../components/AvrBench.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+When firmware turns on an LED, nothing magic happens. The CPU writes a number to a memory address. One of the bits in that number is wired to a pin, and the pin is wired to the LED. That's the whole trick, and once you see it, every peripheral on every microcontroller starts to make sense.
+
+## A chip you can pause
+
+Below is an **ATmega328P**, the 8-bit chip on a lot of hobby boards. It's simulated instruction by instruction at 16 MHz, running C that was compiled with `avr-gcc`, the same compiler you'd use for the real part. The blink program is 162 bytes.
+
+<Note term="Register">A small, named piece of memory inside the chip. Some registers are wired to hardware: writing them changes a pin, a timer or a serial port.</Note>
+
+Press **Run** and watch the `PORTB` row.
+
+<AvrBench />
+
+## Three registers per port
+
+The chip groups its pins into ports of up to eight, named B, C and D. Each port has three registers, and each bit in a register belongs to one pin:
+
+- **DDRB** sets direction. A 1 makes that pin an output. Pins start as inputs after reset, which is why `blink.c` sets `DDRB` before anything else.
+- **PORTB** is what an output pin drives: 1 is about 5 V, 0 is ground. For an input pin, the same bit turns on a weak pull-up resistor instead.
+- **PINB** is what the pin actually reads right now, whatever is driving it.
+
+`PORTB` lives at address `0x25`. When the C code says `PORTB ^= (1 << PB5);`, the compiler turns it into "read address 0x25, flip bit 5, write it back". There is no driver and no operating system in between.
+
+<Note term="Memory-mapped I/O">Hardware controls that sit at ordinary memory addresses, so the CPU drives pins with the same load and store instructions it uses for variables.</Note>
+
+## Your turn
+
+1. Run `blink.c`, then **Pause**. Click bit 5 of `PORTB`. The LED changes the instant you write the bit, because you did exactly what the program does.
+2. Now click bit 5 of `DDRB` to make it 0 and try `PORTB` again. The LED stays dark: an input pin doesn't drive anything, it only listens.
+3. Switch to `count.c`. `PORTB` counts up, and the six LEDs are that number in binary.
+4. Switch to `button.c`, run it, and hold the button. `PIND` bit 2 drops to 0 and the program lights the LED. Pressing the button connects the pin to ground, which beats the weak pull-up.
+
+## Why "pressed" reads as 0
+
+That last one surprises people. The pull-up resistor holds the pin at 1 when nothing else is connected. The button connects the pin straight to ground, so pressing it makes the pin read 0. Firmware that checks for a button is often written "active low" for this reason: `if (!(PIND & (1 << PD2)))` means "if pressed".
+
+## Go further
+
+- The [ATmega328P datasheet](https://www.microchip.com/en-us/product/ATmega328P), section "I/O-Ports", has the full story, including a fun extra: writing a 1 to a `PINx` bit toggles the matching `PORTx` bit in one instruction.
+- [avr8js](https://github.com/wokwi/avr8js) is the open-source simulator running this page. [Wokwi](https://wokwi.com) builds whole virtual projects on top of it.
+- Want to try the same idea on a 32-bit chip? [rp2040js](https://github.com/wokwi/rp2040js) simulates the Raspberry Pi RP2040 the same way.
+
+<Quiz
+  skill="Memory-mapped I/O"
+  question="DDRB is 0x20 and the code writes PORTB = 0x21. Which LEDs light?"
+  options={['PB0 and PB5', 'Only PB5', 'Only PB0', 'None, PORTB needs a driver call']}
+  answer={1}
+  right="Right. 0x21 sets bits 0 and 5, but only PB5 is an output. On PB0 that 1 just turns on the pull-up."
+  wrong="Not quite. Write 0x20 and 0x21 in binary. Which pins are outputs?"
+/>

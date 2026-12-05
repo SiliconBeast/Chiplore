@@ -1,0 +1,274 @@
+---
+// A 50 Ω transmission line with a source and a load you can change.
+// Top: the voltage along the line, animated from the ideal lossless-line model.
+// Bottom: the same circuit run in ngspice (WebAssembly), probed at both ends.
+const presets = [['Short', '0'], ['25 Ω', '25'], ['50 Ω', '50'], ['100 Ω', '100'], ['Open', 'open']];
+---
+<section class="line" data-line aria-label="Transmission line bench">
+  <div class="bar">
+    <div role="group" aria-label="Source signal" class="grp">
+      <button type="button" class="tab" aria-pressed="true" data-edge="pulse">Pulse</button>
+      <button type="button" class="tab" aria-pressed="false" data-edge="step">Step</button>
+    </div>
+    <span class="status mono" data-status role="status">ideal model · ngspice not loaded</span>
+  </div>
+
+  <svg class="scene" viewBox="0 0 640 150" role="img" aria-label="Voltage along the line over time" data-scene>
+    <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="11" fill="#8A94A6">
+      <path d="M80 110H560" stroke="#3A4A5E" stroke-width="1.5" />
+      <path d="M80 126H560" stroke="#273242" stroke-width="1.5" />
+      <path d="M80 70H560" stroke="#1F2937" stroke-dasharray="2 4" data-ref />
+      <text x="84" y="64" font-size="10" data-ref-label>1 V</text>
+      <rect x="20" y="96" width="44" height="44" rx="4" fill="none" stroke="#3A4A5E" />
+      <text x="42" y="123" text-anchor="middle" fill="#9DB8FF">src</text>
+      <path d="M64 110H80" stroke="#3A4A5E" stroke-width="1.5" />
+      <text x="42" y="88" text-anchor="middle" data-rs-label>Rs 50 Ω</text>
+      <rect x="576" y="96" width="44" height="44" rx="4" fill="none" stroke="#3A4A5E" />
+      <text x="598" y="123" text-anchor="middle" fill="#62D6A2" data-rl-label>50 Ω</text>
+      <path d="M560 110H576" stroke="#3A4A5E" stroke-width="1.5" />
+      <text x="320" y="146" text-anchor="middle">Z₀ = 50 Ω · 2 ns long, about 30 cm of board trace</text>
+      <path data-profile fill="none" stroke="#62D6A2" stroke-width="2.2" stroke-linejoin="round" />
+      <circle r="3.5" fill="#9DB8FF" cx="80" cy="110" data-dot-a />
+      <circle r="3.5" fill="#62D6A2" cx="560" cy="110" data-dot-b />
+    </g>
+  </svg>
+
+  <div class="knobs">
+    <div class="knob">
+      <p class="caps">Load at the far end</p>
+      <div role="group" aria-label="Load presets" class="grp">
+        {presets.map(([l, v]) => <button type="button" class="tab" aria-pressed={String(v === '50')} data-rl={v}>{l}</button>)}
+      </div>
+      <p class="gamma"><span class="quiet">Γ load</span> <span class="dots" data-gl>0.00</span></p>
+    </div>
+    <div class="knob">
+      <label class="caps" for="rs-range">Source resistance <span data-rs-val>50 Ω</span></label>
+      <input id="rs-range" type="range" min="5" max="150" step="5" value="50" data-rs />
+      <p class="gamma"><span class="quiet">Γ source</span> <span class="dots" data-gs>0.00</span></p>
+    </div>
+  </div>
+
+  <div class="probe">
+    <div class="probe-bar">
+      <p class="caps"><span style="color: var(--blue)">near end</span> · <span style="color: var(--link)">far end</span> · from ngspice</p>
+      <button type="button" class="btn go sm" data-sim>Simulate in ngspice</button>
+    </div>
+    <svg class="plot" viewBox="0 0 640 170" role="img" aria-label="Voltage at both ends of the line against time, from ngspice" data-plot>
+      <g data-grid stroke="#1F2937"></g>
+      <g data-yl font-family="Geist Mono Variable, Geist Mono, monospace" font-size="10" fill="#8A94A6"></g>
+      <path data-va fill="none" stroke="#9DB8FF" stroke-width="1.8" />
+      <path data-vb fill="none" stroke="#62D6A2" stroke-width="2" />
+      <path data-cursor d="M40 6V150" stroke="#E7A93A" stroke-width="1" />
+      <text data-empty x="340" y="84" text-anchor="middle" font-family="Geist Variable, Geist, sans-serif" font-size="13" fill="#8A94A6">Runs the real circuit in ngspice, compiled to WebAssembly. About 6 MB, once.</text>
+      <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="10" fill="#8A94A6">
+        {[0, 2, 4, 6, 8, 10].map((n) => <text x={40 + n * 59} y="166" text-anchor="middle">{n}{n === 10 ? ' ns' : ''}</text>)}
+      </g>
+    </svg>
+    <div class="scrub">
+      <button type="button" class="btn sm" data-play aria-pressed="true">Pause</button>
+      <label class="sr-only" for="t-range">Time</label>
+      <input id="t-range" type="range" min="0" max="10" step="0.02" value="0" data-t />
+      <span class="mono quiet" data-tval style="font-size: 12px; min-width: 64px; text-align: right">0.00 ns</span>
+    </div>
+  </div>
+  <p class="explain" data-explain></p>
+</section>
+
+<style>
+  .line { margin: 32px 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .grp { display: flex; gap: 20px; flex-wrap: wrap; }
+  .grp .tab { height: 40px; font-size: 14px; }
+  .status { font-size: 12px; color: var(--text3); }
+  .status.err { color: var(--red); }
+  .scene, .plot { width: 100%; height: auto; display: block; }
+  .scene { margin-top: 12px; }
+  .knobs { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .knob .caps { display: block; }
+  .knob input[type="range"] { width: 100%; margin-top: 14px; accent-color: var(--accent); }
+  .gamma { margin: 10px 0 0; font-size: 14px; display: flex; align-items: baseline; gap: 10px; }
+  .gamma .dots { font-size: 26px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .probe { border-top: 1px solid var(--line); padding-top: 10px; }
+  .probe-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .scrub { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+  .scrub input { flex: 1 1 auto; accent-color: var(--gold); }
+  .explain { margin: 14px 0 18px; font-size: 15px; line-height: 1.65; color: var(--text2); max-width: 640px; }
+  @media (max-width: 640px) { .knobs { grid-template-columns: 1fr; gap: 16px; } }
+</style>
+
+<script>
+  import { raise } from '../scripts/progress.js';
+
+  const Z0 = 50, TD = 2, TEND = 10, VS = 2;
+  const X0 = 80, X1 = 560, BASE = 110; // scene baseline; vertical scale adapts to the biggest voltage
+  const PX0 = 40, PX1 = 630, PY0 = 8, PY1 = 150;    // plot box
+
+  // Source shapes, in volts at the source, t in ns.
+  const ramp = (t: number, t0: number, tr: number) => Math.max(0, Math.min(1, (t - t0) / tr));
+  const SHAPES: Record<string, (t: number) => number> = {
+    pulse: (t) => VS * (ramp(t, 0.5, 0.1) - ramp(t, 1.6, 0.1)),
+    step: (t) => VS * ramp(t, 0.5, 0.1),
+  };
+  const SPICE_SRC: Record<string, string> = {
+    pulse: 'pulse(0 2 0.5n 0.1n 0.1n 1n 100n)',
+    step: 'pulse(0 2 0.5n 0.1n 0.1n 100n 200n)',
+  };
+  const gammaOf = (r: number) => (r === Infinity ? 1 : (r - Z0) / (r + Z0));
+
+  document.querySelectorAll<HTMLElement>('[data-line]').forEach((root) => {
+    const $ = (s: string) => root.querySelector(s) as any;
+    const $$ = (s: string) => [...root.querySelectorAll(s)] as any[];
+    const st = { edge: 'pulse', rl: 50 as number, rs: 50, t: 0, playing: true, spice: false, busy: false, again: false, touched: false };
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let plotScale = { lo: -1, hi: 2 };
+    let raf = 0;
+    let VSCALE = 40;
+
+    // Voltage at position x (0 = source end, 1 = load end) and time t, ideal lossless line.
+    function v(x: number, t: number) {
+      const f = SHAPES[st.edge];
+      const a0 = Z0 / (Z0 + st.rs);
+      const gl = gammaOf(st.rl), gs = gammaOf(st.rs);
+      let sum = 0, k = 0, m = 1;
+      while (2 * k * TD < t + 1 && k < 12) {
+        sum += a0 * m * (f(t - x * TD - 2 * k * TD) + gl * f(t - (2 - x) * TD - 2 * k * TD));
+        m *= gl * gs; k++;
+      }
+      return sum;
+    }
+
+    function rescale() {
+      let m = 1;
+      for (let t = 0; t <= TEND; t += 0.05) for (const x of [0, 0.25, 0.5, 0.75, 1]) m = Math.max(m, Math.abs(v(x, t)));
+      VSCALE = Math.min(40, 92 / m);
+      const y = (BASE - VSCALE).toFixed(1);
+      $('[data-ref]').setAttribute('d', `M80 ${y}H560`);
+      $('[data-ref-label]').setAttribute('y', String(+y - 6));
+    }
+
+    function drawScene() {
+      let d = '';
+      for (let i = 0; i <= 160; i++) {
+        const x = i / 160;
+        const y = Math.max(4, Math.min(140, BASE - v(x, st.t) * VSCALE));
+        d += `${i ? 'L' : 'M'}${(X0 + x * (X1 - X0)).toFixed(1)} ${y.toFixed(1)}`;
+      }
+      $('[data-profile]').setAttribute('d', d);
+      $('[data-dot-a]').setAttribute('cy', Math.max(4, Math.min(140, BASE - v(0, st.t) * VSCALE)));
+      $('[data-dot-b]').setAttribute('cy', Math.max(4, Math.min(140, BASE - v(1, st.t) * VSCALE)));
+      const px = PX0 + (st.t / TEND) * (PX1 - PX0);
+      $('[data-cursor]').setAttribute('d', `M${px.toFixed(1)} ${PY0}V${PY1}`);
+      $('[data-t]').value = String(st.t);
+      $('[data-tval]').textContent = `${st.t.toFixed(2)} ns`;
+    }
+
+    function explain() {
+      const gl = gammaOf(st.rl), gs = gammaOf(st.rs);
+      let s: string;
+      if (Math.abs(gl) < 1e-9) s = 'The load equals the line\'s 50 Ω, so the wave walks into it and vanishes. Nothing comes back. This is what "matched" means.';
+      else if (st.rl === Infinity) s = 'An open end can\'t take any current, so the wave bounces back the same way up. At the far end the two add: the voltage there doubles.';
+      else if (st.rl === 0) s = 'A short holds the far end at 0 V, so the wave comes back upside down and cancels itself at that point.';
+      else s = `The load is ${st.rl} Ω, not 50, so ${Math.abs(gl * 100).toFixed(0)}% of the wave comes back${gl < 0 ? ', inverted' : ''}.`;
+      if (Math.abs(gs) > 0.05 && Math.abs(gl) > 1e-9) s += ' The source isn\'t matched either, so the echo bounces again when it gets home. That back-and-forth is the ringing you see on real boards.';
+      $('[data-explain]').textContent = s;
+      $('[data-gl]').textContent = gl.toFixed(2);
+      $('[data-gs]').textContent = gs.toFixed(2);
+      $('[data-rl-label]').textContent = st.rl === Infinity ? 'open' : `${st.rl} Ω`;
+      $('[data-rs-label]').textContent = `Rs ${st.rs} Ω`;
+      $('[data-rs-val]').textContent = `${st.rs} Ω`;
+    }
+
+    const ty = (y: number) => PY1 - ((y - plotScale.lo) / (plotScale.hi - plotScale.lo)) * (PY1 - PY0);
+    function grid() {
+      const g = $('[data-grid]'), yl = $('[data-yl]');
+      g.innerHTML = ''; yl.innerHTML = '';
+      const step = plotScale.hi - plotScale.lo > 4 ? 1 : 0.5;
+      for (let y = Math.ceil(plotScale.lo / step) * step; y <= plotScale.hi + 1e-9; y += step) {
+        const p = ty(y).toFixed(1);
+        g.insertAdjacentHTML('beforeend', `<path d="M${PX0} ${p}H${PX1}" ${Math.abs(y) < 1e-9 ? 'stroke="#3A4A5E"' : ''}/>`);
+        if (Math.abs(y * 2 % 2) < 1e-9 || step === 1) yl.insertAdjacentHTML('beforeend', `<text x="${PX0 - 6}" y="${(+p + 3.5).toFixed(1)}" text-anchor="end">${y}</text>`);
+      }
+      for (let n = 0; n <= 10; n += 2) g.insertAdjacentHTML('beforeend', `<path d="M${PX0 + n * 59} ${PY0}V${PY1}" />`);
+    }
+
+    async function simulate() {
+      if (st.busy) { st.again = true; return; }
+      st.busy = true;
+      const status = $('[data-status]');
+      status.className = 'status mono';
+      status.textContent = st.spice ? 'ngspice · running…' : 'loading ngspice…';
+      const rl = st.rl === Infinity ? '1e12' : st.rl === 0 ? '1e-3' : String(st.rl);
+      const net = `Chiplore line bench\nvs src 0 ${SPICE_SRC[st.edge]}\nrs src a ${st.rs}\nt1 a 0 b 0 z0=${Z0} td=${TD}n\nrl b 0 ${rl}\n.tran 10p ${TEND}n\n.end\n`;
+      try {
+        const { runSpice } = await import('../lib/engines/spice.js');
+        const t0 = performance.now();
+        const r = await runSpice(net);
+        const ms = performance.now() - t0;
+        st.spice = true;
+        const time = r.data.time as number[], va = r.data['v(a)'] as number[], vb = r.data['v(b)'] as number[];
+        const all = va.concat(vb);
+        plotScale = { lo: Math.min(-0.5, Math.floor(Math.min(...all) * 2) / 2), hi: Math.max(1.5, Math.ceil(Math.max(...all) * 2) / 2) };
+        grid();
+        const path = (ys: number[]) => ys.map((y, i) => `${i ? 'L' : 'M'}${(PX0 + (time[i] * 1e9 / TEND) * (PX1 - PX0)).toFixed(1)} ${ty(y).toFixed(1)}`).join('');
+        $('[data-va]').setAttribute('d', path(va));
+        $('[data-vb]').setAttribute('d', path(vb));
+        $('[data-empty]').style.display = 'none';
+        $('[data-sim]').hidden = true;
+        status.textContent = `ngspice · ${time.length} points · ${ms.toFixed(0)} ms`;
+        if (st.touched) raise('reflections', 1);
+      } catch (e: any) {
+        status.className = 'status mono err';
+        status.textContent = `ngspice failed: ${e.message}`;
+      }
+      st.busy = false;
+      if (st.again) { st.again = false; simulate(); }
+    }
+
+    function changed() {
+      st.touched = true;
+      explain();
+      rescale();
+      drawScene();
+      if (st.spice) simulate();
+    }
+
+    function loop(now: number, prev = now) {
+      if (st.playing) {
+        st.t += ((now - prev) / 1000) * 2.2; // 2.2 ns of line time per second
+        if (st.t > TEND) st.t = 0;
+        drawScene();
+      }
+      raf = requestAnimationFrame((n) => loop(n, now));
+    }
+    function setPlaying(on: boolean) {
+      st.playing = on;
+      $('[data-play]').textContent = on ? 'Pause' : 'Play';
+      $('[data-play]').setAttribute('aria-pressed', String(on));
+    }
+
+    $$('[data-edge]').forEach((b) => b.addEventListener('click', () => {
+      st.edge = b.dataset.edge;
+      $$('[data-edge]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      changed();
+    }));
+    $$('[data-rl]').forEach((b) => b.addEventListener('click', () => {
+      st.rl = b.dataset.rl === 'open' ? Infinity : Number(b.dataset.rl);
+      $$('[data-rl]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      st.t = 0; changed();
+    }));
+    $('[data-rs]').addEventListener('input', (e: Event) => { st.rs = Number((e.target as HTMLInputElement).value); changed(); });
+    $('[data-sim]').addEventListener('click', () => { st.touched = true; simulate(); });
+    $('[data-play]').addEventListener('click', () => setPlaying(!st.playing));
+    $('[data-t]').addEventListener('input', (e: Event) => { setPlaying(false); st.t = Number((e.target as HTMLInputElement).value); drawScene(); });
+
+    grid(); explain(); rescale();
+    if (reduce) { setPlaying(false); st.t = 3; drawScene(); }
+    else {
+      drawScene();
+      new IntersectionObserver(([e]) => {
+        cancelAnimationFrame(raf);
+        if (e.isIntersecting) raf = requestAnimationFrame((n) => loop(n));
+      }).observe(root);
+    }
+  });
+</script>
