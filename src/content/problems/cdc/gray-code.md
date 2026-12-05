@@ -5,6 +5,7 @@ order: 2
 difficulty: easy
 tags: [interview, cdc, gray-code]
 top: gray
+skills: ["Multi-bit crossings"]
 summary: Count so that only one bit changes at a time, and back again.
 ports:
   - { name: bin, dir: in, width: 4, about: "Binary in" }

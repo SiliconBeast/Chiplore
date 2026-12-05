@@ -6,6 +6,7 @@ difficulty: easy
 tags: [interview, edge-detect]
 top: edges
 clock: clk
+skills: ["The D flip-flop"]
 summary: One-cycle pulses when a signal rises, falls, or does either.
 ports:
   - { name: clk, dir: in, about: "Clock" }

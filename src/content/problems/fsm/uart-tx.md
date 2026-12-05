@@ -6,6 +6,7 @@ difficulty: hard
 tags: [interview, fsm, serial, uart]
 top: uart_tx
 clock: clk
+skills: ["UART transmitter", "States and transitions"]
 summary: Turn a byte into a start bit, eight data bits and a stop bit.
 ports:
   - { name: clk, dir: in, about: "Clock" }

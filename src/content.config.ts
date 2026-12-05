@@ -61,6 +61,7 @@ const problems = defineCollection({
     why: z.string().optional(),
     debrief: z.string().optional(),
     learn: z.object({ title: z.string(), href: z.string() }).optional(),
+    skills: z.array(z.string()).optional(),
     authors: z.array(z.string()).default([]),
   }),
 });
