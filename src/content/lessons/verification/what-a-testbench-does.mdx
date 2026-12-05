@@ -1,0 +1,58 @@
+---
+title: What a testbench does
+course: verification
+unit: 1
+order: 1
+minutes: 7
+art: verify
+skill: Testbench anatomy
+summary: A design can't check itself. The testbench is the code around it that tries things and knows the right answers.
+next:
+  title: Your first cocotb test
+  href: /learn/verification/first-cocotb-test/
+---
+import TestbenchFlow from '../../../components/TestbenchFlow.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+A chip that comes back from the fab with a bug in it can't be patched. You eat the cost of the masks, months of schedule, and sometimes the product. So before anything is built, teams spend more effort trying to break a design than they spent writing it.
+
+The code that does the breaking is called a **testbench**.
+
+## Five jobs, one loop
+
+Every testbench you will ever see, from a ten-line cocotb file to a UVM environment with a hundred classes, does the same five jobs. Some of them just get squashed together when the design is small.
+
+<TestbenchFlow />
+
+Step through it once, then plant the bug and press **Run it**. That last part is the whole argument for this course in fifteen seconds: the broken adder gets most sums right. If you had picked 3 + 4 by hand and called it done, you would have shipped it.
+
+<Note term="DUT">Design under test. The module being checked. You'll also hear DUV, design under verification. Same thing.</Note>
+
+## Why split it up?
+
+You could write one big block of code that pokes pins and checks values all at once. Lots of first testbenches look like that, and for a flip-flop it's fine. It stops being fine the day the design grows:
+
+- The **driver** and **monitor** are the only parts that know about pins and clocks. Change the bus timing and you edit two files, not every test.
+- The **stimulus** only says *what* to try. Writing a new test means writing a new list of things to try, nothing else.
+- The **reference model** knows the right answer without copying the design's code. If you work out the expected value the same way the design does, you copy its bugs too.
+- The **scoreboard** is the only place that decides pass or fail, so every mismatch gets reported the same way.
+
+You'll meet these same five boxes again in the UVM lesson, with longer names.
+
+<InSilicon>
+Even with all that effort, most chips still need a second try. In the 2024 Wilson Research Group survey run with Siemens EDA, only 14% of ASIC and SoC projects got working first silicon, the lowest figure in the twenty-plus years the study has run.[^1] Logic and functional bugs, the kind a testbench is meant to catch, are still one of the biggest reasons for a respin.[^2]
+</InSilicon>
+
+<Quiz
+  skill="Testbench anatomy"
+  question="Which part of a testbench should never drive a pin?"
+  options={['The driver', 'The monitor', 'The stimulus', 'None of them, they all drive pins']}
+  answer={1}
+  right="Right. The monitor only watches. If it also drove pins, you couldn't trust what it reports."
+  wrong="Not that one. Think about which part has to stay neutral so its report can be trusted."
+/>
+
+[^1]: "Why first-silicon success is getting harder for system companies", Verification Horizons blog, Siemens EDA, September 2025. [Link](https://blogs.sw.siemens.com/verificationhorizons/2025/09/03/why-first-silicon-success-is-getting-harder-for-system-companies)
+[^2]: "The 2026 functional verification study", Verification Horizons blog, Siemens EDA, September 2026. [Link](https://blogs.sw.siemens.com/verificationhorizons/2026/09/08/the-2026-functional-verification-study/)

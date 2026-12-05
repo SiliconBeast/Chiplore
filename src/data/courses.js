@@ -54,7 +54,70 @@ export const courses = [
     ],
   },
   { slug: 'computer-architecture', title: 'Computer architecture', art: 'arch', blurb: "How a CPU really runs your code: pipelines, caches and buses. You'll build a small RISC-V core.", meta: 'After digital logic', status: 'writing' },
-  { slug: 'verification', title: 'Verification', art: 'verify', blurb: "Prove a design works before it's built: testbenches, cocotb, SystemVerilog, UVM and formal.", meta: 'After digital logic', status: 'writing' },
+  {
+    slug: 'verification',
+    title: 'Verification',
+    art: 'verify',
+    blurb: "Prove a design works before it's built: testbenches, cocotb, SystemVerilog, UVM and formal.",
+    meta: 'After digital logic',
+    status: 'open',
+    units: [
+      {
+        title: 'Why verification is most of the work',
+        skills: ['Testbench anatomy'],
+        items: [
+          { kind: 'lesson', title: 'What a testbench does', href: '/learn/verification/what-a-testbench-does/', minutes: 7 },
+        ],
+      },
+      {
+        title: 'Testbench structure',
+        skills: ['Stimulus and checkers', 'Reference models'],
+        items: [{ kind: 'lesson', title: 'Checkers and reference models', minutes: 12 }],
+      },
+      {
+        title: 'cocotb: tests in Python',
+        skills: ['cocotb basics', 'Finding bugs'],
+        items: [
+          { kind: 'lesson', title: 'Your first cocotb test', href: '/learn/verification/first-cocotb-test/', minutes: 14 },
+          { kind: 'lesson', title: "A passing test isn't proof", href: '/learn/verification/passing-isnt-proof/', minutes: 12 },
+          { kind: 'lesson', title: 'Drivers and monitors in cocotb', minutes: 15 },
+        ],
+      },
+      {
+        title: 'SystemVerilog for verification',
+        skills: ['Classes', 'Constrained random'],
+        items: [{ kind: 'lesson', title: 'Constrained random, gently', minutes: 12 }],
+      },
+      {
+        title: 'Functional coverage',
+        skills: ['Covergroups and bins'],
+        items: [{ kind: 'lesson', title: "Knowing when you're done", minutes: 12 }],
+      },
+      {
+        title: 'Assertions',
+        skills: ['SVA basics'],
+        items: [{ kind: 'lesson', title: 'Properties that watch every cycle', minutes: 12 }],
+      },
+      {
+        title: 'UVM',
+        skills: ['UVM architecture', 'Sequences and agents'],
+        items: [
+          { kind: 'lesson', title: 'UVM, drawn out', href: '/learn/verification/uvm-drawn-out/', minutes: 10 },
+          { kind: 'lab', title: 'Scoreboard a FIFO', minutes: 20 },
+        ],
+      },
+      {
+        title: 'Formal verification',
+        skills: ['Properties', 'SymbiYosys'],
+        items: [{ kind: 'lesson', title: 'Proving instead of testing', minutes: 14 }],
+      },
+      {
+        title: 'Debugging a failing regression',
+        skills: ['Reading a failure'],
+        items: [{ kind: 'lesson', title: 'From red test to root cause', minutes: 14 }],
+      },
+    ],
+  },
   { slug: 'fpga', title: 'FPGA design', art: 'fpga', blurb: 'Put your designs on real hardware with open tools: UART, video output and a soft CPU.', meta: 'After digital logic', status: 'writing' },
   {
     slug: 'chip-design', title: 'Chip design', art: 'wafer', blurb: 'From RTL to GDS with open tools, finishing with a real tapeout on a shared shuttle.', meta: 'After timing', status: 'open',
