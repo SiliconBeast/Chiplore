@@ -1,5 +1,5 @@
 ---
-// One multiple-choice check. A right answer nudges the skill to "Simulated".
+// One multiple-choice check. Any answer marks the skill "Simulated" (you tried); see docs/mastery.md.
 import { skillId } from '../data/courses.js';
 interface Props { question: string; options: string[]; answer: number; right: string; wrong: string; skill: string }
 const { question, options, answer, right, wrong, skill } = Astro.props;
@@ -43,7 +43,7 @@ const id = `q-${Math.random().toString(36).slice(2, 8)}`;
 </style>
 
 <script>
-  import { raise } from '../scripts/progress.js';
+  import { record } from '../scripts/progress.js';
   document.querySelectorAll<HTMLElement>('[data-quiz]').forEach((q) => {
     const answer = Number(q.dataset.answer);
     const btn = q.querySelector<HTMLButtonElement>('[data-check]')!;
@@ -60,7 +60,7 @@ const id = `q-${Math.random().toString(36).slice(2, 8)}`;
       opts[i].classList.add(i === answer ? 'is-right' : 'is-wrong');
       rightEl.hidden = i !== answer;
       wrongEl.hidden = i === answer;
-      if (i === answer && q.dataset.skill) raise(q.dataset.skill, 1);
+      if (q.dataset.skill) record(q.dataset.skill, { kind: 'check', ok: i === answer });
     });
   });
 </script>

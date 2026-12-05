@@ -1,0 +1,34 @@
+---
+// A gate output charging its load: V(t) = VDD(1 - e^(-t/RC)).
+// The curve draws itself as it scrolls into view; the 50% crossing is marked.
+const W = 600, H = 220, X0 = 56, Y0 = 180, SX = 100, SY = 150; // 1 RC = 100 px, VDD = 150 px
+const pts = Array.from({ length: 121 }, (_, i) => {
+  const t = i / 24; // 0..5 RC
+  return `${(X0 + t * SX).toFixed(1)} ${(Y0 - SY * (1 - Math.exp(-t))).toFixed(1)}`;
+});
+const curve = `M${pts.join('L')}`;
+const x50 = X0 + Math.LN2 * SX;
+const y50 = Y0 - SY / 2;
+---
+<figure class="fig">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Output voltage rising towards VDD along an exponential curve. It crosses half of VDD at 0.69 RC, which is the gate's delay.">
+    <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
+      <path d={`M${X0} ${Y0}H${W - 10}M${X0} ${Y0}V12`} stroke="#3A4A5E" stroke-width="1"></path>
+      <path d={`M${X0} ${Y0 - SY}H${W - 10}`} stroke="#273242" stroke-width="1" stroke-dasharray="3 4"></path>
+      <text x={X0 - 10} y={Y0 - SY + 4} text-anchor="end" fill="#8A94A6">VDD</text>
+      <text x={X0 - 10} y={y50 + 4} text-anchor="end" fill="#F2B35A">50%</text>
+      <text x={X0 - 10} y={Y0 + 4} text-anchor="end" fill="#8A94A6">0</text>
+      {[1, 2, 3, 4, 5].map((k) => <text x={X0 + k * SX} y={Y0 + 20} text-anchor="middle" fill="#8A94A6">{k}RC</text>)}
+      <path d={`M${X0} ${y50}H${x50}V${Y0}`} fill="none" stroke="#F2B35A" stroke-width="1" stroke-dasharray="3 4"></path>
+      <path class="reveal" pathLength="1" d={curve} fill="none" stroke="#62D6A2" stroke-width="2.2"></path>
+      <circle cx={x50} cy={y50} r="4" fill="#F2B35A"></circle>
+      <text x={x50 + 10} y={y50 + 22} fill="#F2B35A">t = 0.69 RC · the gate's delay</text>
+    </g>
+  </svg>
+  <figcaption>The output of a gate is a capacitor filling through a resistor. Downstream gates flip near the halfway mark, so that's where we measure delay.</figcaption>
+</figure>
+<style>
+  .fig { margin: 32px 0; }
+  .fig svg { width: 100%; height: auto; }
+  figcaption { margin-top: 10px; font-size: 14px; line-height: 1.6; color: var(--text3); max-width: 600px; }
+</style>

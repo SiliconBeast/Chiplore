@@ -11,6 +11,7 @@ summary: Send a pulse down a cable and part of it can come back. Change the load
 import LineBench from '../../../components/LineBench.astro';
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
 
 In a first circuits class, a wire is a perfect connection: what goes in one end is instantly at the other. That's a good lie for slow signals. Once an edge is faster than the time it takes to travel down the wire, the wire stops being a connection and starts being a road the signal has to drive along. And when the signal reaches the end of the road, some of it can bounce back.
 
@@ -28,9 +29,13 @@ While the wave is travelling, the source can't see the far end. It only sees the
 
 When the wave arrives at the load, two rules have to hold at once: the line's ratio of voltage to current, and the load's own. If the load is also 50 Ω, both agree and the wave is simply absorbed. If not, the only way to satisfy both is to send part of the wave back. How much comes back is the **reflection coefficient**:
 
-<p class="mono" style="font-size: 17px; color: var(--text)">Γ = (Z<sub>L</sub> − Z₀) / (Z<sub>L</sub> + Z₀)</p>
+$$
+\Gamma = \frac{Z_L - Z_0}{Z_L + Z_0}
+$$
 
-Γ runs from −1 for a short circuit, through 0 when matched, to +1 for an open end.
+where $Z_L$ is the load impedance and $Z_0$ is the line's.
+
+$\Gamma$ runs from −1 for a short circuit, through 0 when matched, to +1 for an open end.
 
 ## Try it
 
@@ -45,9 +50,11 @@ The top drawing is the line itself: a 1 ns pulse leaves the source on the left a
 3. Pick **50 Ω**. Nothing comes back. Run ngspice: the far end sees one clean pulse.
 4. Switch to **Step**, pick **Open**, and drag the source resistance down to 10 Ω. The far end overshoots, undershoots and slowly settles. That staircase is **ringing**, and it happens because neither end is matched, so the echo keeps bouncing.
 
-## What engineers do about it
+<InSilicon title="What engineers do about it">
 
 On a board you match one end, or both. Put a resistor in series at a driver so its output plus the resistor adds up to Z₀ (source termination), or put a resistor equal to Z₀ at the receiver (end termination). DDR memory, PCIe and USB all specify trace impedances for this reason. In RF, the whole job of a matching network is to make Γ close to 0 at the frequency you care about, which is where the Smith chart comes in, later in this course.
+
+</InSilicon>
 
 ## Go further
 

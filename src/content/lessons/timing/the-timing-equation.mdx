@@ -1,0 +1,121 @@
+---
+title: The timing equation
+course: timing
+unit: 2
+order: 1
+minutes: 12
+level: Intermediate
+art: timing
+skill: The timing equation
+summary: Setup and hold, written as two inequalities, with the clock's own imperfections added. Every timing report is these two lines applied to millions of paths.
+next:
+  title: "Metastability: the flip-flop that can't decide"
+  href: /learn/timing/metastability/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+
+A chip with a billion transistors has millions of paths from one flip-flop to the next. Nobody simulates all of them with every possible input. Instead a tool checks two inequalities on every path, using only delays. If both hold everywhere, the chip meets timing at that clock speed. This lesson builds those two inequalities properly, including the part beginners skip: the clock doesn't arrive everywhere at the same time.
+
+## One path, two flip-flops
+
+Call the flip-flop that sends the data the **launch** flop and the one that receives it the **capture** flop. Between them is some combinational logic with a slowest delay $t_{logic,\max}$ and a fastest delay $t_{logic,\min}$.
+
+In the setup and hold lesson we assumed the clock edge hits both flops at the same instant. It doesn't. The clock is a wire too, driven through a tree of buffers across the die, and different branches have different delays.
+
+<Note term="Clock skew">The difference in clock arrival time between the capture flop and the launch flop: t_skew = t_capture − t_launch. Positive skew means the capture flop's clock is late.</Note>
+
+## The setup check
+
+Data leaves the launch flop $t_{cq}$ after its clock edge, crosses the slowest path, and must settle $t_{su}$ before the **next** edge at the capture flop. That next edge arrives one period later, plus the skew:
+
+$$
+t_{cq} + t_{logic,\max} + t_{su} \le T_{clk} + t_{skew}
+$$
+
+Positive skew gives you extra time. The capture flop is listening late, so the data has longer to arrive.
+
+## The hold check
+
+The same launch edge also sends new data racing towards the capture flop. The capture flop is still busy capturing the *old* data on its own copy of that same edge, which arrives $t_{skew}$ later. The new data must not arrive before the capture flop's hold time is over:
+
+$$
+t_{cq} + t_{logic,\min} \ge t_h + t_{skew}
+$$
+
+Positive skew now hurts. The capture flop is still holding its door open when the new data shows up.
+
+That's the whole tension of clock design. **Skew that helps setup hurts hold, and the other way round.** You can't fix both by moving clocks around.
+
+<Hook kind="explorable" id="clock-skew" title="Slide the capture clock later and watch setup slack grow while hold slack shrinks" />
+
+## Slack
+
+Tools report each check as **slack**: how much margin is left.
+
+$$
+\text{slack}_{setup} = (T_{clk} + t_{skew}) - (t_{cq} + t_{logic,\max} + t_{su})
+$$
+
+$$
+\text{slack}_{hold} = (t_{cq} + t_{logic,\min}) - (t_h + t_{skew})
+$$
+
+Positive slack passes, negative slack fails. The path with the worst setup slack is the **critical path**. It alone sets your maximum clock speed.
+
+## Jitter
+
+The clock edge also wobbles a little from cycle to cycle. That's **jitter**, and it comes from noise in the oscillator, the PLL and the power supply. For setup, the worst case is a period that's a bit short, so jitter comes straight off your budget:
+
+$$
+t_{cq} + t_{logic,\max} + t_{su} \le T_{clk} + t_{skew} - t_{jitter}
+$$
+
+Hold compares two copies of the same edge, so cycle-to-cycle jitter mostly doesn't enter the hold check.
+
+## Run the numbers
+
+A 500 MHz design gives $T_{clk} = 2$ ns. Your flops have $t_{cq} = 80$ ps, $t_{su} = 50$ ps, $t_h = 30$ ps. One path has logic delays between 120 ps and 1.70 ns. The clock tree delivers the capture clock 40 ps late, and jitter is 30 ps.
+
+Setup:
+
+$$
+\text{slack}_{setup} = (2000 + 40 - 30) - (80 + 1700 + 50) = 2010 - 1830 = 180\ \text{ps}
+$$
+
+Hold:
+
+$$
+\text{slack}_{hold} = (80 + 120) - (30 + 40) = 130\ \text{ps}
+$$
+
+Both pass. Now suppose the shortest path were a direct wire with 10 ps of delay. Hold slack becomes $(80 + 10) - 70 = 20$ ps. Still passing, but only just, and only because $t_{cq}$ carried it. That's why hold problems show up on the shortest paths, often a plain wire between two registers, while setup problems show up on the longest.
+
+<Hook kind="explorable" id="critical-path" title="Find the critical path in a small circuit and fix it" />
+
+<Hook kind="problem" id="slack-with-skew" title="Compute setup and hold slack for four paths with skew and jitter" />
+
+<InSilicon>
+Clock tree synthesis aims to make skew small and predictable, by building a balanced tree of buffers from the clock source to every flop. Some flows then go further and add **useful skew** on purpose: delaying the clock to a flop that captures a long path, as long as the paths leaving that flop can afford the lost time. OpenROAD's clock tree tool builds the tree, and its timing repair inserts delay buffers on any path that then fails hold.[^openroad]
+
+When a timing tool checks a real chip, it also adds **on-chip variation** margins: it assumes the launch clock path might be slightly slower and the capture clock path slightly faster than nominal (for setup), because two transistors in different corners of the die are never identical. Open-source STA reports show these as separate "data arrival" and "data required" columns you can read line by line.[^antmicro]
+</InSilicon>
+
+<Quiz
+  skill="The timing equation"
+  question="You add 100 ps of extra delay to the capture flop's clock. What happens?"
+  options={[
+    'Setup slack and hold slack both improve by 100 ps',
+    'Setup slack improves by 100 ps, hold slack gets 100 ps worse',
+    'Setup slack gets 100 ps worse, hold slack improves by 100 ps',
+    'Nothing: skew cancels out',
+  ]}
+  answer={1}
+  right="Right. A later capture clock gives the slow path more time and the fast path less."
+  wrong="Look at where t_skew appears in each inequality. It's on the right side of both."
+/>
+
+[^openroad]: OpenROAD documentation: clock tree synthesis (TritonCTS) and `repair_timing`. https://openroad.readthedocs.io/en/latest/main/README.html
+[^antmicro]: Antmicro, "Timing paths reports in OpenROAD" (2026), with annotated real reports. https://antmicro.com/blog/2026/02/timing-paths-reports-in-openroad

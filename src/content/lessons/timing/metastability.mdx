@@ -1,0 +1,107 @@
+---
+title: "Metastability: the flip-flop that can't decide"
+course: timing
+unit: 4
+order: 1
+minutes: 14
+level: Intermediate
+art: flipflop
+skill: Metastability
+summary: Sample a signal that isn't synchronized to your clock and sometimes a flip-flop hangs between 0 and 1. You can't prevent it. You can make it rare enough to never see.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+import ResolveTraces from '../../../components/figures/ResolveTraces.astro';
+
+A button press. A UART line from another board. A signal from a block running on a different clock. None of these know when your clock edges are, so sooner or later one of them will change right inside a flip-flop's setup and hold window. Static timing can't help: there's no path to check, because the two sides don't share a clock. What happens next is one of the strangest things in digital design.
+
+## A ball on a hill
+
+Remember that a flip-flop stores its bit in a loop of two inverters feeding each other. That loop has two stable states, 0 and 1, like a ball resting in one of two valleys. Between the valleys is a hilltop: a balanced point where both inverters sit at half the supply voltage, each holding the other exactly in the middle.
+
+Normally the input pushes the ball firmly into one valley before the loop closes. If the input changed during the window, the push was too weak or too late, and the ball can end up near the hilltop. It will roll off. It always does. The question is **when**.
+
+<Note term="Metastability">A flip-flop's output sitting between 0 and 1 for longer than its normal clock-to-Q delay, because its input changed inside the setup/hold window.</Note>
+
+## How it resolves
+
+Near the balance point, each inverter amplifies the other's small difference. A tiny imbalance $\Delta V_0$ grows exponentially:
+
+$$
+\Delta V(t) = \Delta V_0 \, e^{t/\tau}
+$$
+
+$\tau$ (tau) is the **resolution time constant** of the flip-flop. It depends on how much gain the inverters have and how much capacitance they drive, and in modern processes it's on the order of tens of picoseconds.[^ginosar]
+
+<ResolveTraces />
+
+The tricky part is $\Delta V_0$. It depends on exactly how close to the edge the input changed, and that's random. Sometimes it's large and the flop decides almost immediately. Occasionally it's tiny and the flop hesitates for a long time. There is no upper bound on how long. There's only a probability, and it falls off exponentially with the time you're willing to wait.
+
+<Hook kind="explorable" id="metastability-resolve" title="Push d's edge into the window and watch how long q takes to decide" />
+
+## Why "it eventually resolves" isn't good enough
+
+The flop's output feeds other logic. If it's still undecided when the next flip-flops sample it, some of them might see a 0 and some a 1. Now your design disagrees with itself. A state machine might jump to a state that doesn't exist. A FIFO might count one write twice.
+
+So the useful question is: if we give the flop $S$ seconds to settle before anyone looks at its output, how often will it still be undecided? Engineers express the answer as a **mean time between failures**:
+
+$$
+\text{MTBF} = \frac{e^{S/\tau}}{T_W \, f_C \, f_D}
+$$
+
+- $S$: the settling time you allow, in seconds
+- $\tau$: the flop's resolution time constant
+- $T_W$: the width of the vulnerable window (related to setup + hold)
+- $f_C$: your clock frequency (how often you sample)
+- $f_D$: how often the incoming data changes
+
+The bottom of the fraction is how often you get into trouble in the first place. The top is how much waiting buys you, and it's exponential.
+
+## Run the numbers
+
+Take $\tau = 20$ ps and $T_W = 20$ ps, sampling at $f_C = 1$ GHz, with data changing at $f_D = 100$ MHz. The denominator is
+
+$$
+T_W f_C f_D = (20\times10^{-12})(10^{9})(10^{8}) = 2\times10^{6}\ \text{per second}
+$$
+
+Give the flop a full clock period, $S = 1$ ns, before anyone reads it:
+
+$$
+\text{MTBF} = \frac{e^{1000/20}}{2\times10^{6}} = \frac{e^{50}}{2\times10^{6}} \approx 2.6\times10^{15}\ \text{s}
+$$
+
+That's about 80 million years. Now give it half a period, $S = 0.5$ ns:
+
+$$
+\text{MTBF} = \frac{e^{25}}{2\times10^{6}} \approx 3.6\times10^{4}\ \text{s}
+$$
+
+About **ten hours**. Halving the settling time took you from "longer than since the dinosaurs died out" to "fails every night". That exponential is why synchronizer design is all about buying settling time, and why one clock period of waiting is the standard fix. The next lesson builds it.
+
+<Hook kind="explorable" id="two-flop-sync" title="Change the clock rate and number of synchronizer stages, and watch MTBF move" />
+
+<InSilicon>
+MTBF numbers get multiplied by scale. If your design has 100 crossings and ships in a million devices, a 1,000-year MTBF per crossing means a failure somewhere in the fleet about every five minutes. Ginosar's tutorial walks through how $\tau$ and $T_W$ are measured on real silicon, and why they get worse at low supply voltage, which is exactly where battery-powered parts like to run.[^ginosar]
+
+Many standard cell libraries include dedicated synchronizer flip-flops tuned for a small $\tau$, and design teams run CDC checking tools that find every signal crossing between clock domains and confirm each one goes through an approved synchronizer. A crossing that skips one won't show up in simulation, because simulators don't model metastability. It shows up as a rare, unreproducible bug in the lab.[^cummings]
+</InSilicon>
+
+<Quiz
+  skill="Metastability"
+  question="You double the time a synchronizer gives its first flop to settle. Roughly what happens to MTBF?"
+  options={[
+    'It doubles',
+    'It quadruples',
+    'It is multiplied by e raised to (extra settling time divided by tau), usually a huge factor',
+    'Nothing: metastability is random',
+  ]}
+  answer={2}
+  right="Right. Settling time sits in the exponent, so each extra tau of waiting multiplies MTBF by about 2.7."
+  wrong="Look at where S appears in the MTBF formula."
+/>
+
+[^ginosar]: R. Ginosar, "Metastability and Synchronizers: A Tutorial", IEEE Design & Test, 2011. Author's copy: https://webee.technion.ac.il/~ran/papers/Metastability%20and%20Synchronizers.posted.pdf
+[^cummings]: C. E. Cummings, "Clock Domain Crossing (CDC) Design & Verification Techniques Using SystemVerilog", SNUG Boston 2008. Available from sunburst-design.com.
