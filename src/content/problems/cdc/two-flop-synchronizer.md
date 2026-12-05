@@ -6,6 +6,7 @@ difficulty: easy
 tags: [interview, cdc, metastability]
 top: sync2
 clock: clk
+skills: ["Synchronizers", "Metastability"]
 summary: Two flip-flops in a row, and the reason they exist.
 ports:
   - { name: clk, dir: in, about: "Destination clock" }

@@ -6,6 +6,7 @@ difficulty: medium
 tags: [interview, fsm, moore]
 top: seq1101
 clock: clk
+skills: ["Moore vs Mealy", "States and transitions"]
 summary: A Moore machine that raises a flag after it sees 1, 1, 0, 1.
 ports:
   - { name: clk, dir: in, about: "Clock" }

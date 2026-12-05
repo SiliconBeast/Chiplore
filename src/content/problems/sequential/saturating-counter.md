@@ -6,6 +6,7 @@ difficulty: medium
 tags: [interview, counter]
 top: satcnt
 clock: clk
+skills: ["Counters"]
 summary: Counts up and down, and refuses to wrap.
 ports:
   - { name: clk, dir: in, about: "Clock" }

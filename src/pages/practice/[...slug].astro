@@ -4,6 +4,7 @@ import Base from '../../layouts/Base.astro';
 import { tracks, difficulties } from '../../data/tracks.js';
 import { md, inline } from '../../lib/judge/md.js';
 import { u, REPO } from '../../lib/url.js';
+import { skillId } from '../../data/courses.js';
 
 export async function getStaticPaths() {
   const all = (await getCollection('problems')).sort((a, b) => a.data.order - b.data.order);
@@ -19,7 +20,7 @@ const { Content } = await render(entry);
 const d = entry.data;
 const track = tracks.find((t) => t.id === d.track)!;
 const interview = d.tags.includes('interview');
-const problem = { ...d, slug: entry.id };
+const problem = { ...d, slug: entry.id, skills: (d.skills ?? track.skills).map(skillId) };
 const checks = d.phases.filter((p) => p.check !== false).length;
 const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var(--link)');
 ---
@@ -193,6 +194,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   import { mountEditor } from '../../scripts/editor.js';
   import { isSolved, markSolved, loadDraft, saveDraft, clearDraft } from '../../scripts/practice-store.js';
   import { judge } from '../../lib/judge/index.js';
+  import { record } from '../../scripts/progress.js';
   import { showValue } from '../../lib/judge/compare.js';
   import { waveRow, clockRow, mismatchRow, WAVE_DEFS } from '../../lib/judge/waves.js';
 
@@ -270,6 +272,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
       $('[data-log]').textContent = r.log?.trim() || '(no log)';
       if (r.status === 'pass') {
         const first = markSolved(id);
+        for (const sk of P.skills ?? []) record(sk, { kind: 'practice', ok: true });
         showSolved();
         verdict(`All ${r.total} checks pass. ${first ? 'Solved. The debrief is open on the left, along with our reference.' : 'Still solved.'}`, 'var(--link)');
       }
