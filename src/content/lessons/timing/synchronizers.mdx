@@ -16,6 +16,7 @@ import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 import InSilicon from '../../../components/InSilicon.astro';
 import Hook from '../../../components/Hook.astro';
+import SyncMTBF from '../../../components/explorables/SyncMTBF.astro';
 
 The last lesson ended with a number: give a metastable flop one full clock period to settle and its failure rate drops from "every night" to "never". The two-flop synchronizer is the circuit that buys that period. It's eight lines of Verilog, it's in almost every chip ever made, and it's also the most misused circuit in digital design.
 
@@ -58,7 +59,7 @@ $$
 
 Very fast clocks and safety-critical parts often use three.
 
-<Hook kind="explorable" id="two-flop-sync" title="Pick a clock speed and a number of stages, and see the MTBF" />
+<SyncMTBF />
 
 ## What it costs
 

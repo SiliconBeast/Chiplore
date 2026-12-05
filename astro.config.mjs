@@ -4,6 +4,7 @@ import mdx from '@astrojs/mdx';
 import { satteri } from '@astrojs/markdown-satteri';
 import { katexPlugin } from './src/lib/math.js';
 import { chiploreTheme } from './src/lib/shiki-theme.js';
+import { pyodideAssets } from './scripts/pyodide-assets.mjs';
 
 // GitHub Pages project site: https://siliconbeast.github.io/Chiplore/
 // Math: $t_{pd}$ inline, $$ ... $$ for display. KaTeX renders it at build time
@@ -16,5 +17,6 @@ export default defineConfig({
     shikiConfig: { theme: chiploreTheme },
     processor: satteri({ features: { math: true }, mdastPlugins: [katexPlugin] }),
   },
-  integrations: [mdx()],
+  integrations: [mdx(), pyodideAssets()],
+  vite: { worker: { format: 'es' } },
 });

@@ -16,6 +16,7 @@ import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 import InSilicon from '../../../components/InSilicon.astro';
 import Hook from '../../../components/Hook.astro';
+import GrayCrossing from '../../../components/explorables/GrayCrossing.astro';
 
 A camera sensor writes pixels at its own clock. The video pipeline reads them at another. Somewhere in between, a whole word of data and a count of how many words are waiting have to cross from one clock domain to the other. The last lesson showed why you can't just put a synchronizer on every bit: bits that change together resolve separately, and for a cycle the destination sees a value that never existed. Here are the three patterns real designs use instead.
 
@@ -53,7 +54,7 @@ $$
 
 The catch: Gray only helps if the value moves by **one step at a time** in the source domain, and wraps cleanly. That makes it perfect for pointers and counters, and useless for arbitrary data.
 
-<Hook kind="explorable" id="gray-crossing" title="Send a counter across clocks in binary, then in Gray, and count the bad reads" />
+<GrayCrossing />
 
 ## Pattern 2: hold the data, synchronize a flag
 

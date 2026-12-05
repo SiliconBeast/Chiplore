@@ -1,0 +1,211 @@
+---
+// Drag the moment d changes toward the clock edge and watch what the flip-flop makes of it.
+// Outside the window: a clean answer. Inside: q hangs between 0 and 1 and picks a side late, at random.
+import './xp.css';
+interface Props { setup?: number; hold?: number; tcq?: number }
+const { setup = 1.2, hold = 0.6, tcq = 0.8 } = Astro.props;
+const id = `sh-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-setuphold data-setup={setup} data-hold={hold} data-tcq={tcq}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Setup and hold</p>
+    <p class="caps quiet">tsu {setup} ns · th {hold} ns · clk→q {tcq} ns</p>
+  </figcaption>
+  <p class="xp-prompt">Drag the moment <code>d</code> changes toward the clock edge. Where does the flip-flop stop giving a straight answer?</p>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 262" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <label for={`${id}-d`}>d changes at</label>
+      <input id={`${id}-d`} type="range" min="-3.5" max="3" step="0.05" value="-2.2" data-delta />
+      <output for={`${id}-d`} data-delta-out>−2.20 ns</output>
+    </div>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Setup slack</span><span class="xp-v" data-su>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Hold slack</span><span class="xp-v" data-ho>—</span></div>
+    <div class="xp-stat"><span class="xp-k">q settles</span><span class="xp-v" data-out>—</span></div>
+  </div>
+  <div class="xp-btns">
+    <button type="button" class="btn sm" data-fire>Clock it once</button>
+    <button type="button" class="btn sm" data-fire20>Clock it 20 times</button>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, pts, dragToRange, still, rng } from '../../lib/explorables/kit.js';
+
+  document.querySelectorAll<HTMLElement>('[data-setuphold]').forEach((root) => {
+    const TSU = +root.dataset.setup!, TH = +root.dataset.hold!, TCQ = +root.dataset.tcq!;
+    const TAU = 0.32; // how fast the flip-flop's inner loop pulls itself to a side, ns
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const range = root.querySelector<HTMLInputElement>('[data-delta]')!;
+    const out = root.querySelector<HTMLOutputElement>('[data-delta-out]')!;
+    const say = root.querySelector<HTMLElement>('[data-say]')!;
+    const su = root.querySelector<HTMLElement>('[data-su]')!;
+    const ho = root.querySelector<HTMLElement>('[data-ho]')!;
+    const qOut = root.querySelector<HTMLElement>('[data-out]')!;
+    const rand = rng(11);
+    const gauss = () => Math.sqrt(-2 * Math.log(rand() + 1e-9)) * Math.cos(2 * Math.PI * rand());
+
+    // Time (ns) to x. The clock edge sits in the middle.
+    const X0 = 360, K = 70, T_MIN = -4, T_MAX = 4;
+    const x = (t: number) => X0 + t * K;
+    const row = { clk: [36, 74], d: [112, 150], q: [188, 226] } as const;
+    const yOf = (r: readonly [number, number], v: number) => r[1] - (r[1] - r[0]) * v;
+
+    // Static layer: labels, the keep-out window, the clock.
+    const defs = el('defs', {}, svg);
+    const pat = el('pattern', { id: `${svg.closest('figure')!.querySelector('[data-say]')!.id}-hatch`, width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+    el('line', { x1: 0, y1: 0, x2: 0, y2: 7, stroke: 'var(--amber)', 'stroke-width': 1, opacity: 0.28 }, pat);
+    const win = el('g', {}, svg);
+    el('rect', { x: x(-TSU), y: 24, width: (TSU + TH) * K, height: 214, fill: `url(#${pat.id})` }, win);
+    el('line', { x1: x(-TSU), x2: x(-TSU), y1: 24, y2: 238, class: 'edge' }, win);
+    el('line', { x1: x(TH), x2: x(TH), y1: 24, y2: 238, class: 'edge' }, win);
+    el('text', { x: x(-TSU / 2), y: 16, 'text-anchor': 'middle', class: 'warn' }, win).textContent = 'setup';
+    el('text', { x: x(TH / 2), y: 16, 'text-anchor': 'middle', class: 'warn' }, win).textContent = 'hold';
+    el('line', { x1: X0, x2: X0, y1: 24, y2: 238, stroke: 'var(--amber)', 'stroke-width': 1.5 }, svg);
+
+    for (const [name, r] of Object.entries(row)) {
+      el('text', { x: 0, y: r[1] - 12, class: 'lbl' }, svg).textContent = name;
+      el('line', { x1: x(T_MIN), x2: x(T_MAX), y1: r[1], y2: r[1], stroke: 'var(--line)', 'stroke-width': 1 }, svg);
+    }
+    el('path', { class: 'sig', d: pts([[x(T_MIN), row.clk[1]], [X0, row.clk[1]], [X0, row.clk[0]], [x(T_MAX), row.clk[0]]]) }, svg);
+    el('path', { d: 'M354 48l6-10 6 10', fill: 'none', stroke: 'var(--amber)', 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+
+    // Axis in ns from the edge.
+    for (let t = -4; t <= 4; t++) {
+      el('line', { x1: x(t), x2: x(t), y1: 240, y2: 244, stroke: 'var(--line3)' }, svg);
+      el('text', { x: x(t), y: 258, 'text-anchor': 'middle' }, svg).textContent = t === 0 ? 'edge' : `${t > 0 ? '+' : ''}${t}`;
+    }
+
+    // Dynamic layer.
+    const dPath = el('path', { class: 'sig' }, svg);
+    const traces = el('g', {}, svg);
+    const marker = el('g', {}, svg);
+    const meas = el('path', { class: 'meas' }, marker);
+    const measT = el('text', { class: 'meas-t', 'text-anchor': 'middle' }, marker);
+    const handle = el('g', { class: 'handle', tabindex: -1 }, svg);
+    el('rect', { class: 'hit', x: -18, y: row.d[0] - 14, width: 36, height: row.d[1] - row.d[0] + 28 }, handle);
+    el('circle', { class: 'knob', cx: 0, cy: (row.d[0] + row.d[1]) / 2, r: 5.5 }, handle);
+    dragToRange(svg, handle, range, (sx) => Math.round(((sx - X0) / K) * 20) / 20);
+
+    // One clock edge's worth of q, for data that changed at delta.
+    // Returns the trace and when (and where) it settled.
+    function capture(delta: number) {
+      const p: [number, number][] = [[x(T_MIN), yOf(row.q, 0)], [x(0), yOf(row.q, 0)]];
+      if (delta <= -TSU) {
+        p.push([x(TCQ), yOf(row.q, 0)], [x(TCQ), yOf(row.q, 1)], [x(T_MAX), yOf(row.q, 1)]);
+        return { p, v: 1, at: TCQ, meta: false };
+      }
+      if (delta >= TH) {
+        p.push([x(T_MAX), yOf(row.q, 0)]);
+        return { p, v: 0, at: 0, meta: false };
+      }
+      // Inside the window. The closer to the balance point, the smaller the push
+      // the inner loop starts with, and the longer it takes to grow: v = 0.5 ± e·exp(t/τ).
+      const mid = (TH - TSU) / 2, half = (TH + TSU) / 2;
+      const bias = -(delta - mid) / half;              // +1 at the setup edge, −1 at the hold edge
+      const e0 = 0.5 * Math.sign(bias) * Math.abs(bias) ** 2.2 + 0.018 * gauss();
+      const tr = TAU * Math.log(0.5 / Math.max(Math.abs(e0), 1e-6));
+      const up = e0 > 0;
+      p.push([x(TCQ * 0.5), yOf(row.q, 0)], [x(TCQ), yOf(row.q, 0.5)]);
+      let settled = T_MAX + 1;
+      for (let t = TCQ; t <= T_MAX; t += 0.03) {
+        const wob = 0.025 * Math.sin((t - TCQ) * 19) * Math.exp(-(t - TCQ) / (tr + 0.2));
+        const v = Math.min(1, Math.max(0, 0.5 + e0 * Math.exp((t - TCQ) / TAU) + wob));
+        p.push([x(t), yOf(row.q, v)]);
+        if ((v >= 1 || v <= 0) && settled > T_MAX) settled = t;
+        if (v >= 1 || v <= 0) { p.push([x(T_MAX), yOf(row.q, v)]); break; }
+      }
+      return { p, v: up ? 1 : 0, at: settled, meta: true };
+    }
+
+    const history: SVGPathElement[] = [];
+    function draw(delta: number, animate: boolean) {
+      const r = capture(delta);
+      const path = el('path', { class: 'sig', d: pts(r.p), pathLength: 1 }, traces) as SVGPathElement;
+      path.style.stroke = r.meta ? (r.at > T_MAX ? 'var(--red)' : 'var(--amber)') : 'var(--text)';
+      if (animate && !still()) {
+        path.style.strokeDasharray = '1';
+        path.style.strokeDashoffset = '1';
+        path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+      }
+      history.push(path);
+      while (history.length > 24) history.shift()!.remove();
+      history.forEach((h, i) => h.setAttribute('opacity', String(i === history.length - 1 ? 1 : 0.18 + 0.4 * (i / history.length))));
+      return r;
+    }
+
+    function clear() { history.splice(0).forEach((h) => h.remove()); }
+
+    let lastMeta = 0;
+    function render(redraw = true) {
+      const delta = +range.value;
+      const hx = x(delta);
+      dPath.setAttribute('d', pts([[x(T_MIN), row.d[1]], [hx, row.d[1]], [hx, row.d[0]], [x(T_MAX), row.d[0]]]));
+      handle.setAttribute('transform', `translate(${hx} 0)`);
+      out.textContent = `${delta < 0 ? '−' : delta > 0 ? '+' : ''}${Math.abs(delta).toFixed(2)} ns`;
+      range.setAttribute('aria-valuetext', delta < 0 ? `${(-delta).toFixed(2)} ns before the clock edge` : `${delta.toFixed(2)} ns after the clock edge`);
+
+      // Measure from d to the edge, in blue.
+      const y = row.d[0] - 8;
+      meas.setAttribute('d', `M${hx} ${y}H${X0}M${hx} ${y - 4}v8M${X0} ${y - 4}v8`);
+      measT.setAttribute('x', String((hx + X0) / 2));
+      measT.setAttribute('y', String(y - 6));
+      measT.textContent = Math.abs(delta) < 0.25 ? '' : `${Math.abs(delta).toFixed(2)}`;
+
+      // A change before the edge can only break setup; a change after it can only break hold.
+      const slack = (node: HTMLElement, v: number | null) => {
+        node.textContent = v === null ? 'clear' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
+        node.className = `xp-v ${v === null || v >= 0 ? 'good' : 'bad'}`;
+      };
+      slack(su, delta < 0 ? -delta - TSU : null);
+      slack(ho, delta >= 0 ? delta - TH : null);
+
+      if (redraw) { clear(); report(draw(delta, false)); }
+    }
+
+    function report(r: ReturnType<typeof capture>) {
+      const delta = +range.value;
+      const before = (-delta).toFixed(2), after = delta.toFixed(2);
+      if (!r.meta) {
+        qOut.textContent = r.v ? `${TCQ.toFixed(2)} ns` : 'held';
+        qOut.className = 'xp-v good';
+      } else {
+        qOut.textContent = r.at > 4 ? '> 4 ns' : `${r.at.toFixed(2)} ns`;
+        qOut.className = `xp-v ${r.at > 4 ? 'bad' : 'warn'}`;
+      }
+      let msg = '', tone = 'good';
+      if (delta <= -TSU) {
+        msg = `<b>d</b> was steady ${before} ns before the edge. This flip-flop needs ${TSU} ns, so it had time to look properly. <b>q</b> takes the new value ${TCQ} ns after the edge, every time.`;
+      } else if (delta >= TH) {
+        msg = `<b>d</b> waited ${after} ns after the edge before changing, longer than the ${TH} ns hold time. The flip-flop already has its snapshot, so <b>q</b> keeps the old value. The new one gets picked up on the next edge.`;
+      } else {
+        tone = 'warn';
+        const where = delta < 0 ? `only ${before} ns before the edge, inside the setup window` : `${after} ns after the edge, before the hold time was up`;
+        msg = `<b>d</b> changed ${where}. The two inverters inside the flip-flop were pulled both ways at once, so <b>q</b> hovers near the middle and has to fall to one side on its own. `;
+        msg += r.at > 4 ? 'This time it still hadn’t decided when the plot ran out.' : `This time it fell to ${r.v ? 'the new value' : 'the old value'} after ${r.at.toFixed(2)} ns, not the usual ${TCQ}.`;
+        if (++lastMeta === 1) msg += ' Clock it 20 times and watch it disagree with itself.';
+      }
+      say.innerHTML = msg;
+      say.className = `xp-say ${tone}`;
+    }
+
+    range.addEventListener('input', () => { lastMeta = 0; render(); });
+    root.querySelector('[data-fire]')!.addEventListener('click', () => { render(false); report(draw(+range.value, true)); });
+    let burst = 0;
+    root.querySelector('[data-fire20]')!.addEventListener('click', () => {
+      clearInterval(burst);
+      render(false);
+      let n = 0;
+      const one = () => { report(draw(+range.value, true)); if (++n >= 20) clearInterval(burst); };
+      if (still()) { for (let i = 0; i < 20; i++) one(); return; }
+      one();
+      burst = window.setInterval(one, 120);
+    });
+    render();
+  });
+</script>

@@ -15,6 +15,7 @@ import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 import InSilicon from '../../../components/InSilicon.astro';
 import Hook from '../../../components/Hook.astro';
+import SetupHold from '../../../components/explorables/SetupHold.astro';
 import SetupHoldWindow from '../../../components/figures/SetupHoldWindow.astro';
 
 In the last lesson the flip-flop looked at `d` at the exact instant of the rising edge. Real flip-flops can't do anything in zero time. If `d` is still changing when the edge arrives, the flip-flop might catch the old value, the new value, or for a short while neither. This lesson is about the small window where `d` has to keep still.
@@ -37,7 +38,7 @@ And a third, about the output:
 
 <SetupHoldWindow />
 
-<Hook kind="explorable" id="setup-hold-window" title="Drag d's transition towards the edge and watch q go wrong" />
+<SetupHold />
 
 ## The rule that sets your clock speed
 
