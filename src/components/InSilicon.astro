@@ -1,0 +1,17 @@
+---
+// "In real silicon": how shipping chips actually handle the idea.
+// Gold rule, because gold already means "taped out" on Chiplore.
+interface Props { title?: string }
+const { title = 'In real silicon' } = Astro.props;
+---
+<aside class="silicon" role="note">
+  <p class="caps">{title}</p>
+  <div class="body"><slot /></div>
+</aside>
+<style>
+  .silicon { margin: 28px 0; padding-left: 16px; border-left: 2px solid var(--gold); }
+  .silicon .caps { color: var(--gold); }
+  .body { margin-top: 6px; font-size: 17px; line-height: 1.7; color: var(--body); }
+  .body :global(p) { margin: 8px 0 0; }
+  .body :global(p:first-child) { margin-top: 0; }
+</style>

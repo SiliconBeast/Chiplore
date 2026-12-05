@@ -1,0 +1,19 @@
+---
+// A slot for interactive parts other contributors are building.
+// Renders as one quiet row until the real component replaces it.
+// kind: explorable (drag-to-learn), sim (runs real HDL/SPICE), problem (graded).
+interface Props { kind: 'explorable' | 'sim' | 'problem'; id: string; title: string }
+const { kind, id, title } = Astro.props;
+const label = { explorable: 'Explorable', sim: 'Simulation', problem: 'Problem' }[kind];
+---
+<div class="hook" data-hook={kind} data-hook-id={id}>
+  <svg width="40" height="16" viewBox="0 0 40 16" aria-hidden="true"><path d="M0 12H10V4H20V12H30V4H40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path></svg>
+  <div>
+    <p class="caps">{label} · in the works</p>
+    <p class="t">{title}</p>
+  </div>
+</div>
+<style>
+  .hook { display: flex; align-items: center; gap: 16px; margin: 28px 0; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--line3); }
+  .t { margin: 2px 0 0; font-size: 16px; color: var(--text2); }
+</style>
