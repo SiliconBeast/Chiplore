@@ -122,6 +122,8 @@ h1, h2, h3 { font-weight: 600; margin: 0; }
 .main-nav a:hover::after { transform: scaleX(.35); }
 .main-nav a[aria-current="page"] { color: var(--text); }
 .main-nav a[aria-current="page"]::after { transform: scaleX(1); }
+.nav-count { margin-left: 6px; font-size: 13px; color: var(--gold); }
+svg.eye.is-drifting path { transition: stroke-opacity var(--slow) var(--ease); }
 .header-gh { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--text2); font-size: 14px; }
 .header-gh:hover { color: var(--text); text-decoration: none; }
 
@@ -175,7 +177,8 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 @media (max-width: 720px) {
   .wrap { padding: 0 20px; }
   .h2 { font-size: 25px; }
-  .main-nav { gap: 18px; order: 3; width: 100%; margin-top: -8px; }
+  .main-nav { gap: 16px; order: 3; width: 100%; margin-top: -8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .main-nav a { flex: none; }
   .main-nav a { padding: 12px 0; }
   .site-header .wrap { gap: 0 20px; min-height: 56px; }
   .header-gh span { display: none; }
