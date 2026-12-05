@@ -1,0 +1,66 @@
+---
+// A KiCad board or schematic, live, in KiCanvas (MIT, vendored in public/vendor/kicanvas).
+// The viewer script loads only when the frame scrolls near the screen.
+import { u } from '../lib/url.js';
+interface Props { src: string; label: string; height?: number; download?: boolean }
+const { src, label, height = 440, download = true } = Astro.props;
+---
+<figure class="bview" data-bview data-src={u(src)} data-lib={u('/vendor/kicanvas/kicanvas.js')} style={`--h: ${height}px`}>
+  <div class="frame" data-frame aria-label={label}>
+    <p class="quiet wait" data-wait>The board viewer loads when you get here.</p>
+  </div>
+  <figcaption>
+    <span class="quiet">{label} · drag to pan, scroll to zoom, click a part to see its details · viewer: <a href="https://kicanvas.org/">KiCanvas</a></span>
+    {download && <a href={u(src)} download>Download the KiCad file</a>}
+  </figcaption>
+</figure>
+
+<style>
+  .bview { margin: 32px 0; }
+  .frame { position: relative; height: var(--h); border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+  .frame :global(kicanvas-embed) { display: block; width: 100%; height: 100%; }
+  .wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 14px; }
+  figcaption { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-bview]').forEach((root) => {
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const frame = root.querySelector<HTMLElement>('[data-frame]')!;
+      if (!customElements.get('kicanvas-embed')) {
+        const s = document.createElement('script');
+        s.type = 'module';
+        s.src = root.dataset.lib!;
+        document.head.appendChild(s);
+      }
+      const el = document.createElement('kicanvas-embed');
+      el.setAttribute('src', root.dataset.src!);
+      el.setAttribute('controls', 'full');
+      el.setAttribute('theme', 'witchhazel');
+      el.setAttribute('zoom', 'objects');
+      frame.querySelector('[data-wait]')?.remove();
+      frame.appendChild(el);
+      // KiCanvas opens on the whole drawing sheet. Once the board has loaded, fit it to the board
+      // and fade the sheet frame. Its viewer sits a couple of shadow roots down.
+      const find = (n: any): any => {
+        if (!n) return null;
+        if (n.tagName === 'KC-BOARD-VIEWER') return n;
+        for (const c of [...(n.shadowRoot?.children ?? []), ...n.children]) { const f = find(c); if (f) return f; }
+        return null;
+      };
+      let tries = 0;
+      const fit = () => {
+        const v = find(el)?.viewer;
+        if (v?.board && typeof v.zoom_to_board === 'function') {
+          try { v.page_opacity = 0.15; v.zoom_to_board(); } catch { /* viewer API changed: leave the default view */ }
+          return;
+        }
+        if (++tries < 40) setTimeout(fit, 250);
+      };
+      setTimeout(fit, 400);
+    }, { rootMargin: '300px' });
+    io.observe(root);
+  });
+</script>

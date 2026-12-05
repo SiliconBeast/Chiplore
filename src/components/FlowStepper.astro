@@ -1,0 +1,146 @@
+---
+// RTL to GDS in eight steps. One drawing that builds itself up as you step through:
+// code becomes gates, gates drop into rows, a clock tree grows, wires route, the die joins a shuttle.
+const stages = [
+  { name: 'RTL', tool: 'You, in Verilog', what: 'You describe what the circuit does: registers, and the logic between them. Nothing here says where anything goes.' },
+  { name: 'Synthesis', tool: 'Yosys', what: 'Your code is turned into a netlist: a list of real gates from the foundry\'s standard-cell library, and the wires between them.' },
+  { name: 'Floorplan', tool: 'OpenROAD', what: 'Decide the size of the die, where the pins go, and lay out rows. Every standard cell is the same height, so cells snap into rows like books on shelves.' },
+  { name: 'Placement', tool: 'OpenROAD', what: 'Every gate gets a spot in a row. Cells that talk to each other are pulled close, so wires stay short.' },
+  { name: 'Clock tree', tool: 'OpenROAD (TritonCTS)', what: 'The clock must reach every flip-flop at nearly the same moment. A balanced tree of buffers spreads it out evenly.' },
+  { name: 'Routing', tool: 'OpenROAD (TritonRoute)', what: 'Wires are drawn on the metal layers above the cells, layer after layer, each one at right angles to the last, without touching what they shouldn\'t.' },
+  { name: 'Sign-off', tool: 'Magic, KLayout, Netgen, OpenSTA', what: 'Checks before anything is made. DRC: does it obey the foundry\'s rules? LVS: does the layout match the netlist? STA: is it fast enough?' },
+  { name: 'GDS and tapeout', tool: 'Tiny Tapeout', what: 'The final layout is one GDS file: shapes on layers. Yours goes onto a shared chip with hundreds of other designs and is sent to the fab.' },
+];
+// Placement targets: [row, x] for 9 cells; the first four are flip-flops (wider).
+const cells = [[0, 50, 1], [0, 150, 0], [0, 210, 0], [1, 40, 0], [1, 100, 1], [1, 200, 0], [2, 60, 0], [2, 120, 1], [2, 200, 1]];
+const scatter = [[330, 40], [380, 70], [345, 110], [400, 30], [430, 95], [360, 150], [415, 140], [450, 60], [395, 180]];
+---
+<section class="flow" data-flowstep aria-label="From RTL to a chip, step by step">
+  <ol class="steps" role="list">
+    {stages.map((s, i) => (
+      <li><button type="button" class="step" data-go={i} aria-current={i === 0 ? 'step' : undefined}>
+        <span class="idx">{String(i + 1).padStart(2, '0')}</span><span>{s.name}</span>
+      </button></li>
+    ))}
+  </ol>
+
+  <svg class="pic" viewBox="0 0 520 260" role="img" aria-label="Drawing of the current step" data-pic data-s="0">
+    <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="11">
+      <!-- 0: code -->
+      <g class="s-code" data-show="0-1">
+        <text x="20" y="40" fill="#C3A6FF">always <tspan fill="#E7EAF0">@(</tspan>posedge <tspan fill="#E7EAF0">clk)</tspan></text>
+        <text x="36" y="60" fill="#E7EAF0">count &lt;= count + <tspan fill="#F2B35A">1</tspan>;</text>
+        <text x="20" y="80" fill="#E7EAF0">assign <tspan fill="#62D6A2">tick</tspan> = &amp;count;</text>
+      </g>
+      <!-- 1: gates (netlist) -->
+      <g class="s-gates" data-show="1-1">
+        <path d="M200 60H240M200 100H240M290 80H330" stroke="#3A4A5E" />
+        <path d="M240 58h24a22 22 0 0 1 0 44h-24z" fill="none" stroke="#62D6A2" stroke-width="1.5" />
+        <rect x="330" y="62" width="44" height="36" rx="3" fill="none" stroke="#62D6A2" stroke-width="1.5" />
+        <text x="352" y="84" text-anchor="middle" fill="#8A94A6" font-size="9">DFF</text>
+        <text x="200" y="140" fill="#8A94A6">sky130_fd_sc_hd__dfxtp_1   flip-flop</text>
+        <text x="200" y="158" fill="#8A94A6">sky130_fd_sc_hd__xor2_1    XOR</text>
+        <text x="200" y="176" fill="#8A94A6">sky130_fd_sc_hd__and4_1    4-input AND</text>
+      </g>
+      <!-- 2+: die, pins, rows -->
+      <g class="s-die" data-show="2-7">
+        <rect x="20" y="20" width="290" height="220" rx="2" fill="#141C27" stroke="#3A4A5E" />
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect x={36 + i * 40} y="14" width="12" height="8" fill="#E7A93A" />)}
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect x={36 + i * 40} y="238" width="12" height="8" fill="#E7A93A" />)}
+        {[0, 1, 2].map((r) => <rect x="36" y={56 + r * 60} width="258" height="40" fill="none" stroke="#273242" stroke-dasharray="3 3" />)}
+      </g>
+      <!-- 3+: cells slide from the scatter into rows -->
+      {cells.map(([r, x, ff], i) => (
+        <rect class="c" data-show="3-7" x={36 + x} y={58 + r * 60} width={ff ? 44 : 26} height="36" rx="2"
+          fill={ff ? '#1B5E41' : '#2A3240'} stroke={ff ? '#3FBF86' : '#64708A'}
+          style={`--dx: ${scatter[i][0] - 36 - x}px; --dy: ${scatter[i][1] - 58 - r * 60}px; --d: ${i * 50}ms`} />
+      ))}
+      <!-- 4+: clock tree -->
+      <path class="draw clk" data-show="4-7" pathLength="1" d="M165 248V150M165 150H108V76M165 150H130V136M165 150H215V196M215 196H200M215 196H182M108 76H96" stroke="#F2B35A" stroke-width="1.6" fill="none" />
+      <!-- 5+: routing on two metal layers -->
+      <path class="draw" data-show="5-7" pathLength="1" d="M88 76H186M199 76H246M236 76V136M126 136H156M156 136V196M178 196H226M246 76V150H276V196H256" stroke="#9DB8FF" stroke-width="1.4" fill="none" />
+      <path class="draw" data-show="5-7" pathLength="1" d="M48 22V76M90 94V136M210 94V196M286 22V60M48 238V196H96" stroke="#C3A6FF" stroke-width="1.4" fill="none" />
+      <!-- 6: checks -->
+      <g data-show="6-6" class="checks">
+        {['DRC  0 violations', 'LVS  netlists match', 'STA  timing met'].map((t, i) => (
+          <g transform={`translate(340 ${70 + i * 34})`}>
+            <path d="M0 0l5 5 10-11" fill="none" stroke="#3FBF86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <text x="24" y="4" fill="#C9D0DC">{t}</text>
+          </g>
+        ))}
+      </g>
+      <!-- 7: shuttle -->
+      <g data-show="7-7" class="shuttle">
+        <rect x="350" y="40" width="150" height="180" rx="2" fill="none" stroke="#3A4A5E" />
+        {Array.from({ length: 48 }, (_, i) => (
+          <rect x={358 + (i % 6) * 23} y={48 + Math.floor(i / 6) * 21} width="19" height="17" fill={i === 19 ? '#E7A93A' : '#1F2937'} />
+        ))}
+        <path d="M310 130H354" stroke="#E7A93A" stroke-dasharray="3 3" />
+        <text x="425" y="238" text-anchor="middle" fill="#8A94A6">one shared chip</text>
+      </g>
+    </g>
+  </svg>
+
+  <div class="caption">
+    <p class="caps" data-tool></p>
+    <p class="what" data-what></p>
+    <div class="nav">
+      <button type="button" class="btn sm" data-prev>Back</button>
+      <button type="button" class="btn go sm" data-next>Next step <span class="arrow" aria-hidden="true">→</span></button>
+    </div>
+  </div>
+  <script type="application/json" data-stages set:html={JSON.stringify(stages)}></script>
+</section>
+
+<style>
+  .flow { margin: 32px 0; padding: 16px 0 20px; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; border-bottom: 1px solid var(--line); }
+  .step { display: inline-flex; align-items: baseline; gap: 8px; height: 40px; padding: 0 2px; border: 0; background: none; color: var(--text3); font-weight: 600; font-size: 13.5px; cursor: pointer; box-shadow: inset 0 0 0 var(--accent); transition: color var(--fast) var(--ease), box-shadow var(--base) var(--ease); }
+  .step .idx { font-size: 14px; }
+  .step:hover { color: var(--text); }
+  .step.done { color: var(--text2); }
+  .step[aria-current="step"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+  .step[aria-current="step"] .idx { color: var(--link); }
+  .pic { width: 100%; height: auto; margin-top: 16px; }
+  [data-show] { opacity: 0; transition: opacity var(--morph) var(--ease); }
+  [data-show].vis { opacity: 1; }
+  .c { transform: translate(var(--dx), var(--dy)); transition: opacity var(--base) var(--ease), transform var(--slow) var(--ease) var(--d); }
+  .c.placed { transform: none; }
+  .draw { stroke-dasharray: 1; stroke-dashoffset: 1; transition: opacity var(--fast) var(--ease), stroke-dashoffset 1.2s var(--ease); }
+  .draw.vis { stroke-dashoffset: 0; }
+  .caption { display: grid; grid-template-columns: 1fr auto; gap: 6px 24px; align-items: end; margin-top: 12px; }
+  .caption .caps { grid-column: 1 / -1; color: var(--link); }
+  .what { margin: 0; font-size: 16px; line-height: 1.6; color: var(--body); max-width: 560px; min-height: 3.2em; }
+  .nav { display: flex; gap: 10px; }
+  @media (max-width: 640px) { .caption { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .c, .draw { transition: opacity var(--fast) linear; } }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-flowstep]').forEach((root) => {
+    const stages = JSON.parse(root.querySelector('[data-stages]')!.textContent!);
+    const $ = (s: string) => root.querySelector(s) as any;
+    let cur = 0;
+    const go = (n: number) => {
+      cur = Math.max(0, Math.min(stages.length - 1, n));
+      root.querySelectorAll<HTMLElement>('[data-show]').forEach((el) => {
+        const [a, b] = el.dataset.show!.split('-').map(Number);
+        el.classList.toggle('vis', cur >= a && cur <= b);
+      });
+      root.querySelectorAll('.c').forEach((c) => c.classList.toggle('placed', cur >= 3));
+      root.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => {
+        const i = Number(b.dataset.go);
+        if (i === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+        b.classList.toggle('done', i < cur);
+      });
+      $('[data-tool]').textContent = `Step ${cur + 1} of ${stages.length} · ${stages[cur].tool}`;
+      $('[data-what]').textContent = stages[cur].what;
+      $('[data-prev]').disabled = cur === 0;
+      $('[data-next]').disabled = cur === stages.length - 1;
+    };
+    root.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.go))));
+    $('[data-prev]').addEventListener('click', () => go(cur - 1));
+    $('[data-next]').addEventListener('click', () => go(cur + 1));
+    go(0);
+  });
+</script>

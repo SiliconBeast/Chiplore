@@ -1,0 +1,60 @@
+---
+title: Inside a standard cell
+course: chip-design
+unit: 1
+order: 3
+minutes: 14
+art: chip
+skill: Standard cells
+summary: An inverter is two transistors and a handful of rectangles. Peel back the layers, flip the input, and watch which one conducts.
+---
+import CellLayout from '../../../components/CellLayout.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+Zoom into any chip far enough and the logic disappears. There are no ANDs or ORs down there, only rectangles of different materials, stacked on top of each other. The simplest useful set of rectangles is an **inverter**, and once you can read one, you can read a lot of real layout.
+
+## Two transistors
+
+A CMOS inverter is one **PMOS** and one **NMOS** transistor sharing a gate.
+
+- The PMOS sits between the power rail and the output. It conducts when its gate is **low**.
+- The NMOS sits between the output and ground. It conducts when its gate is **high**.
+
+Whatever the input, exactly one of them is on. The output is always connected to either power or ground, never both. That's why CMOS uses almost no power when it isn't switching.
+
+<Note term="MOSFET">A switch made of silicon. A voltage on the gate creates a thin conducting channel between the source and drain underneath it.</Note>
+
+## The layout
+
+Here is an inverter drawn from above, the way a layout tool shows it. It's simplified and not to scale, but the layers and their order follow SkyWater's 130 nm process. Click **A** to flip the input.
+
+<CellLayout />
+
+Read it top to bottom:
+
+- The wide grey strips are **metal 1** power rails, VPWR on top and VGND at the bottom. Every cell in a row is exactly the same height so these rails line up and join into one long wire.
+- The green rectangles are **diffusion**, the doped silicon. The top one sits in an **n-well**, which is what makes it a PMOS.
+- The purple strip is **polysilicon**. Wherever it crosses diffusion, there's a transistor, and the poly is its gate. One strip crosses both diffusions, so one input drives both transistors.
+- The white squares are **contacts**, and the blue shapes are **local interconnect**, which ties the two drains together into the output Y and connects the sources to the rails.
+
+Try hiding the poly. The transistors vanish, and you're left with two disconnected patches of silicon.
+
+## Every gate is like this
+
+A NAND gate is two PMOS in parallel on top and two NMOS in series below, with two poly strips. A flip-flop is a few dozen transistors laid out the same way, just wider. Synthesis picks cells like these from the library, and placement lines them up in rows. Whatever your Verilog said, this is what gets printed.
+
+## Go further
+
+- [SiliWiz](https://github.com/wokwi/siliwiz) lets you draw your own transistors in the browser and simulate them in SPICE. Tiny Tapeout's [draw a MOSFET](https://tinytapeout.com/guides/workshop/draw-a-mosfet) workshop uses it.
+- The real cell is `sky130_fd_sc_hd__inv_1`. The [SkyWater PDK docs](https://skywater-pdk.readthedocs.io/) show its layout and its timing data.
+- KLayout and Magic, both free, will open the real GDS so you can poke at it yourself.
+
+<Quiz
+  skill="Standard cells"
+  question="In the layout, what makes a transistor?"
+  options={['A contact on diffusion', 'Polysilicon crossing diffusion', 'Metal 1 over the n-well', 'Local interconnect touching poly']}
+  answer={1}
+  right="Right. The poly is the gate, and the diffusion on either side is the source and drain."
+  wrong="Not quite. Hide the poly layer and see what disappears."
+/>
