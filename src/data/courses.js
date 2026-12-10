@@ -53,6 +53,15 @@ export const courses = [
         ],
       },
       {
+        title: 'Arithmetic in hardware',
+        skills: ['Adders', 'Multipliers', 'Fixed point'],
+        items: [
+          { kind: 'lesson', title: 'Adders and the carry chain', href: '/learn/digital-logic/adders/', minutes: 14 },
+          { kind: 'lesson', title: 'Multipliers and shifters', minutes: 12 },
+          { kind: 'lesson', title: 'Fixed point for DSP', minutes: 12 },
+        ],
+      },
+      {
         title: 'Your first FPGA',
         skills: ['Open toolchain', 'Pin constraints', 'Blinky', 'UART transmitter'],
         items: [{ kind: 'lesson', title: 'Blink an LED on a Tang Nano 9K', minutes: 20 }],
@@ -153,7 +162,7 @@ export const courses = [
       {
         title: 'Sign-off',
         skills: ['Static timing', 'DRC and LVS'],
-        items: [{ kind: 'lesson', title: 'Reading a timing report', minutes: 14 }],
+        items: [{ kind: 'lesson', title: 'Reading a timing report', href: '/learn/timing/reading-a-timing-report/', minutes: 14 }],
       },
     ],
   },
@@ -170,7 +179,7 @@ export const courses = [
         skills: ['Gate delay', 'Logical effort', 'Wire delay'],
         items: [
           { kind: 'lesson', title: 'Why gates take time', href: '/learn/timing/why-gates-take-time/', minutes: 12 },
-          { kind: 'lesson', title: 'Sizing a path with logical effort', minutes: 14 },
+          { kind: 'lesson', title: 'Sizing a path with logical effort', href: '/learn/timing/logical-effort/', minutes: 14 },
           { kind: 'lesson', title: 'Wires are the slow part now', minutes: 10 },
         ],
       },
@@ -180,15 +189,15 @@ export const courses = [
         items: [
           { kind: 'lesson', title: 'The timing equation', href: '/learn/timing/the-timing-equation/', minutes: 12 },
           { kind: 'lesson', title: 'Clock skew and jitter', minutes: 12 },
-          { kind: 'lesson', title: 'Pipelining: buying speed with latency', minutes: 12 },
-          { kind: 'lesson', title: 'Reading a timing report', minutes: 15 },
+          { kind: 'lesson', title: 'Pipelining: buying speed with latency', href: '/learn/timing/pipelining/', minutes: 12 },
+          { kind: 'lesson', title: 'Reading a timing report', href: '/learn/timing/reading-a-timing-report/', minutes: 15 },
           { kind: 'lesson', title: 'Constraints: telling the tool what you meant', minutes: 14 },
         ],
       },
       {
         title: 'Synthesis',
         skills: ['What synthesis does', 'Standard cells', 'Area, timing, power'],
-        items: [{ kind: 'lesson', title: 'What synthesis does to your Verilog', minutes: 14 }],
+        items: [{ kind: 'lesson', title: 'What synthesis does to your Verilog', href: '/learn/chip-design/what-synthesis-does/', minutes: 14 }],
       },
       {
         title: 'Metastability and clock domains',

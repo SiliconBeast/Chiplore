@@ -1,0 +1,88 @@
+---
+title: "Pipelining: buying speed with latency"
+course: timing
+unit: 2
+order: 3
+minutes: 12
+level: Intermediate
+art: arch
+skill: Pipelining
+summary: Cut a long path with registers and the clock goes faster, but each result takes longer to come out. Where that trade pays, where it stops paying, and where it doesn't work at all.
+next:
+  title: Reading a timing report
+  href: /learn/timing/reading-a-timing-report/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+import Pipeline from '../../../components/explorables/Pipeline.astro';
+
+A laundry has one machine that washes and dries in 90 minutes. Load after load, you get one finished every 90 minutes. Split it into a washer (45 minutes) and a dryer (45 minutes) and, once both are busy, a load comes out every 45 minutes, even though each load still spends 90 minutes inside. Hardware works the same way, except the "machines" are chunks of logic and the doors between them are registers.
+
+## Cut the path
+
+You have 8 ns of logic between two registers. The timing equation says the clock period must cover the logic plus the register overhead, $t_{reg} = t_{cq} + t_{su}$. With $t_{reg} = 0.4$ ns:
+
+$$
+T = 8 + 0.4 = 8.4\ \text{ns} \quad\Rightarrow\quad f \approx 119\ \text{MHz}
+$$
+
+Now put a register in the middle. Each half is 4 ns, and each half is now its own path:
+
+$$
+T = 4 + 0.4 = 4.4\ \text{ns} \quad\Rightarrow\quad f \approx 227\ \text{MHz}
+$$
+
+Nearly twice the clock rate. Once the pipeline is full, a new result comes out every cycle, so you get nearly twice the **throughput**.
+
+<Note term="Throughput and latency">Throughput is how many results per second come out. Latency is how long one result takes from going in to coming out. Pipelining raises the first and usually raises the second too.</Note>
+
+Each result now passes through two cycles of 4.4 ns, so its **latency** went from 8.4 ns to 8.8 ns. Slightly worse. That's the deal: more results per second, each one a little later.
+
+<Pipeline />
+
+## The rule, and where it bends
+
+Split logic of total delay $L$ into $k$ equal stages:
+
+$$
+T = \frac{L}{k} + t_{reg} \qquad \text{latency} = k\,T = L + k\,t_{reg}
+$$
+
+| Stages k | Period T | Clock | Latency |
+| --- | --- | --- | --- |
+| 1 | 8.4 ns | 119 MHz | 8.4 ns |
+| 2 | 4.4 ns | 227 MHz | 8.8 ns |
+| 4 | 2.4 ns | 417 MHz | 9.6 ns |
+| 8 | 1.4 ns | 714 MHz | 11.2 ns |
+| 16 | 0.9 ns | 1111 MHz | 14.4 ns |
+
+Each doubling gains less. At 16 stages, the register overhead is almost half of every cycle. You're paying for doors more than for work.
+
+And real logic doesn't split evenly. The clock is set by the **slowest** stage, so a pipeline with stages of 3, 3 and 5 ns runs at the speed of the 5 ns one. Balancing stages is a large part of the job.
+
+## Where pipelining doesn't help
+
+Pipelining works when results are independent: pixel after pixel, packet after packet. It fails on a **loop**, where the next calculation needs the previous result. An accumulator, `sum <= sum + x`, has to finish one addition before the next can start. Put a register in the middle of that adder and the second half of the add belongs to a different cycle than the first. The loop just gets longer.
+
+CPUs hit this constantly. An instruction that needs the result of the one before it can't start until that result exists. Pipelined CPUs handle it with **forwarding** (passing a result straight from the stage that made it to the stage that needs it) and **stalls** (waiting). The computer architecture course builds both.
+
+<Hook kind="problem" id="pipeline-balance" title="Place two registers to get the fastest clock from an unbalanced path" />
+
+<InSilicon>
+Deep pipelines buy clock speed, and for a while clock speed was what sold processors. Intel's NetBurst designs (the Pentium 4) pushed pipelines past 20 stages and later past 30 to reach very high frequencies. The cost was that every mispredicted branch threw away many cycles of work, and later Intel cores went back to shorter pipelines and more work per cycle.[^netburst]
+
+Tools can also move registers for you. **Retiming** shifts existing registers backwards or forwards through logic to balance stage delays without changing what the circuit computes cycle by cycle. FPGA and ASIC flows both offer it, and it's why a designer can often add a few registers at the end of a datapath and let the tool spread them where they help.
+</InSilicon>
+
+<Quiz
+  skill="Pipelining"
+  question="A path has three stages of 2 ns, 2 ns and 5 ns, with 0.4 ns of register overhead per stage. What's the clock period?"
+  options={['3.4 ns', '5.4 ns', '9.4 ns', '10.2 ns']}
+  answer={1}
+  right="Right. The slowest stage sets the clock: 5 + 0.4 ns."
+  wrong="Every stage shares one clock. Which stage needs the most time?"
+/>
+
+[^netburst]: NetBurst microarchitecture overview, with pipeline depths for Willamette/Northwood (20 stages) and Prescott (31 stages). https://en.wikipedia.org/wiki/NetBurst

@@ -1,0 +1,115 @@
+---
+title: Sizing a path with logical effort
+course: timing
+unit: 1
+order: 2
+minutes: 14
+level: Advanced
+art: timing
+skill: Logical effort
+summary: "A small gate driving a big load is slow, and a big gate is a big load. Logical effort is the pencil-and-paper method for finding the sweet spot, and it explains where FO4 comes from."
+next:
+  title: The timing equation
+  href: /learn/timing/the-timing-equation/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+
+A tiny gate deep inside a chip has to drive a signal that fans out to 64 other gates. Drive it directly and it crawls: the load is a huge bucket and the gate is a thin pipe. Put a giant inverter in between and that giant inverter becomes the huge bucket for the tiny gate. Somewhere between those two mistakes is the fastest answer. Logical effort is a way to find it with arithmetic you can do on paper.
+
+## Delay in units that travel
+
+The RC model from the first lesson says delay is proportional to how much load a gate drives compared to how strong it is. Logical effort writes that as
+
+$$
+d = g\,h + p
+$$
+
+measured in units of $\tau$, the delay of an ideal inverter driving an identical inverter with no parasitics. The three terms:
+
+- **Electrical effort** $h = C_{out}/C_{in}$: how much bigger the load is than the gate's own input. This is fan-out, measured in capacitance.
+- **Logical effort** $g$: how much worse this gate type is at driving than an inverter with the same input capacitance. An inverter is 1 by definition.
+- **Parasitic delay** $p$: the delay the gate has even with no load, from its own internal capacitance. Roughly 1 for an inverter.
+
+<Note term="Logical effort, g">How many times more input capacitance a gate needs than an inverter to deliver the same output current. It captures the cost of doing logic.</Note>
+
+Why is $g$ more than 1 for anything but an inverter? A 2-input NAND has two transistors in series in its pull-down. Two resistors in series conduct half as well, so to match an inverter's strength each must be twice as wide, which makes the inputs bigger. Working it through gives the usual textbook values:[^le]
+
+| Gate | g | p |
+| --- | --- | --- |
+| Inverter | 1 | 1 |
+| NAND2 | 4/3 | 2 |
+| NOR2 | 5/3 | 2 |
+
+NOR is worse than NAND because its series transistors are the slower PMOS ones. That's another reason CMOS libraries lean on NANDs.
+
+## Where FO4 comes from
+
+An inverter driving four copies of itself has $h = 4$, so
+
+$$
+d_{FO4} = 1 \times 4 + 1 = 5\,\tau
+$$
+
+That's the FO4 delay from the first lesson. It isn't an arbitrary yardstick. As you'll see next, a stage effort around 4 is close to the fastest way to drive a load, so well-designed logic tends to run at about FO4 per stage.
+
+## A whole path
+
+For a path of $N$ stages, multiply the efforts together to get the **path effort**:
+
+$$
+F = G \cdot B \cdot H
+$$
+
+where $G$ is the product of the logical efforts, $H = C_{load}/C_{in,first}$ is the overall electrical effort, and $B$ accounts for any branching where a signal also drives side loads (1 if there's none).
+
+The key result: the path is fastest when every stage bears **the same** effort,
+
+$$
+\hat{f} = F^{1/N}
+$$
+
+and then the path delay is
+
+$$
+D = N\,F^{1/N} + P
+$$
+
+where $P$ is the sum of the parasitic delays.
+
+## Run the numbers
+
+Drive a load 64 times the input capacitance of a minimum inverter, using only inverters. Here $G = 1$, $B = 1$, $H = 64$, so $F = 64$.
+
+| Stages N | Stage effort | Delay $NF^{1/N} + N$ |
+| --- | --- | --- |
+| 1 | 64 | 65 τ |
+| 2 | 8 | 18 τ |
+| 3 | 4 | 15 τ |
+| 4 | 2.83 | 15.3 τ |
+
+One inverter takes 65 τ. Three inverters, each 4 times bigger than the last, take 15 τ: more than four times faster with *more* gates. Four stages is already slightly worse, because each added stage brings its own parasitic delay. The best number of stages lands where the stage effort is around 4, and that's FO4 again.
+
+To size the gates, work backwards from the load. Each stage's input capacitance is its output load times $g$ divided by the stage effort. Here that gives inverters of 1, 4 and 16 times minimum size driving the load of 64.
+
+<Hook kind="problem" id="logical-effort-sizing" title="Size a NAND–NOR–inverter path for minimum delay" />
+
+<InSilicon>
+Standard cell libraries offer every gate in several **drive strengths**. SkyWater's SKY130 high-density library, for example, has inverters named `inv_1`, `inv_2`, `inv_4` and up, each a wider version of the same cell.[^sky130] Synthesis and place-and-route tools choose among them, and insert buffer chains on high-fanout nets, using delay tables from the Liberty file instead of the simple $gh + p$ model. The answers come out close to what logical effort predicts, which is why designers still use it to sanity-check a tool's choices and to reason about a path before any tool has run.
+
+The clock tree is the extreme case: one clock pin drives every flip-flop on the chip, often millions of them. It's built as a tree of buffers with roughly constant effort per level, which is logical effort applied at full scale.
+</InSilicon>
+
+<Quiz
+  skill="Logical effort"
+  question="A path has total effort F = 256, built from inverters only. What's the fastest number of stages, roughly?"
+  options={['1', '2', '4', '16']}
+  answer={2}
+  right="Right. 256 to the 1/4 is 4, the sweet-spot stage effort, giving about 4×4 + 4 = 20 τ."
+  wrong="Look for the N where F to the power 1/N comes out near 4."
+/>
+
+[^le]: I. Sutherland, R. Sproull, D. Harris, *Logical Effort: Designing Fast CMOS Circuits*, Morgan Kaufmann, 1999. Also Harvey Mudd E158 lecture notes on delay: https://pages.hmc.edu/harris/class/e158/11/index.html
+[^sky130]: SkyWater SKY130 PDK documentation, `sky130_fd_sc_hd` standard cell library. https://skywater-pdk.readthedocs.io/en/main/
