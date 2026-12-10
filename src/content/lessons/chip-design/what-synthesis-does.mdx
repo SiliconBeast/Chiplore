@@ -1,0 +1,87 @@
+---
+title: What synthesis turns your code into
+course: chip-design
+unit: 1
+order: 2
+minutes: 12
+art: gate
+skill: Synthesis
+summary: Your Verilog never runs. A tool reads it and builds a circuit. See the gates Yosys picks for real code, and why one line can cost five gates or five hundred.
+next:
+  title: Inside a standard cell
+  href: /learn/chip-design/standard-cell/
+---
+import Verilog from '../../../components/sim/Verilog.astro';
+import SynthGrowth from '../../../components/SynthGrowth.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+Software runs line by line. Verilog for a chip doesn't run at all. A **synthesis** tool reads your description once, works out a circuit that behaves the same way, and that circuit is what gets built. Every `+`, every `if`, every `always @(posedge clk)` becomes real gates that take up real area and burn real power.
+
+So it pays to know what each line turns into. On this page the tool is **Yosys**, the open-source synthesizer behind the Tiny Tapeout flow, running in your browser.
+
+## Watch it happen
+
+This block picks one of two inputs and stores it in a register on each clock edge. The **Schematic** tab shows what Yosys made of it: single-bit gates and flip-flops, the same level of detail a foundry's cell library offers.
+
+<Verilog
+  file="pick.v"
+  mode="synth"
+  view="schematic"
+  code={`module pick (
+  input  wire       clk,
+  input  wire       sel,
+  input  wire [1:0] a,
+  input  wire [1:0] b,
+  output reg  [1:0] y
+);
+  always @(posedge clk)
+    y <= sel ? b : a;
+endmodule`}
+  sim={{ inputs: { sel: [0, 1, 1, 0, 1], a: [1, 1, 2, 2, 3], b: [2, 3, 3, 0, 0] }, cycles: 6 }}
+  order={['clk', 'sel', 'a', 'b', 'y']}
+/>
+
+Two bits of `y` means two flip-flops. Each one gets a multiplexer in front, steered by `sel`. Four cells, exactly what you'd draw by hand.
+
+**Your turn.** Edit the code and press **Run**:
+
+1. Change `y <= sel ? b : a;` to `y <= a & b;`. The muxes become AND gates.
+2. Change it to `y <= a & 2'b00;`. Every cell disappears, flip-flops included. Anything ANDed with 0 is 0, so a register that only ever stores 0 is just a wire tied to 0, and Yosys builds exactly that.
+3. Add a line `wire [1:0] unused = a ^ b;` above the `always`. Run it. No XOR gates appear: nothing reads `unused`, so it isn't built.
+
+<Note term="Netlist">The output of synthesis: a list of cells (gates and flip-flops) and the wires between them. It's the hand-off from the code to the layout tools.</Note>
+
+## One line, very different prices
+
+The same short line can cost very different amounts of silicon depending on the operator. Below, Yosys has synthesized `a + b`, `a < b` and `a * b` for every input width from 1 to 12 bits. Drag the slider, or point at the chart.
+
+<SynthGrowth />
+
+Add and compare grow in a straight line: each extra bit adds a few gates. Multiply grows with the square of the width, because every bit of `a` meets every bit of `b`. At 12 bits the multiplier is already many times the size of the adder. This is why you'll see hardware engineers multiply by constants with shifts and adds, and why chips that need lots of multiplies (DSPs, AI accelerators) are designed around them.
+
+## What synthesis guarantees, and what it doesn't
+
+Synthesis promises the circuit behaves like your code *at the clock edges*. It doesn't promise to keep your structure. It merges, deletes and rewrites logic freely, so a signal you named might not exist afterwards. It also can't fix code that describes something you didn't mean: an `always @(*)` block that forgets to assign an output in one branch makes a **latch**, a memory element nobody wanted, and Yosys will build it faithfully.
+
+<InSilicon>
+
+Real flows synthesize against a specific cell library. In the Tiny Tapeout flow, Yosys and its helper ABC map these generic gates onto SkyWater's `sky130_fd_sc_hd` cells, and OpenROAD later swaps in stronger sizes (`_1`, `_2`, `_4`, ...) where a path needs to be faster. The synthesis report you'll read there is a count of those cells and their total area in square micrometres, which is exactly the table above with real units.
+
+</InSilicon>
+
+## Go further
+
+- The [Yosys documentation](https://yosyshq.readthedocs.io/projects/yosys/) explains each pass (`proc`, `opt`, `techmap`, `abc`) that runs inside `synth`.
+- Run `stat` after synthesis in your own Tiny Tapeout project to see the cell counts for your design.
+- The next lesson opens one of those cells and shows the transistors inside.
+
+<Quiz
+  skill="Synthesis"
+  question="You double the width of a multiplier from 8 to 16 bits. Roughly how much bigger does it get?"
+  options={['About twice as big', 'About four times as big', 'The same size', 'About 16 times as big']}
+  answer={1}
+  right="Right. Multiplier size grows with the square of the width, so doubling the width roughly quadruples it."
+  wrong="Not quite. Look at the purple line between 4 and 8 bits. How did the count change?"
+/>
