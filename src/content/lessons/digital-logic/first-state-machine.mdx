@@ -1,0 +1,124 @@
+---
+title: Your first state machine
+course: digital-logic
+unit: 3
+order: 1
+minutes: 14
+skill: States and transitions
+art: flipflop
+summary: A state machine is a few flip-flops that remember where you are, plus logic that decides where to go next. Every protocol, controller and CPU is built on one.
+next:
+  title: Modules, wires and regs
+  href: /learn/digital-logic/modules-wires-regs/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+import Fsm110 from '../../../components/figures/Fsm110.astro';
+
+A serial line delivers one bit per clock edge. You need to raise a flag whenever the last three bits were 1, 1, 0. Gates alone can't do it, because gates only see the bit arriving *now*. You need to remember how much of the pattern you've already seen. That memory, and the rules for updating it, is a **state machine**.
+
+## Name what you need to remember
+
+Before any Verilog, list the situations that matter. For "1, 1, 0" there are four:
+
+- **IDLE**: nothing useful seen yet.
+- **GOT1**: the last bit was a 1.
+- **GOT11**: the last two bits were 1, 1.
+- **FOUND**: the last three bits were 1, 1, 0. Raise the flag.
+
+Each of those is a **state**. The trick is that you don't need to remember the whole history, only which of these four situations you're in. Everything else about the past is irrelevant to the decision.
+
+Then, for every state and every possible input, decide where to go next:
+
+<Fsm110 />
+
+Two arrows deserve a second look. In GOT11, another 1 keeps you in GOT11: the last two bits are still 1, 1. In FOUND, a 1 takes you to GOT1, not IDLE, because that 1 might be the start of the next pattern. Getting these "overlap" arrows right is where most state machine bugs live.
+
+<Note term="State">The smallest summary of the past that you need to decide what to do next.</Note>
+
+## The rule
+
+Every synchronous state machine is the same three pieces:
+
+1. A **state register**: flip-flops holding the current state $S$.
+2. **Next-state logic**: combinational logic computing the next state from the current state and the input, $S_{next} = \delta(S, x)$.
+3. **Output logic**: combinational logic computing the output.
+
+On each clock edge the register loads $S_{next}$. That's it.
+
+With $N$ states and binary encoding you need
+
+$$
+n = \lceil \log_2 N \rceil
+$$
+
+flip-flops. Four states need two flops.
+
+Here the output depends only on the state: $y = \lambda(S)$. That's called a **Moore** machine. If the output also depended directly on the input, $y = \lambda(S, x)$, it would be a **Mealy** machine. Mealy machines can react one cycle sooner, at the cost of an output that changes whenever the input does. The next lesson in this unit compares them properly.
+
+## Write it in Verilog
+
+The code mirrors the three pieces exactly. Press Run, then step the cursor through the waves and watch `state` follow the arrows.
+
+<Verilog
+  file="detect110.v"
+  code={`module detect110 (
+  input  wire clk,
+  input  wire rst,
+  input  wire x,
+  output wire y
+);
+  localparam IDLE = 2'd0, GOT1 = 2'd1, GOT11 = 2'd2, FOUND = 2'd3;
+  reg [1:0] state, next;
+
+  // next-state logic: one line per circle in the diagram
+  always @(*) begin
+    case (state)
+      IDLE:    next = x ? GOT1  : IDLE;
+      GOT1:    next = x ? GOT11 : IDLE;
+      GOT11:   next = x ? GOT11 : FOUND;
+      default: next = x ? GOT1  : IDLE;   // FOUND
+    endcase
+  end
+
+  // state register
+  always @(posedge clk)
+    if (rst) state <= IDLE;
+    else     state <= next;
+
+  // output logic (Moore: state only)
+  assign y = (state == FOUND);
+endmodule`}
+  sim={{ reset: { name: 'rst', cycles: 1 }, inputs: { x: [0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0] }, cycles: 13 }}
+  order={['clk', 'rst', 'x', 'state', 'y']}
+/>
+
+`y` goes high one cycle after the 0 that completes each pattern. In a Moore machine the output can't react until the state register has loaded the new state, so there's always that one-cycle delay. The second pattern, 1, 1, 1, 0, is caught too, thanks to the GOT11 self-loop.
+
+**Your turn.** Change the GOT11 line to `next = x ? IDLE : FOUND;` and run it again. Which pattern does the machine now miss?
+
+<Hook kind="problem" id="fsm-detect-101" title="Draw and write a detector for 1, 0, 1, with overlaps" />
+
+## Why write it as two always blocks?
+
+You could squeeze it into one clocked block. Splitting it keeps the next-state logic purely combinational and the register purely sequential, which matches the hardware one-to-one. It also makes the default case obvious: if the state register ever holds a value you didn't plan for, the `default` line sends it somewhere sensible instead of leaving it stuck.
+
+<InSilicon>
+Synthesis tools recognise this pattern. Yosys has an `fsm` pass that finds the state register, extracts the transition table, and can re-encode the states, for example as one-hot, where each state gets its own flip-flop and exactly one is 1 at a time.[^yosys] One-hot uses more flops but makes the next-state logic tiny, so it's the usual choice on FPGAs, where flip-flops are plentiful and wide logic is slow. On ASICs, where flops cost area, binary or Gray encodings are common.
+
+Safety-critical designs add one more thing: logic that detects an illegal state (say, two hot bits in a one-hot machine after a radiation upset) and forces a recovery. That's the same satellite problem from the truth tables lesson, one level up.
+</InSilicon>
+
+<Quiz
+  skill="States and transitions"
+  question="A state machine has 9 states and uses binary encoding. How many flip-flops does its state register need?"
+  options={['3', '4', '9', '5']}
+  answer={1}
+  right="Right. 3 flops give 8 codes, one short, so you need 4."
+  wrong="Count the codes: n flops give 2 to the power n distinct values. What's the smallest n with at least 9?"
+/>
+
+[^yosys]: Yosys documentation, the `fsm` family of passes (`fsm_detect`, `fsm_extract`, `fsm_recode`). https://yosyshq.readthedocs.io/projects/yosys/en/latest/

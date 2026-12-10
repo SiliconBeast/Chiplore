@@ -1,0 +1,122 @@
+---
+title: Blocking vs non-blocking
+course: digital-logic
+unit: 4
+order: 2
+minutes: 12
+skill: Blocking vs non-blocking
+art: flipflop
+summary: "= and <= look almost the same and build different hardware. One rule keeps you safe, and here's why it works."
+next:
+  title: What a testbench does
+  href: /learn/verification/what-a-testbench-does/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+
+Here's a three-stage shift register: each clock, a bit moves one flop further along. Every serial link, delay line and synchronizer is one of these. Below are two versions that differ by one character per line. One builds three flip-flops in a chain. The other builds one flip-flop, and neither the compiler nor the simulator will warn you.
+
+## Version 1: non-blocking
+
+<Verilog
+  file="shift_nb.v"
+  code={`module shift_nb (
+  input  wire clk,
+  input  wire d,
+  output reg  q1, q2, q3
+);
+  always @(posedge clk) begin
+    q1 <= d;
+    q2 <= q1;
+    q3 <= q2;
+  end
+endmodule`}
+  sim={{ inputs: { d: [1, 0, 0, 0, 1, 1, 0, 0, 0, 0] }, cycles: 10 }}
+  order={['clk', 'd', 'q1', 'q2', 'q3']}
+/>
+
+Each bit walks from `q1` to `q2` to `q3`, one edge at a time. Switch to the schematic: three flops in a chain. That's a shift register.
+
+## Version 2: blocking
+
+<Verilog
+  file="shift_b.v"
+  code={`module shift_b (
+  input  wire clk,
+  input  wire d,
+  output reg  q1, q2, q3
+);
+  always @(posedge clk) begin
+    q1 = d;
+    q2 = q1;   // q1 already changed!
+    q3 = q2;   // so did q2
+  end
+endmodule`}
+  sim={{ inputs: { d: [1, 0, 0, 0, 1, 1, 0, 0, 0, 0] }, cycles: 10 }}
+  order={['clk', 'd', 'q1', 'q2', 'q3']}
+/>
+
+Only one row of waves, and the status line says **1 cell**. Yosys built a single flip-flop: `q1`, `q2` and `q3` are three names for the same wire, so the wave view shows it once. The "shift register" collapsed into one flop.
+
+## What the two operators mean
+
+**Blocking**, `=`, works like assignment in software. The right side is evaluated and the left side is updated immediately, before the next line runs. So `q2 = q1` sees the `q1` that was just written.
+
+**Non-blocking**, `<=`, splits assignment into two phases. First, every `<=` in the block evaluates its right side, using the values from *before* the edge. Then, after all of them are done, every left side updates at once.
+
+That two-phase update is exactly what real flip-flops do. All the flops on one clock sample their D inputs at the same instant, and only afterwards do their outputs change. Non-blocking assignment is Verilog's way of saying "these all happen on the same edge".
+
+<Note term="Non-blocking assignment">The &lt;= operator: read every right-hand side first, then update every left-hand side together. It models flip-flops sharing a clock edge.</Note>
+
+## The rule
+
+Two lines cover almost every case:
+
+1. In `always @(posedge clk)` blocks, use `<=` only.
+2. In `always @(*)` blocks, use `=` only.
+
+And never assign the same variable from two different `always` blocks.
+
+These come from a well-known paper by Cliff Cummings, which goes through every way of breaking them and what each one costs.[^cummings] They also make your simulation match what synthesis builds. Version 2 is a nasty case: here simulation and hardware agree, but the code doesn't say what the author meant, and the bug only shows up when someone looks at the waves.
+
+## Why order stops mattering
+
+With `<=` you can write the three lines in any order and get the same shift register:
+
+```verilog
+always @(posedge clk) begin
+  q3 <= q2;
+  q1 <= d;
+  q2 <= q1;
+end
+```
+
+Every right side is read before anything changes, so line order is irrelevant. That's what hardware is like: the three flops don't run "in order", they all exist at once. With `=`, line order changes the circuit, which is a sign you're describing steps rather than structure.
+
+<Hook kind="problem" id="nb-swap" title="Swap two registers every clock without a temporary variable" />
+
+<InSilicon>
+The SystemVerilog standard defines this precisely as **scheduling regions**. In each time step, the simulator first runs every process that's ready, evaluating right-hand sides of non-blocking assignments and storing the results. Only when nothing is left to run does it move to the NBA region and apply all those stored updates.[^ieee1800] Every simulator, from Icarus to the commercial ones, follows the same order, which is why `<=` behaves the same everywhere.
+
+Lint tools enforce the rule automatically. Verilator, for example, warns about blocking assignments in clocked blocks (`BLKSEQ`) and non-blocking ones in combinational blocks (`COMBDLY`). On a real project, those warnings are treated as errors.
+</InSilicon>
+
+<Quiz
+  skill="Blocking vs non-blocking"
+  question="always @(posedge clk) begin a <= b; b <= a; end   What happens on each clock edge?"
+  options={[
+    'a and b both become the old value of b',
+    'a and b swap values',
+    'Simulation fails: a and b depend on each other',
+    'a and b both become the old value of a',
+  ]}
+  answer={1}
+  right="Right. Both right sides are read before either side updates, so the values swap. Two flops wired in a loop."
+  wrong="With <=, both right-hand sides are read before anything updates. What were a and b just before the edge?"
+/>
+
+[^cummings]: C. E. Cummings, "Nonblocking Assignments in Verilog Synthesis, Coding Styles That Kill!", SNUG San Jose 2000. https://rfsoc.mit.edu/6S965/_static/F24/lectures/CummingsSNUG2000SJ_NBA.pdf
+[^ieee1800]: IEEE Std 1800-2023, SystemVerilog, clause 4 (scheduling semantics: active and NBA regions). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
