@@ -1,0 +1,43 @@
+---
+// Ripple carry vs a parallel-prefix (Kogge–Stone) carry network, 8 bits.
+// Top: the carry has to visit every stage in turn. Bottom: every carry is
+// ready after log2(8) = 3 levels, because each level doubles how far it reaches.
+const N = 8, X0 = 70, DX = 68;
+const col = (i: number) => X0 + (N - 1 - i) * DX; // bit 0 on the right, like a number
+const ks: { x1: number; y1: number; x2: number; y2: number }[] = [];
+const LY = [176, 216, 256, 296];
+for (let l = 0; l < 3; l++) {
+  const reach = 1 << l;
+  for (let i = reach; i < N; i++) ks.push({ x1: col(i - reach), y1: LY[l], x2: col(i), y2: LY[l + 1] });
+}
+---
+<figure class="fig">
+  <svg viewBox="0 0 640 330" role="img" aria-label="Top: an 8-bit ripple-carry adder, where the carry passes through all eight stages one after another. Bottom: a prefix carry network, where every carry is known after three levels because each level combines signals twice as far apart as the last.">
+    <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
+      <text x="0" y="18" fill="#8A94A6">RIPPLE · 8 STAGES IN A ROW</text>
+      {Array.from({ length: N }, (_, i) => (
+        <g>
+          <rect x={col(i) - 22} y="40" width="44" height="40" rx="4" fill="#141C27" stroke="#3A4A5E" stroke-width="1.2"></rect>
+          <text x={col(i)} y="65" text-anchor="middle" fill="#A9B2C1">FA{i}</text>
+        </g>
+      ))}
+      <path class="reveal" pathLength="1" d={`M${col(0) + 40} 60H${col(0) + 22}` + Array.from({ length: N - 1 }, (_, i) => `M${col(i) - 22} 60H${col(i + 1) + 22}`).join('') + `M${col(N - 1) - 22} 60H${col(N - 1) - 40}`} fill="none" stroke="#F2B35A" stroke-width="2"></path>
+      <text x={col(0) + 42} y="98" text-anchor="end" fill="#F2B35A">← carry in</text>
+      <text x={col(N - 1) - 42} y="98" fill="#F2B35A">← carry out, last</text>
+
+      <text x="0" y="150" fill="#8A94A6">PREFIX · 3 LEVELS</text>
+      {ks.map((e) => <path class="reveal" pathLength="1" d={`M${e.x1} ${e.y1}L${e.x2} ${e.y2}`} stroke="#62D6A2" stroke-width="1.4" opacity=".85"></path>)}
+      {Array.from({ length: N }, (_, i) => LY.map((y) => <path d={`M${col(i)} ${y - 6}V${y + 34}`} stroke="#273242" stroke-width="1"></path>))}
+      {Array.from({ length: N }, (_, i) => LY.map((y, l) => <circle cx={col(i)} cy={y} r={l === 0 ? 4 : 5} fill={l === 0 ? '#3A4A5E' : '#141C27'} stroke={l === 0 ? 'none' : '#62D6A2'} stroke-width="1.4"></circle>))}
+      <text x={col(N - 1) - 14} y={LY[0] + 4} text-anchor="end" fill="#8A94A6" font-size="11">g, p</text>
+      <text x={col(N - 1) - 14} y={LY[3] + 4} text-anchor="end" fill="#62D6A2" font-size="11">carries</text>
+      {[0, 1, 2].map((l) => <text x="626" y={(LY[l] + LY[l + 1]) / 2 + 4} text-anchor="end" fill="#8A94A6" font-size="11">reach {1 << l}</text>)}
+    </g>
+  </svg>
+  <figcaption>Ripple: delay grows with every bit. Prefix: each level combines groups twice as wide, so 8 bits take 3 levels, 64 bits take 6.</figcaption>
+</figure>
+<style>
+  .fig { margin: 32px 0; }
+  .fig svg { width: 100%; height: auto; }
+  figcaption { margin-top: 10px; font-size: 14px; line-height: 1.6; color: var(--text3); max-width: 600px; }
+</style>

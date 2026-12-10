@@ -1,0 +1,116 @@
+---
+title: Reading a timing report
+course: timing
+unit: 2
+order: 4
+minutes: 15
+level: Advanced
+art: timing
+skill: Timing reports
+summary: A static timing report is the timing equation printed one gate at a time. Learn to read every line, find what's slow, and decide what to do about it.
+next:
+  title: "Metastability: the flip-flop that can't decide"
+  href: /learn/timing/metastability/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+
+Your design compiles, simulates and passes every test. Then the flow ends with a line like `wns -0.50`. Somewhere among a million paths, one doesn't make it. The tool has already told you exactly which one and why, in a report that looks intimidating until you notice it's just the timing equation written out one gate at a time.
+
+## A report, line by line
+
+Below is a setup report in the format OpenSTA prints, the open-source timing engine inside OpenROAD.[^opensta] The design is a 16-bit adder between registers, using SkyWater SKY130 cells, with a 3.5 ns clock (about 286 MHz). The numbers are a constructed example, but every line is the kind you'll see.
+
+```text
+Startpoint: a_reg[0] (rising edge-triggered flip-flop clocked by clk)
+Endpoint: sum_reg[15] (rising edge-triggered flip-flop clocked by clk)
+Path Group: clk
+Path Type: max
+
+  Delay    Time   Description
+-----------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock network delay (ideal)
+   0.00    0.00 ^ a_reg[0]/CLK (sky130_fd_sc_hd__dfxtp_1)
+   0.33    0.33 ^ a_reg[0]/Q (sky130_fd_sc_hd__dfxtp_1)
+   0.21    0.54 ^ add/g0/X (sky130_fd_sc_hd__and2_1)
+   0.19    0.73 ^ add/c1/X (sky130_fd_sc_hd__maj3_1)
+   0.19    0.92 ^ add/c2/X (sky130_fd_sc_hd__maj3_1)
+    ...     ...   (12 more carry stages, 0.19 each)
+   0.19    3.39 ^ add/c15/X (sky130_fd_sc_hd__maj3_1)
+   0.24    3.63 v add/s15/X (sky130_fd_sc_hd__xor2_1)
+   0.00    3.63 v sum_reg[15]/D (sky130_fd_sc_hd__dfxtp_1)
+           3.63   data arrival time
+
+   3.50    3.50   clock clk (rise edge)
+   0.00    3.50   clock network delay (ideal)
+  -0.25    3.25   clock uncertainty
+           3.25 ^ sum_reg[15]/CLK (sky130_fd_sc_hd__dfxtp_1)
+  -0.12    3.13   library setup time
+           3.13   data required time
+-----------------------------------------------------------
+           3.13   data required time
+          -3.63   data arrival time
+-----------------------------------------------------------
+          -0.50   slack (VIOLATED)
+```
+
+Read it in three blocks.
+
+**The header** names the path. It starts at the clock pin of `a_reg[0]` and ends at the D pin of `sum_reg[15]`. "Path Type: max" means this is a setup check, using the slowest delays. A hold report says "min".
+
+**The arrival block** follows the data. The `Delay` column is each cell's own delay; `Time` is the running total. The launch clock edge is at 0. Clock-to-Q of the flop is 0.33 ns. Then the signal walks through the adder, one carry stage after another, each adding about 0.19 ns. `^` and `v` show whether the signal is rising or falling at that pin. The data finally arrives at 3.63 ns.
+
+**The required block** follows the clock to the capture flop. The next edge is at 3.50 ns. **Clock uncertainty** of 0.25 ns comes off, a margin set in the constraints file for jitter and anything else the designer wants to guard against. The flop's setup time takes 0.12 ns more. So data must be there by 3.13 ns.
+
+<Note term="Slack">Required time minus arrival time. Positive means the path makes it with time to spare. Negative means it fails by that much.</Note>
+
+Slack is $3.13 - 3.63 = -0.50$ ns. It's exactly the setup inequality from earlier lessons:
+
+$$
+\underbrace{t_{cq} + t_{logic}}_{\text{arrival}} \;\le\; \underbrace{T_{clk} - t_{unc} - t_{su}}_{\text{required}}
+$$
+
+## "Ideal" clocks and what changes later
+
+Before clock tree synthesis, there's no real clock tree yet, so the report says `clock network delay (ideal)`: the clock is assumed to arrive everywhere at exactly time 0. After the tree is built, those lines become `(propagated)` with real numbers, and the difference between launch and capture clock delays is the skew from the timing-equation lesson. Engineers expect slack to move after that step, which is part of why the uncertainty margin exists early on.
+
+## What the report tells you to do
+
+The report also points at the fix. Scan the `Delay` column for where the time goes.
+
+Here it's fifteen carry stages of about 0.19 ns each: a ripple-carry adder. That's a structural problem. You could:
+
+- **Change the structure.** A prefix adder cuts 15 carry stages to 4 levels. Synthesis will do this for you if it knows the path is critical, so check that the constraints are right before rewriting anything.
+- **Upsize cells.** Swap `maj3_1` for a stronger drive strength. That gains a little per stage, but rarely 0.5 ns over a long chain.
+- **Pipeline.** Add a register in the middle and accept one more cycle of latency.
+- **Relax the clock.** 4.0 ns (250 MHz) would pass. Sometimes that's the right answer.
+
+If instead one cell had a huge delay, say 0.9 ns on a single buffer, the problem is load or wiring: a high-fanout net or a long wire, which buffering or placement fixes.
+
+<Hook kind="problem" id="read-timing-report" title="Read three reports: find the slack, the slowest cell and the right fix" />
+
+<InSilicon>
+On a real chip there are millions of paths, so nobody reads them all. Engineers start from two summary numbers: **WNS**, the worst negative slack (the single worst path), and **TNS**, total negative slack (the sum over every failing endpoint). OpenSTA prints them with `report_wns` and `report_tns`, and lists worst paths with `report_checks`.[^opensta] A small WNS with a large TNS means many paths fail a little, usually a constraint or a clock problem. A large WNS with a small TNS means one bad path, usually a structural one.
+
+Timing is also checked at several **corners** at once: setup at the slow corner, hold at the fast one, and often more combinations of voltage and temperature. A path can pass in one and fail in another, and every report names which corner it came from. Antmicro's walk-through of OpenROAD reports shows these pieces on real designs.[^antmicro]
+</InSilicon>
+
+<Quiz
+  skill="Timing reports"
+  question="A report shows data arrival 3.10 ns and data required 3.25 ns. What's the slack, and does it pass?"
+  options={[
+    '−0.15 ns, fails',
+    '+0.15 ns, passes',
+    '+3.25 ns, passes',
+    '6.35 ns, passes',
+  ]}
+  answer={1}
+  right="Right. Slack is required minus arrival: 3.25 − 3.10 = +0.15 ns."
+  wrong="Slack is data required time minus data arrival time."
+/>
+
+[^opensta]: OpenSTA, the static timing analyzer in OpenROAD: report format and commands such as `report_checks`, `report_wns`, `report_tns`. https://github.com/The-OpenROAD-Project/OpenSTA
+[^antmicro]: Antmicro, "Timing paths reports in OpenROAD" (2026). https://antmicro.com/blog/2026/02/timing-paths-reports-in-openroad
