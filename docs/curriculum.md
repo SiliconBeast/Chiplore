@@ -92,7 +92,7 @@ Short refreshers a learner can jump into from any course.
 3. Reading waveforms like a debugger
 
 **Unit 6. Arithmetic in hardware**
-1. Adders: ripple, carry-lookahead, and why the carry chain is the critical path
+1. Adders: ripple, carry-lookahead, and why the carry chain is the critical path — live
 2. Multipliers and shifters
 3. Fixed point for DSP
 
@@ -107,15 +107,15 @@ The course nobody else teaches properly for free. It goes all the way from "why 
 
 **Unit 1. Why gates take time**
 1. Why gates take time: RC delay from first principles — live
-2. Fan-out, load and logical effort (sizing a path by hand)
+2. Fan-out, load and logical effort (sizing a path by hand) — live
 3. Wires: why interconnect now dominates delay
 
 **Unit 2. Static timing**
 1. The timing equation: setup and hold as inequalities — live
 2. Critical paths and slack
 3. Clock skew and jitter: when they help, when they hurt
-4. Pipelining: trading latency for clock speed
-5. Reading a real OpenSTA report line by line
+4. Pipelining: trading latency for clock speed — live
+5. Reading a real OpenSTA report line by line — live
 6. Timing constraints (SDC): telling the tool what you meant
 7. False paths and multicycle paths, and how they hide real bugs
 

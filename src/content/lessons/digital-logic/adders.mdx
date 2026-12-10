@@ -1,0 +1,123 @@
+---
+title: Adders and the carry chain
+course: digital-logic
+unit: 6
+order: 1
+minutes: 14
+skill: Adders
+art: arch
+level: Intermediate
+summary: Adding is easy until the carry has to cross 64 bits. Why the carry chain is the classic critical path, and the trick that cuts it from 64 steps to 6.
+next:
+  title: Sizing a path with logical effort
+  href: /learn/timing/logical-effort/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Hook from '../../../components/Hook.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+import CarryChain from '../../../components/figures/CarryChain.astro';
+
+Add 1 to `0111 1111 1111 1111` and every bit flips. The carry starts at the right-hand end and has to travel all the way to the left before the top bit knows what it should be. In a 64-bit CPU, that walk across the adder decides how fast the whole core can clock. This lesson builds an adder from gates, measures how slow the carry is, and shows the idea every fast adder uses to fix it.
+
+## One column at a time
+
+Adding by hand, each column takes two bits plus a carry from the column to its right, and produces a sum bit and a carry to the left. A circuit that does one column is a **full adder**:
+
+$$
+s = a \oplus b \oplus c_{in}
+$$
+
+$$
+c_{out} = ab + c_{in}(a \oplus b)
+$$
+
+The carry rule reads naturally: you carry out if both bits are 1, or if exactly one is 1 and a carry came in.
+
+Chain $n$ full adders, each one's $c_{out}$ feeding the next one's $c_{in}$, and you have an $n$-bit **ripple-carry adder**. Here's a 4-bit one, written as four real full adders so the schematic shows the chain:
+
+<Verilog
+  file="add4.v"
+  top="add4"
+  code={`module full_adder (input a, b, cin, output s, cout);
+  assign s    = a ^ b ^ cin;
+  assign cout = (a & b) | (cin & (a ^ b));
+endmodule
+
+module add4 (
+  input  wire [3:0] a,
+  input  wire [3:0] b,
+  output wire [4:0] sum
+);
+  wire [4:0] c;
+  assign c[0] = 1'b0;
+  genvar i;
+  generate
+    for (i = 0; i < 4; i = i + 1) begin : col
+      full_adder fa (.a(a[i]), .b(b[i]), .cin(c[i]), .s(sum[i]), .cout(c[i+1]));
+    end
+  endgenerate
+  assign sum[4] = c[4];
+endmodule`}
+  sim={{ clock: null, inputs: { a: [3, 7, 15, 9, 15], b: [1, 1, 1, 6, 15] } }}
+  order={['a', 'b', 'c', 'sum']}
+  view="schematic"
+/>
+
+## How slow is the ripple?
+
+Each full adder's carry output depends on its carry input, so the carries settle one after another. If one stage's carry takes $t_c$, an $n$-bit ripple adder needs about
+
+$$
+t_{ripple} \approx n \cdot t_c
+$$
+
+Say $t_c$ is two gate delays (an AND then an OR) and a gate delay is 20 ps. A 64-bit ripple adder then needs $64 \times 2 \times 20 = 2560$ ps just for the carry. That caps the clock at under 400 MHz before you've done anything else in the cycle. Delay that grows in a straight line with width is the problem.
+
+## Generate and propagate
+
+The fix starts by asking each column a different question. Instead of "what's my carry out?", ask two things that **don't** depend on the carry in:
+
+- Does this column **generate** a carry on its own? That happens when both bits are 1: $g_i = a_i b_i$.
+- Does this column **propagate** a carry that arrives? That happens when exactly one bit is 1: $p_i = a_i \oplus b_i$.
+
+Every column can compute $g_i$ and $p_i$ at the same time, in one gate delay. Then the carry rule becomes
+
+$$
+c_{i+1} = g_i + p_i\,c_i
+$$
+
+Still a chain, but now look at a pair of columns as one block. The pair generates a carry if the upper column generates, or the upper propagates and the lower generates. It propagates if both propagate:
+
+$$
+G_{i:i-1} = g_i + p_i\,g_{i-1} \qquad P_{i:i-1} = p_i\,p_{i-1}
+$$
+
+The same rule combines two pairs into a block of four, two fours into an eight, and so on. Each level doubles the reach. That's a **parallel-prefix** adder:
+
+<CarryChain />
+
+For $n$ bits you need $\lceil \log_2 n \rceil$ levels instead of $n$ stages. A 64-bit adder goes from 64 carry stages to 6 levels of prefix logic. The price is area and wiring: the network in the figure has many more gates and long wires crossing the adder, which is why there are several prefix designs, each trading levels, gate count and wiring differently.[^harris]
+
+<Note term="Critical path">The slowest path between two registers. In many datapaths it runs through an adder's carry chain, which is why adders get so much attention.</Note>
+
+<Hook kind="problem" id="adder-carry-depth" title="Count gate levels for ripple and prefix adders at 8, 32 and 64 bits" />
+
+<InSilicon>
+You almost never write the adder yourself. You write `a + b`, and synthesis picks an architecture from a library of them, choosing a ripple adder when timing is easy (it's the smallest) and a prefix adder when the path is critical. The classic prefix structures carry the names of their inventors, like Kogge–Stone (fewest levels, most wires) and Brent–Kung (fewer wires, about twice the levels).[^ks]
+
+FPGAs take a different route. Each logic block contains a small **hardwired carry chain**, a dedicated fast wire and mux per bit that runs straight from one block to the next. Ripple through that is so quick that on an FPGA a plain ripple adder usually beats a prefix adder built from general logic. Same maths, different silicon, opposite answer.
+</InSilicon>
+
+<Quiz
+  skill="Adders"
+  question="Roughly how many prefix levels does a 32-bit parallel-prefix adder need for its carries?"
+  options={['32', '16', '5', '1']}
+  answer={2}
+  right="Right. Each level doubles the reach: 1, 2, 4, 8, 16, 32. That's 5 levels."
+  wrong="Each level doubles how far a carry can reach. How many doublings get you from 1 to 32?"
+/>
+
+[^harris]: Adder architectures, generate/propagate and prefix networks: Harvey Mudd E158, Introduction to CMOS VLSI Design (D. Harris), datapath lecture notes. https://pages.hmc.edu/harris/class/e158/11/index.html
+[^ks]: P. M. Kogge and H. S. Stone, "A Parallel Algorithm for the Efficient Solution of a General Class of Recurrence Equations", IEEE Transactions on Computers, 1973. R. P. Brent and H. T. Kung, "A Regular Layout for Parallel Adders", IEEE Transactions on Computers, 1982.
