@@ -7,12 +7,13 @@ How the chip design, PCB, RF and firmware courses work: which engines run in the
 | Course | Starter lesson | Interactive part | Engine |
 |---|---|---|---|
 | Chip design | `chip-design/verilog-to-chip` | `<FlowStepper />`: RTL → synthesis → floorplan → placement → clock tree → routing → sign-off → GDS and shuttle | Built here (SVG) |
+| Chip design | `chip-design/what-synthesis-does` | `<Verilog mode="synth" view="schematic">` from the shared runtime, plus `<SynthGrowth />`: gate counts for `+`, `<` and `*` at 1 to 12 bits, synthesized by Yosys at build time | Yosys (shared `src/sim/`) |
 | Chip design | `chip-design/standard-cell` | `<CellLayout />`: inverter layout, layer toggles, flip A and watch which transistor conducts | Built here (SVG) |
 | PCB | `pcb/read-a-board` | `<BoardStack />`: the real board's layers pulled apart in 3D. `<BoardView />`: the `.kicad_pcb` in KiCanvas | KiCanvas |
 | RF | `rf/reflections` | `<LineBench />`: 50 Ω line, change load and source, animated wave plus ngspice probes at both ends | ngspice (EEcircuit-engine) |
 | Firmware | `firmware/registers-are-memory` | `<AvrBench />`: ATmega328P running compiled C; pause and write DDRB/PORTB by hand; button on PD2 | avr8js |
 
-Next up: **What synthesis turns your code into** (chip design, unit 1, lesson 2). It will use the shared Yosys loader in `src/sim/` from the real-Verilog work, not a second copy.
+The synthesis lesson uses the shared runtime in `src/sim/` (see `docs/sim-runtime.md`), not a second Yosys. `<SynthGrowth />` runs Yosys in Node during the build, so the page ships only numbers.
 
 ## Engines and licences
 
