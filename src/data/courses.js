@@ -127,7 +127,7 @@ export const courses = [
         skills: ['The ASIC flow', 'Synthesis', 'Standard cells', 'Layout layers'],
         items: [
           { kind: 'lesson', title: 'From Verilog to a chip you can hold', href: '/learn/chip-design/verilog-to-chip/', minutes: 12 },
-          { kind: 'lesson', title: 'What synthesis turns your code into', minutes: 12 },
+          { kind: 'lesson', title: 'What synthesis turns your code into', href: '/learn/chip-design/what-synthesis-does/', minutes: 12 },
           { kind: 'lesson', title: 'Inside a standard cell', href: '/learn/chip-design/standard-cell/', minutes: 14 },
         ],
       },
