@@ -34,17 +34,23 @@ export const courses = [
       {
         title: 'State machines',
         skills: ['States and transitions', 'Moore vs Mealy', 'Encoding states', 'Traffic light FSM'],
-        items: [{ kind: 'lesson', title: 'Your first state machine', minutes: 14 }],
+        items: [{ kind: 'lesson', title: 'Your first state machine', href: '/learn/digital-logic/first-state-machine/', minutes: 14 }],
       },
       {
         title: 'Verilog for design',
         skills: ['Modules and ports', 'always blocks', 'Blocking vs non-blocking', 'Parameters'],
-        items: [{ kind: 'lesson', title: 'Modules, wires and regs', minutes: 12 }],
+        items: [
+          { kind: 'lesson', title: 'Modules, wires and regs', href: '/learn/digital-logic/modules-wires-regs/', minutes: 12 },
+          { kind: 'lesson', title: 'Blocking vs non-blocking', href: '/learn/digital-logic/blocking-vs-nonblocking/', minutes: 12 },
+        ],
       },
       {
         title: 'Testbenches',
         skills: ['Stimulus', 'Self-checking tests', 'Reading waveforms'],
-        items: [{ kind: 'lesson', title: 'Your first testbench', minutes: 12 }],
+        items: [
+          { kind: 'lesson', title: 'What a testbench does', href: '/learn/verification/what-a-testbench-does/', minutes: 7 },
+          { kind: 'lesson', title: 'Your first cocotb test', href: '/learn/verification/first-cocotb-test/', minutes: 14 },
+        ],
       },
       {
         title: 'Your first FPGA',

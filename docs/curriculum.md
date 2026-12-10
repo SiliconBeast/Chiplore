@@ -74,20 +74,20 @@ Short refreshers a learner can jump into from any course.
 7. Registers, shift registers, counters
 
 **Unit 3. State machines**
-1. Your first state machine
+1. Your first state machine — live
 2. Moore vs Mealy, and when the difference bites
 3. State encoding: binary, one-hot, Gray
 4. Lab: traffic light, then a UART receiver
 
 **Unit 4. Verilog for design**
-1. Modules, wires and regs
+1. Modules, wires and regs — live
 2. `always` blocks and what hardware they become
-3. Blocking vs non-blocking: the one rule that saves you
+3. Blocking vs non-blocking: the one rule that saves you — live
 4. Parameters, generate, and writing one module for many widths
-5. Inferred latches: the bug synthesis hands you quietly
+5. Inferred latches: the bug synthesis hands you quietly (covered inside "Modules, wires and regs")
 
 **Unit 5. Testbenches**
-1. Your first testbench
+1. Your first testbench — live as the verification course's "What a testbench does" and "Your first cocotb test"
 2. Self-checking tests and reference models
 3. Reading waveforms like a debugger
 

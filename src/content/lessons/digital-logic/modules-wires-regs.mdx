@@ -1,0 +1,136 @@
+---
+title: Modules, wires and regs
+course: digital-logic
+unit: 4
+order: 1
+minutes: 12
+skill: always blocks
+art: chip
+summary: Verilog describes hardware, not steps. Learn what each construct turns into, including the one keyword whose name lies to you.
+next:
+  title: Blocking vs non-blocking
+  href: /learn/digital-logic/blocking-vs-nonblocking/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+
+If you've programmed before, Verilog looks familiar enough to be dangerous. It has `if`, `case`, `begin` and `end`. But a Verilog file isn't a list of steps for a processor to run. It's a description of circuitry that all exists at once. The fastest way to get good at it is to ask, for every line you write: what hardware is this?
+
+## A module is a chip-shaped box
+
+A **module** is a block with named pins. Inside, you describe how outputs relate to inputs. Outside, other modules plug into those pins. A CPU is a module made of a few dozen modules, each made of more.
+
+```verilog
+module mux2 (
+  input  wire a,
+  input  wire b,
+  input  wire sel,
+  output wire y
+);
+  assign y = sel ? b : a;
+endmodule
+```
+
+`assign` describes a **continuous** connection. It's not a line that runs once. `y` is wired to the output of a multiplexer, permanently, and changes whenever `a`, `b` or `sel` do.
+
+## Three constructs, three kinds of hardware
+
+Nearly all synthesizable Verilog is built from three things.
+
+| You write | You get |
+| --- | --- |
+| `assign y = expr;` | Combinational logic driving a wire |
+| `always @(*)` block | Combinational logic, written with `if` and `case` |
+| `always @(posedge clk)` block | Flip-flops, with logic in front of their D inputs |
+
+The second form exists because some logic is easier to write as decisions than as one expression. The state machine's next-state `case` statement was one.
+
+## The keyword that lies: `reg`
+
+Inside an `always` block, anything you assign must be declared `reg`. The name suggests a register. It isn't one. `reg` only means "this signal gets its value from inside an always block". Whether it becomes a flip-flop depends entirely on the block:
+
+- In `always @(posedge clk)`, a `reg` becomes a flip-flop.
+- In `always @(*)`, a `reg` becomes plain combinational logic. No memory at all.
+
+<Note term="wire vs reg">A wire is driven by assign or by a module output. A reg is driven from inside an always block. Neither word tells you whether there's a flip-flop.</Note>
+
+Run this and look at the **Schematic** tab. `y` is a `reg` and `q` is a `reg`, but only one of them is a flip-flop.
+
+<Verilog
+  file="two_regs.v"
+  code={`module two_regs (
+  input  wire clk,
+  input  wire a,
+  input  wire b,
+  output reg  y,   // combinational, despite "reg"
+  output reg  q    // a real flip-flop
+);
+  always @(*)
+    y = a & b;
+
+  always @(posedge clk)
+    q <= y;
+endmodule`}
+  sim={{ inputs: { a: [0, 1, 1, 1, 0, 1, 1, 0], b: [0, 0, 1, 1, 1, 1, 0, 0] }, cycles: 8 }}
+  order={['clk', 'a', 'b', 'y', 'q']}
+  view="schematic"
+/>
+
+## The latch you didn't ask for
+
+`always @(*)` promises combinational logic, which means every output must have a value for every possible input. Forget one case and the block has to remember the old value for that case. Remembering needs storage, so synthesis gives you a **latch**: a level-sensitive memory element, transparent while its enable is high.
+
+```verilog
+always @(*)
+  if (en) y = d;     // and if en is 0?
+```
+
+When `en` is 0, nothing assigns `y`, so `y` must keep its last value. That's a latch. Latches aren't evil in themselves, but an accidental one breaks static timing assumptions and usually means a bug. The cure is to give every output a value on every path, often with a default at the top:
+
+```verilog
+always @(*) begin
+  y = 1'b0;          // default
+  if (en) y = d;
+end
+```
+
+Try deleting the default line below and pressing Run. Check the schematic before and after.
+
+<Verilog
+  file="no_latch.v"
+  code={`module no_latch (
+  input  wire en,
+  input  wire d,
+  output reg  y
+);
+  always @(*) begin
+    y = 1'b0;        // delete this line to get a latch
+    if (en) y = d;
+  end
+endmodule`}
+  sim={{ clock: null, inputs: { en: [0, 1, 1, 0, 0, 1], d: [1, 1, 0, 0, 1, 1] } }}
+  order={['en', 'd', 'y']}
+  view="schematic"
+/>
+
+<InSilicon>
+SystemVerilog fixed the naming problem. It adds `logic`, a type you can use anywhere instead of choosing between `wire` and `reg`, and it adds `always_comb`, `always_ff` and `always_latch`. These say what hardware you *meant*, so tools can warn you when the code doesn't match: an `always_comb` that would infer a latch is flagged instead of silently built.[^ieee1800] Most new RTL in industry is written this way. Plain Verilog is still worth knowing, because older IP and many open-source cores use it, and the hardware underneath is the same.
+</InSilicon>
+
+<Quiz
+  skill="always blocks"
+  question="reg y; always @(*) y = a | b;  What hardware is y?"
+  options={[
+    'A flip-flop',
+    'A latch',
+    'An OR gate',
+    'Nothing: reg needs a clock',
+  ]}
+  answer={2}
+  right="Right. reg is just the type always blocks assign to. The block is combinational, so y is an OR gate."
+  wrong="Look at the sensitivity list. Is there a clock edge anywhere?"
+/>
+
+[^ieee1800]: IEEE Std 1800-2023, SystemVerilog, clause 9.2.2 (always_comb, always_latch, always_ff) and clause 6 (data types, including logic). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
