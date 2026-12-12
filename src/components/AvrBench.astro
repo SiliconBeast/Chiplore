@@ -68,6 +68,7 @@ const regs = [
     <span class="quiet" style="font-size: 13px">Pause, then click any bit of a register to write it yourself.</span>
   </div>
 
+  <div class="regs-scroll">
   <table class="regs" aria-label="I/O registers">
     <thead>
       <tr><th>Register</th><th>Address</th>{bits.map((b) => <th class="b">{b}</th>)}<th>Hex</th></tr>
@@ -87,6 +88,7 @@ const regs = [
       ))}
     </tbody>
   </table>
+  </div>
   <p class="explain" data-explain></p>
 </section>
 
@@ -114,7 +116,8 @@ const regs = [
   .press { width: 100%; margin-top: 10px; touch-action: none; user-select: none; }
   .press[aria-pressed="true"] { border-color: var(--accent); color: var(--link); }
   .ctl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
-  .regs { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .regs-scroll { overflow-x: auto; }
+  .regs { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px; }
   .regs th, .regs td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
   .regs thead th { font-family: var(--mono); font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .04em; border-bottom-color: var(--line2); }
   .regs .b { text-align: center; width: 30px; padding: 2px; }

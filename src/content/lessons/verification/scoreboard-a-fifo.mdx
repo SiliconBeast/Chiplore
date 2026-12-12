@@ -1,0 +1,58 @@
+---
+title: Scoreboard a FIFO
+course: verification
+unit: 7
+order: 2
+minutes: 20
+art: verify
+skill: Sequences and agents
+summary: "Build the UVM layout yourself, in plain SystemVerilog classes: a generator, driver, monitor and scoreboard joined by mailboxes. Then finish the scoreboard and catch a FIFO that loses data."
+---
+import SvLab from '../../../components/SvLab.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+[UVM, drawn out](/Chiplore/learn/verification/uvm-drawn-out/) showed the boxes. This lab is the same boxes as real code, without the UVM library. Every class is short enough to read in a minute, and once you've seen them without the library, the library is mostly names and plumbing on top.
+
+## The pieces
+
+The testbench below has six classes and two mailboxes. Read the code top to bottom with this list beside you:
+
+- **`txn`** is one transaction: one cycle's push, pop and data. It's the only thing that travels between components. In UVM it would extend `uvm_sequence_item`.
+- **`generator`** makes random transactions and puts them in a mailbox. It knows nothing about pins. In UVM this is a sequence, feeding a sequencer.
+- **`driver`** takes transactions out of the mailbox and turns each one into pin wiggles on the next clock edge. It's the only class that writes to the design.
+- **`monitor`** watches the same pins, never drives them, and turns what it sees back into transactions, including what the FIFO answered.
+- **`scoreboard`** gets the monitor's transactions and decides whether the design behaved. It keeps a **reference model**, its own idea of what's inside the FIFO.
+- **`env`** builds all of them, wires the mailboxes, and starts everything with `fork ... join_none`.
+
+<Note term="Mailbox">A queue between two processes. `put` adds to the back, `get` takes from the front and waits if there's nothing there. Mailboxes are how classes running in parallel hand each other work without sharing variables. UVM uses TLM ports for the same job.</Note>
+
+<Note term="Virtual interface">A handle to a bundle of real signals. Classes can't contain wires, so the driver and monitor are given `virtual fifo_if` and reach the pins through it.</Note>
+
+## Your turn
+
+The scoreboard only prints what comes out. That can't fail, so it can't find anything. Make it a real checker: keep a queue that mirrors the FIFO, push into it when the FIFO accepts a value, and compare every pop with the front of the queue.
+
+The lab runs your testbench twice. Once against a correct FIFO, where a good scoreboard says nothing, and once against a FIFO with a bug, where it should complain. Press **Replay** after a run to watch the first transactions travel through the testbench, mailbox by mailbox.
+
+<SvLab lab="fifo-scoreboard" skill="Sequences and agents" />
+
+When you've caught it, look at the first error and then at the waves at that time. The broken FIFO accepts a push while it's full and quietly writes over its oldest entry. Nothing on the pins looks wrong: `full` is high, the push goes in, the next pop returns a value. You only see the bug if something remembers what *should* have come out. That's the whole reason scoreboards exist.
+
+## What this leaves out, on purpose
+
+Real UVM adds things this lab skips: **phases**, so hundreds of components get built and connected in the right order; the **factory**, so a test can swap one class for another without editing the env; **agents** that bundle a driver, monitor and sequencer per interface; and **analysis ports**, so one monitor can feed a scoreboard and a coverage collector at the same time. Each solves a problem you'd hit as the testbench grows. None changes the shape you just built.
+
+<InSilicon>
+Big companies keep libraries of verification components, one agent per bus protocol, and reuse them across every chip that has that bus. A new block often gets a working testbench in days because the driver, monitor and coverage for its interfaces already exist. The scoreboard is the part that's always new, because it encodes what this particular design is supposed to do.
+</InSilicon>
+
+<Quiz
+  skill="Sequences and agents"
+  question="Why does the monitor never drive any pins?"
+  options={['Mailboxes are read-only', 'So it reports what the design really did, even when the driver is wrong', 'Classes are not allowed to drive signals', 'To make the simulation faster']}
+  answer={1}
+  right="Right. A monitor that only watches can be trusted, and it can be reused on a bus that some other block is driving."
+  wrong="Think about what happens if the driver has a bug and the monitor reports what it was told instead of what it saw."
+/>

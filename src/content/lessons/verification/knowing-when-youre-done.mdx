@@ -1,0 +1,71 @@
+---
+title: Knowing when you're done
+course: verification
+unit: 5
+order: 1
+minutes: 12
+art: verify
+skill: Covergroups and bins
+summary: Random tests run forever, so you need a way to say "enough". Write a covergroup, watch its bins fill, and fix the stimulus when one won't.
+next:
+  title: Properties that watch every cycle
+  href: /learn/verification/properties-that-watch-every-cycle/
+---
+import SvLab from '../../../components/SvLab.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+A random test never runs out of new inputs. So when do you stop? Not when it passes: you saw in [A passing test isn't proof](/Chiplore/learn/verification/passing-isnt-proof/) that passing only speaks for the inputs it saw. You stop when you can show that the test reached every situation you planned to check. That's **functional coverage**.[^1]
+
+The plan comes first, and it's written by a person. For a FIFO it might say: push and pop when it's empty, when it's partly full and when it's full, and do both at once in each of those states. Twelve situations. Coverage turns that list into code so the simulator can tick them off.
+
+```systemverilog
+covergroup cg_fifo @(posedge clk);
+  cp_level: coverpoint dut.count {
+    bins empty   = {0};
+    bins partial = {[1:3]};
+    bins full    = {4};
+  }
+  cp_op: coverpoint {push, pop};       // four automatic bins: 00, 01, 10, 11
+  level_x_op: cross cp_level, cp_op;   // 3 x 4 = 12 combinations
+endgroup
+```
+
+<Note term="Bin">One box to tick. A bin is hit when the sampled value falls inside it. A coverpoint's coverage is the share of its bins that were hit, and a covergroup averages its coverpoints and crosses.</Note>
+
+A few words do most of the work:
+
+- A **coverpoint** watches one expression. Each **bin** is a value or range you care about. Without explicit bins you get one per value, which is fine for a 2-bit signal and useless for a 32-bit one.
+- A **cross** is every combination of two coverpoints' bins. It's where coverage gets honest: you can hit "full" and you can hit "push", and still never have pushed while full, which is exactly where FIFO bugs live.
+- The `@(posedge clk)` is the sampling event. The covergroup looks at its expressions on every rising edge, using the values from just before the edge, the same way a flip-flop does.
+- `option.at_least = 2` raises the bar: a bin counts only after it's been hit twice.
+
+## Code coverage isn't this
+
+Simulators can also tell you which lines of RTL ran. That's **code coverage**, and it's free, so check it. But a line running isn't the same as the line being tested in the situation that matters. A FIFO's `if (push && !full)` can run a million times without `full` ever being true. Functional coverage asks about situations, which only someone who understands the design can list.
+
+## Fill the holes
+
+This test pushes and pops at random for 300 cycles and prints the coverage. Run it. The grid on the Coverage tab is the cross: rows are the fill level, columns are the operation. Gold squares were hit; outlined ones are holes. Each time you open the tab, the squares fill in the order they were first hit, and the closure curve draws beside them.
+
+<SvLab lab="fifo-coverage" skill="Covergroups and bins" />
+
+The holes aren't random. They're the situations the stimulus makes rare. That's the usual cycle in real work: run, read the holes, ask why the stimulus can't reach them, change the constraints. You leave the covergroup alone. Editing the plan to match what the test happens to do is how teams end up with 100% coverage and a broken chip.
+
+Look at the curve too. It climbs fast and then flattens, because random keeps landing on things you've already seen. The last few bins cost most of the cycles. When a curve goes flat below 100%, more seeds rarely help; better constraints do.
+
+<InSilicon>
+Coverage is how verification teams report progress and decide when a block is ready. Sign-off reviews typically walk through the coverage report bin by bin, and every hole needs either a test that hits it or a written reason why it can't happen. The hard part of the job isn't writing covergroups; it's writing a plan that lists the situations that matter.
+</InSilicon>
+
+<Quiz
+  skill="Covergroups and bins"
+  question="cp_level is 100% and cp_op is 100%. What does that tell you about level_x_op?"
+  options={['It must be 100% too', 'It must be at least 50%', 'Nothing much: some combinations may never have happened', 'It has to be exactly 0%']}
+  answer={2}
+  right="Right. Every level happened and every operation happened, but maybe never together. That's why crosses exist."
+  wrong="Hitting every row and every column doesn't fill the grid. Think about pushing while full."
+/>
+
+[^1]: IEEE 1800-2023, Standard for SystemVerilog, clause 19, functional coverage. [Link](https://standards.ieee.org/ieee/1800/7743/)

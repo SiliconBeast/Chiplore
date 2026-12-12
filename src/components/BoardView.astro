@@ -19,6 +19,25 @@ const { src, label, height = 440, download = true } = Astro.props;
   .bview { margin: 32px 0; }
   .frame { position: relative; height: var(--h); border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
   .frame :global(kicanvas-embed) { display: block; width: 100%; height: 100%; }
+  /* KiCanvas chrome in Chiplore's palette (its own theme is purple). Page styles on the host beat its :host rules. */
+  .frame :global(kicanvas-embed) {
+    --bg: #0D131C; --fg: #E7EAF0;
+    --tooltip-bg: #141C27; --tooltip-fg: #E7EAF0; --tooltip-border: 1px solid #273242;
+    --scrollbar-bg: #0D131C; --scrollbar-fg: #3A4A5E; --scrollbar-active-fg: #62D6A2; --scrollbar-hover-bg: #3A4A5E;
+    --activity-bar-bg: #141C27; --activity-bar-fg: #A9B2C1; --activity-bar-active-bg: #0D131C; --activity-bar-active-fg: #E7EAF0;
+    --resizer-bg: #273242; --resizer-active-bg: #3FBF86;
+    --panel-bg: #0D131C; --panel-fg: #C9D0DC; --panel-border: 1px solid #1F2937;
+    --panel-title-bg: #141C27; --panel-title-fg: #E7EAF0; --panel-title-border: 1px solid #1F2937;
+    --panel-title-button-fg: #A9B2C1; --panel-title-button-hover-bg: transparent; --panel-title-button-hover-fg: #62D6A2;
+    --panel-subtitle-bg: #141C27;
+    --dropdown-bg: #141C27; --dropdown-fg: #E7EAF0;
+    --button-bg: #3FBF86; --button-fg: #04140C; --button-hover-bg: #62D6A2; --button-hover-fg: #04140C;
+    --button-focus-outline: 1px solid #62D6A2; --button-selected-bg: #3FBF86; --button-selected-fg: #04140C;
+    --button-toolbar-bg: #141C27; --button-toolbar-fg: #E7EAF0; --button-toolbar-hover-bg: #141C27; --button-toolbar-hover-fg: #62D6A2;
+    --button-outline-bg: #141C27; --button-outline-fg: #E7EAF0; --button-outline-hover-bg: #141C27; --button-outline-hover-fg: #62D6A2;
+    --button-menu-hover-fg: #62D6A2;
+    --input-bg: #0D131C; --input-fg: #E7EAF0; --input-border: 1px solid #273242; --input-accent: #3FBF86; --input-focus-outline: 1px solid #62D6A2;
+  }
   .wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 14px; }
   figcaption { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
 </style>

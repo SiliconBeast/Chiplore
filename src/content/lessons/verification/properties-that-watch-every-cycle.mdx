@@ -1,0 +1,80 @@
+---
+title: Properties that watch every cycle
+course: verification
+unit: 6
+order: 1
+minutes: 14
+art: verify
+skill: SVA basics
+summary: Write a rule about time once, and the simulator checks it on every clock edge for the whole test. Learn implication, delays and vacuous passes by breaking a waveform.
+next:
+  title: UVM, drawn out
+  href: /learn/verification/uvm-drawn-out/
+---
+import SvaTimeline from '../../../components/explorables/SvaTimeline.astro';
+import SvLab from '../../../components/SvLab.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+A scoreboard checks answers: what came out, compared with what should have. Some rules aren't about answers, though. "Once you raise `req`, you get `gnt` within three cycles." "Never push into a full FIFO." "Hold the data steady until it's taken." These are rules about **time**, and writing them as `if` statements in a testbench gets ugly fast. You'd need counters, flags, and a fork for every request in flight.
+
+SystemVerilog Assertions (SVA) let you write the rule as one line and leave the bookkeeping to the simulator:
+
+```systemverilog
+a_grant: assert property (@(posedge clk) req |-> ##[1:3] gnt);
+```
+
+Read it aloud: *on every rising clock edge, if `req` is high, then `gnt` is high one to three cycles later.* The simulator checks it on every edge of the whole test, without being asked again.
+
+## Each edge starts a new attempt
+
+This is the idea that makes SVA click. On every clock edge the checker starts a fresh **attempt** of the property, and each attempt runs forward on its own until it passes or fails. Several can be in flight at once. Flip `req` and `gnt` in the waveform, try the other properties, and press **Play tick by tick** to watch attempts start and resolve.
+
+<SvaTimeline />
+
+Three things to take from it:
+
+- **`|->` and `|=>`.** The left side is the trigger, the right side is what must follow. `|->` starts checking the right side on the same edge the trigger matched. `|=>` starts on the next edge. So `a |=> b` means the same as `a |-> ##1 b`.
+- **Vacuous passes.** When the trigger is false, the attempt passes without checking anything. The grey dots are those. An assertion that has only ever passed vacuously has tested nothing, and a testbench that never sends a request will happily report every handshake assertion as passing. Real flows report vacuity, or pair the assertion with a `cover property` on the trigger, so you can see it fired.
+- **Unfinished attempts.** An attempt still waiting when the test ends was never decided. Here those are amber. They're a warning, not a failure, but they often mean the test stopped too early.
+
+<Note term="Sampled value">The value a signal held just before the clock edge. Assertions use sampled values, the same way a flip-flop does, so a signal changing on the edge itself doesn't confuse them.[^1]</Note>
+
+## The useful words
+
+| Write | Meaning |
+|---|---|
+| `##2 b` | `b`, two cycles later |
+| `##[1:3] b` | `b`, one to three cycles later |
+| `a [*3]` | `a` on three cycles in a row |
+| `$rose(a)`, `$fell(a)` | `a` went from 0 to 1 (or 1 to 0) at this edge |
+| `$stable(d)` | `d` has the same value as at the previous edge |
+| `$past(d)` | the value `d` had at the previous edge |
+| `disable iff (rst)` | while `rst` is high, throw away attempts instead of failing them |
+
+The `$rose` preset in the explorable shows why it matters: with plain `req`, a request held for three cycles starts three attempts, and they're all checking the same grant. `$rose(req)` starts one.
+
+## Your turn
+
+A producer sends data to a consumer with a `valid`/`ready` handshake. The rule, from countless bus specs including AMBA AXI:[^2] once `valid` is up, it stays up, and `data` stays put, until the consumer takes it with `ready`. This producer breaks the rule sometimes. Write the assertion. The lab runs your testbench twice, once against a correct producer and once against the broken one, and you pass when your assertion is quiet on the first and fires on the second.
+
+<SvLab lab="handshake-assert" skill="SVA basics" />
+
+Check the Assertions tab after a run. Each row is one assertion, each mark is one attempt, and the first failure is pointed out with the time it happened, so you can jump straight to it on the Waves tab.
+
+<InSilicon>
+Assertions earn their keep twice. In simulation they catch a broken rule on the exact cycle it breaks, instead of hundreds of cycles later when a wrong value finally reaches a scoreboard. And the same properties feed formal tools, which try to prove them for every possible input instead of the ones a test happened to send. That's the subject of the formal verification unit.
+</InSilicon>
+
+<Quiz
+  skill="SVA basics"
+  question="A test never raises req. What does req |-> ##[1:3] gnt report?"
+  options={['It fails on every cycle', 'It passes, vacuously, on every cycle', 'It is unfinished', 'It raises an error about the missing request']}
+  answer={1}
+  right="Right. With the trigger never true, every attempt passes without checking anything. Always check that your assertions actually fired."
+  wrong="Look at the grey dots in the explorable: what happens to an attempt whose left side is false?"
+/>
+
+[^1]: IEEE 1800-2023, Standard for SystemVerilog, clause 16, assertions; sampled values are taken in the preponed region of the time slot. [Link](https://standards.ieee.org/ieee/1800/7743/)
+[^2]: Arm, AMBA AXI Protocol Specification (IHI 0022), section on the handshake process: once VALID is asserted it must stay asserted until the handshake occurs. [Link](https://developer.arm.com/documentation/ihi0022/latest/)
