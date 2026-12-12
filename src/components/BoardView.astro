@@ -19,7 +19,8 @@ const { src, label, height = 440, download = true } = Astro.props;
   .bview { margin: 32px 0; }
   .frame { position: relative; height: var(--h); border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
   .frame :global(kicanvas-embed) { display: block; width: 100%; height: 100%; }
-  /* KiCanvas chrome in Chiplore's palette (its own theme is purple). Page styles on the host beat its :host rules. */
+  /* KiCanvas chrome in Chiplore's palette (its own theme is purple). Page styles on the host beat its :host rules.
+     The board drawing itself uses public/vendor/kicanvas/chiplore-theme.js. */
   .frame :global(kicanvas-embed) {
     --bg: #0D131C; --fg: #E7EAF0;
     --tooltip-bg: #141C27; --tooltip-fg: #E7EAF0; --tooltip-border: 1px solid #273242;
@@ -37,6 +38,11 @@ const { src, label, height = 440, download = true } = Astro.props;
     --button-outline-bg: #141C27; --button-outline-fg: #E7EAF0; --button-outline-hover-bg: #141C27; --button-outline-hover-fg: #62D6A2;
     --button-menu-hover-fg: #62D6A2;
     --input-bg: #0D131C; --input-fg: #E7EAF0; --input-border: 1px solid #273242; --input-accent: #3FBF86; --input-focus-outline: 1px solid #62D6A2;
+    --button-toolbar-alt-bg: #141C27; --button-toolbar-alt-fg: #E7EAF0; --button-toolbar-alt-hover-bg: #141C27; --button-toolbar-alt-hover-fg: #62D6A2;
+    --button-toolbar-disabled-bg: #0D131C; --button-toolbar-alt-disabled-bg: #0D131C;
+    /* No gradient fills (brief): flatten the ones anything above still points at. */
+    --gradient-purple-green-light: #141C27; --gradient-purple-green-highlight: #1F2937;
+    --gradient-purple-blue-medium: #141C27; --gradient-purple-blue-dark: #0D131C; --gradient-cyan-blue-light: #141C27;
   }
   .wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 14px; }
   figcaption { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
@@ -57,7 +63,7 @@ const { src, label, height = 440, download = true } = Astro.props;
       const el = document.createElement('kicanvas-embed');
       el.setAttribute('src', root.dataset.src!);
       el.setAttribute('controls', 'full');
-      el.setAttribute('theme', 'witchhazel');
+      el.setAttribute('theme', 'chiplore'); // public/vendor/kicanvas/chiplore-theme.js
       el.setAttribute('zoom', 'objects');
       frame.querySelector('[data-wait]')?.remove();
       frame.appendChild(el);
