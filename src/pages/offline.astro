@@ -1,0 +1,201 @@
+---
+import Base from '../layouts/Base.astro';
+import { u } from '../lib/url.js';
+---
+<Base title="Use it offline" description="Chiplore works without a connection: every lesson is saved on your first visit, and each simulator is saved the first time you run it.">
+  <div class="wrap narrow" style="padding-top: 56px">
+    <p class="kicker" data-scramble>Offline</p>
+    <h1 class="title" style="margin-top: 12px">Learn on a plane, a train or a <span class="it">bad connection</span>.</h1>
+    <p class="lead" style="margin: 16px 0 0">The first time you open Chiplore, your browser keeps a copy of every lesson, exercise and the small simulators. The big engines (Yosys alone is over 80 MB) stay on the server until you run one, then they're saved too. You can also save them all now, before you lose signal.</p>
+
+    <section class="off" data-off aria-labelledby="saved">
+      <div class="head">
+        <h2 id="saved" class="h3">What's on this device</h2>
+        <p class="caps" data-total></p>
+      </div>
+      <p class="rule amber" data-off-msg hidden></p>
+      <ul class="rows" data-rows></ul>
+      <div class="actions">
+        <button type="button" class="btn go" data-all disabled>Save every simulator</button>
+        <span class="quiet" data-all-note></span>
+      </div>
+    </section>
+
+    <section class="how" aria-labelledby="how">
+      <h2 id="how" class="h3">How it stays up to date</h2>
+      <p class="muted">Each part is saved under a fingerprint of its files. When a lesson changes, only the lessons download again; an engine you already have is kept until a new version of that engine ships. If a new version arrives while you're reading, a line at the bottom of the page asks before it reloads, so nothing changes under you mid-exercise.</p>
+      <p class="muted">Everything stays in your browser's own storage. Nothing is sent anywhere, and clearing site data in your browser removes it. Progress and review dates were always local; they don't need a connection either.</p>
+      <p class="quiet" style="font-size: 14px">Building the site yourself? Offline support only exists in the built site: <code>npm run build</code> then <code>npm run preview</code>. Details in <a href="https://github.com/SiliconBeast/Chiplore/blob/main/docs/offline.md">docs/offline.md</a>.</p>
+    </section>
+  </div>
+</Base>
+
+<script>
+  const BASE = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+  const root = document.querySelector('[data-off]');
+  const rowsEl = root.querySelector('[data-rows]');
+  const msg = root.querySelector('[data-off-msg]');
+  const allBtn = root.querySelector('[data-all]');
+  const allNote = root.querySelector('[data-all-note]');
+  const totalEl = root.querySelector('[data-total]');
+  const mb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+
+  function say(text) { msg.textContent = text; msg.hidden = !text; }
+
+  /** Bytes of a group already in its cache. */
+  async function saved(g) {
+    if (!(await caches.has(g.cache))) return 0;
+    const c = await caches.open(g.cache);
+    const have = new Set((await c.keys()).map((r) => new URL(r.url).pathname));
+    let n = 0, count = 0;
+    for (const [url, bytes] of g.files) if (have.has(url)) { n += bytes; count++; }
+    return { bytes: n, complete: count === g.files.length };
+  }
+
+  const busy = new Set();
+
+  async function save(g, onProgress) {
+    busy.add(g.id);
+    try { await navigator.storage?.persist?.(); } catch {}
+    const c = await caches.open(g.cache);
+    const have = new Set((await c.keys()).map((r) => new URL(r.url).pathname));
+    const todo = g.files.filter(([url]) => !have.has(url));
+    let done = g.bytes - todo.reduce((n, [, b]) => n + b, 0);
+    onProgress(done / g.bytes);
+    try {
+      for (const [url, bytes] of todo) {
+        const res = await fetch(url, { cache: 'no-cache' });
+        if (res.status !== 200) throw new Error(`${url} answered ${res.status}`);
+        await c.put(url, res);
+        done += bytes;
+        onProgress(done / g.bytes);
+      }
+    } finally { busy.delete(g.id); }
+  }
+
+  function row(g, isShell) {
+    const li = document.createElement('li');
+    li.dataset.group = g.id;
+    li.innerHTML = `
+      <div class="what"><strong></strong><span class="muted"></span></div>
+      <span class="size mono"></span>
+      <span class="state caps" data-state></span>
+      <span class="act"></span>
+      <span class="wire" aria-hidden="true"><i></i></span>`;
+    li.querySelector('strong').textContent = g.label;
+    li.querySelector('.what .muted').textContent = g.runs;
+    li.querySelector('.size').textContent = mb(g.bytes);
+    if (!isShell) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn sm';
+      li.querySelector('.act').append(b);
+    }
+    return li;
+  }
+
+  async function paintRow(li, g, isShell) {
+    const s = await saved(g);
+    const stateEl = li.querySelector('[data-state]');
+    const b = li.querySelector('button');
+    const set = (p) => li.style.setProperty('--p', p.toFixed(3));
+    if (busy.has(g.id)) return;
+    set(s ? s.bytes / g.bytes : 0);
+    li.dataset.saved = s && s.complete ? 'yes' : s && s.bytes ? 'part' : 'no';
+    if (s && s.complete) stateEl.textContent = 'Saved';
+    else if (isShell) stateEl.textContent = navigator.serviceWorker?.controller ? 'Saving' : 'Not saved';
+    else if (s && s.bytes) stateEl.textContent = `${Math.round((100 * s.bytes) / g.bytes)}% saved`;
+    else stateEl.textContent = 'Saves on first run';
+    if (b) {
+      b.textContent = s && s.complete ? 'Remove' : 'Save now';
+      b.onclick = async () => {
+        if (s && s.complete) { await caches.delete(g.cache); return refresh(); }
+        b.disabled = true;
+        stateEl.textContent = 'Saving 0%';
+        try {
+          await save(g, (p) => { set(p); stateEl.textContent = `Saving ${Math.floor(p * 100)}%`; });
+        } catch (e) {
+          say(`${g.label} didn't finish saving: ${e.message}. What's already saved is kept; press Save now to carry on.`);
+        }
+        b.disabled = false;
+        refresh();
+      };
+    }
+  }
+
+  let manifest = null;
+  const lis = new Map();
+
+  async function refresh() {
+    for (const g of [manifest.shell, ...manifest.engines]) await paintRow(lis.get(g.id), g, g === manifest.shell);
+    const missing = manifest.engines.filter((g) => lis.get(g.id).dataset.saved !== 'yes');
+    allBtn.disabled = missing.length === 0 || busy.size > 0;
+    allBtn.textContent = missing.length ? 'Save every simulator' : 'Every simulator is saved';
+    allNote.textContent = missing.length ? `${mb(missing.reduce((n, g) => n + g.bytes, 0))} to download` : '';
+    try {
+      const est = await navigator.storage?.estimate?.();
+      totalEl.textContent = est?.usage ? `${mb(est.usage)} used` : '';
+    } catch {}
+  }
+
+  async function init() {
+    if (!('caches' in window)) { say('This browser can\'t keep files for offline use, so Chiplore needs a connection here.'); return; }
+    try {
+      const r = await fetch(`${BASE}offline-manifest.json`);
+      if (!r.ok) throw new Error(String(r.status));
+      manifest = await r.json();
+    } catch {
+      say('Offline saving is only in the built site. Run npm run build, then npm run preview.');
+      return;
+    }
+    if (!navigator.serviceWorker) say('This browser has no service workers (private windows often turn them off), so saved files won\'t be used offline here.');
+    for (const g of [manifest.shell, ...manifest.engines]) {
+      const li = row(g, g === manifest.shell);
+      lis.set(g.id, li);
+      rowsEl.append(li);
+    }
+    allBtn.addEventListener('click', async () => {
+      allBtn.disabled = true;
+      for (const g of manifest.engines) {
+        if (lis.get(g.id).dataset.saved === 'yes') continue;
+        const b = lis.get(g.id).querySelector('button');
+        b.click();
+        // Wait for this one before the next, so progress reads top to bottom.
+        while (busy.has(g.id) || b.disabled) await new Promise((r) => setTimeout(r, 200));
+      }
+      refresh();
+    });
+    await refresh();
+    navigator.serviceWorker?.addEventListener('controllerchange', refresh);
+    navigator.serviceWorker?.ready.then(refresh);
+  }
+  init();
+</script>
+
+<style>
+  .off { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--line); }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .off [data-off-msg] { margin: 20px 0 0; }
+  .rows { list-style: none; margin: 20px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .rows :global(li) { position: relative; display: grid; grid-template-columns: 1fr 72px 150px 104px; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .rows :global(.what) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rows :global(.what .muted) { font-size: 14px; }
+  .rows :global(.size) { color: var(--text2); font-size: 14px; text-align: right; }
+  .rows :global([data-state]) { color: var(--text3); }
+  .rows :global(li[data-saved="yes"] [data-state]) { color: var(--link); }
+  .rows :global(.act) { text-align: right; }
+  /* The bottom hairline fills as the files arrive: a wire carrying the download. */
+  .rows :global(.wire) { position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; overflow: hidden; }
+  .rows :global(.wire i) { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform var(--base) var(--ease); }
+  .actions { display: flex; align-items: center; gap: 16px; margin-top: 24px; flex-wrap: wrap; }
+  .how { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--line); }
+  .how p { margin: 12px 0 0; line-height: 1.65; }
+  @media (max-width: 640px) {
+    .rows :global(li) { grid-template-columns: 1fr auto; }
+    .rows :global(.what) { grid-column: 1 / -1; }
+    .rows :global(.size) { text-align: left; }
+    .rows :global([data-state]) { grid-column: 1; grid-row: 3; }
+    .rows :global(.act) { grid-column: 2; grid-row: 2 / 4; }
+  }
+  @media (prefers-reduced-motion: reduce) { .rows :global(.wire i) { transition: none; } }
+</style>

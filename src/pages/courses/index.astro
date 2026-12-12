@@ -3,23 +3,28 @@ import Base from '../../layouts/Base.astro';
 import CourseArt from '../../components/CourseArt.astro';
 import { courses } from '../../data/courses.js';
 import { u } from '../../lib/url.js';
+const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const say = (n: number) => words[n] ?? String(n);
+const open = courses.filter((c) => c.status === 'open').length;
+const planned = courses.length - open;
 ---
 <Base title="Courses" active="Courses">
   <div class="wrap" style="padding-top: 56px">
     <p class="kicker" data-scramble>Courses</p>
     <h1 class="title" style="margin-top: 12px">From one gate to the <span class="it hl">whole board</span>.</h1>
-    <p class="lead" style="margin: 14px 0 0; max-width: 640px">Digital logic is open now. The rest are planned in the open, and every one of them is looking for writers.</p>
+    <p class="lead" style="margin: 14px 0 0; max-width: 640px">{say(open)[0].toUpperCase() + say(open).slice(1)} courses have lessons you can take today.{planned > 0 && ` ${say(planned)[0].toUpperCase() + say(planned).slice(1)} more ${planned === 1 ? 'is' : 'are'} planned in the open.`} Every one of them is still looking for writers.</p>
     <ol class="list">
       {courses.map((c, i) => (
         <li>
           <a class="row-link lift" href={u(`/courses/${c.slug}/`)} style="min-height: 96px; gap: 24px">
-            <span class="idx" style="width: 30px">{String(i + 1).padStart(2, '0')}</span>
+            <span class="idx c-idx" style="width: 30px">{String(i + 1).padStart(2, '0')}</span>
             <CourseArt name={c.art} size={48} vt={`art-${c.slug}`} />
-            <span style="flex: 1 1 auto">
+            <span style="flex: 1 1 auto; min-width: 0">
               <span style={`display: block; width: max-content; max-width: 100%; font-size: 18px; font-weight: 600; view-transition-name: title-${c.slug}`}>{c.title}</span>
               <span class="muted" style="display: block; margin-top: 3px; font-size: 15px">{c.blurb}</span>
+              <span class="pixel c-stat-sm" style={`font-size: 13px; color: ${c.status === 'open' ? 'var(--link)' : 'var(--text3)'}`}>{c.status === 'open' ? 'OPEN' : 'HELP WANTED'}</span>
             </span>
-            <span class="pixel" data-scramble style={`flex: none; font-size: 14px; color: ${c.status === 'open' ? 'var(--link)' : 'var(--text3)'}`}>{c.status === 'open' ? 'OPEN' : 'HELP WANTED'}</span>
+            <span class="pixel c-stat" data-scramble style={`flex: none; font-size: 14px; color: ${c.status === 'open' ? 'var(--link)' : 'var(--text3)'}`}>{c.status === 'open' ? 'OPEN' : 'HELP WANTED'}</span>
           </a>
         </li>
       ))}
@@ -28,4 +33,10 @@ import { u } from '../../lib/url.js';
 </Base>
 <style>
   .list { list-style: none; margin: 40px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .c-stat-sm { display: none; }
+  @media (max-width: 720px) {
+    .list :global(.row-link) { gap: 16px !important; padding: 16px 0; align-items: flex-start; }
+    .c-idx, .c-stat { display: none; }
+    .c-stat-sm { display: block; margin-top: 8px; }
+  }
 </style>
