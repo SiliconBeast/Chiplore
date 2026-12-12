@@ -240,3 +240,15 @@ html.js .settle.in, html.js .band > .wrap.in { opacity: 1; transform: none; }
 .pt { position: fixed; left: 0; right: 0; bottom: 0; top: var(--pt-top, 76px); z-index: 15; pointer-events: none; }
 .pt canvas { width: 100%; height: 100%; display: block; }
 html.pt-in .pt { background: var(--bg); }
+
+/* ---------- Offline / update status line (src/offline/client.js) ---------- */
+/* One row, a hairline box, and a 2px rule that says what kind of news it is. */
+.netstate { position: fixed; left: 16px; bottom: 16px; z-index: 20; max-width: calc(100vw - 32px); background: var(--raised); border: 1px solid var(--line2); border-left: 2px solid var(--accent); border-radius: 6px; padding: 10px 14px; font-size: 14px; color: var(--body); animation: netstate-in var(--base) var(--ease); }
+.netstate[data-kind="offline"] { border-left-color: var(--amber); }
+.netstate p { margin: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.netstate .caps { color: var(--text); }
+.netstate[data-kind="offline"] .caps { color: var(--amber); }
+.netstate .nx { background: none; border: 0; padding: 0; color: var(--text3); cursor: pointer; font-size: 14px; }
+.netstate .nx:hover { color: var(--text); }
+@keyframes netstate-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .netstate { animation: none; } }

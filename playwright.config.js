@@ -16,6 +16,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}/Chiplore/`,
     trace: 'off',
+    // Most specs test pages, not caching: keep the service worker out of their way.
+    // e2e/offline.spec.js turns it back on.
+    serviceWorkers: 'block',
     ...devices['Desktop Chrome'],
     viewport: { width: 1280, height: 900 },
   },
