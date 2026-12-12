@@ -1,0 +1,279 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../../layouts/Base.astro';
+import { capstoneBySlug, refLibrary, stageSlug } from '../../../data/capstones.js';
+import { md, inline } from '../../../lib/judge/md.js';
+import { u, REPO } from '../../../lib/url.js';
+import { skillId } from '../../../data/courses.js';
+
+export async function getStaticPaths() {
+  const all = (await getCollection('capstones')).sort((a, b) => a.data.stage - b.data.stage);
+  return all.map((entry) => {
+    const same = all.filter((s) => s.data.capstone === entry.data.capstone);
+    const i = same.indexOf(entry);
+    return { params: { capstone: entry.data.capstone, stage: stageSlug(entry.id) }, props: { entry, same, next: same[i + 1] ?? null } };
+  });
+}
+const { entry, same, next } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const cap = capstoneBySlug[d.capstone];
+const last = !next;
+const earlier = same.filter((s) => s.data.stage < d.stage).map((s) => ({ id: s.id, top: s.data.top, title: s.data.title, stage: s.data.stage, solution: s.data.solution }));
+const problem = {
+  ...d, slug: `capstone/${entry.id}`, id: entry.id, last,
+  skills: (d.skills ?? cap.skills).map(skillId),
+  refLibrary: refLibrary(same.map((s) => ({ stage: s.data.stage, top: s.data.top, solution: s.data.solution })), d.stage),
+  earlier,
+  stages: same.map((s) => ({ id: s.id, stage: s.data.stage })),
+};
+const checks = d.phases.filter((p) => p.check !== false).length;
+const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var(--link)');
+const payoffLabel = { raster: 'Monitor', serial: d.payoff.show === 'terminal' ? 'Terminal' : 'Serial line', scope: 'Scope' }[d.payoff.kind];
+const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id)}/`);
+---
+<Base title={`${d.title} · ${cap.title}`} description={d.summary} active="Capstones" footer={false}>
+  <div class="lab" data-problem={entry.id} data-capstone={d.capstone}>
+    <script type="application/json" data-problem-json set:html={JSON.stringify(problem).replace(/</g, '\\u003c')}></script>
+    <section class="problem" aria-labelledby="problem-title">
+      <a class="quiet back" href={u(`/capstones/${d.capstone}/`)}>← {cap.title}</a>
+      <ol class="stages" aria-label="Stages">
+        {same.map((s) => (
+          <li><a href={href(s)} data-stage-mark={s.id} aria-current={s.id === entry.id ? 'step' : undefined} aria-label={`Stage ${s.data.stage}: ${s.data.title}`}>{String(s.data.stage).padStart(2, '0')}</a></li>
+        ))}
+      </ol>
+      <p class="kicker" style="font-size: 14px; margin-top: 20px">Stage {d.stage} of {same.length}</p>
+      <h1 id="problem-title" class="ptitle">{d.title}<span class="solved-tag mono" data-solved-tag hidden>PASSED</span></h1>
+      <p class="caps" style="margin-top: 10px">{d.clock ? 'clocked' : 'combinational'} · {checks} checks{d.observe && ' · checks what comes out, not when'}</p>
+      <div class="pbody prose-sm"><Content /></div>
+
+      <p class="caps" style="margin-top: 28px">Ports of <span class="mono" style="text-transform: none">{d.top}</span></p>
+      <table class="ports">
+        <tbody>
+          {d.ports.map((p) => (
+            <tr>
+              <td class="mono" style={`color: ${p.name === d.clock ? 'var(--text2)' : portColor(p)}`}>{p.name}{p.width > 1 && <span class="quiet"> [{p.width - 1}:0]</span>}</td>
+              <td class="mono quiet">{p.dir === 'in' ? 'IN' : 'OUT'}</td>
+              <td>{p.about}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {earlier.length > 0 && (
+        <div class="parts">
+          <p class="caps">Parts from earlier stages</p>
+          <ul data-parts>
+            {earlier.map((s) => (
+              <li><span class="mono" style="color: var(--text)">{s.top}</span><span>stage {s.stage}</span><span class="whose ours" data-whose={s.id}>ours</span></li>
+            ))}
+          </ul>
+          <div class="parts-switch" role="group" aria-label="Which parts to build on">
+            <button type="button" aria-pressed="true" data-parts-choice="mine">Use mine where I have them</button>
+            <button type="button" aria-pressed="false" data-parts-choice="ours">Use ours for all of them</button>
+          </div>
+        </div>
+      )}
+
+      {d.hints.map((h, i) => (
+        <>
+          <button type="button" class="disclose" aria-expanded="false" data-hint-btn={i + 1}>Hint {i + 1} of {d.hints.length}<span class="quiet">Show</span></button>
+          <p class="rule amber hint" data-hint={i + 1} hidden set:html={inline(h)}></p>
+        </>
+      ))}
+
+      <div class="debrief" data-debrief hidden>
+        <p class="caps" style="color: var(--link)">After you've passed it</p>
+        <div class="rule green" set:html={md(d.debrief ?? '')}></div>
+        <button type="button" class="disclose" aria-expanded="false" data-ref-btn>Our reference solution<span class="quiet">Show</span></button>
+        <pre class="refsol" data-ref hidden>{d.solution}</pre>
+      </div>
+
+      <p class="quiet" style="margin: 28px 0 0; font-size: 13px"><a class="quiet" href={`${REPO}/edit/main/src/content/capstones/${entry.id}.md`}>Suggest an edit on GitHub</a></p>
+    </section>
+
+    <section class="work" aria-label="Editor and results">
+      <div class="files">
+        <span class="mono active-file">{d.top}.v</span>
+        <span class="mono quiet" style="font-size: 13px">{checks} checks</span>
+        <div style="flex: 1 1 auto"></div>
+        <button type="button" class="btn sm" data-reset>Reset</button>
+        <button type="button" class="btn go sm" data-run title="Ctrl + Enter">Run checks</button>
+      </div>
+      <div class="editor" data-editor>
+        <pre data-gutter aria-hidden="true"></pre>
+        <div class="ed">
+          <pre data-hl aria-hidden="true"></pre>
+          <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Verilog code">{d.starter}</textarea>
+        </div>
+      </div>
+
+      <div class="results">
+        <div class="tabs" role="tablist" aria-label="Results">
+          <button type="button" role="tab" class="tab" aria-selected="true" data-tab="checks"><span data-checks-label>Checks</span></button>
+          <button type="button" role="tab" class="tab" aria-selected="false" data-tab="payoff">{payoffLabel}</button>
+          <button type="button" role="tab" class="tab" aria-selected="false" data-tab="waves">Waves</button>
+          <button type="button" role="tab" class="tab" aria-selected="false" data-tab="notes"><span data-notes-label>Messages</span></button>
+          <button type="button" role="tab" class="tab" aria-selected="false" data-tab="log">Log</button>
+        </div>
+        <div data-pane="checks" role="tabpanel">
+          <ul class="checks" data-checks>
+            {d.phases.filter((p) => p.check !== false).map((p) => (
+              <li><span class="dot" aria-hidden="true"></span><span>{p.name}</span></li>
+            ))}
+          </ul>
+          <p class="verdict" data-verdict role="status" aria-live="polite"></p>
+        </div>
+        <div data-pane="payoff" role="tabpanel" hidden><div class="payoff" data-payoff></div></div>
+        <div data-pane="waves" role="tabpanel" hidden>
+          <div class="wv" data-waves><p class="quiet" style="margin: 18px 0 0; font-size: 14px">Run the checks to see your outputs next to the expected ones.</p></div>
+        </div>
+        <div data-pane="notes" role="tabpanel" hidden><ul class="notes" data-notes><li class="quiet">No messages yet.</li></ul></div>
+        <div data-pane="log" role="tabpanel" hidden><pre class="console" data-log>Nothing has run yet.</pre></div>
+      </div>
+      <div class="status mono"><span data-engine>VERILOG ENGINE · LOADS ON FIRST RUN</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span></div>
+    </section>
+  </div>
+  <div class="next-bar">
+    <a class="row-link wrap" href={next ? href(next) : u(`/capstones/${d.capstone}/`)}>
+      <span class="grow"><span class="quiet" style="font-size: 13px">{next ? `Stage ${next.data.stage}` : 'Finished the build?'}</span><span style="font-weight: 600">{next ? next.data.title : `Back to ${cap.title}`}</span></span>
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+</Base>
+
+<style>
+  .lab { display: grid; grid-template-columns: minmax(340px, 440px) minmax(0, 1fr); min-height: calc(100vh - 77px); }
+  .problem { padding: 28px 32px 44px; border-right: 1px solid var(--line); }
+  .back { display: block; font-size: 14px; }
+  .problem > .kicker { display: flex; }
+  .ptitle { margin-top: 12px; font-size: 30px; letter-spacing: -0.035em; line-height: 1.1; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .solved-tag { font-size: 12px; letter-spacing: .06em; color: var(--accent); font-weight: 500; }
+  .pbody { margin-top: 14px; font-size: 16px; line-height: 1.65; color: var(--body); }
+  .pbody :global(p) { margin: 0 0 12px; }
+  .pbody :global(ul), .pbody :global(ol) { margin: 0 0 12px; padding-left: 20px; }
+  .pbody :global(li) { margin: 4px 0; }
+  .pbody :global(code), .why :global(code), .debrief :global(code), .hint :global(code) { font-size: .9em; color: var(--text); }
+  .pbody :global(strong) { color: var(--text); font-weight: 600; }
+  .pbody :global(table) { width: 100%; border-collapse: collapse; font-size: 14px; margin: 4px 0 14px; }
+  .pbody :global(th) { text-align: left; font-family: var(--mono); font-size: 12px; font-weight: 400; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); padding: 6px 8px 6px 0; }
+  .pbody :global(td) { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); }
+  .ports { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 14px; }
+  .ports td { padding: 9px 8px 9px 0; border-top: 1px solid var(--line); color: var(--text2); vertical-align: top; }
+  .ports tr:last-child td { border-bottom: 1px solid var(--line); }
+  .ports td:first-child { white-space: nowrap; }
+  .ports td.quiet { color: var(--text3); font-size: 12px; padding-top: 11px; }
+  .disclose { margin-top: 20px; width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-weight: 600; font-size: 15px; cursor: pointer; text-align: left; }
+  .disclose + .disclose, .hint + .disclose { margin-top: 6px; }
+  .disclose span { font-weight: 400; font-size: 14px; }
+  .hint { margin: 14px 0 0; font-size: 15px; }
+  .why { margin-top: 30px; }
+  .why p:last-child { margin: 8px 0 0; font-size: 15px; line-height: 1.65; color: var(--text2); }
+  .debrief { margin-top: 30px; }
+  .debrief .rule { margin-top: 10px; font-size: 15px; }
+  .debrief .rule :global(p) { margin: 0 0 10px; }
+  .refsol { margin: 14px 0 0; font-size: 13px; line-height: 1.7; color: var(--body); white-space: pre; overflow-x: auto; }
+  .work { display: flex; flex-direction: column; min-width: 0; }
+  .files { display: flex; align-items: center; gap: 16px; padding: 0 20px; min-height: 52px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .active-file { display: inline-flex; align-items: center; height: 52px; font-size: 13px; box-shadow: inset 0 -2px 0 var(--accent); }
+  .work .editor { flex: 1 1 auto; min-height: 320px; padding-top: 18px; }
+  .results { border-top: 1px solid var(--line); padding: 0 20px 22px; min-height: 300px; }
+  .results .tab { height: 44px; font-size: 14px; }
+  .checks, .notes { list-style: none; margin: 6px 0 0; padding: 0; }
+  .checks :global(li), .notes :global(li) { display: flex; align-items: flex-start; gap: 14px; min-height: 46px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .checks :global(svg), .notes :global(svg) { flex: none; margin-top: 2px; }
+  .checks :global(.dot) { flex: none; width: 18px; height: 18px; display: grid; place-items: center; }
+  .checks :global(.dot)::before { content: ''; width: 6px; height: 6px; background: var(--line3); }
+  .checks :global(.running)::before { animation: blink 0.6s steps(1) infinite; background: var(--link); }
+  .checks :global(.detail) { display: block; margin-top: 4px; font-family: var(--mono); font-size: 13px; line-height: 1.6; color: var(--text2); }
+  .checks :global(.detail b) { color: var(--red); font-weight: 500; }
+  .checks :global(.why-wrong) { margin: 8px 0 0; font-size: 14px; }
+  .checks :global(a) { margin-left: auto; flex: none; font-size: 14px; }
+  .notes :global(.ln) { font-family: var(--mono); font-size: 12px; color: var(--text3); margin-left: 6px; }
+  .notes :global(.ndetail) { display: block; margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--text2); }
+  .notes :global(details) { margin-top: 6px; font-size: 13px; }
+  .notes :global(summary) { cursor: pointer; color: var(--text3); }
+  .notes :global(details pre) { margin: 6px 0 0; white-space: pre-wrap; font-size: 12px; color: var(--text3); }
+  .verdict { margin: 16px 0 0; font-size: 16px; min-height: 1.5em; }
+  .console { margin: 16px 0 0; font-size: 12px; line-height: 1.7; color: var(--body); white-space: pre-wrap; max-height: 360px; overflow: auto; }
+  .wv { margin-top: 14px; }
+  .wv :global(.wgrid) { display: grid; grid-template-columns: 104px minmax(0, 1fr); row-gap: 6px; align-items: center; }
+  .wv :global(.sig) { font-family: var(--mono); font-size: 12px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wv :global(svg) { width: 100%; height: auto; overflow: visible; }
+  .wv :global(text) { font-family: var(--mono); font-size: 11px; }
+  .wv :global(.wnote) { margin: 12px 0 0; font-size: 14px; }
+  .status { display: flex; gap: 24px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
+  .next-bar { border-top: 1px solid var(--line); }
+  .next-bar .row-link { min-height: 64px; border-bottom: 0; }
+  .next-bar .grow { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .editor.flash { box-shadow: inset 2px 0 0 var(--red); }
+  .pbody :global(pre) { max-width: 100%; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 0 0 14px; }
+  .problem { min-width: 0; }
+  .stages { list-style: none; margin: 18px 0 0; padding: 0; display: flex; gap: 6px; }
+  .stages a { display: flex; align-items: center; justify-content: center; width: 34px; height: 30px; border-bottom: 2px solid var(--line2); font-family: var(--mono); font-size: 13px; color: var(--text3); text-decoration: none; }
+  .stages a:hover { color: var(--text); text-decoration: none; }
+  .stages a.is-done { color: var(--link); border-color: var(--accent); }
+  .stages a[aria-current="step"] { color: var(--text); border-color: var(--text); }
+  .parts { margin-top: 28px; }
+  .parts ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .parts li { display: flex; gap: 12px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--text2); }
+  .parts li:last-child { border-bottom: 1px solid var(--line); }
+  .parts .whose { margin-left: auto; font-family: var(--mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+  .parts .whose.mine { color: var(--link); }
+  .parts .whose.ours { color: var(--text3); }
+  .parts-switch { margin-top: 10px; display: flex; gap: 20px; }
+  .parts-switch button { padding: 0; border: 0; background: none; color: var(--text3); font-size: 14px; cursor: pointer; }
+  .parts-switch button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -1px 0 var(--accent); }
+  .payoff { margin-top: 6px; }
+  .payoff :global(.mon-pair) { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 16px; }
+  .payoff :global(.mon) { margin: 0; }
+  .payoff :global(.mon canvas) { display: block; max-width: 100%; height: auto; image-rendering: pixelated; box-shadow: 0 0 0 1px var(--line2); }
+  .payoff :global(.mon canvas:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+  .payoff :global(figcaption) { margin-top: 8px; }
+  .payoff :global(.mon-legend) { margin: 14px 0 0; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  .payoff :global(.sw) { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+  .payoff :global(.sw.bad) { box-shadow: inset 0 0 0 1px var(--red); }
+  .payoff :global(.sw.dash) { border: 1px dashed var(--text3); }
+  .payoff :global(.mon-note) { margin: 12px 0 0; font-size: 15px; line-height: 1.6; color: var(--text2); }
+  .payoff :global(.mon-ctl) { margin-top: 14px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .payoff :global(.ser-out) { margin: 6px 0 0; font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
+  .payoff :global(.ser-form) { margin-top: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .payoff :global(.ser-form input:not([type="range"])) { flex: 1 1 160px; min-width: 0; height: 36px; padding: 0 10px; background: transparent; border: 0; border-bottom: 1px solid var(--line3); color: var(--text); font-size: 15px; }
+  .payoff :global(.ser-form input:focus) { outline: none; border-color: var(--accent); }
+  .payoff :global(.ser-slider) { margin-top: 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .payoff :global(.ser-slider input) { flex: 1 1 200px; accent-color: var(--accent); }
+  .payoff :global(.ser-row) { margin: 10px 0 0; display: flex; gap: 14px; align-items: baseline; }
+  .payoff :global(.ser-row .caps) { width: 110px; flex: none; }
+  .payoff :global(.ser-row .mono) { font-size: 16px; letter-spacing: .08em; overflow-wrap: anywhere; }
+  .payoff :global(.ser-bad) { color: var(--red); text-decoration: underline wavy var(--red); }
+  .payoff :global(.ser-pulses) { margin: 14px 0 0; padding: 0; list-style: none; }
+  .payoff :global(.ser-pulses li) { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--text2); }
+  .payoff :global(.uframe) { width: 100%; max-width: 600px; height: auto; margin-top: 8px; }
+  .payoff :global(.uframe text) { font-family: var(--mono); font-size: 12px; }
+  .payoff :global(.term) { margin: 14px 0 0; height: 200px; overflow: auto; padding: 12px 14px; font-size: 14px; line-height: 1.6; color: var(--text); background: #0B1017; box-shadow: inset 0 0 0 1px var(--line2); white-space: pre-wrap; }
+  .payoff :global(.term .quiet) { color: var(--text3); }
+  .payoff :global(.term .term-you) { color: var(--blue); }
+  .payoff :global(.term-in) { margin-top: 10px; }
+  .payoff :global(.term-leds) { margin-top: 16px; display: flex; gap: 10px; align-items: center; }
+  .payoff :global(.led) { width: 14px; height: 14px; border-radius: 50%; background: #1B2633; box-shadow: inset 0 0 0 1px var(--line3); transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+  .payoff :global(.led.on) { background: var(--accent); box-shadow: 0 0 10px rgba(63, 191, 134, .6); }
+  .payoff :global(.term-leds .caps) { margin-left: 8px; }
+  .payoff :global(.scope) { width: 100%; height: auto; margin-top: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+  .payoff :global(.scope text) { font-family: var(--mono); font-size: 11px; }
+  .payoff :global(.scope-key) { margin: 8px 0 0; display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--text3); }
+  .payoff :global(.scope-key i) { display: inline-block; width: 18px; border-top: 2px solid; margin-right: 6px; vertical-align: 3px; }
+  .payoff :global(.listen) { margin-top: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .payoff :global(.synth-t) { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
+  .payoff :global(.synth-t td) { padding: 8px 12px 2px 0; color: var(--text2); white-space: nowrap; }
+  .payoff :global(.synth-t td:first-child) { white-space: normal; }
+  .payoff :global(.synth-t tr.sub td) { padding: 0 12px 8px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+  .payoff :global(.synth-t .bar) { width: 40%; }
+  .payoff :global(.synth-t .bar span) { display: block; height: 8px; background: var(--accent); transform-origin: left; animation: grow var(--morph) var(--ease) both; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  @media (max-width: 1000px) { .lab { grid-template-columns: minmax(0, 1fr); } .problem { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+
+<script>
+  import { mountWorkbench } from '../../../scripts/capstone-stage.js';
+  mountWorkbench(document.querySelector<HTMLElement>('[data-problem]')!);
+</script>

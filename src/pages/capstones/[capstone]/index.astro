@@ -1,0 +1,116 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../../layouts/Base.astro';
+import CourseArt from '../../../components/CourseArt.astro';
+import CapstoneMap from '../../../components/CapstoneMap.astro';
+import Eye from '../../../components/Eye.astro';
+import { capstones, stageSlug } from '../../../data/capstones.js';
+import { u, REPO } from '../../../lib/url.js';
+
+export async function getStaticPaths() {
+  const all = await getCollection('capstones');
+  return capstones.map((c) => ({
+    params: { capstone: c.slug },
+    props: { cap: c, stages: all.filter((s) => s.data.capstone === c.slug).sort((a, b) => a.data.stage - b.data.stage) },
+  }));
+}
+const { cap, stages } = Astro.props;
+const pad = (n: number) => String(n).padStart(2, '0');
+const href = (id: string) => u(`/capstones/${cap.slug}/${stageSlug(id)}/`);
+const checks = stages.reduce((n, s) => n + s.data.phases.filter((p) => p.check !== false).length, 0);
+const others = capstones.filter((c) => c.slug !== cap.slug);
+---
+<Base title={cap.title} description={cap.blurb} active="Capstones">
+  <section class="wrap head" data-capstone-page={cap.slug}>
+    <a class="quiet" href={u('/capstones/')} style="font-size: 14px">← All capstones</a>
+    <div class="head-row">
+      <CourseArt name={cap.art} size={64} vt={`art-cap-${cap.slug}`} />
+      <div>
+        <p class="kicker" data-scramble>Capstone</p>
+        <h1 class="title" style="margin-top: 10px">{cap.title}</h1>
+      </div>
+    </div>
+    <p class="lead" style="max-width: 680px; margin: 18px 0 0">{cap.builds}</p>
+    <p class="caps" style="margin-top: 18px">{stages.length} stages · {checks} graded checks · about {cap.hours} hours · {cap.level.toLowerCase()} · <span data-cap-done>0</span> of {stages.length} passed</p>
+  </section>
+
+  <section class="wrap" style="margin-top: 40px" aria-labelledby="map-h">
+    <h2 class="h3" id="map-h">How the parts fit</h2>
+    <p class="muted" style="margin: 6px 0 18px; max-width: 640px">Each box is a stage. You build them in order, and every part you pass becomes a part of the next one, as you wrote it. Boxes light up as you go.</p>
+    <CapstoneMap capstone={cap.slug} stages={stages.map((s) => ({ id: s.id, stage: s.data.stage, top: s.data.top, href: href(s.id) }))} />
+  </section>
+
+  <section class="wrap" style="margin-top: 48px" aria-labelledby="stages-h">
+    <h2 class="h3" id="stages-h">Stages</h2>
+    <ol class="slist">
+      {stages.map((s) => (
+        <li>
+          <a class="row-link" href={href(s.id)}>
+            <span class="idx">{pad(s.data.stage)}</span>
+            <span class="grow">
+              <span class="ptitle">{s.data.title}</span>
+              <span class="psum quiet">{s.data.summary}</span>
+            </span>
+            <span class="meta mono">{s.data.top}</span>
+            <span class="mark" data-stage-mark={s.id} aria-label="Not passed yet">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="wrap two" style="margin-top: 48px">
+    <div>
+      <p class="caps">What you get at the end</p>
+      <p class="rule green" style="margin-top: 10px">{cap.payoff}</p>
+    </div>
+    <div>
+      <p class="caps">Skills it counts towards</p>
+      <ul class="skills">
+        {cap.skills.map((sk) => <li><Eye skill={sk} /><span>{sk}</span></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap" style="margin-top: 56px">
+    <p class="caps">Other capstones</p>
+    <ol class="slist" style="margin-top: 10px">
+      {others.map((c) => (
+        <li><a class="row-link" href={u(`/capstones/${c.slug}/`)}><CourseArt name={c.art} size={36} /><span class="grow"><span class="ptitle">{c.title}</span><span class="psum quiet">{c.blurb}</span></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+      ))}
+    </ol>
+    <p class="quiet" style="margin: 20px 0 0; font-size: 14px">Every stage is a Markdown file. <a href={`${REPO}/blob/main/docs/capstones.md`}>How to write a capstone</a>.</p>
+  </section>
+</Base>
+
+<style>
+  .head { padding-top: 48px; }
+  .head-row { display: flex; gap: 20px; align-items: center; margin-top: 24px; }
+  .slist { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 14px 0; }
+  .ptitle { font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+  .psum { font-size: 14px; }
+  .meta { flex: none; font-size: 12px; color: var(--text3); }
+  .mark { flex: none; width: 18px; }
+  .mark svg { stroke: var(--line2); transition: stroke var(--base) var(--ease); }
+  .mark.is-done svg { stroke: var(--accent); }
+  .row-link .idx { width: 32px; flex: none; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .skills { list-style: none; margin: 10px 0 0; padding: 0; }
+  .skills li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--text2); }
+  @media (max-width: 720px) { .meta { display: none; } .two { grid-template-columns: 1fr; gap: 28px; } .head { padding-top: 32px; } }
+</style>
+
+<script>
+  import { passed } from '../../../scripts/capstone-store.js';
+  const done = passed();
+  let n = 0;
+  document.querySelectorAll<HTMLElement>('[data-stage-mark]').forEach((el) => {
+    if (done[el.dataset.stageMark!]) { el.classList.add('is-done'); el.setAttribute('aria-label', 'Passed'); n++; }
+  });
+  document.querySelectorAll<HTMLElement>('[data-cmap-stage]').forEach((el) => el.classList.toggle('is-done', !!done[el.dataset.cmapStage!]));
+  document.querySelector('[data-cap-done]')!.textContent = String(n);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll<SVGSVGElement>('[data-cmap]').forEach((s) => s.pauseAnimations?.());
+</script>

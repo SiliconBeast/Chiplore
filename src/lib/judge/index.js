@@ -54,15 +54,18 @@ const refCache = new Map();
  * @param {{ elaborate: Function, simulate: Function }} sim
  * @returns {Promise<{ status: 'compile-error'|'port-error'|'fail'|'pass', notes: any[], phases?: any[], passed?: number, total?: number, traces?: {user:any, ref:any}, stimulus?: any, log: string }>}
  */
-export async function judge(problem, code, sim) {
+export async function judge(problem, code, sim, { library = {} } = {}) {
   const top = problem.top;
+  const file = `${top}.v`;
   const notes = lint(code, { top });
   const log = [];
   if (notes.some((n) => n.severity === 'error')) return { status: 'compile-error', notes, log: '' };
 
-  const mine = await sim.elaborate({ files: { [`${top}.v`]: code }, top });
+  // Library files are parts built earlier (a capstone's previous stages). Any module the
+  // learner defines again in their own file wins, so pasting an old part doesn't clash.
+  const mine = await sim.elaborate({ files: { [file]: code, ...withoutRedefined(library, code) }, top });
   log.push(mine.log ?? '');
-  notes.push(...explain(mine.diagnostics, code));
+  notes.push(...explain(ownLines(mine.diagnostics, file), code));
   if (!mine.ok) {
     if (!notes.some((n) => n.severity === 'error')) notes.push({ severity: 'error', title: "Couldn't build your design", detail: 'Yosys stopped without saying why. Open the console for the full log.' });
     return { status: 'compile-error', notes: sortNotes(notes), log: log.join('\n') };
@@ -73,7 +76,7 @@ export async function judge(problem, code, sim) {
 
   let ref = refCache.get(problem.slug ?? top);
   if (!ref) {
-    ref = await sim.elaborate({ files: { [`${top}.v`]: problem.solution }, top });
+    ref = await sim.elaborate({ files: { [file]: problem.solution, ...(problem.refLibrary ?? {}) }, top });
     if (!ref.ok) throw new Error(`Reference for ${top} doesn't build: ${(ref.diagnostics ?? []).map((d) => d.message).join('; ')}`);
     refCache.set(problem.slug ?? top, ref);
   }
@@ -99,6 +102,19 @@ export async function judge(problem, code, sim) {
     stimulus,
     log: log.join('\n'),
   };
+}
+
+const moduleNames = (src) => [...String(src).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').matchAll(/\bmodule\s+([A-Za-z_]\w*)/g)].map((m) => m[1]);
+
+/** Drop library files whose modules the learner's own code already defines. */
+export function withoutRedefined(library, code) {
+  const own = new Set(moduleNames(code));
+  return Object.fromEntries(Object.entries(library).filter(([, src]) => !moduleNames(src).some((m) => own.has(m))));
+}
+
+/** Diagnostics from library files keep their message but lose their line number, which would point into the wrong file. */
+function ownLines(diags, file) {
+  return (diags ?? []).map((d) => (d.file && d.file !== file ? { ...d, line: undefined, message: `In ${d.file}: ${d.message}` } : d));
 }
 
 const rank = { error: 0, warning: 1, info: 2 };

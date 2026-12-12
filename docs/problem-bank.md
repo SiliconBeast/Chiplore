@@ -91,6 +91,8 @@ Input values in `set`:
 | `all` | every combination of all `all` inputs together (a truth table; at most 16 bits) |
 | not set | keep the previous phase's value (0 at the start) |
 
+Streams for data-carrying inputs (`uart`, `text`, `tone`, `strobe`) and transaction checks (`observe:` events, serial bytes, final values) were added for the capstones and work in problems too. See [capstones.md](capstones.md).
+
 `seed:` at the top level changes the random stream. `check: false` on a phase runs it without grading it (for warm-up stimulus).
 
 Then run:
