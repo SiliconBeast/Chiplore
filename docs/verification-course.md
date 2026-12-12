@@ -7,7 +7,13 @@ The course follows the outline in `docs/curriculum.md` (section 4). Live lessons
 | 1 Why verification | What a testbench does | `<TestbenchFlow />` |
 | 3 cocotb | Your first cocotb test | `<CocoLab lab="dff-first" />`, `<CocoLab lab="counter-reset" />` |
 | 3 cocotb | A passing test isn't proof | `<CocoLab lab="decade-bug" />`, `<CocoLab lab="adder-random" />` |
+| 4 SystemVerilog | Constrained random, gently | `<ConstraintSpace />`, `<SvLab lab="packet-constraints" />` |
+| 5 Coverage | Knowing when you're done | `<SvLab lab="fifo-coverage" />` |
+| 6 Assertions | Properties that watch every cycle | `<SvaTimeline />`, `<SvLab lab="handshake-assert" />` |
 | 7 UVM | UVM, drawn out | `<UvmMap />` |
+| 7 UVM | Scoreboard a FIFO (lab) | `<SvLab lab="fifo-scoreboard" />` |
+
+The SystemVerilog parts (units 4 to 7) are documented in `docs/sv-course.md`, and what the in-browser SystemVerilog runs is in `docs/sv-subset.md`.
 
 ## `<TestbenchFlow />`
 

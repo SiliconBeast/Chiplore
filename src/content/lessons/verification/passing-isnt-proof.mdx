@@ -8,8 +8,8 @@ art: verify
 skill: Finding bugs
 summary: A green test only proves the cases you tried. Find a bug that a passing test missed, then let random numbers do the trying.
 next:
-  title: UVM, drawn out
-  href: /learn/verification/uvm-drawn-out/
+  title: Constrained random, gently
+  href: /learn/verification/constrained-random/
 ---
 import CocoLab from '../../../components/CocoLab.astro';
 import Quiz from '../../../components/Quiz.astro';
@@ -34,7 +34,7 @@ The two tests work as a team. `corners` covers the values people forget, chosen 
 
 ## How do you know when you're done?
 
-You don't, exactly. You measure instead. **Coverage** keeps count of which interesting situations the tests actually reached: every value of `digit`, a carry out of the adder, the wrap from 9 to 0. When a planned situation never happens, that's a hole in the testing, and you write stimulus to reach it. The UVM lesson shows this with bins that fill in as a test runs.
+You don't, exactly. You measure instead. **Coverage** keeps count of which interesting situations the tests actually reached: every value of `digit`, a carry out of the adder, the wrap from 9 to 0. When a planned situation never happens, that's a hole in the testing, and you write stimulus to reach it. [Knowing when you're done](/Chiplore/learn/verification/knowing-when-youre-done/) builds a covergroup and fills it.
 
 <Quiz
   skill="Finding bugs"
