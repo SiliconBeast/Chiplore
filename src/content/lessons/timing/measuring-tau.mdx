@@ -1,0 +1,108 @@
+---
+title: Measuring τ in SPICE
+course: timing
+unit: 6
+order: 2
+minutes: 15
+level: Advanced
+art: flipflop
+skill: Resolution time
+summary: Metastability's τ is the one number every MTBF calculation hangs on. Release two inverters a microvolt off balance in SPICE, read τ off a straight line, and see why low voltage makes it so much worse.
+next:
+  title: "Ringing and crosstalk: when a 1 isn't clean"
+  href: /learn/timing/ringing-and-crosstalk/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import LatchSpice from '../../../components/explorables/LatchSpice.astro';
+
+The metastability lesson gave you an MTBF formula with $\tau$ in the exponent and said "tens of picoseconds" for its value. That's the most important number in synchronizer design, and it was the one we took on trust. A factor of two in $\tau$ is the difference between a synchronizer that fails once in the lifetime of the universe and one that fails every night. So let's measure it.
+
+## Strip the flip-flop down
+
+In the last lesson the clock-to-q delay grew by the same step every time we halved the distance to the knife edge. All of that growth happens in one place: the master latch's two inverters, fighting over a node that sits near the middle.
+
+So throw away everything else. Take two inverters, connect each one's output to the other's input, and start them almost balanced: node `a` a tiny bit above half the supply, node `b` the same tiny bit below. Then let go.
+
+<Note term="Balance point">The voltage where both inverters of a loop sit at the same level, each holding the other there. For a symmetric pair it's exactly half the supply. It's a valid solution of the circuit, but an unstable one, like a pencil standing on its point.</Note>
+
+<LatchSpice />
+
+**Things to try.**
+
+1. Look at the left plot first. The two nodes seem to sit still, then suddenly split apart. It looks like a delay followed by a snap.
+2. Now look at the right plot: the gap between the nodes on a log scale. It's a straight line from the very start. Nothing was sitting still. The gap was growing by the same factor every picosecond.
+3. Make the imbalance 10× smaller, then 10× smaller again. Each new line starts one decade lower and runs parallel to the old ones. The faint lines are your previous runs.
+4. Change the load on each node and switch to 1.1 V. The slope changes, so $\tau$ changes.
+
+## Why it's exponential
+
+Near the balance point, each inverter is an amplifier. Its output current is its input voltage, measured from the balance point, times its transconductance $g_m$. That current charges the capacitance $C$ on the other node. Write $v_a$ and $v_b$ for the two nodes measured from the balance point:
+
+$$
+C\,\frac{dv_a}{dt} = -g_m v_b, \qquad C\,\frac{dv_b}{dt} = -g_m v_a
+$$
+
+Subtract the second from the first and call the gap $\Delta V = v_a - v_b$:
+
+$$
+C\,\frac{d\,\Delta V}{dt} = g_m\,\Delta V \quad\Longrightarrow\quad \Delta V(t) = \Delta V_0\, e^{t/\tau}, \qquad \tau = \frac{C}{g_m}
+$$
+
+That's the whole mechanism.[^veendrick] The gap feeds its own growth, so it grows exponentially. And $\tau$ is a capacitance divided by a transconductance: how much charge needs moving against how hard the transistors can push near the middle.
+
+The latch has decided once the gap reaches some fraction of the supply, $V_{dec}$. Solve for the time:
+
+$$
+t_{dec} = \tau \ln\frac{V_{dec}}{\Delta V_0}
+$$
+
+Make $\Delta V_0$ ten times smaller and you add $\tau \ln 10 \approx 2.3\,\tau$. A million times smaller adds about $14\,\tau$. The decision time never becomes infinite for any real start, but it has no upper limit either. That's the precise sense in which a flip-flop "can't decide".
+
+## Worked numbers
+
+At 1.8 V the sweep gives about 20.6 ps per decade of starting imbalance:
+
+$$
+\tau = \frac{20.6\ \text{ps}}{\ln 10} \approx 8.9\ \text{ps}
+$$
+
+The bare latch here has a smaller $\tau$ than the 13 ps we inferred from the full flip-flop. That's expected: in the flip-flop the master's nodes also carry the pass gates and the slave latch's input, so $C$ is bigger.
+
+Now the supply. In a simple square-law transistor, $g_m$ is proportional to the overdrive, the gate voltage minus the threshold. At the balance point the gate voltage is half the supply, and these toy transistors have a 0.45 V threshold:
+
+$$
+\frac{g_m(1.8\ \text{V})}{g_m(1.1\ \text{V})} = \frac{0.90 - 0.45}{0.55 - 0.45} = \frac{0.45}{0.10} = 4.5
+$$
+
+So $\tau$ should be about 4.5× bigger at 1.1 V. ngspice says 40.6 ps against 8.9 ps: 4.6×. Put that into the MTBF exponent with one nanosecond of settling time:
+
+$$
+e^{1000/8.9} \approx e^{112} \qquad \text{vs} \qquad e^{1000/40.6} \approx e^{25}
+$$
+
+A factor of about $e^{87}$, or $10^{38}$. The same synchronizer that's bulletproof at 1.8 V can fail regularly at 1.1 V. Near-threshold and low-power modes are where metastability comes back to bite.[^ginosar]
+
+One more thing to try: double the load on each node from 4 fF to 8 fF. $\tau$ goes from 8.9 ps to about 12 ps, not 18. The transistors bring their own capacitance, about 7 fF here, so the $C$ in $C/g_m$ is never just the wire you added.
+
+<InSilicon title="Measured, not assumed">
+
+Metastability was first shown convincingly in the lab by Thomas Chaney and Charles Molnar in the early 1970s, after designers had argued for years that a well-built flip-flop couldn't hang.[^chaney] Today $\tau$ and the window $T_W$ are measured on silicon by sweeping data across the clock edge and counting late outputs, and characterized in simulation the way this page does, at every corner. They get worse at low voltage, so synchronizer flops are judged at their worst corner, not their typical one.[^ginosar]
+
+The models here are SPICE level 1 with made-up numbers. The exponential, the parallel lines and the strong voltage dependence are real. The 8.9 ps is this toy process's.
+
+</InSilicon>
+
+<Quiz
+  skill="Resolution time"
+  question="A latch takes 120 ps to decide from a 1 µV start. Its τ is 10 ps. About how long from a 1 nV start?"
+  options={['120 ps: the start does not matter', 'About 140 ps', 'About 190 ps', '120,000 ps']}
+  answer={2}
+  right="Right. 1 nV is three decades smaller. Each decade adds τ ln 10 ≈ 23 ps, so about 69 ps more: roughly 190 ps."
+  wrong="Count decades. Each 10× smaller start adds τ ln 10, about 2.3τ."
+/>
+
+[^veendrick]: H. J. M. Veendrick, "The behaviour of flip-flops used as synchronizers and prediction of their failure rate", IEEE Journal of Solid-State Circuits, vol. 15, no. 2, 1980. The small-signal model of two coupled inverters used here follows the same reasoning.
+[^ginosar]: R. Ginosar, "Metastability and Synchronizers: A Tutorial", IEEE Design & Test, 2011. Author's copy: https://webee.technion.ac.il/~ran/papers/Metastability%20and%20Synchronizers.posted.pdf
+[^chaney]: T. J. Chaney and C. E. Molnar, "Anomalous behavior of synchronizer and arbiter circuits", IEEE Transactions on Computers, 1973. Chaney's own account: https://caltechconf.library.caltech.edu/209/1/ThomasJChaney.pdf

@@ -1,0 +1,133 @@
+---
+title: "Ringing and crosstalk: when a 1 isn't clean"
+course: timing
+unit: 6
+order: 3
+minutes: 18
+level: Advanced
+art: timing
+skill: Ringing
+summary: Timing analysis assumes every edge goes up once and stays up. Package inductance makes pins ring, and neighbouring traces kick each other. Run both in SPICE and find the knobs that fix them.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import RingSpice from '../../../components/explorables/RingSpice.astro';
+import CrosstalkSpice from '../../../components/explorables/CrosstalkSpice.astro';
+
+Here's a bug that a whole team can spend a week on. A counter on a board counts twice as fast as it should, but only sometimes, and only on one unit. The Verilog is right. The timing report is clean. The clock looks fine on a slow scope probe. On a fast one, each clock edge shoots past the rail, swings back down through the logic threshold, and comes back up. The counter's input saw two rising edges, so it counted two.
+
+Digital design assumes a signal goes from 0 to 1 once. That's a promise the analog world makes only if you ask nicely. This lesson is about two ways it breaks: **ringing**, and **crosstalk**.
+
+## Ringing: the package is an inductor
+
+Between a chip's output driver and the copper outside there's a bond wire and a package lead. A few millimetres of thin wire is a few nanohenries of inductance. At the other end, the receiving pin, its pad and the trace add up to a few picofarads. A driver, an inductor and a capacitor in series: that's an RLC circuit, and RLC circuits ring.
+
+<Note term="Ringing">A damped oscillation after a fast edge. Energy sloshes between the inductor's magnetic field and the capacitor's charge until the resistance in the loop burns it off.</Note>
+
+The circuit has a natural frequency and a characteristic resistance:
+
+$$
+f_0 = \frac{1}{2\pi\sqrt{LC}}, \qquad Z = \sqrt{\frac{L}{C}}
+$$
+
+If the total series resistance $R$ is small compared with $Z$, it rings for many cycles; roughly $Q = Z/R$ of them are visible. It stops ringing altogether when
+
+$$
+R \ge 2\sqrt{\frac{L}{C}}
+$$
+
+which is called critical damping.
+
+**Worked numbers.** With $L = 5$ nH and $C = 3$ pF:
+
+$$
+f_0 = \frac{1}{2\pi\sqrt{(5\times10^{-9})(3\times10^{-12})}} \approx 1.3\ \text{GHz}, \qquad Z = \sqrt{\frac{5\times10^{-9}}{3\times10^{-12}}} \approx 41\ \Omega
+$$
+
+A strong CMOS driver is about 8 Ω, so $Q \approx 41/8 \approx 5$: five visible wobbles. Critical damping needs about 82 Ω in total.
+
+<RingSpice />
+
+**Things to try.**
+
+1. With no resistor, count the red circles. Each one is an extra rising edge a receiver without hysteresis would act on.
+2. Add resistance. At about 10 Ω the extra edge stops, well before critical damping. That's a practical series termination: enough to keep the ringing out of the threshold region, not so much that the edge gets slow.
+3. Go to 90 Ω. No ringing at all, and a sluggish edge.
+4. Put the resistor back to 0 and slow the driver's edge down to 1–2 ns. The ringing mostly disappears on its own. A slow edge has little energy at 1.3 GHz, so it barely excites the resonance. This is why slew-rate control on I/O pins exists.
+
+The dashed curve is the RLC formula. The solid curve is ngspice. They agree, which is the point: this isn't a mysterious effect, it's a second-order circuit you can solve on paper.
+
+## Crosstalk: your neighbour's edge
+
+The traces in this part are transmission lines, so if that idea is new, [Why a wire talks back](/Chiplore/learn/rf/reflections/) is the ten-minute version. Two traces running side by side are coupled two ways. There's capacitance between them (an electric field, like a tiny capacitor) and mutual inductance (one trace's current makes a magnetic field the other trace sits in). When the aggressor switches, both push some of its edge onto the victim.
+
+Where the noise shows up depends on which way it travels.
+
+- **Near-end crosstalk**, at the victim's end nearest the driver, is shed backwards continuously while the edge travels down the line. It builds up to a level and stays there for as long as the edge is still travelling. It depends on how tightly the traces couple, and once the run is longer than about half the rise time, on nothing else.
+- **Far-end crosstalk** travels forward alongside the aggressor's edge and accumulates the whole way, so it arrives at the far end as one sharp pulse. It grows with the coupled length and with how fast the edge is.
+
+For two traces with inductive coupling coefficient $k_L$ and capacitive coupling coefficient $k_C$, a common first estimate is:[^johnson][^bogatin]
+
+$$
+V_{near} \approx \frac{k_L + k_C}{4}\,V, \qquad |V_{far}| \approx \frac{k_L - k_C}{2}\,\frac{t_d}{t_r}\,V
+$$
+
+where $V$ is the edge launched onto the aggressor, $t_d$ is the time the edge takes to travel the coupled length, and $t_r$ is its rise time. The minus sign in the far-end formula is the interesting part. The two kinds of coupling push in opposite directions at the far end. On an outer layer, where the field is partly in air and partly in the board, inductive coupling wins and they don't cancel. A trace buried between two planes, in a uniform dielectric, has $k_L = k_C$, and far-end crosstalk vanishes.
+
+**Worked numbers.** Take the "two widths apart" spacing in the figure: $k_L = 0.12$ and $k_C = 0.065$. A 1.8 V driver with 20 Ω of output resistance launches $1.8 \times 50/70 \approx 1.29$ V into a 50 Ω trace. With 15 cm side by side, $t_d \approx 1$ ns, and a 100 ps edge:
+
+$$
+V_{near} \approx \frac{0.185}{4}(1.29) \approx 60\ \text{mV}, \qquad |V_{far}| \approx \frac{0.055}{2}\cdot\frac{1}{0.1}\cdot 1.29 \approx 355\ \text{mV}
+$$
+
+Run it below and ngspice gives about 70 mV and 370 mV. Close enough for a formula you can do in your head, and it tells you what to change.
+
+<CrosstalkSpice />
+
+**Things to try.**
+
+1. Press Run. The far end, in amber, takes a sharp kick on each aggressor edge. The near end, in blue, gets a smaller, wider bump.
+2. Slow the edge to 400 ps: the far-end pulse shrinks to under a third. At 1 ns it's about an eighth. The near-end bump barely moves.
+3. Shorten the run to 5 cm. Far-end noise drops to well under half. Near-end noise doesn't. Now go the other way, to 30 cm: far-end noise keeps growing, but no longer in proportion. On an outer layer the two ways a pair of traces can carry a signal travel at slightly different speeds, and over a long run the far-end pulse spreads out instead of only getting taller.
+4. Switch to **Between two planes**. The far-end pulse disappears completely.
+5. Try **tight** spacing on the outer layer at 30 cm. Most of your noise margin is now gone to one neighbour, before power-supply noise or any other trace has had its turn.
+
+<InSilicon title="What boards and chips do about it">
+
+Board designers keep fast signals apart (a common guideline is spacing of at least three trace widths, the "3W" rule), route critical buses on inner layers between planes, keep coupled runs short, and don't use faster edges than they need. Series resistors at drivers, like the one in the ringing figure, are the cheapest fix for ringing on point-to-point nets, and many FPGA and microcontroller pins have programmable drive strength and slew rate for the same reason.[^johnson][^bogatin]
+
+On chips the same physics appears at a smaller scale. Neighbouring wires couple through sidewall capacitance, which grows as wires get taller and closer. Sign-off timing tools run signal-integrity analysis that adds crosstalk delay (an aggressor switching the opposite way slows the victim's edge) and checks glitches against each receiver's noise margin.
+
+</InSilicon>
+
+<Quiz
+  skill="Ringing"
+  question="A clock pin rings so badly it double-clocks. Which change fixes it with the least cost in delay?"
+  options={[
+    'A large series resistor, several times sqrt(L/C)',
+    'A small series resistor at the driver, enough to stop the pin falling back through the threshold',
+    'A faster driver',
+    'A longer bond wire',
+  ]}
+  answer={1}
+  right="Right. You don't need full critical damping, just enough to keep the ringing out of the threshold region. More than that only slows the edge."
+  wrong="Try it in the ringing figure: where do the red circles stop, and what happens to the edge if you keep going?"
+/>
+
+<Quiz
+  skill="Crosstalk"
+  question="You make two outer-layer traces run side by side for longer. What happens to the crosstalk on the quiet one?"
+  options={[
+    'Both ends get more noise, in proportion',
+    'The far end gets more; the near end stays about the same',
+    'The near end gets more; the far end stays about the same',
+    'Neither changes',
+  ]}
+  answer={1}
+  right="Right. Far-end noise rides with the edge and accumulates along the length. Near-end noise saturates once the line is longer than about half the rise time."
+  wrong="Far-end noise travels with the aggressor's edge. Near-end noise is shed backwards. Which one keeps accumulating?"
+/>
+
+[^johnson]: H. Johnson and M. Graham, *High-Speed Digital Design: A Handbook of Black Magic*, Prentice Hall, 1993. Chapters on ringing, termination and crosstalk.
+[^bogatin]: E. Bogatin, *Signal and Power Integrity, Simplified*, 3rd ed., Pearson, 2018. Chapters on near-end and far-end noise, and on termination.

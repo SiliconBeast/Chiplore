@@ -66,6 +66,74 @@ export const cards = {
       why: 'sig_d is last cycle\'s sig. "High now and low last cycle" is exactly a rising edge, which is why the inverter sits on the delayed copy.',
     },
   ],
+  'where-setup-comes-from': [
+    {
+      q: 'Where does a cell library usually put a flip-flop\'s setup time?',
+      options: ['At the knife edge, where it stops capturing', 'Where clock-to-q has grown about 10% over its relaxed value', 'At zero, by definition', 'Halfway through the clock period'],
+      answer: 1,
+      why: 'The 10% push-out point keeps you off the steep part of the curve, where a little jitter becomes a lot of extra delay.',
+    },
+    {
+      q: 'Data arrives after the setup time but before the knife edge. What happens?',
+      options: ['The wrong value is captured', 'The right value, but clock-to-q is longer than the library says', 'The flop resets', 'Nothing changes'],
+      answer: 1,
+      why: 'It still decides correctly, just late. That extra delay is not in your timing report, which is why you must stay out.',
+    },
+    {
+      q: 'Why can a pass-gate flip-flop have a negative hold time?',
+      options: ['Its master latch closes slightly before the clock edge\'s midpoint reaches it', 'Hold time is always negative', 'Because the slave latch is open', 'Because of clock skew in the tree'],
+      answer: 0,
+      why: 'The clock has to pass through an inverter to make its complement, and the master is already mostly shut by the edge midpoint. Data changing a little before the edge cannot get in.',
+    },
+  ],
+  'resolution-time': [
+    {
+      q: 'A latch starts 10 times closer to balance. Roughly how much longer does it take to decide?',
+      options: ['10 times longer', 'About 2.3 τ longer', 'The same time', 'Forever'],
+      answer: 1,
+      why: 'The gap grows as e^(t/τ), so each factor of 10 costs τ ln 10, about 2.3 τ.',
+    },
+    {
+      q: 'τ for a cross-coupled pair is roughly...',
+      options: ['R times C', 'C divided by the transconductance g_m', 'The clock period', 'The setup time'],
+      answer: 1,
+      why: 'Each inverter pushes current g_m v into the other node\'s capacitance C, so the gap grows at rate g_m / C.',
+    },
+    {
+      q: 'Why does lowering the supply make metastability much worse?',
+      options: ['Lower g_m near the balance point, so τ grows', 'More leakage', 'The clock gets faster', 'It does not'],
+      answer: 0,
+      why: 'At the balance point the gate overdrive is half the supply minus the threshold. It shrinks fast as the supply drops, and τ sits in the exponent of MTBF.',
+    },
+  ],
+  ringing: [
+    {
+      q: 'A driver, a bond wire and a pin ring at about what frequency?',
+      options: ['1 / (2π√(LC))', 'R / L', '1 / RC', 'The clock frequency'],
+      answer: 0,
+      why: 'It is a series RLC. Energy swaps between the inductor and the pin capacitance at its natural frequency.',
+    },
+    {
+      q: 'Why is ringing on a clock pin especially dangerous?',
+      options: ['It wastes power', 'If it swings back through the threshold, the receiver sees extra clock edges', 'It changes the duty cycle a little', 'It is not'],
+      answer: 1,
+      why: 'A receiver without hysteresis counts every rising crossing. One switch can become two clock edges.',
+    },
+  ],
+  crosstalk: [
+    {
+      q: 'Far-end crosstalk on an outer-layer trace gets bigger with...',
+      options: ['Longer coupled runs and faster edges', 'Slower edges', 'Only tighter spacing', 'Nothing: it is fixed'],
+      answer: 0,
+      why: 'Far-end noise travels with the aggressor\'s edge and accumulates along the run; it scales roughly with length over rise time.',
+    },
+    {
+      q: 'A trace buried between two planes has almost no far-end crosstalk. Why?',
+      options: ['Planes absorb it', 'Inductive and capacitive coupling are equal there and cancel at the far end', 'Inner layers are slower', 'It has no near end'],
+      answer: 1,
+      why: 'In a uniform dielectric k_L = k_C, and far-end noise is proportional to their difference. Near-end noise is proportional to their sum, so it stays.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */
