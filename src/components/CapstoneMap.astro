@@ -17,7 +17,7 @@ const LAYOUTS: Record<string, { w: number; h: number; boxes: Box[]; wires: Wire[
       { stage: 4, x: 500, y: 85, w: 170, label: 'output registers', note: 'bounce, line up' },
     ],
     wires: [
-      { d: 'M210 58 H270', label: 'x, y', lx: 240, ly: 50 },
+      { d: 'M210 58 H270', label: 'x, y', lx: 252, ly: 50 },
       { d: 'M180 86 V168 H270', dur: 1.6 },
       { d: 'M355 86 V140', label: 'bg', lx: 364, ly: 118 },
       { d: 'M440 168 H470 V128 H500', label: 'rgb', lx: 452, ly: 160 },
@@ -73,7 +73,7 @@ const BH = 56;
       <g>
         <path id={`w-${capstone}-${i}`} d={w.d} fill="none" stroke="#273242" stroke-width="2" />
         <circle r="3" fill="#62D6A2" class="cmap-dot">
-          <animateMotion dur={`${w.dur ?? 1.2}s`} repeatCount="indefinite" begin={`${(i * 0.37) % 1.2}s`}>
+          <animateMotion dur={`${w.dur ?? 1.2}s`} repeatCount="indefinite" begin={`-${((i * 0.37) % 1.2).toFixed(2)}s`}>
             <mpath href={`#w-${capstone}-${i}`} />
           </animateMotion>
         </circle>

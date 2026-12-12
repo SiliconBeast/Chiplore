@@ -79,10 +79,17 @@ solution: |
       hexchar = (n < 4'd10) ? 8'h30 + n : 8'h37 + n;   // "0".."9", then "A".."F"
     endfunction
 
+    // The queue's bookkeeping, declared up front because the reply logic needs full.
+    reg [7:0] q [0:15];
+    reg [3:0] wp, rp;
+    reg [4:0] used;
+    wire      busy;
+    wire      full = (used == 5'd16);
+    wire      pop  = (used != 5'd0) && !busy;
+
     // The reply, up to three bytes, fed into the queue one per clock.
     reg [23:0] reply;
     reg [1:0]  left;
-    wire       full;
     wire       push = (left != 2'd0) && !full;
     always @(posedge clk) begin
       if (rst) begin
@@ -100,12 +107,6 @@ solution: |
     end
 
     // A 16-byte queue, then the transmitter.
-    reg [7:0] q [0:15];
-    reg [3:0] wp, rp;
-    reg [4:0] used;
-    wire      busy;
-    wire      pop = (used != 5'd0) && !busy;
-    assign    full = (used == 5'd16);
     always @(posedge clk) begin
       if (rst) begin
         wp <= 4'd0; rp <= 4'd0; used <= 5'd0;

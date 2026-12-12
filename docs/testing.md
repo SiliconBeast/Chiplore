@@ -22,6 +22,7 @@ npm run test:all     #    all of the above, in order
 | `tests/judge/mistakes.test.js` | common wrong answers get the right diagnosis ("one clock late", ...) |
 | `tests/judge/units.test.js` | stimulus, compare, friendly Yosys messages |
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
+| `tests/capstones/` | every capstone stage builds on the earlier references, classic mistakes are caught, references match their statements |
 
 Run one problem's tests with `PROBLEM=sync-fifo npm test`.
 
@@ -40,6 +41,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; fails and then solves the Lab |
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
+| `capstones.spec.js` | every capstone stage: starter fails, reference passes, payoff opens; the monitor plays live, the sprite moves, the receiver slider, the terminal answers, synthesis counts cells |
 | `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |
 
 Useful while working:

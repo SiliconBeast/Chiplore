@@ -207,6 +207,8 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
   .next-bar .row-link { min-height: 64px; border-bottom: 0; }
   .next-bar .grow { flex: 1 1 auto; display: flex; flex-direction: column; }
   .editor.flash { box-shadow: inset 2px 0 0 var(--red); }
+  .pbody :global(pre) { max-width: 100%; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 0 0 14px; }
+  .problem { min-width: 0; }
   .stages { list-style: none; margin: 18px 0 0; padding: 0; display: flex; gap: 6px; }
   .stages a { display: flex; align-items: center; justify-content: center; width: 34px; height: 30px; border-bottom: 2px solid var(--line2); font-family: var(--mono); font-size: 13px; color: var(--text3); text-decoration: none; }
   .stages a:hover { color: var(--text); text-decoration: none; }
@@ -268,7 +270,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
   .payoff :global(.synth-t .bar) { width: 40%; }
   .payoff :global(.synth-t .bar span) { display: block; height: 8px; background: var(--accent); transform-origin: left; animation: grow var(--morph) var(--ease) both; }
   @keyframes grow { from { transform: scaleX(0); } }
-  @media (max-width: 1000px) { .lab { grid-template-columns: 1fr; } .problem { border-right: 0; border-bottom: 1px solid var(--line); } }
+  @media (max-width: 1000px) { .lab { grid-template-columns: minmax(0, 1fr); } .problem { border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 
 <script>
