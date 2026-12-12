@@ -1276,9 +1276,11 @@ class Parser {
       if (t.v === 'null') { this.next(); return this.at({ k: 'null' }, t); }
       if (t.v === 'new') {
         this.next();
+        let size = null;
+        if (this.eat('[')) { size = this.ternary(); this.expect(']'); }
         let args = [];
         if (this.eat('(')) args = this.args();
-        return this.at({ k: 'new', args }, t);
+        return this.at({ k: 'new', args, size }, t);
       }
       if (t.v === 'randomize') { this.next(); return this.at({ k: 'id', name: 'randomize' }, t); }
       if (['int', 'bit', 'logic', 'byte', 'shortint', 'string', 'integer', 'signed', 'unsigned'].includes(t.v) && this.is("'", 1)) {
@@ -1312,7 +1314,12 @@ class Parser {
       this.expect('}');
       return this.at({ k: 'concat', items }, t);
     }
-    if (this.is("'{")) this.fail('Assignment patterns (\'{...}) aren\'t supported yet. Use push_back or assign elements one by one.');
+    if (this.eat("'{")) {
+      const items = [];
+      if (!this.is('}')) { items.push(this.ternary()); while (this.eat(',')) items.push(this.ternary()); }
+      this.expect('}');
+      return this.at({ k: 'apat', items }, t);
+    }
     if (this.is('$')) { this.next(); return this.at({ k: 'dollar' }, t); }
     this.fail(t.t === 'eof' ? 'The file ended in the middle of an expression.' : `I expected a value here, not "${t.v}".`, t);
   }

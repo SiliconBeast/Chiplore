@@ -367,7 +367,7 @@ const NAMES: Record<string, string> = { log: 'Log', values: 'Values', coverage: 
       if (!flow || !last) return;
       abort?.abort();
       abort = new AbortController();
-      playFlow($('[data-flowfig]'), last.runs[shown].result, flow, { signal: abort.signal });
+      playFlow(panel('flow')!, last.runs[shown].result, flow, { signal: abort.signal });
     }
     root.querySelector('[data-replay]')?.addEventListener('click', replay);
 

@@ -73,6 +73,7 @@ Licences below were checked when the entry was added. If you rely on adapting so
 | --- | --- | --- |
 | [IEEE 1800-2023 SystemVerilog, free via the IEEE GET program](https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program) | Free download, copyrighted | Authoritative semantics (cite clause numbers) |
 | [cocotb documentation](https://docs.cocotb.org/) | BSD-3 | Python testbenches |
+| [Verilator](https://github.com/verilator/verilator) via [verilator-wasm](https://github.com/wavedrom/verilator-wasm) 1.1.1 | LGPL-3.0-only or Artistic-2.0 (Verilator), MIT (wrapper) | Self-hosted in `public/engines/verilator/` to check SV labs before they run; licence texts copied beside it |
 | [ZipCPU formal verification tutorial](https://zipcpu.com/tutorial/formal.html) | Free to read | SymbiYosys from scratch, real bugs found |
 | [ZipCPU formal posts index](https://zipcpu.com/formal/formal.html) | Free to read | Worked proofs of FIFOs, buses |
 | [SymbiYosys documentation](https://readthedocs.org/projects/symbiyosys/downloads/pdf/latest/) | ISC (tool) | Formal tool reference |

@@ -882,6 +882,8 @@ export class Sim {
 
   // ------------------------------------------------------------------ expressions
   evWant(e, fr, type, name) {
+    if (type?.kind === 'array' && (e.k === 'apat' || e.k === 'concat' || (e.k === 'new' && e.size))) return this.arrayValue(e, fr, type, name);
+    if (e.k === 'apat') throw this.err(`'{...} needs an array to go into; ${name ?? 'this'} isn't one.`, e);
     if (e.k === 'new') return this.runSync(this.construct(type, e, fr, name), e);
     const v = this.ev(e, fr);
     if (type && v instanceof Obj && type.kind === 'class' && !this.isA(v.cls, type.cls)) {
@@ -889,6 +891,24 @@ export class Sim {
     }
     if (type?.kind === 'class' && v !== null && !(v instanceof Obj)) throw this.err(`${name ?? 'This handle'} holds ${type.cls.name} objects, not ${typeof v === 'number' ? 'numbers' : 'that value'}.`, e);
     return v;
+  }
+
+  // '{1, 2, 3}, {1, 2, 3} or new[n] / new[n](old) going into an array variable.
+  arrayValue(e, fr, type, name) {
+    const d = type.dim;
+    if (d.kind === 'assoc') throw this.err(`Fill an associative array one key at a time, like ${name ?? 'a'}[key] = value.`, e);
+    let items;
+    if (e.k === 'new') {
+      if (d.kind !== 'dynamic') throw this.err(`new[n] sizes a dynamic array (declared with []); ${name ?? 'this'} isn't one.`, e);
+      const n = this.ev(e.size, fr);
+      if (typeof n !== 'number' || n < 0) throw this.err('new[n] needs a size of 0 or more.', e);
+      const old = e.args[0] ? this.ev(e.args[0], fr) : null;
+      items = Array.from({ length: n }, (_, i) => (old?.a && i < old.a.length ? copyVal(old.a[i]) : this.defaultVal(type.elem, name)));
+    } else {
+      items = e.items.map((x) => norm(copyVal(this.evWant(x, fr, type.elem, name)), type.elem));
+      if (d.kind === 'fixed' && items.length !== d.size) throw this.err(`${name ?? 'This array'} has ${d.size} elements, but the list has ${items.length}.`, e);
+    }
+    return new Arr(d.kind, type.elem, items);
   }
 
   ev(e, fr) {
@@ -2057,7 +2077,7 @@ export class Sim {
         return;
       }
       case 'assign': {
-        if (s.rhs.k === 'new') {
+        if (s.rhs.k === 'new' && !s.rhs.size) {
           const t = this.staticType(s.lhs, fr) ?? (() => { throw this.err(`I can't tell what kind of object ${exprText(s.lhs)} holds.`, s); })();
           const v = yield* this.construct(t, s.rhs, fr, exprText(s.lhs));
           this.assignTo(s.lhs, v, fr, s.op === '<=');

@@ -1,0 +1,78 @@
+---
+title: Constrained random, gently
+course: verification
+unit: 4
+order: 1
+minutes: 12
+art: verify
+skill: Constrained random
+summary: Describe the legal inputs once, as rules, and let a solver pick thousands of them for you. See what "uniform" really means, and where it surprises people.
+next:
+  title: Knowing when you're done
+  href: /learn/verification/knowing-when-youre-done/
+---
+import ConstraintSpace from '../../../components/explorables/ConstraintSpace.astro';
+import SvLab from '../../../components/SvLab.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+In the cocotb lessons you threw random numbers at an adder. That worked because every pair of numbers was a legal input. Real designs aren't like that. A bus burst can't run off the end of a page. A write has to be aligned. A packet's length field has to match its payload. Pure random stimulus spends most of its time on inputs the design is allowed to reject, and the rest crashes your own testbench.
+
+SystemVerilog's answer is to write the rules down next to the data, and hand both to a **constraint solver**. You describe the space of legal inputs. The solver picks points in it.
+
+```systemverilog
+class packet;
+  rand bit [5:0] addr;
+  rand bit [3:0] len;
+  constraint c_len  { len inside {[1:8]}; }
+  constraint c_page { addr + len <= 64; }
+endclass
+
+packet p = new();
+if (!p.randomize()) $fatal(1, "no legal packet exists");
+```
+
+Two things to notice. Constraints are **declarations, not steps**: the order you write them in doesn't matter, and every one holds at once. And `randomize()` returns 0 if the rules contradict each other, so always check it. A silent failure leaves the old values in place, which looks exactly like a working test.
+
+<Note term="Solution space">Every combination of random values that satisfies all the constraints at once. The solver's job is to pick one of them, and the standard asks it to give every combination the same chance.</Note>
+
+## Shrink the space
+
+Each square below is one `(addr, len)` pair on a 16-byte page. Switch constraints on and off and watch which squares stay legal. Then press **200 times** and look at the histogram under the grid.
+
+<ConstraintSpace />
+
+The histogram is the lesson. IEEE 1800 asks the solver to make every legal *combination* equally likely,[^1] not every value of each variable. With the page rule on, low addresses can pair with eight lengths but address 15 can pair with only one, so small addresses come up far more often. That's almost always what you want. It just isn't what most people expect the first time.
+
+## Steering without changing the rules
+
+Sometimes uniform isn't useful. A one-bit `zero` flag with `zero -> len == 0` has sixteen legal solutions with `zero` low and one with it high, so the flag is set about one draw in seventeen. Two tools change the odds without touching what's legal:
+
+- `solve zero before len;` picks `zero` first, uniformly over its legal values, then picks `len` to fit. Now it's about half and half. The second part of the explorable shows both.
+- `dist` gives weights directly: `kind dist {WRITE := 3, READ := 1};` makes writes three times as common. Both `:=` and `:/` exist; `:=` gives every value in a range the full weight, `:/` splits it across the range.
+
+Neither can make an illegal value appear. They only move probability around inside the space your constraints allow.
+
+## Your turn
+
+This testbench draws 200 packets and checks each one against the spec at the bottom. Right now the class only limits the length, and badly. Add the missing rules until every packet passes. The scatter plot shows what you're generating: each dot is one packet, red if it broke a rule.
+
+<SvLab lab="packet-constraints" skill="Constrained random" />
+
+Before the simulator runs anything, Verilator, the open-source compiler, checks your code. If it complains, the error is from a real tool, and it would say the same thing on your laptop. The run itself uses Chiplore's teaching simulator, which supports the parts of SystemVerilog this course needs. [What's supported](https://github.com/SiliconBeast/Chiplore/blob/main/docs/sv-subset.md) is written down, and anything outside it gets a plain "not supported here yet" rather than a wrong answer.
+
+<InSilicon>
+Constrained random became the default in industry because hand-written tests don't scale. A big verification team writes a few hundred constraint classes and lets regressions run them overnight with thousands of different seeds. The seed is printed with every failure, so a bug that showed up once at 3 a.m. can be replayed exactly the next morning.
+</InSilicon>
+
+<Quiz
+  skill="Constrained random"
+  question="You add solve kind before addr to a class. What changes?"
+  options={['Which packets are legal', 'How often each legal packet comes up', 'The order constraints are checked in, for speed', 'Nothing, it only documents intent']}
+  answer={1}
+  right="Right. solve before never adds or removes a solution. It changes which ones you'll see most often."
+  wrong="Look again at the second part of the explorable: the set of legal values stayed the same, only the bar moved."
+/>
+
+[^1]: IEEE 1800-2023, Standard for SystemVerilog, clause 18, constrained random value generation. The solver gives a uniform distribution over legal value combinations unless `solve...before` or `dist` says otherwise. [Link](https://standards.ieee.org/ieee/1800/7743/)
