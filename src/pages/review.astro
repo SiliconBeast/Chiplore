@@ -233,10 +233,12 @@ const grat = [
     const empty = $('[data-empty]');
     const any = Object.values(all()).some((r: any) => normalize(r).level >= SYNTHESIZED);
     empty.hidden = queue.length > 0;
+    // Nothing due: the rows above are what's coming, so the heading says that.
+    $('#queue-title').textContent = queue.length || !ahead.length ? 'Up for review' : 'Coming up this week';
     $('[data-empty-text]').innerHTML = !any
       ? `<strong>Nothing to review yet.</strong> Skills show up here once you pass a practice or a lab. <a href="${map['the-d-flip-flop']?.href ?? '#'}">Try drawing a waveform</a>.`
       : ahead.length
-        ? `<strong>All locked.</strong> Nothing has drifted. Here's what comes up in the next week.`
+        ? `<strong>All locked.</strong> Nothing has drifted, so nothing is due today.`
         : `<strong>All locked.</strong> Nothing has drifted${o.nextAt ? `, and the next review is in ${plural(Math.max(1, days(o.nextAt - Date.now())), 'day')}` : ''}.`;
   }
 

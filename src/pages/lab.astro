@@ -146,9 +146,18 @@ const SIM = { period: 80, cycles: 8, timed: { sig: [[0, 0], [125, 1], [365, 0], 
   bench.addEventListener('sim:result', (e: any) => {
     const solved = $('[data-solved]');
     if (!e.detail.ok) {
-      $('[data-tests]').innerHTML = `<li>${BAD}<span>Couldn't compile<span class="detail">Fix the line marked in red, then run again.</span></span></li>`;
+      // Nothing ran, so nothing was checked: say what stopped it instead of counting failures.
+      const first = e.detail.diagnostics?.find((d: any) => d.severity === 'error');
+      const li = document.createElement('li');
+      li.innerHTML = `${BAD}<span>It didn't build, so no checks ran<span class="detail"></span></span>`;
+      li.querySelector('.detail')!.textContent = first?.line ? `Line ${first.line}: ${first.message}` : (first?.message ?? 'Fix the message above, then run again.');
+      $('[data-tests]').replaceChildren(li);
       root.querySelector('[data-extra-label]')!.textContent = `Tests 0/${TESTS.length}`;
       lastPassed = 0;
+      solved.hidden = true;
+      submitting = false;
+      api.show('tests');
+      return;
     }
     if (!submitting) { solved.hidden = true; return; }
     submitting = false;

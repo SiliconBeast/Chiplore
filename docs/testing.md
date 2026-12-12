@@ -1,0 +1,72 @@
+# Testing
+
+Three layers, cheapest first. CI runs all three on every pull request (`.github/workflows/ci.yml`); the deploy to GitHub Pages (`.github/workflows/deploy.yml`) runs the first two before it publishes.
+
+```bash
+npm test             # 1. unit tests, Node only, ~6 s
+npm run build        #    (the build itself is a test: every lesson's Verilog must compile)
+npm run test:links   # 2. every internal link, asset and #fragment in dist/ exists
+npm run test:e2e     # 3. Playwright walks the built site in Chromium, ~1-2 min
+npm run test:all     #    all of the above, in order
+```
+
+## 1. Unit tests: `tests/`
+
+`node --test`, no browser. They cover the parts with rules a student can't see:
+
+| file | what it guards |
+|---|---|
+| `tests/sim/engine.test.js` | the netlist simulator: 0/1/X, flops, memories, timed inputs, sampling |
+| `tests/sim/views.test.js` | waves, schematic and code ↔ net linking |
+| `tests/judge/problems.test.js` | every problem: reference builds and passes, starter builds and fails |
+| `tests/judge/mistakes.test.js` | common wrong answers get the right diagnosis ("one clock late", ...) |
+| `tests/judge/units.test.js` | stimulus, compare, friendly Yosys messages |
+| `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
+
+Run one problem's tests with `PROBLEM=sync-fifo npm test`.
+
+## 2. Link check: `scripts/check-links.mjs`
+
+Reads every HTML file in `dist/` and fails on any `href`/`src` that points inside `/Chiplore/` with no file behind it, a directory link without its trailing slash, or a `#fragment` with no matching `id` (tabbed pages may use `data-role` instead). External links are not fetched.
+
+## 3. Browser tests: `e2e/`
+
+`@playwright/test` against `astro preview` of `dist/` (so build first). Every test uses the `page` from `e2e/helpers.js`, which fails the test on anything a student would hit as broken: an uncaught exception, a console error, a 4xx/5xx from the site, or **any request that leaves the site** (the brief promises no third-party calls; this is how the KiCanvas Google Fonts call was caught). The Surfer 404 is allowed, since Surfer is only fetched in CI and deploy.
+
+| file | what a student does |
+|---|---|
+| `pages.spec.js` | opens every page in `dist/`, scrolls through it; the 404 page; course counts come from the data |
+| `mobile.spec.js` | every page at 390 px wide: nothing scrolls sideways (wide code, waves and tables scroll in their own box) |
+| `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; fails and then solves the Lab |
+| `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
+| `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
+| `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |
+
+Useful while working:
+
+```bash
+npx playwright test e2e/practice.spec.js        # one file
+npx playwright test -g "judges fsm"             # by name
+npx playwright test --project=phone             # only the phone sweep
+npx playwright test --trace on                  # record a trace to debug a failure
+```
+
+On a CI failure, the run uploads `playwright-report/` and `test-results/` as an artifact.
+
+### Adding a test for a new lesson or bench
+
+- A new page is covered by `pages.spec.js` and `mobile.spec.js` automatically.
+- A new interactive part gets one test in the spec for its track: do the thing a student would do, then assert on the visible result (a status line, a verdict, a count), not on internals.
+- If the part loads an engine, wait on its status text with a generous timeout (`{ timeout: 60_000 }`); engines load lazily on first Run.
+- A new problem needs nothing here: `tests/judge/problems.test.js` checks its reference and starter, and the bank test checks it's listed.
+
+## What the first full walk-through found (December 2026)
+
+Fixed in the same pull request that added these tests, each now guarded by one of them:
+
+- Four pages scrolled sideways on phones: home (roadmap rows), courses (status column), firmware (register table), metastability (a long source URL).
+- The courses page and README still said only digital logic was open; seven courses are. The page now counts from `src/data/courses.js`.
+- The Lab said "4 checks still failing" when the code didn't build at all; it now says nothing ran and shows the first error.
+- Review titled a list of skills that weren't due yet "Up for review".
+- The vendored KiCanvas loaded Google Fonts, and its icon template requested a `$$:0:$$` URL (404). Both patched; fonts are self-hosted (see `public/vendor/kicanvas/VERSION.md`). Its purple chrome now uses the site palette.
+- Draw the waveform had no `h1`.
