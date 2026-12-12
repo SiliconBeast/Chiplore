@@ -1,0 +1,213 @@
+---
+// Every clock tick starts a new attempt of the property. Click the waveform to change
+// req and gnt, edit the property, and watch each attempt run forward from its tick
+// until it passes, fails, or never starts (vacuous). Uses the same SVA engine as the
+// labs (src/lib/sv/sva.js), with sampled values: what each signal held before the edge.
+import './xp.css';
+const id = `sva-${Math.random().toString(36).slice(2, 8)}`;
+const PRESETS = [
+  ['req |-> ##[1:3] gnt', 'Grant within three cycles'],
+  ['req |=> gnt', 'Grant on the next cycle'],
+  ['req |-> gnt', 'Grant in the same cycle'],
+  ['$rose(req) |-> ##[1:3] gnt', 'Only new requests'],
+  ['req && !gnt |=> req', 'Hold req until granted'],
+];
+---
+<figure class="xp" data-sva>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Concurrent assertions</p>
+    <p class="caps quiet">@(posedge clk) · 16 ticks</p>
+  </figcaption>
+  <p class="xp-prompt">Each tick, the checker starts a fresh attempt of the property. Click <code>req</code> or <code>gnt</code> in any cycle to flip it, and watch which attempts fail.</p>
+  <div class="xp-btns sva-pre" role="group" aria-label="Example properties">
+    {PRESETS.map(([p, t], i) => <button type="button" class="btn sm" aria-pressed={String(i === 0)} data-p={p} title={t}><code>{p}</code></button>)}
+  </div>
+  <div class="sva-edit">
+    <label for={`${id}-p`} class="xp-k">assert property (@(posedge clk)</label>
+    <input id={`${id}-p`} class="mono" type="text" spellcheck="false" autocomplete="off" value={PRESETS[0][0]} data-prop />
+    <span class="xp-k">);</span>
+  </div>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Failed</span><span class="xp-v" data-f>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Passed</span><span class="xp-v" data-ps>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Vacuous</span><span class="xp-v" data-v>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Unfinished</span><span class="xp-v" data-u>—</span></div>
+  </div>
+  <div class="xp-btns">
+    <button type="button" class="btn go sm" data-play>Play tick by tick</button>
+    <button type="button" class="btn sm" data-all>Show all</button>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<style>
+  .sva-pre { gap: 8px; }
+  .sva-pre button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
+  .sva-edit { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .sva-edit input { flex: 1 1 260px; min-width: 0; height: 38px; padding: 0 10px; background: var(--raised); color: var(--text); border: 1px solid var(--line3); border-radius: 4px; font-size: 14px; }
+  .sva-edit input:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+  .sva-edit input.err { border-color: var(--red); }
+  [data-sva] :global(.cellhit) { fill: transparent; cursor: pointer; }
+  [data-sva] :global(.cellhit:hover) { fill: rgba(157, 184, 255, .08); }
+  [data-sva] :global(.cursor) { stroke: var(--amber); stroke-width: 1.5; }
+  [data-sva] :global(.th) { stroke-width: 3; stroke-linecap: round; fill: none; }
+  [data-sva] :global(.th.pass) { stroke: var(--accent); }
+  [data-sva] :global(.th.fail) { stroke: var(--red); }
+  [data-sva] :global(.th.pending) { stroke: var(--text3); stroke-dasharray: 2 4; }
+  [data-sva] :global(.th.unfinished) { stroke: var(--amber); stroke-dasharray: 4 3; }
+  [data-sva] :global(.vac) { fill: #3A4A5E; }
+  [data-sva] :global(.trig) { fill: var(--amber); }
+</style>
+
+<script>
+  import { el, still } from '../../lib/explorables/kit.js';
+  import { parsePropertySpec } from '../../lib/sv/parse.js';
+  import { Checker } from '../../lib/sv/sva.js';
+  import { evalAt } from '../../lib/sv/expr.js';
+  import { seqText } from '../../lib/sv/text.js';
+
+  const N = 16;
+  document.querySelectorAll<HTMLElement>('[data-sva]').forEach((root) => {
+    const q = <T extends Element>(s: string) => root.querySelector(s) as T;
+    const svg = q<SVGSVGElement>('[data-svg]');
+    const input = q<HTMLInputElement>('[data-prop]');
+    const say = q<HTMLElement>('[data-say]');
+    const sigs: Record<string, number[]> = {
+      req: [0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0],
+      gnt: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+    };
+    const L = 70; const TW = (720 - L - 10) / N;
+    const tx = (k: number) => L + k * TW;   // left edge of cycle k; the sampling edge is at tx(k)
+    let prop: any = null;
+    let cursor = N - 1;
+    let timer = 0;
+
+    function compile() {
+      try {
+        const spec = parsePropertySpec(input.value);
+        if (spec.clock) throw new Error('The clock is already given: leave out @(...)');
+        prop = spec;
+        input.classList.remove('err');
+        return true;
+      } catch (e: any) {
+        prop = null;
+        input.classList.add('err');
+        say.className = 'xp-say bad';
+        say.textContent = `That isn't a property this explorable can read: ${e.message}`;
+        return false;
+      }
+    }
+
+    function check(T: number) {
+      const sig = (name: string, k: number) => {
+        if (!(name in sigs)) throw new Error(`Only req and gnt exist here, not ${name}.`);
+        return k >= 0 && k < N ? sigs[name][k] : null;
+      };
+      const c = new Checker(prop.prop, {
+        evalAt: (e: any, k: number) => evalAt(e, k, sig),
+        disabledAt: prop.disable ? (k: number) => !!evalAt(prop.disable, k, sig) : undefined,
+      });
+      for (let k = 0; k <= T; k++) c.tick(k);
+      if (T === N - 1) c.finish();
+      return c;
+    }
+
+    function draw() {
+      svg.innerHTML = '';
+      // clock and edges
+      let clk = `M${L} 34`;
+      for (let k = 0; k < N; k++) clk += `V12H${tx(k) + TW / 2}V34H${tx(k + 1)}`;
+      el('text', { x: L - 10, y: 28, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = 'clk';
+      el('path', { d: clk, class: 'sig', stroke: '#8A94A6', 'stroke-width': 1.5 }, svg);
+      for (let k = 0; k < N; k++) {
+        el('path', { d: `M${tx(k)} 8V110`, class: 'edge' }, svg);
+        if (k % 2 === 0) el('text', { x: tx(k) + 3, y: 122 }, svg).textContent = String(k);
+      }
+      // req and gnt, clickable per cycle. A value set in cycle k is what edge k+1 samples...
+      // to keep it simple here, cycle k's value is what tick k samples.
+      ['req', 'gnt'].forEach((name, r) => {
+        const y0 = 50 + r * 32;
+        el('text', { x: L - 10, y: y0 + 16, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = name;
+        let d = '';
+        for (let k = 0; k < N; k++) {
+          const y = sigs[name][k] ? y0 : y0 + 22;
+          d += k === 0 ? `M${tx(0) - TW / 2} ${y}H${tx(1) - TW / 2}` : `V${y}H${tx(k + 1) - TW / 2}`;
+        }
+        el('path', { d, class: 'sig', stroke: '#9DB8FF' }, svg);
+        for (let k = 0; k < N; k++) {
+          const hit = el('rect', { class: 'cellhit', x: tx(k) - TW / 2, y: y0 - 4, width: TW, height: 30, tabindex: 0, role: 'button', 'aria-label': `${name} at tick ${k}: ${sigs[name][k]}. Press to flip.` }, svg);
+          const flip = () => { sigs[name][k] ^= 1; stop(); cursor = N - 1; render(); };
+          hit.addEventListener('click', flip);
+          hit.addEventListener('keydown', (e: any) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+        }
+      });
+    }
+
+    function render() {
+      draw();
+      if (!prop && !compile()) return;
+      let c: any;
+      try { c = check(cursor); } catch (e: any) { say.className = 'xp-say bad'; say.textContent = e.message; return; }
+      const A = c.attempts;
+      const lane0 = 136;
+      el('text', { x: L - 10, y: lane0 + 6, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = 'attempts';
+      A.forEach((a: any) => {
+        const k = a.start;
+        const y = lane0 + (k % 8) * 18 + (k >= 8 ? 4 : 0);
+        if (a.status === 'vacuous') { el('circle', { class: 'vac', cx: tx(k), cy: y, r: 2.5 }, svg); return; }
+        const end = a.end ?? cursor;
+        el('path', { class: `th ${a.status}`, d: `M${tx(k)} ${y}H${Math.max(tx(end), tx(k) + 2)}` }, svg);
+        if (a.trigger !== undefined && a.trigger !== k) el('circle', { class: 'trig', cx: tx(a.trigger), cy: y, r: 2.5 }, svg);
+        if (a.status === 'fail') el('path', { d: `M${tx(end) - 4} ${y - 4}l8 8M${tx(end) + 4} ${y - 4}l-8 8`, stroke: '#F0697F', 'stroke-width': 2 }, svg);
+        if (a.status === 'pass') el('circle', { cx: tx(end), cy: y, r: 3.5, fill: '#3FBF86' }, svg);
+      });
+      if (cursor < N - 1) el('path', { class: 'cursor', d: `M${tx(cursor)} 6V296` }, svg);
+      const s = { pass: 0, fail: 0, vacuous: 0, unfinished: 0, pending: 0 } as any;
+      for (const a of A) s[a.status] = (s[a.status] ?? 0) + 1;
+      q<HTMLElement>('[data-f]').textContent = String(s.fail);
+      q<HTMLElement>('[data-f]').className = `xp-v${s.fail ? ' bad' : ''}`;
+      q<HTMLElement>('[data-ps]').textContent = String(s.pass);
+      q<HTMLElement>('[data-v]').textContent = String(s.vacuous);
+      q<HTMLElement>('[data-u]').textContent = String(s.unfinished + s.pending);
+      const firstFail = A.find((a: any) => a.status === 'fail');
+      const text = seqText(prop.prop);
+      if (cursor < N - 1) {
+        say.className = 'xp-say';
+        say.innerHTML = `Tick ${cursor}. A new attempt starts here. ${s.pending ? `<b>${s.pending}</b> earlier attempt${s.pending === 1 ? ' is' : 's are'} still waiting to be decided.` : 'Nothing is waiting.'}`;
+      } else if (firstFail) {
+        say.className = 'xp-say bad';
+        say.innerHTML = `The attempt that started at tick <b>${firstFail.start}</b> fails at tick <b>${firstFail.end}</b>${firstFail.trigger !== undefined ? `: the left side matched at tick ${firstFail.trigger}, and the right side never came true in time` : ''}. One bad cycle, one red line. Every other attempt is judged on its own.`;
+      } else if (s.pass) {
+        say.className = 'xp-say good';
+        say.innerHTML = `<code>${text}</code> holds. ${s.vacuous} of the ${A.length} attempts are <b>vacuous</b>: the left side was false, so there was nothing to check. They count as passes, which is why a test that never sends a request "passes" every handshake assertion.`;
+      } else {
+        say.className = 'xp-say warn';
+        say.innerHTML = 'Every attempt is vacuous or unfinished. The assertion never actually checked anything. Add a request.';
+      }
+    }
+
+    function stop() { clearInterval(timer); timer = 0; q<HTMLButtonElement>('[data-play]').textContent = 'Play tick by tick'; }
+    q<HTMLButtonElement>('[data-play]').addEventListener('click', () => {
+      if (timer) { stop(); return; }
+      if (still()) { cursor = N - 1; render(); return; }
+      cursor = 0; render();
+      q<HTMLButtonElement>('[data-play]').textContent = 'Pause';
+      timer = window.setInterval(() => { cursor++; render(); if (cursor >= N - 1) stop(); }, 650);
+    });
+    q<HTMLButtonElement>('[data-all]').addEventListener('click', () => { stop(); cursor = N - 1; render(); });
+    root.querySelectorAll<HTMLButtonElement>('[data-p]').forEach((b) => b.addEventListener('click', () => {
+      root.querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      input.value = b.dataset.p!;
+      prop = null; stop(); cursor = N - 1; render();
+    }));
+    let deb = 0;
+    input.addEventListener('input', () => {
+      root.querySelectorAll('[data-p]').forEach((x) => x.setAttribute('aria-pressed', String((x as HTMLElement).dataset.p === input.value)));
+      clearTimeout(deb); deb = window.setTimeout(() => { prop = null; stop(); cursor = N - 1; render(); }, 250);
+    });
+    render();
+  });
+</script>

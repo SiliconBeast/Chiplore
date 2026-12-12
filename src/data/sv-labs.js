@@ -84,14 +84,14 @@ endmodule`,
     goal: { kind: 'coverage', min: 100 },
     show: ['coverage', 'waves'],
     task: 'Run it and look at which bins stay empty. Then change the stimulus, not the covergroup, until coverage reaches 100% in the same 300 cycles.',
-    hint: 'The FIFO almost never fills because pops are as likely as pushes. Make pushes more likely with <code>dist</code>, for example <code>push dist {1 := 4, 0 := 1};</code>. The bins for a full FIFO also need a few pops while it is full, so keep pops possible.',
+    hint: 'Pushes come one cycle in four and pops one in two, so the FIFO drains faster than it fills and rarely gets full. Balance them: <code>push dist {1 := 1, 0 := 1};</code>. Push too hard and it sits full, so the empty bins go hungry instead.',
     code: `// Random push/pop traffic into a 4-entry FIFO, with a covergroup that
 // records which situations the test actually reached.
 class op;
   rand bit push, pop;
   rand bit [7:0] data;
   constraint c_mix {
-    push dist {1 := 1, 0 := 1};
+    push dist {1 := 1, 0 := 3};   // pushes are rare
     pop  dist {1 := 1, 0 := 1};
   }
 endclass
@@ -141,7 +141,7 @@ endmodule`,
   rand bit push, pop;
   rand bit [7:0] data;
   constraint c_mix {
-    push dist {1 := 4, 0 := 1};
+    push dist {1 := 1, 0 := 1};
     pop  dist {1 := 1, 0 := 1};
   }
 endclass
