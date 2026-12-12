@@ -34,7 +34,7 @@ Rejected for now: embedding the Tiny Tapeout GDS viewer or gdsjam (the lessons l
 
 - **Firmware**: `firmware/avr/*.c` → `public/firmware/avr/*.hex` with `firmware/avr/build.sh` (needs `gcc-avr` and `avr-libc`). The `.c` files are copied next to the hex so the lesson shows the exact source that was compiled.
 - **The Blinky board**: `python3 boards/blinky/make_board.py` with KiCad 7's Python. It writes `boards/blinky/blinky.kicad_pcb`, copies it to `public/boards/`, and exports one SVG per layer into `src/data/boards/blinky-layers.json` for `<BoardStack />`. The board passes KiCad's DRC (the only remaining messages are "library not in this configuration", because the script loads footprints by path).
-- **KiCanvas**: clone `theacodes/kicanvas`, `npm ci`, `node scripts/build.js`, copy `build/kicanvas.js` and `LICENSE.md` into `public/vendor/kicanvas/`, and update `VERSION`.
+- **KiCanvas**: clone `theacodes/kicanvas`, `npm ci`, `node scripts/build.js`, copy `build/kicanvas.js` and `LICENSE.md` into `public/vendor/kicanvas/`, and update `VERSION`. Then re-apply the self-hosted fonts patch described in `public/vendor/kicanvas/VERSION.md`.
 
 ## Using the components in a lesson
 
