@@ -24,14 +24,14 @@ const problem = { ...d, slug: entry.id, skills: (d.skills ?? track.skills).map(s
 const checks = d.phases.filter((p) => p.check !== false).length;
 const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var(--link)');
 ---
-<Base title={d.title} description={d.summary} active="Practice" footer={false}>
+<Base title={d.title} description={d.summary} active="Practice" footer={false} search={{ kind: 'Problem', group: track.title }}>
   <div class="lab" data-problem={entry.id}>
     <script type="application/json" data-problem-json set:html={JSON.stringify(problem).replace(/</g, '\\u003c')}></script>
     <section class="problem" aria-labelledby="problem-title">
-      <a class="quiet back" href={u('/practice/')}>← All problems</a>
-      <p class="kicker" style="font-size: 14px; margin-top: 20px">{track.title}</p>
-      <h1 id="problem-title" class="ptitle">{d.title}<span class="solved-tag mono" data-solved-tag hidden>SOLVED</span></h1>
-      <p class="caps" style="margin-top: 10px">{difficulties[d.difficulty]}{interview && <span style="color: var(--amber)"> · interview</span>}{d.clock ? ' · clocked' : ' · combinational'} · {checks} checks</p>
+      <a class="quiet back" href={u('/practice/')} data-pagefind-ignore>← All problems</a>
+      <p class="kicker" style="font-size: 14px; margin-top: 20px" data-pagefind-ignore>{track.title}</p>
+      <h1 id="problem-title" class="ptitle">{d.title}<span class="solved-tag mono" data-solved-tag hidden data-pagefind-ignore>SOLVED</span></h1>
+      <p class="caps" style="margin-top: 10px" data-pagefind-ignore>{difficulties[d.difficulty]}{interview && <span style="color: var(--amber)"> · interview</span>}{d.clock ? ' · clocked' : ' · combinational'} · {checks} checks</p>
       <div class="pbody prose-sm"><Content /></div>
 
       <p class="caps" style="margin-top: 28px">Ports of <span class="mono" style="text-transform: none">{d.top}</span></p>
@@ -50,7 +50,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
       {d.hints.map((h, i) => (
         <>
           <button type="button" class="disclose" aria-expanded="false" data-hint-btn={i + 1}>Hint {i + 1} of {d.hints.length}<span class="quiet">Show</span></button>
-          <p class="rule amber hint" data-hint={i + 1} hidden set:html={inline(h)}></p>
+          <p class="rule amber hint" data-hint={i + 1} hidden data-pagefind-ignore set:html={inline(h)}></p>
         </>
       ))}
 
@@ -61,7 +61,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
         </div>
       )}
 
-      <div class="debrief" data-debrief hidden>
+      <div class="debrief" data-debrief hidden data-pagefind-ignore>
         <p class="caps" style="color: var(--link)">After you've solved it</p>
         <div class="rule green" set:html={md(d.debrief ?? '')}></div>
         <button type="button" class="disclose" aria-expanded="false" data-ref-btn>Our reference solution<span class="quiet">Show</span></button>
@@ -72,7 +72,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
       <p class="quiet" style="margin: 12px 0 0; font-size: 13px"><a class="quiet" href={`${REPO}/edit/main/src/content/problems/${entry.id}.md`}>Suggest an edit on GitHub</a></p>
     </section>
 
-    <section class="work" aria-label="Editor and results">
+    <section class="work" aria-label="Editor and results" data-pagefind-ignore>
       <div class="files">
         <span class="mono active-file">{d.top}.v</span>
         <span class="mono quiet" style="font-size: 13px">{checks} checks</span>
