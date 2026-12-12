@@ -213,6 +213,15 @@ export const courses = [
         skills: ['Sync vs async reset', 'Reset synchronizers'],
         items: [{ kind: 'lesson', title: 'Resets, honestly compared', href: '/learn/timing/resets/', minutes: 12 }],
       },
+      {
+        title: 'The analog underneath',
+        skills: ['Where setup comes from', 'Resolution time', 'Ringing', 'Crosstalk'],
+        items: [
+          { kind: 'lesson', title: 'Where setup time comes from', href: '/learn/timing/where-setup-comes-from/', minutes: 16 },
+          { kind: 'lesson', title: 'Measuring τ in SPICE', href: '/learn/timing/measuring-tau/', minutes: 15 },
+          { kind: 'lesson', title: "Ringing and crosstalk: when a 1 isn't clean", href: '/learn/timing/ringing-and-crosstalk/', minutes: 18 },
+        ],
+      },
     ],
   },
   {

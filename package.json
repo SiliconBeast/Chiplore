@@ -12,7 +12,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "test": "node --test \"tests/**/*.test.js\"",
-    "test:coco": "node scripts/coco-test.mjs"
+    "test:coco": "node scripts/coco-test.mjs",
+    "analog:data": "node scripts/analog-data.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "^0.4.10",

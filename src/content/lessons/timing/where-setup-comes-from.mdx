@@ -1,0 +1,122 @@
+---
+title: Where setup time comes from
+course: timing
+unit: 6
+order: 1
+minutes: 16
+level: Advanced
+art: flipflop
+skill: Where setup comes from
+summary: A datasheet gives setup time as one number. Underneath it is a curve, and you can draw it yourself by running a flip-flop's 20 transistors in SPICE.
+next:
+  title: Measuring τ in SPICE
+  href: /learn/timing/measuring-tau/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import FlopSpice from '../../../components/explorables/FlopSpice.astro';
+
+Every timing lesson so far has treated setup time as a fact handed down by the cell library: 30 ps, take it or leave it. Then the timing equation adds it up with everything else and tells you whether your design meets its clock. But nobody measured 30 ps with a stopwatch. Somebody simulated the flip-flop, transistor by transistor, and picked a point on a curve. This lesson draws that curve, so the number stops being magic.
+
+## A flip-flop is two latches
+
+Open up a typical standard-cell flip-flop and you find two **latches** in a row.[^batten] Each latch is a pass gate followed by two inverters that feed each other in a loop.
+
+- The **master** latch is open while the clock is low. Its pass gate lets `d` in, and its inner node, call it `m`, follows `d`.
+- On the rising edge the master's pass gate shuts and its loop closes, so whatever is on `m` gets locked in.
+- At the same moment the **slave** latch opens and copies the master's value through to `q`.
+
+<Note term="Pass gate">An nMOS and a pMOS transistor side by side, both on or both off. When on, it connects its two sides in both directions. It's the switch in each latch.</Note>
+
+The trouble is in the middle step. Locking `m` in is not instant. If `d` changed recently, `m` hasn't finished moving yet. It's partway between 0 and 1 when the loop closes. The two inverters then have to finish the job themselves, pulling `m` the rest of the way. That takes extra time, and the slave can't pass on a value the master hasn't decided yet. So `q` comes out late.
+
+## Run it
+
+Below is that flip-flop: 20 transistors with simple SPICE models, simulated by **ngspice** compiled to WebAssembly. Every move of the slider is a fresh transient simulation in your browser. The strip at the top lights each node by its voltage as a time cursor plays through: grey for 0, green for 1, amber for "neither yet".
+
+<FlopSpice />
+
+**Things to try.**
+
+1. Start at 100 ps and drag slowly toward 0. For a long way, nothing changes: clock-to-q sits at about 45 ps.
+2. Somewhere around 40 ps it starts to creep up. By 25 ps it's noticeably late. Then it fails: `q` stays at 0.
+3. Press **Halve the gap to the knife edge** a few times. Watch the amber `m` trace hang near the middle for longer and longer before it falls one way.
+4. Switch to **1.1 V**. Everything gets slower, and the setup time roughly doubles.
+5. Press **Sweep it in ngspice** to run 16 points and watch them land on the curve.
+
+## Picking a number off a curve
+
+The bottom plot is the whole story. Call the time from `d` changing to the clock edge $t_d$. When $t_d$ is large, clock-to-q is flat at its relaxed value, $t_{cq,0}$. As $t_d$ shrinks, $t_{cq}$ bends up, and at some $t_d$ it goes to infinity: the knife edge, where the master can't decide.
+
+A library has to give one number, so it picks a point on the bend. A common rule, and the one this figure uses, is the **10% push-out** point:[^dr]
+
+$$
+t_{su} = t_d \ \text{ such that } \ t_{cq}(t_d) = 1.1 \, t_{cq,0}
+$$
+
+Arrive earlier than $t_{su}$ and the flop behaves the way the timing tools assume, give or take 10%. Arrive later and you're on the steep part, where a few picoseconds of jitter turn into tens of picoseconds of extra delay, or a wrong value.
+
+Close to the knife edge, the curve follows a rule you'll meet properly in the next lesson. If $t_k$ is the knife-edge time,
+
+$$
+t_{cq} \approx t_{cq,0} + \tau \ln\!\left(\frac{T_0}{t_d - t_k}\right)
+$$
+
+where $\tau$ is the latch's resolution time constant and $T_0$ is a fitting constant. Each time you halve the gap $t_d - t_k$, clock-to-q grows by the same amount, $\tau \ln 2$. That's what the halving button shows: equal steps, however small the gap gets.
+
+## Worked numbers
+
+From the sweep at 1.8 V, this flip-flop has $t_{cq,0} = 45$ ps and a setup time of 29 ps. Put it in a 1 GHz design. The timing equation leaves this much for logic:
+
+$$
+t_{logic,\max} \le T_{clk} - t_{cq} - t_{su} = 1000 - 45 - 29 = 926\ \text{ps}
+$$
+
+At 1.1 V the same flop has $t_{cq,0} = 115$ ps and $t_{su} = 63$ ps:
+
+$$
+1000 - 115 - 63 = 822\ \text{ps}
+$$
+
+The flop alone just cost you 104 ps of logic, and the logic itself got slower at low voltage too. That's why a chip's maximum clock frequency is quoted at a voltage, and why low-power modes also lower the clock.
+
+Near the knife edge the sweep gives clock-to-q of 86 ps at a 0.1 ps gap and 144 ps at 0.001 ps. Two decades of gap cost 58 ps, so 29 ps per decade, and
+
+$$
+\tau = \frac{29\ \text{ps}}{\ln 10} \approx 13\ \text{ps}
+$$
+
+Hold on to that number.
+
+## And hold time?
+
+Slide `d` past the edge. Here the flop always keeps the old 0, which is the right answer: data that changes after the edge belongs to the next cycle. In fact `d` can change up to about 21 ps **before** the edge and still not get in, because the clock has to pass through an inverter to make its complement, and the master's pass gate is already mostly shut by the time the edge's midpoint arrives. So this flop's hold time is negative, about −21 ps.
+
+That's common for this style of flip-flop. A negative hold time means the hold check $t_{cq} + t_{logic,\min} \ge t_h$ is met even with no logic at all between two flops, which is exactly what you want in a shift register.
+
+<InSilicon title="How libraries really get these numbers">
+
+Cell libraries are made by characterization tools that do what this page does, millions of times. For each flip-flop they sweep data arrival against the clock edge at many input slews, output loads, supply voltages and temperatures, find the push-out point each time, and write the results into tables in the Liberty (`.lib`) file. Static timing reads those tables. Setup and hold also depend on each other: a flop given a generous setup time can tolerate a tighter hold, and the other way round, so some flows characterize them as a pair.[^dr][^piece]
+
+The models here are SPICE level 1 with made-up numbers for a generic 150 nm-ish process. Real characterization uses the foundry's BSIM models. The shape of the curve is the same; the picoseconds are not.
+
+</InSilicon>
+
+<Quiz
+  skill="Where setup comes from"
+  question="A data edge arrives just inside the setup time, but before the knife edge. What does the flip-flop do?"
+  options={[
+    'Captures the wrong value',
+    'Captures the right value, but clock-to-q is longer than the library says',
+    'Nothing different: setup time is only a guideline',
+    'Goes metastable forever',
+  ]}
+  answer={1}
+  right="Right. Between the setup time and the knife edge the flop still decides correctly, just late. That extra delay isn't in your timing report, which is why the library tells you to stay out."
+  wrong="Look at the curve between the amber setup line and the red knife edge. q still comes out. What's different about it?"
+/>
+
+[^batten]: C. Batten, "Topic 10: CMOS Sequential State", ECE 5745 Complex Digital ASIC Design lecture handout, Cornell University. Covers latches, master-slave flip-flops and the timing parameters. https://www.csl.cornell.edu/courses/ece5745/handouts/ece5745-T10-cmos-sequential.pdf
+[^dr]: K. Kaur, N. Madan and S. S. Iqbal (Freescale), "Delay Characterization for Sequential Cell", Design & Reuse, 2015. Describes the SPICE procedure, including the 10% clock-to-q push-out check. https://www.design-reuse.com/article/60695-delay-characterization-for-sequential-cell/
+[^piece]: G. L. Zhang, B. Li and U. Schlichtmann, "PieceTimer: A Holistic Timing Analysis Framework Considering Setup/Hold Time Interdependency Using A Piecewise Model", 2017. https://arxiv.org/abs/1705.04993
