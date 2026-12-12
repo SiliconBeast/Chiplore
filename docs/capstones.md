@@ -111,3 +111,12 @@ npx playwright test e2e/capstones.spec.js        # after npm run build
 5. Add the stages to `e2e/capstones.spec.js`.
 
 Good next ones: a direct-mapped cache in front of a slow memory (hit/miss, refill FSM, hit counter), an SPI flash reader, and yes, a small RISC-V core for people who want it.
+
+## Early capstones (two stages, more to come)
+
+Six capstones were added with their first two stages: logic analyzer, tiny synth, async FIFO, stepper, packet sniffer and Game of Life. They follow the same format with two differences:
+
+- `payoff:` is left out of their stage files. The stage page then has no payoff tab, and passing opens the wave tab instead.
+- Their entry in `src/data/capstones.js` has a `more:` line saying what's still to come. The overview page shows it under "Still to come", and `tests/capstones/stages.test.js` accepts two stages for a capstone that has it (three otherwise).
+
+When a capstone gets its payoff view and its remaining stages, add `payoff:` to the stages, drop `more:`, move its e2e entry from `EARLY` to `STAGES` in `e2e/capstones.spec.js`, and add a diagram for it in `src/components/CapstoneMap.astro` (capstones with no diagram simply don't draw one).

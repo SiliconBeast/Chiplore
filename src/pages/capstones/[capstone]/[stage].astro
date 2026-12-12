@@ -29,7 +29,7 @@ const problem = {
 };
 const checks = d.phases.filter((p) => p.check !== false).length;
 const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var(--link)');
-const payoffLabel = { raster: 'Monitor', serial: d.payoff.show === 'terminal' ? 'Terminal' : 'Serial line', scope: 'Scope' }[d.payoff.kind];
+const payoffLabel = d.payoff ? { raster: 'Monitor', serial: d.payoff.show === 'terminal' ? 'Terminal' : 'Serial line', scope: 'Scope' }[d.payoff.kind] : null;
 const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id)}/`);
 ---
 <Base title={`${d.title} · ${cap.title}`} description={d.summary} active="Capstones" footer={false}>
@@ -111,7 +111,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
       <div class="results">
         <div class="tabs" role="tablist" aria-label="Results">
           <button type="button" role="tab" class="tab" aria-selected="true" data-tab="checks"><span data-checks-label>Checks</span></button>
-          <button type="button" role="tab" class="tab" aria-selected="false" data-tab="payoff">{payoffLabel}</button>
+          {payoffLabel && <button type="button" role="tab" class="tab" aria-selected="false" data-tab="payoff">{payoffLabel}</button>}
           <button type="button" role="tab" class="tab" aria-selected="false" data-tab="waves">Waves</button>
           <button type="button" role="tab" class="tab" aria-selected="false" data-tab="notes"><span data-notes-label>Messages</span></button>
           <button type="button" role="tab" class="tab" aria-selected="false" data-tab="log">Log</button>
@@ -124,7 +124,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
           </ul>
           <p class="verdict" data-verdict role="status" aria-live="polite"></p>
         </div>
-        <div data-pane="payoff" role="tabpanel" hidden><div class="payoff" data-payoff></div></div>
+        {payoffLabel && <div data-pane="payoff" role="tabpanel" hidden><div class="payoff" data-payoff></div></div>}
         <div data-pane="waves" role="tabpanel" hidden>
           <div class="wv" data-waves><p class="quiet" style="margin: 18px 0 0; font-size: 14px">Run the checks to see your outputs next to the expected ones.</p></div>
         </div>

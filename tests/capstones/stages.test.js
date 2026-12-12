@@ -13,7 +13,7 @@ const only = process.env.STAGE;
 test('every capstone has stages numbered 1, 2, 3 ... and every stage has a capstone', () => {
   for (const c of capstones) {
     const mine = stages.filter((s) => s.capstone === c.slug).map((s) => s.stage);
-    assert.ok(mine.length >= 3, `${c.slug} has ${mine.length} stages`);
+    assert.ok(mine.length >= (c.more ? 2 : 3), `${c.slug} has ${mine.length} stages`);
     assert.deepEqual(mine, mine.map((_, i) => i + 1), `${c.slug} stages: ${mine}`);
   }
   for (const s of stages) assert.ok(capstones.some((c) => c.slug === s.capstone), `${s.slug}: unknown capstone ${s.capstone}`);

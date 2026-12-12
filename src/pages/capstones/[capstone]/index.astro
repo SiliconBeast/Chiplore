@@ -65,6 +65,7 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
     <div>
       <p class="caps">What you get at the end</p>
       <p class="rule green" style="margin-top: 10px">{cap.payoff}</p>
+      {cap.more && <><p class="caps" style="margin-top: 22px">Still to come</p><p class="rule amber" style="margin-top: 10px">{cap.more}</p></>}
     </div>
     <div>
       <p class="caps">Skills it counts towards</p>

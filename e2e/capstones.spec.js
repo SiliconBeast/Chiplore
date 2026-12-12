@@ -9,6 +9,33 @@ const STAGES = {
   'audio-filter': ['round-and-saturate', 'moving-average', 'fir-filter', 'one-multiplier'],
 };
 
+// Newer capstones whose payoff view isn't built yet: passing opens the wave tab instead.
+const EARLY = {
+  'logic-analyzer': ['trigger', 'capture'],
+  'tiny-synth': ['oscillator', 'envelope'],
+  'async-fifo': ['gray-pointer', 'full-and-empty'],
+  stepper: ['pwm', 'step-sequencer'],
+  'packet-sniffer': ['crc', 'frame-check'],
+  life: ['cell-rule', 'row'],
+};
+
+for (const [cap, stages] of Object.entries(EARLY)) {
+  for (const stage of stages) {
+    test(`capstone ${cap}/${stage}: starter fails, reference passes, waves open`, async ({ page }) => {
+      await page.goto(`capstones/${cap}/${stage}/`);
+      await expect(page.locator('[data-tab="payoff"]')).toHaveCount(0);
+      await page.locator('[data-run]').click();
+      await expect(page.locator('[data-verdict]')).toHaveText(/failing|doesn.t build|port/i, { timeout: 60_000 });
+      const { solution, id } = JSON.parse(await page.locator('[data-problem-json]').textContent());
+      await setCode(page.locator('[data-editor]'), solution);
+      await page.locator('[data-run]').click();
+      await expect(page.locator('[data-verdict]')).toContainText('checks pass', { timeout: 60_000 });
+      await expect(page.locator('[data-pane="waves"]')).toBeVisible();
+      await expect(page.locator(`[data-stage-mark="${id}"]`)).toHaveClass(/is-done/);
+    });
+  }
+}
+
 async function solve(page, path) {
   await page.goto(path);
   const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
@@ -39,9 +66,9 @@ for (const [cap, stages] of Object.entries(STAGES)) {
   }
 }
 
-test('the capstones page lists all three, and progress shows up after a stage', async ({ page }) => {
+test('the capstones page lists every capstone, and progress shows up after a stage', async ({ page }) => {
   await page.goto('capstones/');
-  for (const cap of Object.keys(STAGES)) await expect(page.locator(`a[href$="/capstones/${cap}/"]`)).toHaveCount(1);
+  for (const cap of [...Object.keys(STAGES), ...Object.keys(EARLY)]) await expect(page.locator(`a[href$="/capstones/${cap}/"]`)).toHaveCount(1);
   await solve(page, 'capstones/video/sync-timing/');
   await page.goto('capstones/');
   await expect(page.locator('[data-cap-progress="video"]')).toHaveText('1/4');

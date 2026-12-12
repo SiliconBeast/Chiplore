@@ -106,7 +106,7 @@ const capstones = defineCollection({
       input: z.string().optional(),
       every: z.number().int().optional(),
       synth: z.array(z.string()).optional(),
-    }),
+    }).optional(), // left out where the payoff view isn't built yet: the wave tab stands in
   }),
 });
 

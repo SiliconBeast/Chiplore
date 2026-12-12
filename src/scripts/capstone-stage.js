@@ -123,7 +123,7 @@ export function mountWorkbench(root) {
         showSolved();
         marks();
         verdict(`All ${r.total} checks pass. ${first ? (P.last ? 'That finishes the build. The debrief is open on the left.' : 'Passed. Later stages will build on this code.') : 'Still passing.'}`, 'var(--link)');
-        showTab('payoff');
+        showTab(P.payoff ? 'payoff' : 'waves');
       } else {
         showTab(r.status === 'compile-error' || r.status === 'port-error' ? 'notes' : 'checks');
       }
@@ -176,7 +176,7 @@ export function mountWorkbench(root) {
     list.querySelectorAll('[data-cycle]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); focusCycle = +a.dataset.cycle; showTab('waves'); }));
     if (r.status !== 'pass') {
       const n = r.total - r.passed;
-      verdict(`${n} of ${r.total} check${r.total === 1 ? '' : 's'} failing. The first failure is usually the one to fix. The ${$('[data-tab="payoff"]').textContent.toLowerCase()} tab shows what your design does right now.`, 'var(--red)');
+      verdict(`${n} of ${r.total} check${r.total === 1 ? '' : 's'} failing. The first failure is usually the one to fix. The ${(P.payoff ? $('[data-tab="payoff"]').textContent : 'waves').toLowerCase()} tab shows what your design does right now.`, 'var(--red)');
     }
   }
 
