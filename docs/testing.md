@@ -68,5 +68,5 @@ Fixed in the same pull request that added these tests, each now guarded by one o
 - The courses page and README still said only digital logic was open; seven courses are. The page now counts from `src/data/courses.js`.
 - The Lab said "4 checks still failing" when the code didn't build at all; it now says nothing ran and shows the first error.
 - Review titled a list of skills that weren't due yet "Up for review".
-- The vendored KiCanvas loaded Google Fonts, and its icon template requested a `$$:0:$$` URL (404). Both patched; fonts are self-hosted (see `public/vendor/kicanvas/VERSION.md`). Its purple chrome now uses the site palette.
+- The vendored KiCanvas loaded Google Fonts, and its icon template requested a `$$:0:$$` URL (404). Both patched; fonts are self-hosted (see `public/vendor/kicanvas/VERSION.md`). Its purple chrome now uses the site palette. Its board drawing used Witch Hazel colours on a black ground; now it uses `chiplore-theme.js` (docs/tracks.md). `e2e/tracks.spec.js` screenshots the viewer and counts pixels of the site ground, the gold copper, the blue pour and the green edge, and fails if Witch Hazel's colours or black show up; `tests/kicanvas-theme.test.js` checks the patch is in the bundle and that the theme covers every colour KiCanvas reads.
 - Draw the waveform had no `h1`.
