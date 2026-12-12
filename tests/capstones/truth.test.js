@@ -115,3 +115,31 @@ test('video_top: bars and a moving sprite, registered one clock behind the count
   const hs = (x) => ref.cycles[3 + 40 * 2 + x + 1].values.hsync;
   assert.deepEqual([33, 34, 35, 36, 37].map(hs), ['1', '0', '0', '0', '1']);
 });
+
+test('the monitor locks onto the reference video signals with the picture at the top-left', async () => {
+  const { framesOf, PIC, SYNC, MODE } = await import('../../src/lib/capstone/raster.js');
+  for (const slug of ['video/01-sync-timing', 'video/04-bouncing-chip']) {
+    const { ref } = await run(slug);
+    const { frames } = framesOf(ref.cycles.map((c) => c.values), { hasRgb: slug.includes('04') });
+    assert.ok(frames.length >= 1, `${slug}: no complete frame`);
+    const f = frames[0];
+    for (let row = 0; row < MODE.rows; row++) {
+      for (let col = 0; col < MODE.cols; col++) {
+        const k = f.kind[row * MODE.cols + col];
+        const inPic = col < 32 && row < 24;
+        assert.equal(k === PIC, inPic, `${slug}: (${col}, ${row}) kind ${k}`);
+        if ((col >= 34 && col <= 36) || row === 25 || row === 26) assert.equal(k, SYNC, `${slug}: (${col}, ${row}) should be sync`);
+      }
+    }
+  }
+});
+
+test('the cost story in the FIR debrief holds: fixed weights are cheap, loadable ones are not', async () => {
+  const { FIR8_LOADABLE } = await import('../../src/lib/capstone/designs.js');
+  const s = stages['audio-filter/04-one-multiplier'];
+  const files = { 'fir_serial.v': s.solution, ...s.refLibrary, 'fir8_loadable.v': FIR8_LOADABLE };
+  const cells = async (top) => { const r = await sim.elaborate({ files, top, mode: 'synth' }); assert.ok(r.ok, top); return sim.cellCounts(r.netlist, top).total; };
+  const [fixed, loadable, serial] = [await cells('fir8'), await cells('fir8_loadable'), await cells('fir_serial')];
+  assert.ok(Math.abs(fixed - serial) / serial < 0.35, `fixed ${fixed} vs serial ${serial} should be close`);
+  assert.ok(loadable > 3 * serial, `loadable ${loadable} should be several times serial ${serial}`);
+});

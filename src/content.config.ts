@@ -22,12 +22,56 @@ const lessons = defineCollection({
 
 // One Markdown file per graded problem: src/content/problems/<track>/<slug>.md
 // Format and authoring guide: docs/problem-bank.md
+const num = z.union([z.number(), z.string()]);
+const bytes = z.union([z.string(), z.array(num), z.object({ random: z.number().int().min(1) })]);
 const gen = z.union([
   z.number(), z.string(),
   z.object({ p: z.number().min(0).max(1) }),
-  z.object({ seq: z.array(z.union([z.number(), z.string()])).min(1) }),
-  z.object({ pick: z.array(z.union([z.number(), z.string()])).min(1) }),
+  z.object({ seq: z.array(num).min(1) }),
+  z.object({ pick: z.array(num).min(1) }),
+  // Streams (src/lib/judge/stimulus.js): a UART line, bytes every few cycles, audio samples.
+  z.object({ uart: bytes, baud: z.number().positive().optional(), gap: z.number().int().min(0).optional(), lead: z.number().int().min(0).optional(), stop: z.number().int().min(0).max(1).optional() }),
+  z.object({ text: bytes, every: z.number().int().min(1).optional(), lead: z.number().int().min(0).optional() }),
+  z.object({ tone: z.array(z.tuple([z.number(), z.number()])), noise: z.number().optional(), every: z.number().int().min(1).optional(), lead: z.number().int().min(0).optional(), samples: z.number().int().min(1).optional() }),
+  z.object({ strobe: z.string() }),
 ]);
+// Checks that compare what came out, not exactly when (src/lib/judge/compare.js).
+const observe = z.object({
+  events: z.array(z.object({ on: z.string(), fields: z.array(z.string()).default([]) })).default([]),
+  serial: z.array(z.object({ line: z.string(), baud: z.number().positive() })).default([]),
+  final: z.array(z.string()).default([]),
+}).optional();
+
+// What the learner writes and how it's graded: shared by problems and capstone stages.
+const graded = {
+  top: z.string(),
+  clock: z.string().optional(),
+  seed: z.number().optional(),
+  summary: z.string(),
+  ports: z.array(z.object({
+    name: z.string(),
+    dir: z.enum(['in', 'out']),
+    width: z.number().int().min(1).max(32).default(1),
+    about: z.string().default(''),
+  })),
+  starter: z.string(),
+  solution: z.string(),
+  hints: z.array(z.string()).default([]),
+  phases: z.array(z.object({
+    name: z.string(),
+    cycles: z.number().int().min(1).optional(),
+    set: z.record(z.string(), gen).default({}),
+    check: z.boolean().default(true),
+  })).min(1),
+  compare: z.array(z.string()).optional(),
+  dontcare: z.record(z.string(), z.object({ when: z.string(), is: z.number() })).optional(),
+  mistakes: z.record(z.string(), z.string()).default({}),
+  observe,
+  debrief: z.string().optional(),
+  skills: z.array(z.string()).optional(),
+  authors: z.array(z.string()).default([]),
+};
+
 const problems = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/problems' }),
   schema: z.object({
@@ -36,34 +80,34 @@ const problems = defineCollection({
     order: z.number(),
     difficulty: z.enum(['warmup', 'easy', 'medium', 'hard']),
     tags: z.array(z.string()).default([]),
-    top: z.string(),
-    clock: z.string().optional(),
-    seed: z.number().optional(),
-    summary: z.string(),
-    ports: z.array(z.object({
-      name: z.string(),
-      dir: z.enum(['in', 'out']),
-      width: z.number().int().min(1).max(32).default(1),
-      about: z.string().default(''),
-    })),
-    starter: z.string(),
-    solution: z.string(),
-    hints: z.array(z.string()).default([]),
-    phases: z.array(z.object({
-      name: z.string(),
-      cycles: z.number().int().min(1).optional(),
-      set: z.record(z.string(), gen).default({}),
-      check: z.boolean().default(true),
-    })).min(1),
-    compare: z.array(z.string()).optional(),
-    dontcare: z.record(z.string(), z.object({ when: z.string(), is: z.number() })).optional(),
-    mistakes: z.record(z.string(), z.string()).default({}),
+    ...graded,
     why: z.string().optional(),
-    debrief: z.string().optional(),
     learn: z.object({ title: z.string(), href: z.string() }).optional(),
-    skills: z.array(z.string()).optional(),
-    authors: z.array(z.string()).default([]),
   }),
 });
 
-export const collections = { lessons, problems };
+// One Markdown file per capstone stage: src/content/capstones/<capstone>/<NN>-<stage>.md
+// Capstones themselves are listed in src/data/capstones.js. Guide: docs/capstones.md
+const capstones = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/capstones' }),
+  schema: z.object({
+    title: z.string(),
+    capstone: z.string(),
+    stage: z.number().int().min(1),
+    ...graded,
+    // The view that opens once it passes: a monitor, a serial bench or a scope.
+    payoff: z.object({
+      kind: z.enum(['raster', 'serial', 'scope']),
+      mode: z.enum(['sync', 'xy', 'sprite']).optional(),
+      frames: z.number().int().optional(),
+      line: z.string().optional(),
+      baud: z.number().optional(),
+      show: z.string().optional(),
+      input: z.string().optional(),
+      every: z.number().int().optional(),
+      synth: z.array(z.string()).optional(),
+    }),
+  }),
+});
+
+export const collections = { lessons, problems, capstones };

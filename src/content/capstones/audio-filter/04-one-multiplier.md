@@ -95,14 +95,16 @@ observe:
 payoff: { kind: scope, input: x, every: 12, synth: [fir8, fir_serial] }
 skills: ["Multipliers", "Fixed point"]
 debrief: |
-  Same answers, a fraction of the hardware. The cell counts above are from Yosys synthesizing your two designs right here in the tab. Eight 8 × 8 multipliers became one, plus a counter and a mux on each input, and the price is that a sample now takes 9 clocks instead of 1.
+  Same answers, one multiplier. Now look at the cell counts above, from Yosys synthesizing your designs right here in the tab, because they hold a surprise. With weights fixed at design time, your fir8 is barely bigger than fir_serial. Synthesis never builds a real multiplier for "times 36": that's 32 + 4, two shifted copies and an adder, and shifts are free wiring. Eight constant multipliers cost about as much as one general one plus the muxes to share it.
 
-  Whether that's a good trade depends on the rates. Audio at 48 kHz on a 50 MHz clock leaves about a thousand clocks per sample, so one multiplier could run a 1000-tap filter. A radio front end at 100 MHz gets one clock per sample, and needs every multiplier in parallel. Real FPGAs make this choice concrete: they have a fixed number of DSP blocks, each one multiplier and an accumulator, and you spend them like money.
+  The third row is the same fir8 with weights you can load at run time, which is what a real audio chip needs (a different filter for each sample rate, an equalizer the user can drag). Now every multiply is a full 8 × 8 multiplier, and the eight of them cost several times what fir_serial does. That's when sharing pays: when the hardware has to be general.
+
+  Whether a sample can wait 9 clocks depends on the rates. Audio at 48 kHz on a 50 MHz clock leaves about a thousand clocks per sample, so one multiplier could run a 1000-tap filter. A radio front end at 100 MHz gets one clock per sample and needs every multiplier in parallel. FPGAs make the choice concrete: they have a fixed number of DSP blocks, each a multiplier and an accumulator, and you spend them like money.
 
   That's the capstone. You started with rounding a single number and finished with a filter you've heard working, in two shapes, with the trade-off between them measured in gates.
 ---
 
-`fir8` works, and it's wasteful. Samples arrive at most once every 12 clocks here, and the eight multipliers spend 11 of those clocks doing nothing. Multipliers are the most expensive thing in a filter, so build it again with **one**.
+`fir8` works, and it looks wasteful. Samples arrive at most once every 12 clocks here, and its eight multipliers spend 11 of those clocks doing nothing. Multipliers are usually the most expensive thing in a filter, so build it again with **one**, and then let synthesis tell you whether that was worth it. The answer is more interesting than yes.
 
 The idea: keep the eight samples, and work through the sum one term per clock with a single multiply-accumulate:
 
@@ -115,4 +117,4 @@ then round the total with `round_sat` as before. The weights are in the `h()` fu
 - The answer has to be **exactly** what `fir8` gives for the same samples, bit for bit. Same weights, same rounding, same order of samples.
 - `y` only needs to be right while `out_valid` is 1.
 
-These checks don't count clocks. They compare every `out_valid` pulse and its `y` with what `fir8` would have produced, in order. When you pass, Yosys synthesizes this design and your `fir8` side by side so you can see what you saved.
+These checks don't count clocks. They compare every `out_valid` pulse and its `y` with what `fir8` would have produced, in order. When you pass, Yosys synthesizes this design and your `fir8` side by side, plus a version of `fir8` whose weights can be changed, and counts the cells in each.

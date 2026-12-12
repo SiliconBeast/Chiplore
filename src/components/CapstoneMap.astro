@@ -1,0 +1,110 @@
+---
+// The block diagram of a capstone: one box per stage, wired the way the final design is.
+// Dots travel along the wires in the direction data flows (things move along wires).
+// A box lights up once you've passed its stage; capstone-map.js does that from localStorage.
+interface Props { capstone: string; stages: { id: string; stage: number; top: string; href: string }[] }
+const { capstone, stages } = Astro.props;
+
+type Box = { stage: number; x: number; y: number; w: number; label?: string; note: string };
+type Wire = { d: string; label?: string; lx?: number; ly?: number; dur?: number };
+const LAYOUTS: Record<string, { w: number; h: number; boxes: Box[]; wires: Wire[]; pins: { x: number; y: number; t: string; anchor?: string }[] }> = {
+  video: {
+    w: 720, h: 230,
+    boxes: [
+      { stage: 1, x: 40, y: 30, w: 170, note: 'x, y, syncs' },
+      { stage: 2, x: 270, y: 30, w: 170, note: 'background' },
+      { stage: 3, x: 270, y: 140, w: 170, note: 'sprite on top' },
+      { stage: 4, x: 500, y: 85, w: 170, label: 'output registers', note: 'bounce, line up' },
+    ],
+    wires: [
+      { d: 'M210 58 H270', label: 'x, y', lx: 240, ly: 50 },
+      { d: 'M180 86 V168 H270', dur: 1.6 },
+      { d: 'M355 86 V140', label: 'bg', lx: 364, ly: 118 },
+      { d: 'M440 168 H470 V128 H500', label: 'rgb', lx: 452, ly: 160 },
+      { d: 'M210 44 H230 V14 H480 V100 H500', label: 'hsync, vsync, de', lx: 300, ly: 9, dur: 2 },
+      { d: 'M670 113 H710', dur: 0.8 },
+    ],
+    pins: [{ x: 712, y: 117, t: 'VGA', anchor: 'end' }],
+  },
+  'serial-console': {
+    w: 720, h: 230,
+    boxes: [
+      { stage: 2, x: 40, y: 30, w: 150, note: 'bits to bytes' },
+      { stage: 3, x: 250, y: 30, w: 170, note: 'bytes to commands' },
+      { stage: 4, x: 480, y: 30, w: 200, label: 'registers + replies', note: 'four registers, a queue' },
+      { stage: 1, x: 480, y: 140, w: 200, note: 'bytes to bits' },
+    ],
+    wires: [
+      { d: 'M8 58 H40', dur: 0.8 },
+      { d: 'M190 58 H250', label: 'byte', lx: 220, ly: 50 },
+      { d: 'M420 58 H480', label: 'wr / rd', lx: 450, ly: 50 },
+      { d: 'M580 86 V140', label: 'reply', lx: 590, ly: 118 },
+      { d: 'M480 168 H8', dur: 2.2 },
+      { d: 'M680 58 H712', dur: 0.8 },
+    ],
+    pins: [{ x: 6, y: 50, t: 'rx' }, { x: 6, y: 160, t: 'tx' }, { x: 712, y: 50, t: 'LEDs', anchor: 'end' }],
+  },
+  'audio-filter': {
+    w: 720, h: 230,
+    boxes: [
+      { stage: 2, x: 60, y: 30, w: 180, note: 'four taps, all 1/4' },
+      { stage: 3, x: 300, y: 30, w: 180, note: 'eight weights, parallel' },
+      { stage: 4, x: 300, y: 140, w: 180, note: 'one multiplier, shared' },
+      { stage: 1, x: 540, y: 85, w: 150, note: 'back to 8 bits' },
+    ],
+    wires: [
+      { d: 'M8 58 H60', dur: 0.8 },
+      { d: 'M240 58 H300', label: 'smoother', lx: 270, ly: 50 },
+      { d: 'M240 72 H270 V168 H300', dur: 1.4 },
+      { d: 'M480 58 H510 V100 H540', label: 'sum', lx: 488, ly: 92 },
+      { d: 'M480 168 H510 V126 H540' },
+      { d: 'M690 113 H712', dur: 0.8 },
+    ],
+    pins: [{ x: 6, y: 50, t: 'x' }, { x: 712, y: 105, t: 'y', anchor: 'end' }],
+  },
+};
+const L = LAYOUTS[capstone];
+const byStage = Object.fromEntries(stages.map((s) => [s.stage, s]));
+const BH = 56;
+---
+{L && (
+  <svg class="cmap" viewBox={`0 0 ${L.w} ${L.h}`} role="img" aria-label="How the stages fit together" data-cmap>
+    {L.wires.map((w, i) => (
+      <g>
+        <path id={`w-${capstone}-${i}`} d={w.d} fill="none" stroke="#273242" stroke-width="2" />
+        <circle r="3" fill="#62D6A2" class="cmap-dot">
+          <animateMotion dur={`${w.dur ?? 1.2}s`} repeatCount="indefinite" begin={`${(i * 0.37) % 1.2}s`}>
+            <mpath href={`#w-${capstone}-${i}`} />
+          </animateMotion>
+        </circle>
+        {w.label && <text x={w.lx} y={w.ly} text-anchor="middle" class="cmap-wl">{w.label}</text>}
+      </g>
+    ))}
+    {L.boxes.map((b) => {
+      const s = byStage[b.stage];
+      return (
+        <a href={s?.href} data-cmap-stage={s?.id}>
+          <rect x={b.x} y={b.y} width={b.w} height={BH} rx="4" class="cmap-box" />
+          <text x={b.x + 12} y={b.y + 22} class="cmap-n">{String(b.stage).padStart(2, '0')}</text>
+          <text x={b.x + 40} y={b.y + 22} class="cmap-t">{b.label ?? s?.top}</text>
+          <text x={b.x + 12} y={b.y + 42} class="cmap-note">{b.note}</text>
+        </a>
+      );
+    })}
+    {L.pins.map((p) => <text x={p.x} y={p.y} text-anchor={p.anchor ?? 'start'} class="cmap-pin">{p.t}</text>)}
+  </svg>
+)}
+
+<style>
+  .cmap { width: 100%; height: auto; max-width: 760px; overflow: visible; }
+  .cmap-box { fill: #141C27; stroke: #273242; stroke-width: 1.5; transition: stroke var(--base) var(--ease), fill var(--base) var(--ease); }
+  .cmap a:hover .cmap-box, .cmap a:focus-visible .cmap-box { stroke: #3A4A5E; }
+  .cmap a.is-done .cmap-box { stroke: var(--accent); fill: #10241C; }
+  .cmap-n { font-family: var(--dots); font-weight: 900; font-size: 15px; fill: #8A94A6; }
+  .cmap a.is-done .cmap-n { fill: var(--link); }
+  .cmap-t { font-family: var(--mono); font-size: 13px; fill: #E7EAF0; }
+  .cmap-note { font-family: var(--sans); font-size: 12px; fill: #8A94A6; }
+  .cmap-wl { font-family: var(--mono); font-size: 11px; fill: #8A94A6; }
+  .cmap-pin { font-family: var(--mono); font-size: 12px; fill: #F2B35A; }
+  @media (prefers-reduced-motion: reduce) { .cmap-dot { display: none; } }
+</style>
