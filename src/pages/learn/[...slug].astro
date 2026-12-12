@@ -102,7 +102,7 @@ const here = `/learn/${entry.id}/`;
   .prose :global(.footnotes)::before { content: 'Sources'; display: block; font-family: var(--mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); }
   .prose :global(.footnotes ol) { padding-left: 20px; }
   .prose :global(.footnotes li) { margin: 8px 0; }
-  .prose :global(.footnotes p) { margin: 0; }
+  .prose :global(.footnotes p) { margin: 0; overflow-wrap: anywhere; }
   .prose :global(.data-footnote-backref) { margin-left: 6px; text-decoration: none; }
   /* Code blocks: no box, hairlines above and below, editor colours. */
   .prose :global(pre.astro-code) { margin: 22px 0 0; padding: 14px 0; background: transparent !important; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); font-size: 14px; line-height: 1.7; overflow-x: auto; }
