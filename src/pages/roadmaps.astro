@@ -6,7 +6,7 @@ import { u } from '../lib/url.js';
 // Units that exist as skills in an open course link there.
 const known = new Set(courses.flatMap((c: any) => (c.units ?? []).flatMap((un: any) => un.skills)));
 ---
-<Base title="Roadmaps" active="Roadmaps">
+<Base title="Roadmaps" active="Roadmaps" search={{ kind: 'Page' }}>
   <div class="wrap" style="padding-top: 56px">
     <p class="kicker" data-scramble>Roadmaps</p>
     <h1 class="title" style="margin-top: 12px">Pick a job. We'll <span class="it hl">route</span> the path.</h1>

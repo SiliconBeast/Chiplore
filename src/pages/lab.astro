@@ -24,10 +24,10 @@ if (!ref.ok) throw new Error('Lab reference does not compile');
 // sig moves between clock edges (period 80 ns, rising edges at 40, 120, ...); reset is held through the first edge.
 const SIM = { period: 80, cycles: 8, timed: { sig: [[0, 0], [125, 1], [365, 0], [445, 1], [525, 0]], rst_n: [[0, 0], [60, 1]] } };
 ---
-<Base title="Lab: rising-edge detector" active="Lab" footer={false}>
+<Base title="Lab: rising-edge detector" active="Lab" footer={false} search={{ kind: 'Lab' }}>
   <div class="lab" data-lab data-start={START}>
     <section class="problem" aria-labelledby="problem-title">
-      <p class="kicker" style="font-size: 14px">Lab · starter · <span style="color: var(--amber)">interview</span></p>
+      <p class="kicker" style="font-size: 14px" data-pagefind-ignore>Lab · starter · <span style="color: var(--amber)">interview</span></p>
       <h1 id="problem-title" style="margin-top: 12px; font-size: 28px; letter-spacing: -0.035em">Rising-edge <span class="it">detector</span></h1>
       <p class="pbody">Make <span class="mono" style="color: var(--link)">pulse</span> go high for exactly one clock cycle each time <span class="mono" style="color: var(--blue)">sig</span> rises from 0 to 1. The register <span class="mono">sig_d</span> already holds last cycle's value of sig.</p>
       <p class="caps" style="margin-top: 28px">Ports</p>
@@ -40,14 +40,14 @@ const SIM = { period: 80, cycles: 8, timed: { sig: [[0, 0], [125, 1], [365, 0], 
         </tbody>
       </table>
       <button type="button" class="disclose" aria-expanded="false" data-hint-btn="1">Hint 1 of 2<span class="quiet">Show</span></button>
-      <p class="rule amber hint" data-hint="1" hidden>An edge is a change between two moments. What should sig be now, and what should it have been last cycle?</p>
+      <p class="rule amber hint" data-hint="1" hidden data-pagefind-ignore>An edge is a change between two moments. What should sig be now, and what should it have been last cycle?</p>
       <button type="button" class="disclose" aria-expanded="false" data-hint-btn="2">Hint 2 of 2<span class="quiet">Show</span></button>
-      <p class="rule amber hint" data-hint="2" hidden>You want "sig is 1 now <em>and</em> sig was 0 last cycle". In Verilog, "not" is <span class="mono">~</span>.</p>
+      <p class="rule amber hint" data-hint="2" hidden data-pagefind-ignore>You want "sig is 1 now <em>and</em> sig was 0 last cycle". In Verilog, "not" is <span class="mono">~</span>.</p>
       <p class="quiet" style="margin: 28px 0 0; font-size: 14px">Learn it first: <a href={u('/learn/digital-logic/d-flip-flop/')}>The D flip-flop</a></p>
       <p class="quiet" style="margin: 10px 0 0; font-size: 13px; line-height: 1.6">Your code is compiled by Yosys and simulated in your browser, then compared with a reference design on the same inputs. Change anything you like, as long as the ports stay the same.</p>
     </section>
 
-    <section class="work" aria-label="Editor and results">
+    <section class="work" aria-label="Editor and results" data-pagefind-ignore>
       <Verilog variant="lab" manual file="edge_detect.v" code={START} top="edge_detect" sim={SIM}
         order={['clk', 'rst_n', 'sig', 'sig_d', 'pulse']} extraTab={{ id: 'tests', label: 'Tests' }} label="Lab editor">
         <button slot="actions" type="button" class="btn go sm" data-submit>Submit</button>
