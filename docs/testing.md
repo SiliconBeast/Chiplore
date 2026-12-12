@@ -41,6 +41,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |
+| `search.spec.js` | opens search with / and Cmd-K (even from a code editor), finds lessons, problems and `always_ff`, filters by kind, keeps hints and solutions out of the index, loads nothing until asked (see docs/search.md) |
 
 Useful while working:
 
