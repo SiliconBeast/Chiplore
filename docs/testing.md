@@ -22,6 +22,7 @@ npm run test:all     #    all of the above, in order
 | `tests/judge/mistakes.test.js` | common wrong answers get the right diagnosis ("one clock late", ...) |
 | `tests/judge/units.test.js` | stimulus, compare, friendly Yosys messages |
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
+| `tests/placement.test.js` | starting quiz: placement rules, and every route unit has a lesson and two well-formed questions |
 
 Run one problem's tests with `PROBLEM=sync-fifo npm test`.
 
@@ -41,6 +42,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |
+| `placement.spec.js` | the starting quiz: a beginner skips to lesson one; clearing units places you further in and marks skills; starting high steps back down; the home page remembers |
 
 Useful while working:
 
