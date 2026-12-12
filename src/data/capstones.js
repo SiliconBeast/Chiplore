@@ -56,3 +56,6 @@ export const capstoneBySlug = Object.fromEntries(capstones.map((c) => [c.slug, c
 export function refLibrary(stages, stage) {
   return Object.fromEntries(stages.filter((s) => s.stage < stage).sort((a, b) => a.stage - b.stage).map((s) => [`${s.top}.v`, s.solution]));
 }
+
+/** URL slug of a stage from its content id: 'video/01-sync-timing' -> 'sync-timing'. */
+export const stageSlug = (id) => id.split('/').pop().replace(/^\d+-/, '');

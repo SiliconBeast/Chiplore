@@ -1,0 +1,70 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import CourseArt from '../../components/CourseArt.astro';
+import { capstones } from '../../data/capstones.js';
+import { u } from '../../lib/url.js';
+
+const all = await getCollection('capstones');
+const list = capstones.map((c) => ({ ...c, stages: all.filter((s) => s.data.capstone === c.slug).sort((a, b) => a.data.stage - b.data.stage) }));
+const total = list.reduce((n, c) => n + c.stages.length, 0);
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<Base title="Capstones" description="Bigger builds in stages: a tiny video card, a chip you can type to over serial, and an audio filter you can hear. Graded in your browser." active="Capstones">
+  <section class="wrap" style="padding-top: 56px">
+    <p class="kicker" data-scramble>Capstones</p>
+    <h1 class="display" style="margin-top: 14px">Build something <span class="it">that does a thing.</span></h1>
+    <p class="lead" style="max-width: 660px; margin: 18px 0 0">A problem teaches one idea. A capstone makes you live with your own parts. Each one is a real design built in {list[0].stages.length} or so stages, graded at every step, and the code you pass is what the next stage builds on. At the end you get to use it: watch it draw, type to it, listen to it.</p>
+    <p class="caps" style="margin-top: 22px">{list.length} capstones · {total} stages · runs in your browser · nothing to install</p>
+  </section>
+
+  <section class="wrap" style="margin-top: 40px">
+    <ol class="clist">
+      {list.map((c, i) => (
+        <li>
+          <a class="row-link lift" href={u(`/capstones/${c.slug}/`)}>
+            <span class="idx">{pad(i + 1)}</span>
+            <CourseArt name={c.art} size={52} vt={`art-cap-${c.slug}`} />
+            <span class="grow">
+              <span class="ctitle">{c.title}</span>
+              <span class="muted csum">{c.blurb}</span>
+              <span class="caps" style="margin-top: 8px">{c.stages.length} stages · {c.stages.map((s) => s.data.top).join(' · ')}</span>
+            </span>
+            <span class="pixel prog" data-cap-progress={c.slug} data-total={c.stages.length}>0/{c.stages.length}</span>
+            <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="wrap" style="margin-top: 48px">
+    <p class="rule" style="max-width: 660px">Why not a RISC-V CPU? Every course builds one, and you should too, eventually. These three were picked because each one ends in something you can see, hear or talk to, and because between them they cover the ideas a CPU doesn't: sync timing, clock-tolerant serial links, fixed-point arithmetic and trading area for time. Start with whichever sounds most fun. If you haven't done the <a href={u('/practice/')}>practice problems</a> on counters and state machines, do a few of those first.</p>
+  </section>
+</Base>
+
+<style>
+  .clist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .clist .row-link { gap: 22px; min-height: 120px; }
+  .clist .idx { width: 30px; flex: none; }
+  .grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: 18px 0; }
+  .ctitle { font-weight: 600; font-size: 19px; letter-spacing: -0.015em; }
+  .csum { margin-top: 4px; font-size: 15px; max-width: 640px; }
+  .prog { flex: none; font-size: 15px; color: var(--text3); }
+  .prog.is-started { color: var(--link); }
+  .prog.is-done { color: var(--gold); }
+  @media (max-width: 720px) { .clist .idx, .prog { display: none; } .clist .row-link { gap: 16px; align-items: flex-start; } }
+</style>
+
+<script>
+  import { passed } from '../../scripts/capstone-store.js';
+  const done = passed();
+  document.querySelectorAll<HTMLElement>('[data-cap-progress]').forEach((el) => {
+    const slug = el.dataset.capProgress!;
+    const n = Object.keys(done).filter((k) => k.startsWith(`${slug}/`)).length;
+    const total = +el.dataset.total!;
+    el.textContent = `${n}/${total}`;
+    el.classList.toggle('is-started', n > 0 && n < total);
+    el.classList.toggle('is-done', n >= total);
+  });
+</script>
