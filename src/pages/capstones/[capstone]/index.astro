@@ -20,7 +20,7 @@ const href = (id: string) => u(`/capstones/${cap.slug}/${stageSlug(id)}/`);
 const checks = stages.reduce((n, s) => n + s.data.phases.filter((p) => p.check !== false).length, 0);
 const others = capstones.filter((c) => c.slug !== cap.slug);
 ---
-<Base title={cap.title} description={cap.blurb} active="Capstones">
+<Base title={cap.title} description={cap.blurb} active="Capstones" search={{ kind: 'Course', group: 'Capstones' }}>
   <section class="wrap head" data-capstone-page={cap.slug}>
     <a class="quiet" href={u('/capstones/')} style="font-size: 14px">← All capstones</a>
     <div class="head-row">
