@@ -30,7 +30,7 @@ const data = Object.fromEntries(goals.map((g) => [g.id, {
 }]));
 const bgs = Object.fromEntries(backgrounds.map((b) => [b.id, b.at]));
 ---
-<Base title="Find your starting point" description="Answer a few questions and Chiplore picks the lesson to start with. No account, nothing sent anywhere.">
+<Base title="Find your starting point" description="Answer a few questions and Chiplore picks the lesson to start with. No account, nothing sent anywhere." search={{ kind: 'Page' }}>
   <div class="wrap pl" data-place>
     <script type="application/json" data-routes set:html={JSON.stringify({ goals: data, bgs, practice: u('/practice/'), review: u('/review/') })} />
 
