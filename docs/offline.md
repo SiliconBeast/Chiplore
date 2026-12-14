@@ -34,9 +34,10 @@ public/manifest.webmanifest, icons/    installable app (standalone, site colours
 | `cocotb` | `pyodide/` | first cocotb run | 14 MB |
 | `ngspice` | `_astro/spice.worker-*.js` | first SPICE run | 20 MB |
 | `kicanvas` | `vendor/kicanvas/`, `boards/` | first board viewer | 0.9 MB |
+| `verilator` | `engines/verilator/` | first SV lab run | 7.4 MB |
 | `surfer` | `engines/surfer/` (only when fetched, see sim-runtime.md) | first Surfer tab | |
 
-Never cached up front: source maps, `VERSION` stamps, and the `.ttf`/`.woff` KaTeX fallbacks (a browser that can read `.woff2` never asks for them; if one does, the worker keeps it in a small `runtime` cache).
+Never cached up front: source maps, `VERSION` stamps and `NOTICE` files, and the `.ttf`/`.woff` KaTeX fallbacks (a browser that can read `.woff2` never asks for them; if one does, the worker keeps it in a small `runtime` cache).
 
 The groups are defined in `ENGINES` at the top of `scripts/offline.mjs`. Anything not matched goes into the shell. **The build fails** if a file over 2.5 MB would land in the shell, with a message naming it: a new engine has to get its own group rather than silently making every first visit heavier. Site search (Pagefind, `dist/pagefind/`, about 1 MB of content-hashed files) needs no group: it falls into the shell and is precached, so search works offline too.
 
