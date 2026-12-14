@@ -1,0 +1,203 @@
+---
+// Two neighbouring traces in ngspice, as a ladder of short coupled pieces. The top one
+// switches; the bottom one is supposed to sit at 0 V. Near-end and far-end crosstalk
+// behave differently, and the controls are chosen so you can find out how.
+import './xp.css';
+import { SPACING, xtNetlist } from '../../lib/analog/circuits.js';
+const id = `xt-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-xtspice>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · ngspice · Crosstalk</p>
+    <p class="caps quiet" data-status role="status">ngspice not loaded yet</p>
+  </figcaption>
+  <p class="xp-prompt">The top trace carries a fast signal. The bottom one belongs to someone else and should stay at 0 V. Which end of the quiet trace gets the bigger kick, and what makes each one bigger?</p>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 420" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-btns">
+    <div class="xp-seg" role="group" aria-label="Spacing between the traces">
+      {Object.entries(SPACING).map(([k, v]) => <button type="button" aria-pressed={String(k === 'normal')} data-sp={k} title={v.label}>{k}</button>)}
+    </div>
+    <div class="xp-seg" role="group" aria-label="Board construction">
+      <button type="button" aria-pressed="true" data-kind="micro">Outer layer</button>
+      <button type="button" aria-pressed="false" data-kind="strip">Between two planes</button>
+    </div>
+    <button type="button" class="btn go sm" data-go>Run in ngspice</button>
+  </div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <label for={`${id}-l`}>Length side by side</label>
+      <input id={`${id}-l`} type="range" min="2.5" max="30" step="2.5" value="15" data-len />
+      <output for={`${id}-l`} data-len-out>15 cm</output>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-t`}>Aggressor edge</label>
+      <input id={`${id}-t`} type="range" min="0.1" max="1" step="0.05" value="0.1" data-tr />
+      <output for={`${id}-t`} data-tr-out>100 ps</output>
+    </div>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Near end kick</span><span class="xp-v" data-next>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Far end kick</span><span class="xp-v" data-fext>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Noise margin used</span><span class="xp-v" data-nm>—</span></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say>Press Run. ngspice (about 6 MB) loads once, then every change re-runs the circuit.</p>
+  <details class="netlist">
+    <summary class="caps">The netlist ngspice is running (it's long: 20 to 120 pieces per trace)</summary>
+    <pre class="xp-report" data-net>{xtNetlist({}).split('\n').slice(0, 14).join('\n') + '\n…'}</pre>
+  </details>
+</figure>
+
+<style>
+  .netlist { margin-top: 14px; }
+  .netlist summary { cursor: pointer; color: var(--text3); }
+  .netlist pre { max-height: 280px; overflow: auto; }
+  [data-status].bad { color: var(--red); }
+  .xp-seg button { text-transform: capitalize; }
+</style>
+
+<script>
+  import { el, still, MS, ease } from '../../lib/explorables/kit.js';
+  import { plot, axes, runner, at } from '../../lib/analog/scope.js';
+  import { XT, xtNetlist, xtMeasure, xtPieces } from '../../lib/analog/circuits.js';
+  import { record } from '../../scripts/progress.js';
+
+  const NM = 0.35 * XT.vdd; // a 1.8 V CMOS input reads 0 below about 0.63 V
+
+  document.querySelectorAll<HTMLElement>('[data-xtspice]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const lenR = root.querySelector<HTMLInputElement>('[data-len]')!;
+    const trR = root.querySelector<HTMLInputElement>('[data-tr]')!;
+    const spice = runner($('[data-status]'));
+    const st = { sp: 'normal', strip: false, res: null as any, seen: new Set<string>(), done: false };
+
+    // ---- the two traces, drawn to length ----
+    const TX0 = 120, TX1 = 600;
+    const tr = el('g', {}, svg);
+    const agg = el('path', { class: 'wire', 'stroke-width': 4 }, tr);
+    const vic = el('path', { class: 'wire', 'stroke-width': 4 }, tr);
+    const aT = el('text', { x: TX0 - 10, 'text-anchor': 'end', class: 'lbl' }, tr);
+    const vT = el('text', { x: TX0 - 10, 'text-anchor': 'end', class: 'lbl' }, tr);
+    const ne = el('text', { x: TX0 - 10, 'text-anchor': 'end', fill: 'var(--blue)' }, tr);
+    const fe = el('text', { x: TX1 + 10, fill: 'var(--amber)' }, tr);
+    const front = el('circle', { r: 5, fill: 'var(--gold)' }, tr);
+    const fwd = el('path', { fill: 'none', stroke: 'var(--amber)', 'stroke-width': 2 }, tr);
+    const back = el('g', {}, tr);
+    const lenT = el('text', { 'text-anchor': 'middle' }, tr);
+    let ya = 34, yv = 60;
+    function layout() {
+      const gap = { tight: 14, normal: 26, wide: 40 }[st.sp as 'tight']!;
+      ya = 30; yv = ya + gap;
+      const x1 = TX0 + ((TX1 - TX0) * +lenR.value) / 30;
+      agg.setAttribute('d', `M${TX0} ${ya}H${x1}`); vic.setAttribute('d', `M${TX0} ${yv}H${x1}`);
+      agg.setAttribute('stroke', 'var(--text2)');
+      aT.setAttribute('y', String(ya + 4)); aT.textContent = 'aggressor';
+      vT.setAttribute('y', String(yv + 4)); vT.textContent = 'victim';
+      ne.setAttribute('y', String(yv + 18)); ne.textContent = 'near end';
+      fe.setAttribute('x', String(x1 + 10)); fe.setAttribute('y', String(yv + 4)); fe.textContent = 'far end';
+      lenT.setAttribute('x', String((TX0 + x1) / 2)); lenT.setAttribute('y', String(yv + 32));
+      lenT.textContent = `${lenR.value} cm side by side · ${st.strip ? 'buried between two planes' : 'on the outer layer'}`;
+      front.setAttribute('cx', String(TX0)); front.setAttribute('cy', String(ya));
+      return x1;
+    }
+
+    // ---- plots: aggressor on top, victim below with its own scale ----
+    const AB = { x0: 64, x1: 700, y0: 140, y1: 196 };
+    const VB = { x0: 64, x1: 700, y0: 228, y1: 384 };
+    const ap = plot(AB, [0, XT.stop], [-0.1, 1.5]);
+    const vp = plot(VB, [0, XT.stop], [-0.7, 0.7]);
+    const xt = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => [n, n === 7 ? '7 ns' : `${n}`] as [number, string]);
+    axes(svg, ap, { y: [[0, '0'], [1.3, '1.3 V']] });
+    axes(svg, vp, { x: xt, y: [[-0.6, '−0.6'], [0, '0'], [0.6, '0.6 V']] });
+    el('text', { x: AB.x0, y: AB.y0 - 8, class: 'lbl' }, svg).textContent = 'aggressor, far end';
+    el('text', { x: VB.x0, y: VB.y0 - 8, class: 'lbl' }, svg).textContent = 'victim: near end (blue) and far end (amber)';
+    el('line', { x1: VB.x0, x2: VB.x1, y1: vp.sy(NM), y2: vp.sy(NM), class: 'bad', 'stroke-dasharray': '3 4', 'stroke-width': 1 }, svg);
+    el('text', { x: VB.x1, y: vp.sy(NM) - 5, 'text-anchor': 'end', class: 'bad' }, svg).textContent = 'a 1.8 V input starts reading 1 up here';
+    const pa = el('path', { fill: 'none', stroke: 'var(--text2)', 'stroke-width': 1.8 }, svg);
+    const pn = el('path', { fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2 }, svg);
+    const pf = el('path', { fill: 'none', stroke: 'var(--amber)', 'stroke-width': 2 }, svg);
+    const cursor = el('line', { stroke: 'var(--gold)', 'stroke-width': 1, y1: AB.y0, y2: VB.y1 }, svg);
+
+    let play = 0;
+    function draw(animate: boolean) {
+      const x1 = layout();
+      const r = st.res;
+      if (!r) return;
+      const { t, a, n, f } = r;
+      pa.setAttribute('d', ap.path(t, a)); pn.setAttribute('d', vp.path(t, n)); pf.setAttribute('d', vp.path(t, f));
+      const m = r.m;
+      const nx = $('[data-next]'), fx = $('[data-fext]'), nm = $('[data-nm]');
+      nx.textContent = `${(Math.abs(m.next) * 1000).toFixed(0)} mV`;
+      fx.textContent = `${(Math.max(Math.abs(m.fextMax), Math.abs(m.fextMin)) * 1000).toFixed(0)} mV`;
+      const worst = Math.max(Math.abs(m.next), Math.abs(m.fextMax), Math.abs(m.fextMin));
+      const used = worst / NM;
+      nm.textContent = `${Math.round(used * 100)}%`;
+      nm.className = `xp-v ${used > 0.5 ? 'bad' : used > 0.25 ? 'warn' : 'good'}`;
+      narrate(m);
+      // The edge rides down the aggressor. Far-end noise rides with it and grows;
+      // near-end noise is shed backwards the whole way.
+      const td = +lenR.value / 15, t0 = 0.3; // ns
+      const fpk = Math.max(Math.abs(m.fextMax), Math.abs(m.fextMin));
+      const show = (time: number) => {
+        cursor.setAttribute('x1', String(ap.sx(time))); cursor.setAttribute('x2', String(ap.sx(time)));
+        const k = Math.max(0, Math.min(1, (time - t0) / td));
+        const x = TX0 + k * (x1 - TX0);
+        front.setAttribute('cx', String(x));
+        const h = Math.min(18, (fpk / 0.5) * 18 * k);
+        const sign = m.fextMin < -Math.abs(m.fextMax) * 0.9 ? 1 : -1;
+        fwd.setAttribute('d', h > 0.5 ? `M${x - 10} ${yv}L${x} ${yv + sign * h}L${x + 10} ${yv}` : '');
+        back.replaceChildren();
+        if (k > 0 && k < 1) for (let xx = x - 24; xx > TX0; xx -= 24) el('path', { d: `M${xx} ${yv - 4}l-6 4l6 4`, fill: 'none', stroke: 'var(--blue)', 'stroke-width': 1.5, opacity: 0.8 }, back);
+      };
+      cancelAnimationFrame(play);
+      if (!animate || still()) { show(t0 + td * 0.6); return; }
+      const s0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - s0) / (MS.signal * 2));
+        show(ease(k) * (t0 + td + 0.6));
+        if (k < 1) play = requestAnimationFrame(step);
+      };
+      play = requestAnimationFrame(step);
+    }
+
+    function narrate(m: any) {
+      const say = $('[data-say]');
+      const f = Math.max(Math.abs(m.fextMax), Math.abs(m.fextMin));
+      const nx = Math.abs(m.next);
+      let s: string;
+      if (st.strip) s = `Between two planes, the far-end kick is gone: ${(f * 1000).toFixed(0)} mV. Here the traces couple as much through their magnetic fields as through their electric ones, and at the far end those two pushes are equal and opposite, so they cancel. The near end still gets ${(nx * 1000).toFixed(0)} mV, because there they add.`;
+      else if (f > nx) s = `The far end took the bigger hit: ${(f * 1000).toFixed(0)} mV against ${(nx * 1000).toFixed(0)} mV at the near end. Far-end noise travels with the aggressor's edge and piles up the whole way, so it grows with <b>length</b> and with how <b>fast</b> the edge is. Try a 1 ns edge, or a shorter run.`;
+      else s = `Now the near end is worse. Far-end noise shrank because the edge is slow or the run is short. Near-end noise hardly changed: it's shed backwards continuously, so it levels off once the run is longer than half the edge. Spacing is the knob that moves it.`;
+      say.innerHTML = s; say.className = `xp-say ${f / NM > 0.5 ? 'bad' : f / NM > 0.25 ? 'warn' : 'good'}`;
+      st.seen.add(st.strip ? 'strip' : f > nx ? 'far' : 'near');
+      if (!st.done && st.seen.size >= 3) { st.done = true; record('crosstalk', { kind: 'practice', ok: true }); }
+    }
+
+    function simulate() {
+      const len = +lenR.value, rise = +trR.value;
+    const net = xtNetlist({ len, tr: rise, spacing: st.sp, stripline: st.strip });
+      $('[data-net]').textContent = net.split('\n').slice(0, 14).join('\n') + '\n…';
+      spice.run(net, (d: any) => {
+        const N = xtPieces(len, rise);
+        st.res = { t: d.time.map((x: number) => x * 1e9), a: d[`v(a${N})`], n: d['v(v0)'], f: d[`v(v${N})`], m: xtMeasure(d) };
+        ($('[data-go]') as HTMLButtonElement).hidden = true;
+        draw(true);
+      });
+    }
+
+    const label = () => { $('[data-len-out]').textContent = `${lenR.value} cm`; $('[data-tr-out]').textContent = `${Math.round(+trR.value * 1000)} ps`; layout(); };
+    let t: any = 0;
+    const change = () => { label(); if (st.res || spice.loaded) { clearTimeout(t); t = setTimeout(simulate, 120); } };
+    for (const r of [lenR, trR]) r.addEventListener('input', change);
+    root.querySelectorAll<HTMLButtonElement>('[data-sp]').forEach((b) => b.addEventListener('click', () => {
+      st.sp = b.dataset.sp!; root.querySelectorAll('[data-sp]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); change();
+    }));
+    root.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => {
+      st.strip = b.dataset.kind === 'strip'; root.querySelectorAll('[data-kind]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); change();
+    }));
+    $('[data-go]').addEventListener('click', simulate);
+    label();
+  });
+</script>
