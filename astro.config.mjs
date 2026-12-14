@@ -6,6 +6,7 @@ import { katexPlugin } from './src/lib/math.js';
 import { chiploreTheme } from './src/lib/shiki-theme.js';
 import { pyodideAssets } from './scripts/pyodide-assets.mjs';
 import { searchIndex } from './scripts/search-index.mjs';
+import { offline } from './scripts/offline.mjs';
 
 // GitHub Pages project site: https://siliconbeast.github.io/Chiplore/
 // Math: $t_{pd}$ inline, $$ ... $$ for display. KaTeX renders it at build time
@@ -18,6 +19,8 @@ export default defineConfig({
     shikiConfig: { theme: chiploreTheme },
     processor: satteri({ features: { math: true }, mdastPlugins: [katexPlugin] }),
   },
-  integrations: [mdx(), pyodideAssets(), searchIndex()],
+  // searchIndex() writes dist/pagefind/ first, so offline() precaches the search index too.
+  // offline() runs after the build: writes dist/sw.js and dist/offline-manifest.json (docs/offline.md).
+  integrations: [mdx(), pyodideAssets(), searchIndex(), offline()],
   vite: { worker: { format: 'es' } },
 });
