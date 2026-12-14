@@ -133,7 +133,33 @@ export const courses = [
       },
     ],
   },
-  { slug: 'fpga', title: 'FPGA design', art: 'fpga', blurb: 'Put your designs on real hardware with open tools: UART, video output and a soft CPU.', meta: 'After digital logic', status: 'writing' },
+  {
+    slug: 'fpga', title: 'FPGA design', art: 'fpga', blurb: 'Put your designs on real hardware with open tools: UART, video output and a soft CPU.', meta: 'After digital logic', status: 'open',
+    units: [
+      {
+        title: 'Your design on a real board',
+        skills: ['The FPGA build flow', 'Pin constraints', 'Clocks on a board'],
+        items: [
+          { kind: 'lab', title: 'Run it on a real board', href: '/board/', minutes: 15 },
+          { kind: 'lesson', title: "What's inside an FPGA: LUTs, flip-flops and wiring", minutes: 14 },
+          { kind: 'lesson', title: 'Clock enables, not clocks made from logic', minutes: 12 },
+        ],
+      },
+      {
+        title: 'Talking to the outside world',
+        skills: ['UART', 'Video timing'],
+        items: [
+          { kind: 'lesson', title: 'A UART you can type into', minutes: 16 },
+          { kind: 'lesson', title: 'Video out: sync pulses and pixels', minutes: 18 },
+        ],
+      },
+      {
+        title: 'A computer of your own',
+        skills: ['Soft CPUs'],
+        items: [{ kind: 'lesson', title: 'A small soft CPU on the board', minutes: 20 }],
+      },
+    ],
+  },
   {
     slug: 'chip-design', title: 'Chip design', art: 'wafer', blurb: 'From RTL to GDS with open tools, finishing with a real tapeout on a shared shuttle.', meta: 'After timing', status: 'open',
     units: [

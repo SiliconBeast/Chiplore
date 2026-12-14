@@ -1,0 +1,484 @@
+---
+import Base from '../../layouts/Base.astro';
+import { u, REPO } from '../../lib/url.js';
+import { BOARD_LIST } from '../../fpga/boards.js';
+import { STAGES } from '../../fpga/build.js';
+
+// Two small original examples for anyone who arrives without a design.
+const EXAMPLES = {
+  counter: {
+    title: 'Binary counter',
+    file: 'counter.v',
+    top: 'counter',
+    clock: 'hz2',
+    code: `// Counts up once per tick and shows the count in binary on the LEDs.
+// LED 0 flips every tick, LED 1 every two, LED 2 every four...
+module counter (
+  input  wire       clk,
+  input  wire       rst,
+  output reg  [4:0] led
+);
+  always @(posedge clk)
+    if (rst) led <= 5'd0;
+    else     led <= led + 5'd1;
+endmodule
+`,
+  },
+  chaser: {
+    title: 'Light chaser',
+    file: 'chaser.v',
+    top: 'chaser',
+    clock: 'hz10',
+    code: `// One lit LED runs along the row. Hold the button to send it the other way.
+module chaser (
+  input  wire       clk,
+  input  wire       rst,
+  input  wire       back,
+  output reg  [4:0] led
+);
+  always @(posedge clk)
+    if (rst || led == 5'd0) led <= 5'b00001;
+    else if (back)          led <= {led[0], led[4:1]};
+    else                    led <= {led[3:0], led[4]};
+endmodule
+`,
+  },
+};
+
+const WHAT = {
+  check: 'Yosys reads your Verilog and lists its ports, then Chiplore wraps it in a small top module that owns the board\'s pins.',
+  synth: 'Synthesis turns your always blocks into the cells this FPGA actually has: 4-input lookup tables, flip-flops and carry chains.',
+  pnr: 'Place and route picks a spot on the chip for every cell, then finds a path through the FPGA\'s wiring for every signal, and checks that the slowest path still beats the clock.',
+  pack: 'Packing writes down how every switch in the chip must be set. That list of bits is the bitstream.',
+};
+---
+<Base title="Run it on a board" description="Build your Verilog for a real FPGA board, an iCEBreaker or a Tang Nano 9K, in your browser, then load it over USB.">
+  <div class="wrap board-page" data-board-page data-examples={JSON.stringify(EXAMPLES)} data-boards={JSON.stringify(BOARD_LIST)}>
+    <header class="head">
+      <p class="kicker">FPGA</p>
+      <h1 class="display" style="margin-top: 14px">Run it on a <span class="it">real board.</span></h1>
+      <p class="lead">An FPGA is a chip full of small lookup tables and flip-flops with programmable wiring between them. The same Verilog you simulated can set that wiring, and then it isn't a simulation any more: it's your circuit, running at millions of cycles a second. Everything below runs in this tab. Nothing is uploaded.</p>
+    </header>
+
+    <section class="step" aria-labelledby="s-design">
+      <div class="step-head"><span class="idx">01</span><h2 class="h3" id="s-design">Your design</h2></div>
+      <p class="from quiet" data-from hidden></p>
+      <div class="examples" role="group" aria-label="Examples" data-example-row>
+        <span class="caps">Or start from</span>
+        {Object.entries(EXAMPLES).map(([id, e]) => <button type="button" class="linkish" data-example={id}>{e.title}</button>)}
+      </div>
+      <div class="editor code-frame" data-editor>
+        <pre data-gutter aria-hidden="true"></pre>
+        <div class="ed">
+          <pre data-hl aria-hidden="true"></pre>
+          <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Verilog for the board">{EXAMPLES.counter.code}</textarea>
+        </div>
+      </div>
+      <p class="caps engine" data-engine aria-live="polite">VERILOG ENGINE · LOADS WHEN YOU START</p>
+    </section>
+
+    <section class="step" aria-labelledby="s-board">
+      <div class="step-head"><span class="idx">02</span><h2 class="h3" id="s-board">The board</h2></div>
+      <div class="boards" role="radiogroup" aria-label="Board">
+        {BOARD_LIST.map((b, i) => (
+          <label class="board-row">
+            <input type="radio" name="board" value={b.id} checked={i === 0} />
+            <span class="grow"><span class="bname">{b.name}</span><span class="quiet">{b.maker} · {b.fpga} · {b.clock.hz / 1e6} MHz clock · {b.capacity.lut.toLocaleString('en')} logic cells</span></span>
+          </label>
+        ))}
+      </div>
+      <p class="rule note" data-board-note></p>
+    </section>
+
+    <section class="step" aria-labelledby="s-pins">
+      <div class="step-head"><span class="idx">03</span><h2 class="h3" id="s-pins">Clock and pins</h2></div>
+      <p class="body">Your module doesn't know which pin is which, so you tell it here. We guessed from the port names. On the board, 1 means the LED is on and the button is pressed, even on pins that work the other way round; the wrapper handles that.</p>
+      <label class="clock-row" data-clock-row>
+        <span class="caps">Clock for <span class="mono" data-clock-name>clk</span></span>
+        <select data-clock></select>
+      </label>
+      <p class="quiet small" data-clock-why></p>
+      <table class="pins" data-pins>
+        <thead><tr><th scope="col">Port</th><th scope="col">Direction</th><th scope="col">Wired to</th><th scope="col">Invert</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="quiet small" data-pins-empty>Ports appear here once the Verilog engine has read your code.</p>
+    </section>
+
+    <section class="step" aria-labelledby="s-build">
+      <div class="step-head"><span class="idx">04</span><h2 class="h3" id="s-build">Build</h2></div>
+      <div class="build-row">
+        <button type="button" class="btn go" data-build>Build for the iCEBreaker</button>
+        <span class="caps" data-build-note>First build downloads the place-and-route tools, then they're cached</span>
+      </div>
+      <ol class="flow" data-flow style={`--n: ${STAGES.length}`}>
+        <svg class="wire" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="1" x2="100" y2="1" /></svg>
+        <span class="pulse" aria-hidden="true"></span>
+        {STAGES.map((s) => (
+          <li class="stage" data-stage={s.id} data-state="idle">
+            <span class="node" aria-hidden="true"></span>
+            <span class="slabel">{s.label}</span>
+            <span class="caps tool">{s.tool}</span>
+            <span class="sdetail" data-detail>{WHAT[s.id as keyof typeof WHAT]}</span>
+          </li>
+        ))}
+      </ol>
+      <div class="warnings" data-warnings></div>
+      <p class="verdict" data-verdict role="status"></p>
+    </section>
+
+    <section class="step" aria-labelledby="s-load" data-load-step>
+      <div class="step-head"><span class="idx">05</span><h2 class="h3" id="s-load">Load it</h2></div>
+      <p class="body">Plug the board in with a USB cable that carries data. In Chrome, Edge or Opera on a desktop, Load opens a small loader tab that talks to the board over USB. In any other browser, or if your computer's driver gets in the way, download the bitstream or the build script and use the free OSS CAD Suite tools.</p>
+      <div class="load-row">
+        <button type="button" class="btn go" data-flash disabled>Load onto the board<span class="arrow" aria-hidden="true">→</span></button>
+        <button type="button" class="btn" data-dl-bits disabled>Download bitstream</button>
+        <button type="button" class="btn" data-dl-script disabled>Download build script</button>
+      </div>
+      <p class="caps" data-flash-support></p>
+      <button type="button" class="disclose" aria-expanded="false" data-wrap-btn>The wrapper we wrote around your module<span class="quiet">Show</span></button>
+      <div data-wrap hidden>
+        <pre class="log mono" data-wrap-v></pre>
+        <pre class="log mono" data-wrap-c></pre>
+      </div>
+      <button type="button" class="disclose" aria-expanded="false" data-logs-btn>Tool logs<span class="quiet">Show</span></button>
+      <pre class="log mono" data-logs hidden></pre>
+      <p class="quiet small" style="margin-top: 28px">The wrapper's two-flop input stage is the one from <a href={u('/learn/timing/synchronizers/')}>the synchronizer lesson</a>. The tools are Yosys, nextpnr, Project IceStorm, Apycula and openFPGALoader, all open source; <a href={`${REPO}/blob/main/docs/fpga-boards.md`}>how this page works</a>.</p>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .board-page { padding-top: 56px; padding-bottom: 80px; max-width: 920px; }
+  .head .lead { max-width: 680px; margin: 18px 0 0; }
+  .step { margin-top: 56px; border-top: 1px solid var(--line); padding-top: 22px; }
+  .step-head { display: flex; align-items: baseline; gap: 16px; }
+  .step-head h2 { margin: 0; }
+  .body { margin: 12px 0 0; max-width: 680px; color: var(--body); line-height: 1.65; }
+  .small { font-size: 13px; line-height: 1.6; margin: 10px 0 0; }
+  .from { margin: 12px 0 0; font-size: 14px; }
+  .examples { display: flex; gap: 18px; align-items: baseline; flex-wrap: wrap; margin: 14px 0 10px; }
+  .linkish { background: none; border: 0; padding: 0; color: var(--link); font: inherit; font-size: 14px; cursor: pointer; }
+  .linkish:hover { text-decoration: underline; }
+  .code-frame { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 240px; }
+  .engine { margin-top: 10px; }
+  .boards { margin-top: 12px; }
+  .board-row { display: flex; gap: 14px; align-items: center; min-height: 56px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .board-row .grow { display: flex; flex-direction: column; gap: 2px; }
+  .board-row .quiet { font-size: 13px; }
+  .bname { font-weight: 600; }
+  input[type="radio"], .pins :global(input[type="checkbox"]) { accent-color: var(--accent); width: 16px; height: 16px; }
+  .note { margin: 14px 0 0; font-size: 14px; }
+  .clock-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+  select, .pins :global(select) { min-height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+  .pins { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 14px; }
+  .pins th { text-align: left; font-family: var(--mono); font-weight: 400; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); padding: 0 8px 8px 0; }
+  .pins :global(td) { padding: 6px 8px 6px 0; border-top: 1px solid var(--line); }
+  .pins :global(td:first-child) { font-family: var(--mono); color: var(--text); }
+  .pins :global(td.dir) { font-family: var(--mono); font-size: 12px; color: var(--text3); }
+  .pins :global(select) { width: 100%; max-width: 320px; }
+  .build-row, .load-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+
+  /* The build flow: four stops on one wire, and a pulse that travels to the stage that is running. */
+  .flow { position: relative; list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 20px; }
+  .wire { position: absolute; left: 6px; right: 6px; top: 6px; width: calc(100% - 12px); height: 2px; overflow: visible; }
+  .wire line { stroke: var(--line3); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .pulse { position: absolute; top: 3px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: 0; transform: translateX(var(--x, 0px)); transition: transform var(--signal, 1.2s) var(--ease), opacity var(--base) var(--ease); }
+  .flow[data-running] .pulse { opacity: 1; }
+  .stage { position: relative; display: flex; flex-direction: column; gap: 4px; padding-top: 22px; min-width: 0; }
+  .node { position: absolute; top: 0; left: 0; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line3); background: var(--bg); transition: border-color var(--base) var(--ease), background var(--base) var(--ease); }
+  .stage[data-state="run"] .node { border-color: var(--accent); }
+  .stage[data-state="done"] .node { border-color: var(--accent); background: var(--accent); }
+  .stage[data-state="fail"] .node { border-color: var(--red); background: var(--red); }
+  .slabel { font-weight: 600; font-size: 15px; }
+  .stage[data-state="idle"] .slabel { color: var(--text2); }
+  .tool { font-size: 11px; }
+  .sdetail { font-size: 13px; line-height: 1.55; color: var(--text2); }
+  .stage[data-state="done"] .sdetail { color: var(--body); }
+  .stage[data-state="fail"] .sdetail { color: var(--red); }
+  .warnings :global(p) { margin: 18px 0 0; font-size: 14px; }
+  .verdict { margin: 18px 0 0; font-size: 16px; min-height: 1em; }
+  .log { margin: 14px 0 0; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.7; color: var(--body); white-space: pre-wrap; max-height: 360px; overflow: auto; }
+  .disclose { margin-top: 22px; width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-weight: 600; font-size: 15px; cursor: pointer; color: var(--text); }
+  .disclose span { font-weight: 400; font-size: 14px; }
+  @media (max-width: 720px) {
+    .flow { grid-template-columns: 1fr; gap: 18px; padding-left: 26px; }
+    .wire, .pulse { display: none; }
+    .stage { padding-top: 0; }
+    .node { left: -26px; top: 3px; }
+    .pins th:nth-child(2), .pins :global(td.dir) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pulse { transition: none; } }
+</style>
+
+<script>
+  import { mountEditor } from '../../scripts/editor.js';
+  import { clockModes } from '../../fpga/boards.js';
+  import { autoMap, choices, findClock, tickButton } from '../../fpga/wrap.js';
+  import { takeDesign, saveDesign, stashBuild, loaderURL } from '../../fpga/handoff.js';
+  import { buildScript } from '../../fpga/script.js';
+  import { flashSupport } from '../../fpga/flash.js';
+
+  const root = document.querySelector<HTMLElement>('[data-board-page]')!;
+  const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
+  const EXAMPLES = JSON.parse(root.dataset.examples!);
+  const BOARDS: any[] = JSON.parse(root.dataset.boards!);
+  const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+  // ---- the design
+  const ed = mountEditor($('[data-editor]'), () => { dirty(); persist(); });
+  let file = 'counter.v';
+  let top: string | null = 'counter';
+  let clockMode = 'hz2';
+  const handed = takeDesign();
+  if (handed?.files && Object.keys(handed.files).length) {
+    file = Object.keys(handed.files)[0];
+    ed.value = handed.files[file];
+    top = handed.top;
+    clockMode = handed.clock ?? 'hz2';
+    if (handed.from) {
+      const from = $('[data-from]');
+      from.hidden = false;
+      from.innerHTML = `From <a href="${esc(handed.from)}">${esc(handed.title ?? 'your last page')}</a>. Edits here stay here; your original is unchanged.`;
+    }
+  }
+  root.querySelectorAll<HTMLButtonElement>('[data-example]').forEach((b) => b.addEventListener('click', () => {
+    const e = EXAMPLES[b.dataset.example!];
+    file = e.file; top = e.top; clockMode = e.clock;
+    ed.value = e.code;
+    $('[data-from]').hidden = true;
+    mapping = null;
+    dirty(); persist();
+  }));
+  function persist() { saveDesign({ files: { [file]: ed.value }, top, title: handed?.title, from: handed?.from, clock: clockMode }); }
+
+  // ---- board
+  let board = BOARDS[0];
+  const radios = root.querySelectorAll<HTMLInputElement>('input[name="board"]');
+  const savedBoard = localStorage.getItem('chiplore:board');
+  if (savedBoard && BOARDS.some((b) => b.id === savedBoard)) radios.forEach((r) => (r.checked = r.value === savedBoard));
+  radios.forEach((r) => r.addEventListener('change', () => { if (r.checked) setBoard(r.value); }));
+  function setBoard(id: string) {
+    board = BOARDS.find((b) => b.id === id);
+    localStorage.setItem('chiplore:board', id);
+    $('[data-board-note]').textContent = board.note;
+    $('[data-build]').textContent = `Build for the ${board.name}`;
+    mapping = null;
+    renderClock();
+    renderPins();
+    invalidate();
+  }
+
+  // ---- ports, from Yosys
+  let sim: any = null;
+  let ports: any[] = [];
+  let portsFor = '';
+  let mapping: any = null;
+  const engine = $('[data-engine]');
+  async function loadSim() {
+    if (sim) return sim;
+    engine.textContent = 'VERILOG ENGINE · STARTING';
+    sim = await import('../../sim/index.js');
+    sim.onYosysProgress((s: any) => {
+      if (s.loaded) engine.textContent = 'VERILOG ENGINE · READY';
+      else if (s.total) engine.textContent = `VERILOG ENGINE · DOWNLOADING ${Math.round((100 * s.done) / s.total)}% (FIRST RUN ONLY)`;
+    });
+    return sim;
+  }
+  let timer = 0;
+  function dirty() { invalidate(); clearTimeout(timer); timer = window.setTimeout(readPorts, 600); }
+  async function readPorts() {
+    const code = ed.value;
+    const s = await loadSim();
+    const r = await s.elaborate({ files: { [file]: code }, top: top ?? undefined });
+    if (code !== ed.value) return;
+    if (!r.ok) {
+      const first = r.diagnostics.find((d: any) => d.severity === 'error');
+      engine.textContent = `VERILOG ENGINE · ${first?.line ? `LINE ${first.line}: ` : ''}${(first?.message ?? 'does not compile').toUpperCase()}`;
+      return;
+    }
+    if (!handed?.top || r.top !== top) top = r.top;
+    const sig = JSON.stringify(r.ports);
+    if (sig !== portsFor) { ports = r.ports; portsFor = sig; mapping = null; }
+    renderClock();
+    renderPins();
+  }
+
+  function renderClock() {
+    const clk = findClock(ports);
+    $('[data-clock-row]').hidden = !clk && ports.length > 0;
+    $('[data-clock-name]').textContent = clk ?? 'clk';
+    const sel = $<HTMLSelectElement>('[data-clock]');
+    const modes = clockModes(board);
+    if (!modes.some((m) => m.id === clockMode)) clockMode = 'hz2';
+    sel.innerHTML = modes.map((m) => `<option value="${m.id}" ${m.id === clockMode ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
+    const why: Record<string, string> = {
+      board: `Your design runs at the board's full ${board.clock.hz / 1e6} MHz. Anything that changes every cycle will just look dimly lit.`,
+      hz10: 'Slow enough to see each step, fast enough to feel alive.',
+      hz2: 'Slow enough to read every cycle off the LEDs, like the waveform viewer in slow motion.',
+      button: `Every press of the ${tickButton(board)?.label ?? 'first button'} is one rising edge. You are the clock.`,
+    };
+    $('[data-clock-why]').textContent = why[clockMode] ?? '';
+  }
+  $('[data-clock]').addEventListener('change', (e) => {
+    const was = clockMode;
+    clockMode = (e.target as HTMLSelectElement).value;
+    if ((was === 'button') !== (clockMode === 'button')) mapping = null;   // the tick button frees up or gets taken
+    renderClock(); renderPins(); invalidate(); persist();
+  });
+
+  function renderPins() {
+    const body = $('[data-pins] tbody');
+    $('[data-pins-empty]').hidden = ports.length > 0;
+    $('[data-pins]').hidden = ports.length === 0;
+    if (!ports.length) { body.innerHTML = ''; return; }
+    mapping ??= autoMap(ports, board, clockMode);
+    const clk = findClock(ports);
+    const opts = choices(board);
+    const rows: string[] = [];
+    for (const p of ports) {
+      if (p.name === clk) {
+        rows.push(`<tr><td>${esc(p.name)}</td><td class="dir">IN</td><td class="quiet">The clock above</td><td></td></tr>`);
+        continue;
+      }
+      for (let i = 0; i < p.width; i++) {
+        const b = mapping[p.name]?.[i] ?? { src: null, invert: false };
+        const list = p.direction === 'output' ? opts.output : opts.input;
+        const none = p.direction === 'output' ? '<option value="">Not connected</option>' : '';
+        const o = list.map((r: any) => `<option value="${r.id}" ${r.id === b.src ? 'selected' : ''}>${esc(r.label)}</option>`).join('');
+        const label = p.width > 1 ? `${p.name}[${i}]` : p.name;
+        rows.push(`<tr><td>${esc(label)}</td><td class="dir">${p.direction === 'output' ? 'OUT' : 'IN'}</td>`
+          + `<td><select data-port="${esc(p.name)}" data-bit="${i}" aria-label="${esc(label)} wired to">${none}${o}</select></td>`
+          + `<td><input type="checkbox" data-inv-port="${esc(p.name)}" data-bit="${i}" ${b.invert ? 'checked' : ''} aria-label="Invert ${esc(label)}" /></td></tr>`);
+      }
+    }
+    body.innerHTML = rows.join('');
+    body.querySelectorAll<HTMLSelectElement>('select').forEach((s) => s.addEventListener('change', () => {
+      mapping[s.dataset.port!][+s.dataset.bit!].src = s.value || null; invalidate();
+    }));
+    body.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((c) => c.addEventListener('change', () => {
+      mapping[c.dataset.invPort!][+c.dataset.bit!].invert = c.checked; invalidate();
+    }));
+  }
+
+  // ---- build
+  let built: any = null;
+  const flow = $('[data-flow]');
+  const stageEls = [...root.querySelectorAll<HTMLElement>('[data-stage]')];
+  const original = Object.fromEntries(stageEls.map((s) => [s.dataset.stage, s.querySelector('[data-detail]')!.textContent]));
+  function movePulse(id: string) {
+    const el = stageEls.find((s) => s.dataset.stage === id)!;
+    const x = el.offsetLeft + 3;
+    flow.style.setProperty('--x', `${x}px`);
+  }
+  function resetFlow() {
+    for (const s of stageEls) { s.dataset.state = 'idle'; s.querySelector('[data-detail]')!.textContent = original[s.dataset.stage!]; }
+    flow.removeAttribute('data-running');
+    flow.style.setProperty('--x', '0px');
+  }
+  function invalidate() {
+    if (!built) return;
+    built = null;
+    resetFlow();
+    $('[data-warnings]').innerHTML = '';
+    $('[data-verdict]').textContent = 'Changed since the last build. Build again to load it.';
+    $('[data-verdict]').style.color = 'var(--text3)';
+    setLoadButtons(false);
+  }
+  function setLoadButtons(on: boolean) {
+    ($('[data-flash]') as HTMLButtonElement).disabled = !on || !flashSupport().usb;
+    ($('[data-dl-bits]') as HTMLButtonElement).disabled = !on;
+    ($('[data-dl-script]') as HTMLButtonElement).disabled = !on;
+  }
+
+  $('[data-build]').addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('[data-build]');
+    btn.disabled = true;
+    btn.textContent = 'Building…';
+    resetFlow();
+    built = null;
+    setLoadButtons(false);
+    $('[data-warnings]').innerHTML = '';
+    $('[data-verdict]').textContent = '';
+    flow.setAttribute('data-running', '');
+    const t0 = performance.now();
+    try {
+      await loadSim();
+      if (!ports.length) await readPorts();
+      const { buildForBoard } = await import('../../fpga/build.js');
+      const r = await buildForBoard({
+        files: { [file]: ed.value }, top: top ?? undefined, board, map: mapping ?? undefined, clockMode,
+        onStage: (e: any) => {
+          const el = stageEls.find((s) => s.dataset.stage === e.stage)!;
+          el.dataset.state = e.state;
+          if (e.state === 'run') movePulse(e.stage);
+          const d = el.querySelector('[data-detail]')!;
+          if (e.state === 'run' && e.progress?.total && e.progress.done < e.progress.total) {
+            d.textContent = `Downloading the tools: ${Math.round((100 * e.progress.done) / e.progress.total)}% of ${Math.round(e.progress.total / 1e6)} MB. First build only.`;
+          } else if (e.state === 'run' && e.progress) {
+            d.textContent = original[e.stage];
+          } else if (e.detail) d.textContent = e.detail;
+        },
+      });
+      $('[data-warnings]').innerHTML = r.warnings.map((w: string) => `<p class="rule amber">${esc(w)}</p>`).join('');
+      const v = $('[data-verdict]');
+      if (r.ok) {
+        built = r;
+        const secs = ((performance.now() - t0) / 1000).toFixed(1);
+        v.textContent = `Built in ${secs} s. Your circuit is now a ${r.bitstream.length.toLocaleString('en')}-byte list of switch settings for the ${board.fpga}.`;
+        v.style.color = 'var(--link)';
+        setLoadButtons(true);
+        $('[data-wrap-v]').textContent = r.files['chiplore_board.v'];
+        $('[data-wrap-c]').textContent = r.files[board.family === 'ice40' ? 'chiplore.pcf' : 'chiplore.cst'];
+      } else {
+        v.textContent = r.errors[0] ?? 'The build stopped. The tool logs below say where.';
+        v.style.color = 'var(--red)';
+      }
+      $('[data-logs]').textContent = Object.entries(r.logs).map(([k, l]) => `── ${k} ──\n${String(l).trim()}`).join('\n\n') || '(no log)';
+    } catch (err: any) {
+      $('[data-verdict]').textContent = `Something broke on our side: ${err?.message ?? err}`;
+      $('[data-verdict]').style.color = 'var(--red)';
+    } finally {
+      flow.removeAttribute('data-running');
+      btn.disabled = false;
+      btn.textContent = `Build for the ${board.name}`;
+    }
+  });
+
+  // ---- load
+  const download = (data: BlobPart, name: string, type: string) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('[data-dl-bits]').addEventListener('click', () => built && download(built.bitstream, board.bitstream.file, board.bitstream.mime));
+  $('[data-dl-script]').addEventListener('click', () => {
+    if (!built) return;
+    const constraints = board.family === 'ice40' ? 'chiplore.pcf' : 'chiplore.cst';
+    download(buildScript({ files: built.files, board, constraints }), `build-${board.id}.sh`, 'text/x-shellscript');
+  });
+
+  if (!flashSupport().usb) $('[data-flash-support]').textContent = 'This browser has no WebUSB, so use the download buttons';
+  $('[data-flash]').addEventListener('click', async () => {
+    if (!built) return;
+    // Open the tab inside the click, then fill it: browsers block pop-ups opened after an await.
+    const tab = window.open('', '_blank');
+    await stashBuild({ board: board.id, bits: built.bitstream, title: handed?.title ?? top ?? 'Your design', top, from: location.pathname });
+    if (tab) tab.location.href = loaderURL();
+    else location.href = loaderURL();
+  });
+
+  const disclose = (btn: HTMLElement, panel: HTMLElement) => btn.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    btn.setAttribute('aria-expanded', String(!panel.hidden));
+    btn.querySelector('span')!.textContent = panel.hidden ? 'Show' : 'Hide';
+  });
+  disclose($('[data-wrap-btn]'), $('[data-wrap]'));
+  disclose($('[data-logs-btn]'), $('[data-logs]'));
+
+  setBoard([...radios].find((r) => r.checked)!.value);
+  // Read the ports as soon as the engine can, so the pin table fills in.
+  readPorts().catch(() => {});
+</script>
