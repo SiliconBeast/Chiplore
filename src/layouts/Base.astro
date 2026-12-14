@@ -43,6 +43,8 @@ const nav = [
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="icon" type="image/svg+xml" href={u('/favicon.svg')} />
+    <link rel="manifest" href={u('/manifest.webmanifest')} />
+    <link rel="apple-touch-icon" href={u('/icons/apple-touch-icon.png')} />
     <script is:inline>
       document.documentElement.classList.add('js');
       try { if (sessionStorage.getItem('chiplore:pt') && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('pt-in'); } catch (e) {}
@@ -88,12 +90,22 @@ const nav = [
           <div class="footer-links">
             <a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contribute</a>
             <a href={u('/about/')}>About and mastery</a>
+            <a href={u('/offline/')}>Use it offline</a>
             <a href={REPO}>GitHub</a>
           </div>
         </div>
         <div class="wrap"><span class="footer-mark" aria-hidden="true">CHIPLORE</span></div>
       </footer>
     )}
+    <div class="netstate" data-netstate role="status" aria-live="polite" hidden>
+      <p data-for="offline" hidden><span class="caps">Offline</span><span>Lessons and saved engines still run.</span><a href={u('/offline/')}>What's saved</a></p>
+      <p data-for="update" hidden><span class="caps">New version</span><span>Lessons were updated.</span><button type="button" class="btn sm go" data-reload>Reload</button><button type="button" class="nx" data-dismiss aria-label="Later">Later</button></p>
+      <p data-for="ready" hidden><span class="caps">Saved</span><span>Every lesson now opens offline.</span><a href={u('/offline/')}>Save the simulators too</a></p>
+    </div>
+    <script>
+      import { startOffline } from '../offline/client.js';
+      startOffline();
+    </script>
     <script>
       import { paint } from '../scripts/progress.js';
       import { scrollProgress, scramble, scrollIn, pageTransitions } from '../scripts/motion.js';
