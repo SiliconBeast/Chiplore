@@ -66,6 +66,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
         <div class="rule green" set:html={md(d.debrief ?? '')}></div>
         <button type="button" class="disclose" aria-expanded="false" data-ref-btn>Our reference solution<span class="quiet">Show</span></button>
         <pre class="refsol" data-ref hidden>{d.solution}</pre>
+        <p class="to-board"><button type="button" class="btn sm" data-send-board>Run it on a real board</button><span class="quiet">Build your solution for an FPGA board and watch it on LEDs.</span></p>
       </div>
 
       {d.learn && <p class="quiet" style="margin: 28px 0 0; font-size: 14px">Learn it first: <a href={u(d.learn.href)}>{d.learn.title}</a></p>}
@@ -128,6 +129,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   .back { display: block; font-size: 14px; }
   .problem > .kicker { display: flex; }
   .ptitle { margin-top: 12px; font-size: 30px; letter-spacing: -0.035em; line-height: 1.1; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .to-board { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 18px 0 0; font-size: 14px; }
   .solved-tag { font-size: 12px; letter-spacing: .06em; color: var(--accent); font-weight: 500; }
   .pbody { margin-top: 14px; font-size: 16px; line-height: 1.65; color: var(--body); }
   .pbody :global(p) { margin: 0 0 12px; }
@@ -195,6 +197,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   import { isSolved, markSolved, loadDraft, saveDraft, clearDraft } from '../../scripts/practice-store.js';
   import { judge } from '../../lib/judge/index.js';
   import { record } from '../../scripts/progress.js';
+  import { sendToBoard } from '../../fpga/handoff.js';
   import { showValue } from '../../lib/judge/compare.js';
   import { waveRow, clockRow, mismatchRow, WAVE_DEFS } from '../../lib/judge/waves.js';
 
@@ -229,6 +232,9 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   });
   root.querySelectorAll<HTMLElement>('[data-hint-btn]').forEach((b) => disclose(b, $(`[data-hint="${b.dataset.hintBtn}"]`)));
   disclose($('[data-ref-btn]'), $('[data-ref]'));
+  $('[data-send-board]').addEventListener('click', () => {
+    sendToBoard({ files: { [`${P.top}.v`]: ed.value }, top: P.top, title: P.title, from: location.pathname });
+  });
 
   const showSolved = () => { $('[data-debrief]').hidden = false; $('[data-solved-tag]').hidden = false; };
   if (isSolved(id)) showSolved();
