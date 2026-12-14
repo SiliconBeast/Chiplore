@@ -127,3 +127,7 @@ GPL tools (Icarus Verilog, CircuitJS) are only ever separate pages or iframes, n
 ## Tests
 
 `npm test` runs `tests/sim/`. Most tests simulate the same design twice, once as word-level `rtl` cells and once as `synth` gates, and require identical outputs. Two independent cell libraries agreeing is a strong check on both.
+
+## Real boards
+
+`src/fpga/` builds the same Verilog for an FPGA board: it calls `runYosys` from here for synthesis, then runs nextpnr and the pack tools in its own worker. See `docs/fpga-boards.md`.

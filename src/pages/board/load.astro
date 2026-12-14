@@ -1,0 +1,103 @@
+---
+import Base from '../../layouts/Base.astro';
+import { u } from '../../lib/url.js';
+import { BOARD_LIST } from '../../fpga/boards.js';
+---
+<Base title="Load onto a board" description="Load a bitstream you built on Chiplore onto an FPGA board over USB.">
+  <div class="wrap load-page" data-load-page data-boards={JSON.stringify(BOARD_LIST)}>
+    <p class="kicker">FPGA · Load</p>
+    <h1 class="display" style="margin-top: 14px" data-title>Load onto <span class="it">your board.</span></h1>
+    <p class="lead" data-what>Looking for the bitstream you built…</p>
+
+    <ol class="steps">
+      <li>Plug the board in with a USB cable that carries data.</li>
+      <li>Press Load, then pick the board in the list your browser shows. It may appear as a "Dual RS232" or "FT2232H" device: that's the USB chip on the board.</li>
+      <li>Watch the LEDs.</li>
+    </ol>
+
+    <div class="row">
+      <button type="button" class="btn go" data-load disabled>Load</button>
+      <a class="btn" data-back href={u('/board/')}>Back to the build</a>
+    </div>
+    <label class="keep" data-keep-row hidden><input type="checkbox" data-keep /> Keep it after power-off (writes the on-chip flash, takes longer)</label>
+    <p class="caps" data-support></p>
+    <p class="verdict" data-verdict role="status"></p>
+    <pre class="log mono" data-log hidden></pre>
+    <p class="quiet small">Loading uses openFPGALoader, compiled to run in your browser. This tab is set apart from the rest of the site (cross-origin isolated) because openFPGALoader needs shared memory. That's why it's a tab of its own.</p>
+  </div>
+</Base>
+
+<style>
+  .load-page { padding-top: 56px; padding-bottom: 80px; max-width: 760px; }
+  .lead { margin: 18px 0 0; max-width: 640px; }
+  .steps { margin: 28px 0 0; padding-left: 20px; color: var(--body); line-height: 1.8; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+  .keep { display: flex; gap: 10px; align-items: center; margin-top: 14px; font-size: 14px; color: var(--body); }
+  input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
+  [data-support] { margin-top: 14px; }
+  .verdict { margin: 18px 0 0; font-size: 16px; line-height: 1.6; min-height: 1em; }
+  .log { margin: 14px 0 0; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.7; color: var(--body); white-space: pre-wrap; max-height: 360px; overflow: auto; }
+  .small { font-size: 13px; line-height: 1.6; margin-top: 32px; }
+</style>
+
+<script>
+  import { takeBuild } from '../../fpga/handoff.js';
+  import { flashSupport, ensureIsolation, flashBoard } from '../../fpga/flash.js';
+
+  const root = document.querySelector<HTMLElement>('[data-load-page]')!;
+  const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
+  const BOARDS: any[] = JSON.parse(root.dataset.boards!);
+  const btn = $<HTMLButtonElement>('[data-load]');
+  const verdict = $('[data-verdict]');
+  const say = (text: string, color = 'var(--text2)') => { verdict.textContent = text; verdict.style.color = color; };
+
+  let build: any = null;
+  let board: any = null;
+  const support = flashSupport();
+
+  async function start() {
+    build = await takeBuild().catch(() => null);
+    board = build && BOARDS.find((b) => b.id === build.board);
+    if (!build || !board) {
+      $('[data-what]').textContent = 'There is no bitstream here yet. Build your design first, then press Load onto the board.';
+      return;
+    }
+    const bytes = build.bits?.length ?? build.bits?.byteLength ?? 0;
+    $('[data-title]').innerHTML = `Load onto <span class="it">your ${board.name}.</span>`;
+    $('[data-what]').textContent = `${build.title}: ${bytes.toLocaleString('en')} bytes for the ${board.fpga}, built ${new Date(build.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+    if (build.from) $<HTMLAnchorElement>('[data-back]').href = build.from;
+    $('[data-keep-row]').hidden = !board.loader.keepArgs;
+    if (!support.usb) {
+      $('[data-support]').textContent = 'This browser has no WebUSB. Use Chrome, Edge or Opera on a desktop, or the download buttons on the build page.';
+      return;
+    }
+    const iso = await ensureIsolation();
+    if (iso === 'reloading') { say('Setting this tab up for USB. It reloads once…'); return; }
+    if (iso === 'unavailable') { $('[data-support]').textContent = 'This tab could not be set up for USB. Use the bitstream download on the build page.'; return; }
+    btn.disabled = false;
+  }
+
+  btn.addEventListener('click', async () => {
+    const log = $('[data-log]');
+    log.hidden = false;
+    log.textContent = '';
+    btn.disabled = true;
+    say('Pick your board in the browser\'s list…');
+    try {
+      const r = await flashBoard({
+        board, bitstream: build.bits, keep: $<HTMLInputElement>('[data-keep]').checked,
+        onLog: (s: string) => { say('Loading…'); log.textContent += s; log.scrollTop = log.scrollHeight; },
+      });
+      if (r.ok) say(`Loaded. Your design is running on the ${board.name}.`, 'var(--link)');
+      else say(r.advice!, 'var(--red)');
+    } catch (err: any) {
+      // Closing the device list lands here.
+      if (err?.name === 'NotFoundError') say('No board picked. Plug it in, press Load and choose it from the list.');
+      else say(`USB stopped: ${err?.message ?? err}`, 'var(--red)');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  start();
+</script>
