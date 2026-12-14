@@ -8,14 +8,15 @@ Live site: https://siliconbeast.github.io/Chiplore/
 
 | | |
 |---|---|
-| **Courses** | Digital logic and Verilog is open. Eight more courses are planned and looking for writers. |
-| **Lessons** | MDX files with live code. Edit `q <= d;`, press Run, and the waveform redraws. |
-| **Practice** | Draw a flip-flop's output cycle by cycle, with hints that mark the rising edges. |
+| **Courses** | Seven courses with lessons today: digital logic and Verilog, verification, timing and synthesis, chip design, PCB design, RF basics and embedded firmware. Computer architecture and FPGA design are planned and looking for writers. |
+| **Lessons** | MDX files with live parts. Edit the Verilog, press Run, and real Yosys (WebAssembly) rebuilds it; the waves and schematic redraw and stay linked to the code. |
+| **Practice** | 29 graded Verilog problems in six tracks. A judge runs your design against a reference, cycle by cycle, and tells you what kind of mistake it looks like. |
 | **Lab** | A classic interview problem (rising-edge detector) with tests, waves and a schematic. |
+| **Benches** | cocotb tests in Pyodide, an AVR microcontroller (avr8js), ngspice for transmission lines, a KiCad board viewer and timing explorables. |
 | **Roadmaps** | Six hardware roles, each routed stage by stage through the units it needs. |
 | **Mastery** | Every skill is an eye diagram: colour is what you earned, sharpness is how fresh it is. Progress stays in your browser. |
 
-The lesson and Lab simulations use a small teaching simulator (`src/lib/bitsim.js`) that understands single-bit expressions. Full Verilog in the browser (Icarus Verilog, Verilator, Yosys via WebAssembly) is next on the roadmap.
+Every engine is self-hosted and loads only when you press Run. Nothing you type leaves the browser.
 
 ## Run it locally
 
@@ -23,7 +24,9 @@ The lesson and Lab simulations use a small teaching simulator (`src/lib/bitsim.j
 npm install
 npm run dev      # http://localhost:4321/Chiplore/
 npm run build    # static site in dist/
-npm test         # mastery engine tests
+npm test         # unit tests: simulator, judge, mastery
+npm run test:links   # after a build: every internal link and asset exists
+npm run test:e2e     # after a build: Playwright walks every track in a real browser
 ```
 
 Built with [Astro](https://astro.build) and MDX. Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml`.
@@ -35,13 +38,19 @@ src/
   content/lessons/<course>/<lesson>.mdx   lessons (frontmatter: title, unit, skill, next...)
   data/courses.js                         courses, units, skills, roadmaps
   data/review.js                          review cards per skill
-  components/                             TryIt, Quiz, GatePlay, Zoom, Eye, CourseArt...
-  lib/bitsim.js                           teaching simulator
+  content/problems/<track>/<slug>.md      graded problems
+  components/                             Verilog, Quiz, GatePlay, CocoLab, AvrBench, LineBench...
+  sim/                                    real Verilog: Yosys WASM + Chiplore's simulator
+  lib/judge/                              problem bank judge
   lib/eye.js                              mastery glyphs
   lib/mastery.js                          signal lock rules: levels, drift, review schedule
   scripts/progress.js                     record() API + localStorage (see docs/mastery.md)
   pages/                                  routes
+tests/                                    unit tests (node --test)
+e2e/                                      browser tests (Playwright)
 ```
+
+Testing is described in [docs/testing.md](docs/testing.md).
 
 ## Contributing
 

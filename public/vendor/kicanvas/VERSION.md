@@ -1,0 +1,8 @@
+# Local changes to kicanvas.js
+
+- Chiplore patch: the Google Fonts stylesheet link (Material Symbols Outlined + Nunito) now points to
+  `fonts/fonts.css`, self-hosted from @fontsource (SIL OFL 1.1, licences in `fonts/`).
+  Re-apply after rebuilding KiCanvas: search kicanvas.js for `fonts.googleapis.com`.
+- Chiplore patch: `kc-ui-icon` builds its sprite `<svg><use>` with DOM calls. Its template put a
+  `$$:0:$$` placeholder in `xlink:href`, which the browser fetched as a relative URL (a 404 on every page
+  with a board). Search kicanvas.js for `createElementNS("http://www.w3.org/2000/svg","use")`.
