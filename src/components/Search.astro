@@ -1,0 +1,201 @@
+---
+// Site-wide search: a header button and a dialog over the Pagefind index that
+// the build writes to /pagefind/ (scripts/search-index.mjs). Opens with / or
+// Cmd/Ctrl-K. Everything is fetched from our own origin. See docs/search.md.
+import { u } from '../lib/url.js';
+const kinds = [['', 'All'], ['Lesson', 'Lessons'], ['Problem', 'Problems'], ['Course', 'Courses']];
+---
+<button type="button" class="search-open" data-search-open aria-haspopup="dialog" aria-keyshortcuts="/ Control+K Meta+K">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5L21 21"></path></svg>
+  <span class="search-label">Search</span>
+  <kbd>/</kbd>
+</button>
+
+<dialog class="search" data-search data-base={u('/')} aria-label="Search Chiplore">
+  <div class="search-box">
+    <div class="search-field">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5L21 21"></path></svg>
+      <input type="search" data-search-input placeholder="Search lessons, problems and courses" aria-label="Search lessons, problems and courses" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" />
+      <kbd class="search-esc">esc</kbd>
+    </div>
+    <div class="tabs search-kinds" role="group" aria-label="Show">
+      {kinds.map(([k, label]) => <button type="button" class="tab" data-kind={k} aria-pressed={k === '' ? 'true' : 'false'}>{label}</button>)}
+    </div>
+    <p class="search-status quiet" data-search-status aria-live="polite"></p>
+    <ul class="search-results" id="search-results" role="listbox" aria-label="Results" data-search-results></ul>
+    <p class="search-foot caps"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></p>
+  </div>
+</dialog>
+
+<script>
+  type Sub = { title: string; url: string; excerpt: string };
+  type Data = { url: string; excerpt: string; meta: Record<string, string>; sub_results?: Sub[] };
+  type Pagefind = {
+    options: (o: object) => Promise<void>;
+    init: () => Promise<void>;
+    debouncedSearch: (q: string, o?: object, ms?: number) => Promise<null | { results: { id: string; data: () => Promise<Data> }[] }>;
+  };
+
+  const dlg = document.querySelector<HTMLDialogElement>('[data-search]');
+  const openBtn = document.querySelector<HTMLButtonElement>('[data-search-open]');
+  if (dlg && openBtn) {
+    const input = dlg.querySelector<HTMLInputElement>('[data-search-input]')!;
+    const list = dlg.querySelector<HTMLUListElement>('[data-search-results]')!;
+    const status = dlg.querySelector<HTMLParagraphElement>('[data-search-status]')!;
+    const kindBtns = [...dlg.querySelectorAll<HTMLButtonElement>('[data-kind]')];
+    const base = dlg.dataset.base!;
+    const LIMIT = 12;
+    let kind = '';
+    let active = -1;
+    let seq = 0;
+    let engine: Promise<Pagefind> | null = null;
+
+    // Loaded on first use (or on hover/focus of the button), never on page load.
+    const load = () => (engine ??= (async () => {
+      const pf: Pagefind = await import(/* @vite-ignore */ `${base}pagefind/pagefind.js`);
+      await pf.options({ baseUrl: base, excerptLength: 22 });
+      await pf.init();
+      return pf;
+    })());
+
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    // Pagefind's excerpts are already escaped text with <mark> around the hits.
+    const safe = (html: string) => html;
+    const label = (m: Record<string, string>) => [m.kind, m.group].filter(Boolean).map(esc).join(' · ');
+    const options = () => [...list.querySelectorAll<HTMLAnchorElement>('a[role="option"]')];
+
+    function setActive(i: number) {
+      const opts = options();
+      if (!opts.length) { active = -1; input.removeAttribute('aria-activedescendant'); return; }
+      active = (i + opts.length) % opts.length;
+      opts.forEach((o, j) => o.setAttribute('aria-selected', String(j === active)));
+      input.setAttribute('aria-activedescendant', opts[active].id);
+      opts[active].scrollIntoView({ block: 'nearest' });
+    }
+
+    async function run() {
+      const q = input.value.trim();
+      const mine = ++seq;
+      if (!q) { list.replaceChildren(); status.textContent = ''; input.setAttribute('aria-expanded', 'false'); return; }
+      let pf: Pagefind;
+      try { pf = await load(); } catch {
+        status.textContent = 'Search needs the built site: run npm run build, then npm run preview.';
+        return;
+      }
+      const res = await pf.debouncedSearch(q, kind ? { filters: { kind } } : {}, 120);
+      if (res === null || mine !== seq) return; // a newer keystroke took over
+      const data = await Promise.all(res.results.slice(0, LIMIT).map((r) => r.data()));
+      if (mine !== seq) return;
+      let n = 0;
+      list.innerHTML = data.map((d) => {
+        const subs = (d.sub_results ?? []).filter((s) => s.url !== d.url && s.url.includes('#') && s.title !== d.meta.title).slice(0, 2);
+        return `<li class="search-hit">
+          <a role="option" id="sr-${n++}" href="${esc(d.url)}" aria-selected="false">
+            <span class="caps">${label(d.meta)}</span>
+            <span class="search-title">${esc(d.meta.title ?? d.url)}</span>
+            <span class="search-excerpt">${safe(d.excerpt)}</span>
+          </a>
+          ${subs.map((s) => `<a role="option" id="sr-${n++}" class="search-sub" href="${esc(s.url)}" aria-selected="false"><span class="search-title">${esc(s.title)}</span><span class="search-excerpt">${safe(s.excerpt)}</span></a>`).join('')}
+        </li>`;
+      }).join('');
+      const total = res.results.length;
+      status.textContent = total ? `${total} ${total === 1 ? 'page' : 'pages'}${total > LIMIT ? `, showing the best ${LIMIT}` : ''}` : `Nothing matches “${q}”. Try a shorter word, or a signal name like clk.`;
+      input.setAttribute('aria-expanded', String(total > 0));
+      setActive(0);
+    }
+
+    function open(q = '') {
+      if (dlg!.open) { input.focus(); input.select(); return; }
+      load().catch(() => {});
+      dlg!.showModal();
+      if (q) input.value = q;
+      input.focus();
+      input.select();
+      if (input.value) run();
+    }
+
+    openBtn.addEventListener('click', () => open());
+    openBtn.addEventListener('pointerenter', () => { load().catch(() => {}); }, { once: true });
+    openBtn.addEventListener('focus', () => { load().catch(() => {}); }, { once: true });
+    input.addEventListener('input', run);
+    kindBtns.forEach((b) => b.addEventListener('click', () => {
+      kind = b.dataset.kind!;
+      kindBtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      input.focus();
+      run();
+    }));
+    input.addEventListener('keydown', (e) => {
+      // A search field clears itself on Esc and swallows it; we want Esc to close, always.
+      if (e.key === 'Escape') { e.preventDefault(); dlg!.close(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+      else if (e.key === 'Enter') {
+        const a = options()[active];
+        if (a) { e.preventDefault(); a.click(); }
+      }
+    });
+    // Clicking the dimmed backdrop (the dialog element itself, outside the box) closes it.
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', () => openBtn.focus({ preventScroll: true }));
+
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); open(); }
+      else if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target) && !dlg.open) { e.preventDefault(); open(); }
+    });
+
+    // /Chiplore/?q=fifo opens search with that query (handy for links from docs and issues).
+    const q = new URLSearchParams(location.search).get('q');
+    if (q) open(q);
+  }
+</script>
+
+<style is:global>
+  .search-open { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px 0 12px; border: 1px solid var(--line2); border-radius: 8px; background: transparent; color: var(--text2); font-size: 14px; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
+  .search-open:hover { color: var(--text); border-color: var(--line3); }
+  .search-open + .header-gh { margin-left: 0; }
+  html:not(.js) .search-open { display: none; }
+  .search kbd, .search-open kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px solid var(--line2); border-radius: 4px; font-size: 11px; line-height: 16px; text-align: center; color: var(--text3); text-transform: none; }
+
+  dialog.search { width: min(680px, calc(100vw - 32px)); max-width: none; max-height: min(640px, calc(100dvh - 96px)); margin: 72px auto auto; padding: 0; border: 1px solid var(--line2); border-radius: 12px; background: var(--bg); color: var(--text); overflow: hidden; }
+  dialog.search[open] { display: flex; animation: searchIn var(--base) var(--ease); }
+  dialog.search::backdrop { background: rgba(5, 9, 14, .72); }
+  @keyframes searchIn { from { opacity: 0; transform: translateY(-6px); } }
+  .search-box { display: flex; flex-direction: column; width: 100%; min-height: 0; }
+  .search-field { display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--text3); }
+  .search-field input { flex: 1 1 auto; min-width: 0; height: 56px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 17px; outline: none; }
+  .search-field input::placeholder { color: var(--text3); }
+  .search-field input::-webkit-search-cancel-button { display: none; }
+  .search-kinds { gap: 22px; padding: 0 16px; }
+  .search-kinds .tab { height: 40px; font-size: 14px; }
+  .search-status { margin: 0; padding: 10px 16px 0; font-size: 13px; }
+  .search-status:empty { display: none; }
+  .search-results { list-style: none; margin: 0; padding: 4px 0 8px; overflow-y: auto; overscroll-behavior: contain; flex: 1 1 auto; }
+  .search-hit { border-bottom: 1px solid var(--line); }
+  .search-hit:last-child { border-bottom: 0; }
+  .search-results a { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 12px 16px 12px 18px; color: var(--text); text-decoration: none; }
+  /* The selected row gets the 2px green rule on its left, like a signal going high. */
+  .search-results a::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: var(--accent); transform: scaleY(0); transition: transform var(--base) var(--ease); }
+  .search-results a[aria-selected="true"]::before, .search-results a:hover::before { transform: scaleY(1); }
+  .search-results a[aria-selected="true"] .search-title { color: var(--link); }
+  .search-results .caps { font-size: 11px; }
+  .search-title { font-weight: 600; font-size: 15px; transition: color var(--fast) var(--ease); }
+  .search-excerpt { font-size: 14px; line-height: 1.55; color: var(--text2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .search-excerpt mark { background: none; color: var(--text); font-weight: 600; }
+  a.search-sub { padding-top: 4px; padding-left: 34px; }
+  a.search-sub .search-title { font-size: 14px; font-weight: 500; color: var(--text2); }
+  a.search-sub::after { content: ''; position: absolute; left: 20px; top: 0; height: 15px; width: 8px; border-left: 1px solid var(--line3); border-bottom: 1px solid var(--line3); }
+  .search-foot { display: flex; gap: 18px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 11px; }
+  .search-foot kbd { margin-right: 4px; }
+
+  @media (max-width: 760px) {
+    .search-open { padding: 0 10px; }
+    .search-open .search-label, .search-open kbd { display: none; }
+    dialog.search { margin-top: 12px; max-height: calc(100dvh - 24px); }
+    .search-foot { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog.search[open] { animation: none; }
+    .search-results a::before { transition: none; }
+  }
+</style>
