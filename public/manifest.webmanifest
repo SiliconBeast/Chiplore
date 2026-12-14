@@ -1,0 +1,17 @@
+{
+  "name": "Chiplore",
+  "short_name": "Chiplore",
+  "description": "Free, open-source, hands-on lessons from a single logic gate to your own chip and the board it sits on. Works offline.",
+  "id": "/Chiplore/",
+  "start_url": "/Chiplore/",
+  "scope": "/Chiplore/",
+  "display": "standalone",
+  "background_color": "#0D131C",
+  "theme_color": "#0D131C",
+  "icons": [
+    { "src": "/Chiplore/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/Chiplore/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/Chiplore/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/Chiplore/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
