@@ -19,7 +19,8 @@ export default defineConfig({
     shikiConfig: { theme: chiploreTheme },
     processor: satteri({ features: { math: true }, mdastPlugins: [katexPlugin] }),
   },
-  // searchIndex() writes the Pagefind index; offline() then hashes dist/ (index included) into sw.js (docs/offline.md).
+  // searchIndex() writes dist/pagefind/ first, so offline() precaches the search index too.
+  // offline() runs after the build: writes dist/sw.js and dist/offline-manifest.json (docs/offline.md).
   integrations: [mdx(), pyodideAssets(), searchIndex(), offline()],
   vite: { worker: { format: 'es' } },
 });
