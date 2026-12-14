@@ -32,19 +32,19 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
 const payoffLabel = d.payoff ? { raster: 'Monitor', serial: d.payoff.show === 'terminal' ? 'Terminal' : 'Serial line', scope: 'Scope' }[d.payoff.kind] : null;
 const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id)}/`);
 ---
-<Base title={`${d.title} · ${cap.title}`} description={d.summary} active="Capstones" footer={false}>
+<Base title={`${d.title} · ${cap.title}`} description={d.summary} active="Capstones" footer={false} search={{ kind: 'Problem', group: cap.title }}>
   <div class="lab" data-problem={entry.id} data-capstone={d.capstone}>
     <script type="application/json" data-problem-json set:html={JSON.stringify(problem).replace(/</g, '\\u003c')}></script>
     <section class="problem" aria-labelledby="problem-title">
-      <a class="quiet back" href={u(`/capstones/${d.capstone}/`)}>← {cap.title}</a>
-      <ol class="stages" aria-label="Stages">
+      <a class="quiet back" href={u(`/capstones/${d.capstone}/`)} data-pagefind-ignore>← {cap.title}</a>
+      <ol class="stages" aria-label="Stages" data-pagefind-ignore>
         {same.map((s) => (
           <li><a href={href(s)} data-stage-mark={s.id} aria-current={s.id === entry.id ? 'step' : undefined} aria-label={`Stage ${s.data.stage}: ${s.data.title}`}>{String(s.data.stage).padStart(2, '0')}</a></li>
         ))}
       </ol>
-      <p class="kicker" style="font-size: 14px; margin-top: 20px">Stage {d.stage} of {same.length}</p>
-      <h1 id="problem-title" class="ptitle">{d.title}<span class="solved-tag mono" data-solved-tag hidden>PASSED</span></h1>
-      <p class="caps" style="margin-top: 10px">{d.clock ? 'clocked' : 'combinational'} · {checks} checks{d.observe && ' · checks what comes out, not when'}</p>
+      <p class="kicker" style="font-size: 14px; margin-top: 20px" data-pagefind-ignore>Stage {d.stage} of {same.length}</p>
+      <h1 id="problem-title" class="ptitle">{d.title}<span class="solved-tag mono" data-solved-tag hidden data-pagefind-ignore>PASSED</span></h1>
+      <p class="caps" style="margin-top: 10px" data-pagefind-ignore>{d.clock ? 'clocked' : 'combinational'} · {checks} checks{d.observe && ' · checks what comes out, not when'}</p>
       <div class="pbody prose-sm"><Content /></div>
 
       <p class="caps" style="margin-top: 28px">Ports of <span class="mono" style="text-transform: none">{d.top}</span></p>
@@ -61,7 +61,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
       </table>
 
       {earlier.length > 0 && (
-        <div class="parts">
+        <div class="parts" data-pagefind-ignore>
           <p class="caps">Parts from earlier stages</p>
           <ul data-parts>
             {earlier.map((s) => (
@@ -78,21 +78,21 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
       {d.hints.map((h, i) => (
         <>
           <button type="button" class="disclose" aria-expanded="false" data-hint-btn={i + 1}>Hint {i + 1} of {d.hints.length}<span class="quiet">Show</span></button>
-          <p class="rule amber hint" data-hint={i + 1} hidden set:html={inline(h)}></p>
+          <p class="rule amber hint" data-hint={i + 1} hidden data-pagefind-ignore set:html={inline(h)}></p>
         </>
       ))}
 
-      <div class="debrief" data-debrief hidden>
+      <div class="debrief" data-debrief hidden data-pagefind-ignore>
         <p class="caps" style="color: var(--link)">After you've passed it</p>
         <div class="rule green" set:html={md(d.debrief ?? '')}></div>
         <button type="button" class="disclose" aria-expanded="false" data-ref-btn>Our reference solution<span class="quiet">Show</span></button>
         <pre class="refsol" data-ref hidden>{d.solution}</pre>
       </div>
 
-      <p class="quiet" style="margin: 28px 0 0; font-size: 13px"><a class="quiet" href={`${REPO}/edit/main/src/content/capstones/${entry.id}.md`}>Suggest an edit on GitHub</a></p>
+      <p class="quiet" style="margin: 28px 0 0; font-size: 13px" data-pagefind-ignore><a class="quiet" href={`${REPO}/edit/main/src/content/capstones/${entry.id}.md`}>Suggest an edit on GitHub</a></p>
     </section>
 
-    <section class="work" aria-label="Editor and results">
+    <section class="work" aria-label="Editor and results" data-pagefind-ignore>
       <div class="files">
         <span class="mono active-file">{d.top}.v</span>
         <span class="mono quiet" style="font-size: 13px">{checks} checks</span>
