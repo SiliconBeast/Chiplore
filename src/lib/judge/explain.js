@@ -56,6 +56,11 @@ const RULES = [
     title: `${lastName(m[1])} is driven from two places`,
     detail: 'Every signal gets exactly one owner: one always block or one assign. Merge the logic into a single block.',
   })],
+  [/Replacing memory \\?(\S+?) with list of registers/, (m) => ({
+    severity: 'info',
+    title: `${lastName(m[1])} became plain registers`,
+    detail: 'You declared an array, and because every entry is read or written in parallel, Yosys builds it from ordinary flip-flops instead of a memory block. That is what you want here. Nothing to fix.',
+  })],
   [/found logic loop in module/, () => ({
     title: 'Combinational loop',
     detail: "A signal feeds back into itself with no flip-flop in between. Real hardware would oscillate or freeze. Usually one signal in the loop was meant to be a register.",
@@ -96,7 +101,7 @@ export function explain(diagnostics, code = '') {
       if (m) { f = fn(m, d.line, src, raw); break; }
     }
     if (!f) f = { title: d.severity === 'error' ? 'Yosys reported an error' : 'Yosys has a warning', detail: raw };
-    const item = { severity: d.severity === 'error' ? 'error' : d.severity === 'info' ? 'info' : 'warning', line: f.line ?? d.line ?? null, title: f.title, detail: f.detail, raw };
+    const item = { severity: f.severity ?? (d.severity === 'error' ? 'error' : d.severity === 'info' ? 'info' : 'warning'), line: f.line ?? d.line ?? null, title: f.title, detail: f.detail, raw };
     const key = `${item.title}|${item.line}`;
     if (!seen.has(key)) { seen.add(key); out.push(item); }
   }

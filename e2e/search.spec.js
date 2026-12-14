@@ -76,6 +76,23 @@ test('no spoilers: hints, reference solutions and editors stay out of the index'
   }
 });
 
+test('capstone stages are searchable, without their hints or solutions', async ({ page }) => {
+  await page.goto('');
+  const pages = await page.evaluate(async () => {
+    const pf = await import('/Chiplore/pagefind/pagefind.js');
+    await pf.options({ baseUrl: '/Chiplore/' });
+    const all = (await pf.search('transmitter')).results;
+    return Promise.all(all.map(async (r) => { const d = await r.data(); return { url: d.url, content: d.content, kind: d.meta.kind }; }));
+  });
+  const stage = pages.find((p) => /\/capstones\/serial-console\/(01-)?transmitter\/$/.test(p.url));
+  expect(stage, 'the transmitter stage is searchable').toBeTruthy();
+  expect(stage.kind).toBe('Problem');
+  for (const p of pages.filter((p) => p.url.includes('/capstones/'))) {
+    expect(p.content, p.url).not.toContain('endmodule');
+    expect(p.content, p.url).not.toMatch(/Hint \d of \d|PASSED|After you've passed it/);
+  }
+});
+
 test('nothing found says so', async ({ page }) => {
   await page.goto('?q=zzqxv');
   await expect(dialog(page).getByText(/Nothing matches/)).toBeVisible();
