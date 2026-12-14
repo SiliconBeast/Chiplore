@@ -19,9 +19,9 @@ const unit = course.units?.[d.unit - 1];
 const items = unit?.items ?? [];
 const here = `/learn/${entry.id}/`;
 ---
-<Base title={d.title} description={d.summary} active="Courses">
+<Base title={d.title} description={d.summary} active="Courses" search={{ kind: 'Lesson', group: course.title }}>
   <div class="wrap lesson-grid">
-    <aside class="side" aria-label="This unit">
+    <aside class="side" aria-label="This unit" data-pagefind-ignore>
       <a class="quiet" href={u(`/courses/${course.slug}/`)} style="font-size: 14px">← {course.title}</a>
       <p class="caps" style="margin-top: 20px">Unit {d.unit} · {unit?.title}</p>
       <ol class="side-list">
@@ -45,15 +45,15 @@ const here = `/learn/${entry.id}/`;
       <header class="lesson-head">
         <CourseArt name={d.art} size={60} />
         <div>
-          <p class="kicker" data-scramble style="font-size: 15px">Unit {d.unit} · Lesson</p>
+          <p class="kicker" data-scramble style="font-size: 15px" data-pagefind-ignore>Unit {d.unit} · Lesson</p>
           <h1 class="title" style="margin-top: 6px">{d.title}</h1>
-          <p class="quiet" style="margin: 6px 0 0; font-size: 15px">{d.level} · {d.minutes} min · runs in your browser</p>
+          <p class="quiet" style="margin: 6px 0 0; font-size: 15px" data-pagefind-ignore>{d.level} · {d.minutes} min · runs in your browser</p>
         </div>
       </header>
       <div class="prose">
         <Content />
       </div>
-      <footer class="lesson-foot">
+      <footer class="lesson-foot" data-pagefind-ignore>
         <a class="quiet" href={`${REPO}/edit/main/src/content/lessons/${entry.id}.mdx`} style="font-size: 14px">Suggest an edit on GitHub</a>
         {d.next && (
           <a class="next" href={u(d.next.href)}>
