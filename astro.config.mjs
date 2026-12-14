@@ -5,6 +5,7 @@ import { satteri } from '@astrojs/markdown-satteri';
 import { katexPlugin } from './src/lib/math.js';
 import { chiploreTheme } from './src/lib/shiki-theme.js';
 import { pyodideAssets } from './scripts/pyodide-assets.mjs';
+import { searchIndex } from './scripts/search-index.mjs';
 import { offline } from './scripts/offline.mjs';
 
 // GitHub Pages project site: https://siliconbeast.github.io/Chiplore/
@@ -18,7 +19,8 @@ export default defineConfig({
     shikiConfig: { theme: chiploreTheme },
     processor: satteri({ features: { math: true }, mdastPlugins: [katexPlugin] }),
   },
+  // searchIndex() writes dist/pagefind/ first, so offline() precaches the search index too.
   // offline() runs after the build: writes dist/sw.js and dist/offline-manifest.json (docs/offline.md).
-  integrations: [mdx(), pyodideAssets(), offline()],
+  integrations: [mdx(), pyodideAssets(), searchIndex(), offline()],
   vite: { worker: { format: 'es' } },
 });
