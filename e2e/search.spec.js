@@ -1,0 +1,91 @@
+// Site-wide search: a student presses / or Cmd-K, types, and lands on the page.
+// The index is built by Pagefind after `astro build` (scripts/search-index.mjs).
+import { test, expect } from './helpers.js';
+
+const dialog = (page) => page.getByRole('dialog', { name: 'Search Chiplore' });
+const box = (page) => dialog(page).getByRole('combobox');
+const hits = (page) => dialog(page).getByRole('option');
+
+test('/ opens search, Enter goes to the top lesson', async ({ page }) => {
+  await page.goto('courses/');
+  await page.keyboard.press('/');
+  await expect(box(page)).toBeFocused();
+  await box(page).fill('metastability');
+  await expect(hits(page).first()).toContainText('Metastability');
+  await expect(hits(page).first()).toHaveAttribute('aria-selected', 'true');
+  await expect(hits(page).first()).toContainText(/Lesson · Timing and synthesis/i);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/learn\/timing\/metastability\//);
+});
+
+test('Cmd/Ctrl-K opens it from inside a code editor, arrows move, Esc closes', async ({ page }) => {
+  await page.goto('learn/digital-logic/d-flip-flop/');
+  const editor = page.locator('textarea').first();
+  await editor.focus();
+  await page.keyboard.press('/'); // typing a slash in code must not open search
+  await expect(dialog(page)).toBeHidden();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(box(page)).toBeFocused();
+  await box(page).fill('fifo');
+  await expect(hits(page).nth(1)).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(hits(page).nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(hits(page).first()).toHaveAttribute('aria-selected', 'false');
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: /Search/ })).toBeFocused();
+});
+
+test('finds problems by name, and filters to one kind', async ({ page }) => {
+  await page.goto('');
+  await page.getByRole('button', { name: /Search/ }).click();
+  await box(page).fill('fifo');
+  await expect(hits(page).first()).toBeVisible();
+  await dialog(page).getByRole('button', { name: 'Problems', exact: true }).click();
+  const labels = () => dialog(page).locator('.search-hit > a .caps').allTextContents();
+  await expect.poll(async () => { const l = await labels(); return l.length > 0 && l.every((x) => x.startsWith('Problem')); }).toBe(true);
+  await expect(hits(page).first()).toContainText('Problem · Memories and FIFOs');
+  await dialog(page).getByRole('button', { name: 'Courses', exact: true }).click();
+  await box(page).fill('timing');
+  await expect(hits(page).first()).toContainText('Timing and synthesis');
+});
+
+test('Verilog names are whole words: always_ff', async ({ page }) => {
+  await page.goto('?q=always_ff');
+  await expect(dialog(page)).toBeVisible();
+  await expect(hits(page).first()).toContainText('Modules, wires and regs');
+});
+
+test('no spoilers: hints, reference solutions and editors stay out of the index', async ({ page }) => {
+  await page.goto('');
+  const pages = await page.evaluate(async () => {
+    const pf = await import('/Chiplore/pagefind/pagefind.js');
+    await pf.options({ baseUrl: '/Chiplore/' });
+    const all = [...(await pf.search('detector')).results, ...(await pf.search('fifo')).results];
+    return Promise.all(all.map(async (r) => { const d = await r.data(); return { url: d.url, content: d.content }; }));
+  });
+  const lab = pages.find((p) => p.url.endsWith('/lab/'));
+  const fifo = pages.find((p) => p.url.endsWith('/practice/memory/sync-fifo/'));
+  expect(lab, 'the Lab is searchable').toBeTruthy();
+  expect(fifo, 'the FIFO problem is searchable').toBeTruthy();
+  expect(lab.content).not.toContain('An edge is a change between two moments'); // Lab hint 1
+  expect(lab.content).not.toContain('REAL VERILOG');                            // editor pane
+  for (const p of pages.filter((p) => p.url.includes('/practice/'))) {
+    expect(p.content, p.url).not.toContain('endmodule');                        // reference solution / starter
+    expect(p.content, p.url).not.toMatch(/Hint \d of \d|SOLVED/);
+  }
+});
+
+test('nothing found says so', async ({ page }) => {
+  await page.goto('?q=zzqxv');
+  await expect(dialog(page).getByText(/Nothing matches/)).toBeVisible();
+  await expect(hits(page)).toHaveCount(0);
+});
+
+test('search is loaded only when asked for', async ({ page }) => {
+  const asked = [];
+  page.on('request', (r) => { if (r.url().includes('/pagefind/')) asked.push(r.url()); });
+  await page.goto('courses/');
+  await page.waitForLoadState('networkidle');
+  expect(asked).toEqual([]);
+});
