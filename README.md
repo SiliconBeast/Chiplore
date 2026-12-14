@@ -18,6 +18,8 @@ Live site: https://siliconbeast.github.io/Chiplore/
 
 Every engine is self-hosted and loads only when you press Run. Nothing you type leaves the browser.
 
+**Works offline.** After one visit every lesson opens without a connection, and each engine is saved the first time you run it (or all at once from the site's *Use it offline* page). See [docs/offline.md](docs/offline.md).
+
 ## Run it locally
 
 ```bash
