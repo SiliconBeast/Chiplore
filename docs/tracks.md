@@ -34,7 +34,27 @@ Rejected for now: embedding the Tiny Tapeout GDS viewer or gdsjam (the lessons l
 
 - **Firmware**: `firmware/avr/*.c` → `public/firmware/avr/*.hex` with `firmware/avr/build.sh` (needs `gcc-avr` and `avr-libc`). The `.c` files are copied next to the hex so the lesson shows the exact source that was compiled.
 - **The Blinky board**: `python3 boards/blinky/make_board.py` with KiCad 7's Python. It writes `boards/blinky/blinky.kicad_pcb`, copies it to `public/boards/`, and exports one SVG per layer into `src/data/boards/blinky-layers.json` for `<BoardStack />`. The board passes KiCad's DRC (the only remaining messages are "library not in this configuration", because the script loads footprints by path).
-- **KiCanvas**: clone `theacodes/kicanvas`, `npm ci`, `node scripts/build.js`, copy `build/kicanvas.js` and `LICENSE.md` into `public/vendor/kicanvas/`, and update `VERSION`. Then re-apply the self-hosted fonts patch described in `public/vendor/kicanvas/VERSION.md`.
+- **KiCanvas**: clone `theacodes/kicanvas`, `npm ci`, `node scripts/build.js`, copy `build/kicanvas.js` and `LICENSE.md` into `public/vendor/kicanvas/`, and update `VERSION`. Then re-apply the patches described in `public/vendor/kicanvas/VERSION.md` (self-hosted fonts and the icon fix by hand, then `node scripts/patch-kicanvas-theme.mjs` for the board colours).
+
+## Board colours in KiCanvas
+
+KiCanvas ships two themes (Witch Hazel and KiCad), neither in the site palette, so boards draw in Chiplore's own theme: `public/vendor/kicanvas/chiplore-theme.js`. Edit colours there; no rebuild of KiCanvas needed.
+
+| Layer | Colour | Why |
+|---|---|---|
+| Background | `#0D131C` | Site ground |
+| Top copper, through-hole pads | `#E7A93A` gold | Same as top copper in `<BoardStack />` on the same lesson |
+| Bottom copper | `#2F4C80` deep blue | Copper layers overlap in a flat view, and two golds can't be told apart. Dark enough that Blinky's full ground pour reads as ground, not as the subject |
+| Inner copper | palette green, purple, amber, cyan, white, blue in turn | Not on Blinky, but other boards may add them |
+| Silkscreen | `#E7EAF0` front, `#A9B2C1` back | Same as `<BoardStack />` |
+| Solder mask | PCB green `#1E7A52`, see-through | Same as `<BoardStack />`; copper stays readable under it |
+| Board edge | `#3FBF86` | The site's PCB green |
+| Fab, courtyard, user layers, grid | quiet greys | A beginner doesn't need them; colour only carries meaning |
+| DRC/ERC errors | `#F0697F` | Red only for errors (checked by `tests/kicanvas-theme.test.js`) |
+
+Schematics get matching colours (green wires, blue references, purple global labels) for when a lesson shows a `.kicad_sch`.
+
+Two things to know: `<kicanvas-embed theme="...">` does not reach KiCanvas's inner viewer, so the patch makes Chiplore the default theme rather than relying on the attribute (a reader can still pick Witch Hazel or KiCad in the viewer's settings, which KiCanvas remembers). And upstream never set the WebGL clear colour from the theme, so every theme's ground was black; the patch fixes that too. The viewer's buttons and panels are themed separately, with CSS variables in `src/components/BoardView.astro`.
 
 ## Using the components in a lesson
 
