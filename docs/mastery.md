@@ -60,6 +60,7 @@ record('logic-gates', { kind: 'quiz', score: 0.85 }); // score >= 0.8 counts as 
 | `lab` | Synthesized |
 | `quiz` | Verified |
 | `test` | Verified, and starts the Taped out clock |
+| `placement` | Synthesized (a unit cleared on the starting quiz, see [placement.md](placement.md)) |
 | `review` | Nothing new by itself; refreshes the lock and can finish Taped out |
 
 It returns `{ id, levelUp, from, to, relocked, status }`, redraws every glyph on the page (animating the one that changed), and fires a `chiplore:mastery` event on `window`.
