@@ -102,7 +102,8 @@ export function showValue(bits) {
  * @returns {{ passed:number, total:number, phases: Array<{name, pass, fail?: {cycle, t, port, want, got, inputs}, pattern?: {id, text}}>}}
  */
 export function grade({ problem, stimulus, ref, user, mistakes = {} }) {
-  const outs = problem.ports.filter((p) => p.dir === 'out' && (!problem.compare || problem.compare.includes(p.name)));
+  const obs = observed(problem.observe);
+  const outs = problem.ports.filter((p) => p.dir === 'out' && (!problem.compare || problem.compare.includes(p.name)) && !obs.has(p.name));
   const want = Object.fromEntries(outs.map((p) => [p.name, series(ref, p.name)]));
   // dontcare: { dout: { when: 'empty', is: 1 } } masks an output while another reference signal has a value.
   for (const [name, rule] of Object.entries(problem.dontcare ?? {})) {
@@ -113,6 +114,7 @@ export function grade({ problem, stimulus, ref, user, mistakes = {} }) {
   }
   const got = Object.fromEntries(outs.map((p) => [p.name, series(user, p.name)]));
   const result = [];
+  const cache = {};
   for (const ph of stimulus.phases) {
     if (!ph.check) continue;
     let fail = null;
@@ -124,8 +126,9 @@ export function grade({ problem, stimulus, ref, user, mistakes = {} }) {
         }
       }
     }
+    if (!fail && problem.observe) fail = observe({ problem, ph, ref, user, stimulus, cache });
     let pattern = null;
-    if (fail) {
+    if (fail && !fail.message) {
       const others = Object.fromEntries(outs.filter((p) => p.name !== fail.port && (p.width ?? 1) === (outs.find((o) => o.name === fail.port).width ?? 1)).map((p) => [p.name, want[p.name]]));
       const d = diagnose({ want: want[fail.port], got: got[fail.port], start: ph.start, end: ph.end, others });
       if (d.id) {
@@ -136,4 +139,117 @@ export function grade({ problem, stimulus, ref, user, mistakes = {} }) {
     result.push({ name: ph.name, pass: !fail, fail, pattern, start: ph.start, end: ph.end });
   }
   return { passed: result.filter((r) => r.pass).length, total: result.length, phases: result };
+}
+
+// ---------------------------------------------------------------------------
+// Transaction-level checks, for designs where *what* comes out matters more than
+// the exact cycle: a UART receiver may flag a byte half a bit earlier than ours,
+// a serial filter may take 9 cycles or 12. Set in a problem's `observe:`
+//
+//   observe:
+//     events: [{ on: valid, fields: [data, frame_err] }]   # values whenever `on` is 1
+//     serial: [{ line: tx, baud: 8 }]                      # bytes decoded off a UART line
+//     final:  [leds]                                       # value on the phase's last cycle
+//
+// Outputs named here are left out of the cycle-by-cycle compare. Each phase compares
+// the events that happen inside it, so give phases enough idle time to finish.
+
+function observed(o) {
+  const s = new Set();
+  if (!o) return s;
+  for (const e of o.events ?? []) { s.add(e.on); for (const f of e.fields ?? []) s.add(f); }
+  for (const l of o.serial ?? []) s.add(l.line);
+  for (const f of o.final ?? []) s.add(f);
+  return s;
+}
+
+/** Values of `fields` on every cycle where `on` is 1, between start and end. */
+export function eventsOf(trace, { on, fields = [] }, start = 0, end = trace.cycles.length) {
+  const out = [];
+  for (let c = start; c < end; c++) {
+    const v = trace.cycles[c]?.values ?? {};
+    if (v[on] === '1') out.push({ cycle: c, values: Object.fromEntries(fields.map((f) => [f, v[f]])) });
+  }
+  return out;
+}
+
+/**
+ * Decode a UART line (idle high, 8N1, LSB first) from a trace, sampling each bit in its middle.
+ * Returns [{ cycle, byte, ok }]: cycle is where the start bit begins, ok is false on a bad stop bit.
+ * byte is null if any sampled bit was x.
+ */
+export function decodeSerial(trace, line, baud) {
+  const bit = trace.cycles.map((c) => c.values[line]);
+  const out = [];
+  let c = 1;
+  while (c < bit.length) {
+    if (bit[c] === '0' && bit[c - 1] !== '0') {
+      const at = (i) => bit[Math.min(bit.length - 1, c + Math.floor(baud / 2) + Math.round(i * baud))];
+      if (c + Math.floor(baud / 2) + Math.round(9 * baud) >= bit.length) break; // frame runs past the end
+      let byte = 0, x = false;
+      for (let i = 0; i < 8; i++) {
+        const b = at(i + 1);
+        if (b !== '0' && b !== '1') x = true;
+        else byte |= (b === '1' ? 1 : 0) << i;
+      }
+      const stop = at(9);
+      out.push({ cycle: c, byte: x ? null : byte, ok: stop === '1' });
+      c += Math.floor(baud / 2) + Math.round(9 * baud) + 1;
+    } else c++;
+  }
+  return out;
+}
+
+const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+const showChar = (n) => (n == null ? 'x' : n >= 32 && n < 127 ? `'${String.fromCharCode(n)}'` : n === 10 ? "'\\n'" : n === 13 ? "'\\r'" : `0x${hex2(n)}`);
+/** "'A' 'B' '\n'" for a list of decoded bytes. */
+export function showBytes(list, max = 8) {
+  if (!list.length) return 'nothing';
+  const s = list.slice(0, max).map((b) => showChar(b.byte) + (b.ok === false ? ' (bad stop bit)' : '')).join(' ');
+  return list.length > max ? `${s} ... (${list.length} bytes)` : s;
+}
+const showEvent = (e) => Object.entries(e.values).map(([k, v]) => `${k}=${showValue(v)}`).join(' ') || 'a pulse';
+
+function observe({ problem, ph, ref, user, stimulus, cache }) {
+  const o = problem.observe;
+  const tAt = (c) => user.cycles[c]?.t ?? c * 10;
+  for (const ev of o.events ?? []) {
+    const want = eventsOf(ref, ev, ph.start, ph.end);
+    const got = eventsOf(user, ev, ph.start, ph.end);
+    const n = Math.max(want.length, got.length);
+    for (let i = 0; i < n; i++) {
+      const w = want[i], g = got[i];
+      const same = w && g && Object.keys(w.values).every((f) => bitsMatch(w.values[f], g.values[f]));
+      if (same) continue;
+      const cycle = g?.cycle ?? w?.cycle ?? ph.end - 1;
+      const count = `${want.length} pulse${want.length === 1 ? '' : 's'} on ${ev.on}`;
+      let message;
+      if (!g) message = `Pulse ${i + 1} of ${count} never came. Expected ${showEvent(w)} around cycle ${w.cycle}. Yours pulsed ${got.length} time${got.length === 1 ? '' : 's'} in this check.`;
+      else if (!w) message = `An extra pulse on ${ev.on} at cycle ${g.cycle} (${showEvent(g)}). Only ${count} were expected in this check.`;
+      else message = `Pulse ${i + 1} of ${count}: expected ${showEvent(w)}, yours has ${showEvent(g)}.`;
+      return { cycle, t: tAt(cycle), port: ev.on, message, inputs: showInputs(stimulus.vectors[cycle] ?? {}, problem.ports) };
+    }
+  }
+  for (const sl of o.serial ?? []) {
+    const key = `serial:${sl.line}`;
+    cache[key] ??= { want: decodeSerial(ref, sl.line, sl.baud), got: decodeSerial(user, sl.line, sl.baud) };
+    const inPh = (b) => b.cycle >= ph.start && b.cycle < ph.end;
+    const want = cache[key].want.filter(inPh);
+    const got = cache[key].got.filter(inPh);
+    const same = want.length === got.length && want.every((b, i) => b.byte === got[i].byte && b.ok === got[i].ok);
+    if (same) continue;
+    const i = want.findIndex((b, k) => !got[k] || got[k].byte !== b.byte || got[k].ok !== b.ok);
+    const cycle = (got[i] ?? want[i] ?? got[want.length])?.cycle ?? ph.end - 1;
+    return {
+      cycle, t: tAt(cycle), port: sl.line,
+      message: `${sl.line} should carry ${showBytes(want)}. Yours carried ${showBytes(got)}.`,
+      inputs: showInputs(stimulus.vectors[cycle] ?? {}, problem.ports),
+    };
+  }
+  for (const name of o.final ?? []) {
+    const c = ph.end - 1;
+    const w = ref.cycles[c]?.values[name], g = user.cycles[c]?.values[name];
+    if (!bitsMatch(w, g)) return { cycle: c, t: tAt(c), port: name, want: w, got: g, message: `At the end of this check ${name} should be ${showValue(w)}, yours is ${showValue(g)}.`, inputs: showInputs(stimulus.vectors[c] ?? {}, problem.ports) };
+  }
+  return null;
 }

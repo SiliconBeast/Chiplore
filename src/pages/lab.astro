@@ -51,7 +51,7 @@ const SIM = { period: 80, cycles: 8, timed: { sig: [[0, 0], [125, 1], [365, 0], 
       <Verilog variant="lab" manual file="edge_detect.v" code={START} top="edge_detect" sim={SIM}
         order={['clk', 'rst_n', 'sig', 'sig_d', 'pulse']} extraTab={{ id: 'tests', label: 'Tests' }} label="Lab editor">
         <button slot="actions" type="button" class="btn go sm" data-submit>Submit</button>
-        <div slot="pane"><ul class="tests" data-tests></ul><p data-solved hidden class="solved" role="status"></p></div>
+        <div slot="pane"><ul class="tests" data-tests></ul><p data-solved hidden class="solved" role="status"></p><p data-to-board hidden class="to-board"><button type="button" class="btn sm" data-send-board>Run it on a real board</button><span class="quiet">Wire sig to a button and pulse to an LED: one flash per press.</span></p></div>
       </Verilog>
       <script type="application/json" data-ref set:html={JSON.stringify(ref.netlist)}></script>
       <div class="status mono"><span>REAL VERILOG · YOSYS + CHIPLORE SIM</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span></div>
@@ -78,6 +78,7 @@ const SIM = { period: 80, cycles: 8, timed: { sig: [[0, 0], [125, 1], [365, 0], 
   .tests :global(.detail) { display: block; margin-top: 2px; font-family: var(--mono); font-size: 13px; color: var(--red); }
   .tests :global(a) { margin-left: auto; font-size: 14px; }
   .solved { margin: 16px 0 0; color: var(--link); font-size: 16px; }
+  .to-board { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 14px 0 0; font-size: 14px; }
   .schem { width: 100%; max-width: 560px; height: auto; margin-top: 18px; }
   .console { margin: 16px 0 0; font-size: 13px; line-height: 1.8; color: var(--body); white-space: pre-wrap; }
   .status { display: flex; gap: 24px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
@@ -88,6 +89,7 @@ const SIM = { period: 80, cycles: 8, timed: { sig: [[0, 0], [125, 1], [365, 0], 
   import { mountBench } from '../sim/ui/bench.js';
   import { simulate, valueAt } from '../sim/index.js';
   import { record } from '../scripts/progress.js';
+  import { sendToBoard } from '../fpga/handoff.js';
 
   const root = document.querySelector<HTMLElement>('[data-lab]')!;
   const bench = root.querySelector<HTMLElement>('[data-verilog]')!;
@@ -168,7 +170,11 @@ const SIM = { period: 80, cycles: 8, timed: { sig: [[0, 0], [125, 1], [365, 0], 
       ? 'Solved. All four checks pass. This is a classic interview question, and you now know why the inverter matters.'
       : `${TESTS.length - lastPassed} check${TESTS.length - lastPassed === 1 ? '' : 's'} still failing. Open the waves to see exactly where.`;
     record('the-d-flip-flop', { kind: 'lab', ok });
+    $('[data-to-board]').hidden = !ok;
     api.show('tests');
+  });
+  $('[data-send-board]').addEventListener('click', () => {
+    sendToBoard({ files: { 'edge_detect.v': api.editor.value }, top: 'edge_detect', title: 'Lab: rising-edge detector', from: location.pathname, clock: 'hz10' });
   });
   $('[data-submit]').addEventListener('click', () => { submitting = true; api.run(); });
   root.querySelectorAll<HTMLButtonElement>('[data-hint-btn]').forEach((b) => b.addEventListener('click', () => {

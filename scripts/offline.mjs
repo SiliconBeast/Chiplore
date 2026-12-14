@@ -19,6 +19,7 @@ export const ENGINES = [
   { id: 'cocotb', label: 'Python and cocotb', runs: 'Python testbenches in the verification course (Pyodide)', match: (p) => p.startsWith('pyodide/') },
   { id: 'ngspice', label: 'ngspice', runs: 'Analog and RF circuit simulation', match: (p) => /^_astro\/spice\.worker[-.][^/]+\.js$/.test(p) },
   { id: 'kicanvas', label: 'KiCanvas', runs: 'The interactive KiCad board viewer', match: (p) => p.startsWith('vendor/kicanvas/') || p.startsWith('boards/') },
+  { id: 'fpga', label: 'FPGA board tools', runs: 'Builds your design for a real FPGA board and loads it over USB', match: (p) => /^engines\/(nextpnr-ice40|nextpnr-gowin|openfpgaloader)\//.test(p) },
   { id: 'surfer', label: 'Surfer', runs: 'The full waveform viewer tab', match: (p) => p.startsWith('engines/surfer/') },
 ];
 
