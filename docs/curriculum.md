@@ -134,6 +134,11 @@ The course nobody else teaches properly for free. It goes all the way from "why 
 1. Synchronous vs asynchronous reset, and reset synchronizers — live
 3. Reset domain crossings
 
+**Unit 6. The analog underneath** (transistor-level SPICE in the browser, ngspice WASM)
+1. Where setup time comes from: a 20-transistor flip-flop swept in SPICE, the 10% push-out rule — live
+2. Measuring τ in SPICE: cross-coupled inverters from a microvolt off balance, τ = C/g_m, why low voltage hurts — live
+3. Ringing and crosstalk: package RLC ringing and double clocking, near-end vs far-end crosstalk — live
+
 ## 3. Computer architecture (course `computer-architecture`)
 
 **Unit 1.** How a program becomes signals: ISA, RISC-V base integer set, assembly

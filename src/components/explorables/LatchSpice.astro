@@ -1,0 +1,198 @@
+---
+// Two inverters holding each other, released a hair off balance, run in ngspice.
+// On a log scale the gap between the nodes grows as a straight line. Its slope is
+// 1/tau, and every start you try runs parallel to the last one.
+import './xp.css';
+import data from '../../data/analog.json';
+import { latchNetlist } from '../../lib/analog/circuits.js';
+const id = `ls-${Math.random().toString(36).slice(2, 8)}`;
+const VDDS = ['1.8', '1.4', '1.1'];
+---
+<figure class="xp" data-latchspice data-pre={JSON.stringify({ latch: data.latch, wave: data.latchWave })}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · ngspice · Resolving a latch</p>
+    <p class="caps quiet" data-status role="status">precomputed run · ngspice loads when you move something</p>
+  </figcaption>
+  <p class="xp-prompt">Two inverters, each feeding the other, start almost exactly balanced at half the supply. Make the starting imbalance a thousand times smaller. Does the latch take a thousand times longer to decide?</p>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 330" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <label for={`${id}-d`}>Starting imbalance</label>
+      <input id={`${id}-d`} type="range" min="-9" max="-1" step="0.5" value="-3" data-dv />
+      <output for={`${id}-d`} data-dv-out>1 mV</output>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-c`}>Load on each node</label>
+      <input id={`${id}-c`} type="range" min="2" max="12" step="1" value="4" data-cap />
+      <output for={`${id}-c`} data-cap-out>4 fF</output>
+    </div>
+  </div>
+  <div class="xp-btns">
+    <div class="xp-seg" role="group" aria-label="Supply voltage">
+      {VDDS.map((v) => <button type="button" aria-pressed={String(v === '1.8')} data-vdd={v}>{v} V</button>)}
+    </div>
+    <button type="button" class="btn sm" data-clear>Clear old traces</button>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Time to decide</span><span class="xp-v" data-t>—</span></div>
+    <div class="xp-stat"><span class="xp-k"><span class="nocase">τ</span> from the slope</span><span class="xp-v" data-tau>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Extra time per 10× smaller start</span><span class="xp-v" data-per>—</span></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+  <details class="netlist">
+    <summary class="caps">The netlist ngspice is running</summary>
+    <pre class="xp-report" data-net>{latchNetlist({ dv: 1e-3, vdd: 1.8 })}</pre>
+  </details>
+</figure>
+
+<style>
+  .netlist { margin-top: 14px; }
+  .netlist summary { cursor: pointer; color: var(--text3); }
+  [data-status].bad { color: var(--red); }
+</style>
+
+<script>
+  import { el, still, MS } from '../../lib/explorables/kit.js';
+  import { plot, axes, runner } from '../../lib/analog/scope.js';
+  import { latchNetlist, latchDecide, LATCH } from '../../lib/analog/circuits.js';
+  import { record } from '../../scripts/progress.js';
+
+  const volts = (v: number) => (v >= 1e-3 ? `${+(v * 1e3).toPrecision(2)} mV` : v >= 1e-6 ? `${+(v * 1e6).toPrecision(2)} µV` : `${+(v * 1e9).toPrecision(2)} nV`);
+
+  document.querySelectorAll<HTMLElement>('[data-latchspice]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const dvR = root.querySelector<HTMLInputElement>('[data-dv]')!;
+    const capR = root.querySelector<HTMLInputElement>('[data-cap]')!;
+    const pre = JSON.parse(root.dataset.pre!);
+    const spice = runner($('[data-status]'));
+    const st = { vdd: '1.8', ghosts: [] as string[], tried: new Set<number>(), done: false, tmax: 300 };
+
+    // Left: the two node voltages. Right: log of the gap between them.
+    const LB = { x0: 64, x1: 352, y0: 44, y1: 274 };
+    const RB = { x0: 430, x1: 700, y0: 44, y1: 274 };
+    el('text', { x: LB.x0, y: 22, class: 'lbl' }, svg).textContent = 'node a and node b (volts)';
+    el('text', { x: RB.x0, y: 22, class: 'lbl' }, svg).textContent = 'gap between them, log scale';
+    const lAx = el('g', {}, svg), rAx = el('g', {}, svg);
+    const ghosts = el('g', {}, svg);
+    const pa = el('path', { fill: 'none', stroke: 'var(--link)', 'stroke-width': 2, pathLength: 1 }, svg);
+    const pb = el('path', { fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2, pathLength: 1 }, svg);
+    const pg = el('path', { fill: 'none', stroke: 'var(--link)', 'stroke-width': 2, pathLength: 1 }, svg);
+    const fit = el('path', { class: 'meas', 'stroke-dasharray': '4 4' }, svg);
+    const decide = el('line', { class: 'warn', 'stroke-width': 1, 'stroke-dasharray': '3 4' }, svg);
+    const decideT = el('text', { class: 'warn', 'text-anchor': 'middle' }, svg);
+    const thr = el('line', { stroke: 'var(--line3)', 'stroke-dasharray': '2 4' }, svg);
+    const thrT = el('text', { 'text-anchor': 'end' }, svg);
+    el('text', { x: LB.x1 - 4, y: LB.y0 + 14, 'text-anchor': 'end', fill: 'var(--link)' }, svg).textContent = 'a';
+    el('text', { x: LB.x1 - 4, y: LB.y1 - 6, 'text-anchor': 'end', fill: 'var(--blue)' }, svg).textContent = 'b';
+    let lp = plot(LB, [0, 300], [0, 1.8]);
+    let rp = plot(RB, [0, 300], [-9.5, 0.5]);
+
+    function frame(tmax: number) {
+      const vdd = +st.vdd;
+      st.tmax = tmax;
+      lp = plot(LB, [0, tmax], [0, vdd]);
+      rp = plot(RB, [0, tmax], [-9.5, 0.5]);
+      const xt = [0, 0.5, 1].map((k) => [Math.round(k * tmax), k === 1 ? `${Math.round(tmax)} ps` : `${Math.round(k * tmax)}`] as [number, string]);
+      axes(svg, lp, { x: xt, y: [[0, '0'], [vdd / 2, `${vdd / 2}`], [vdd, `${vdd} V`]] }, lAx);
+      axes(svg, rp, { x: xt, y: [[0, '1 V'], [-3, '1 mV'], [-6, '1 µV'], [-9, '1 nV']] }, rAx);
+      const th = Math.log10((2 / 3) * vdd);
+      thr.setAttribute('x1', String(RB.x0)); thr.setAttribute('x2', String(RB.x1));
+      thr.setAttribute('y1', String(rp.sy(th))); thr.setAttribute('y2', String(rp.sy(th)));
+      thrT.setAttribute('x', String(RB.x1)); thrT.setAttribute('y', String(rp.sy(th) - 6)); thrT.textContent = 'decided';
+    }
+
+    function reveal(paths: SVGElement[]) {
+      if (still()) { paths.forEach((p) => p.removeAttribute('stroke-dasharray')); return; }
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / MS.signal);
+        paths.forEach((p) => { p.setAttribute('stroke-dasharray', '1 1'); p.setAttribute('stroke-dashoffset', String(1 - k)); });
+        if (k < 1) requestAnimationFrame(step); else paths.forEach((p) => p.removeAttribute('stroke-dasharray'));
+      };
+      requestAnimationFrame(step);
+    }
+
+    function show(wave: any, scale: number) {
+      const vdd = +st.vdd;
+      const t = wave.time.map((x: number) => x * scale);
+      const a = wave['v(a)'], b = wave['v(b)'];
+      const gap = a.map((v: number, i: number) => Math.log10(Math.max(Math.abs(v - b[i]), 1e-12)));
+      const td = latchDecide({ time: wave.time.map((x: number) => (x * scale) / 1e12), 'v(a)': a, 'v(b)': b }, vdd);
+      // One time axis per supply and load, long enough for the smallest start, so old traces stay comparable.
+      const slowest = pre.latch[st.vdd].points.at(-1)[1] * ((+capR.value + 7) / (LATCH.cap + 7));
+      const tmax = Math.ceil((slowest * 1.15) / 50) * 50;
+      // Keep the previous trace, faint, so you can see the new one runs parallel.
+      const old = pg.getAttribute('d');
+      if (Math.abs(tmax - st.tmax) > 1) { frame(tmax); st.ghosts = []; }
+      else if (old) { st.ghosts.push(old); if (st.ghosts.length > 6) st.ghosts.shift(); }
+      ghosts.replaceChildren();
+      for (const d of st.ghosts) el('path', { d, fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.5 }, ghosts);
+      pa.setAttribute('d', lp.path(t, a));
+      pb.setAttribute('d', lp.path(t, b));
+      pg.setAttribute('d', rp.path(t, gap));
+      reveal([pa, pb, pg]);
+      // Fit the straight part: from 3x the start up to 0.3 V, before the inverters run out of gain.
+      const dv0 = 10 ** gap[0];
+      const xs: number[] = [], ys: number[] = [];
+      gap.forEach((g: number, i: number) => { if (g > Math.log10(dv0) + 0.5 && g < Math.log10(0.3)) { xs.push(t[i]); ys.push(g); } });
+      let tau: number | null = null;
+      if (xs.length > 4) {
+        const n = xs.length, mx = xs.reduce((s, v) => s + v, 0) / n, my = ys.reduce((s, v) => s + v, 0) / n;
+        let num = 0, den = 0;
+        for (let i = 0; i < n; i++) { num += (xs[i] - mx) * (ys[i] - my); den += (xs[i] - mx) ** 2; }
+        const k = num / den; // decades per ps
+        tau = 1 / (k * Math.LN10);
+        const ext = (y: number) => mx + (y - my) / k;
+        fit.setAttribute('d', `M${rp.sx(ext(-9.5))} ${rp.sy(-9.5)}L${rp.sx(Math.min(ext(0.5), st.tmax))} ${rp.sy(Math.min(0.5, my + k * (st.tmax - mx)))}`);
+      } else fit.setAttribute('d', '');
+      if (td != null) {
+        decide.setAttribute('x1', String(lp.sx(td))); decide.setAttribute('x2', String(lp.sx(td)));
+        decide.setAttribute('y1', String(LB.y0)); decide.setAttribute('y2', String(LB.y1));
+        decideT.setAttribute('x', String(lp.sx(td))); decideT.setAttribute('y', String(LB.y1 + 34));
+        decideT.textContent = 'decided';
+      }
+      $('[data-t]').textContent = td != null ? `${td.toFixed(0)} ps` : 'not yet';
+      $('[data-tau]').textContent = tau ? `${tau.toFixed(1)} ps` : '—';
+      // At the default load, use the fit over the whole precomputed sweep; otherwise this run's slope.
+      const per = capR.value === String(LATCH.cap) ? pre.latch[st.vdd].perDecade : tau ? tau * Math.LN10 : null;
+      $('[data-per]').textContent = per ? `${per.toFixed(0)} ps` : '—';
+      narrate(dv0, td, tau);
+    }
+
+    function narrate(dv0: number, td: number | null, tau: number | null) {
+      const say = $('[data-say]');
+      const n = st.tried.size;
+      let s: string;
+      if (dv0 > 0.05) s = `A ${volts(dv0)} start is a big shove: the latch is out of the balanced region almost at once and decides in ${td?.toFixed(0)} ps. Make the imbalance smaller.`;
+      else if (n < 3) s = `The left plot looks like nothing happens for a while, then a sudden snap. The right plot shows the truth: the gap was growing by the same factor every picosecond all along. A straight line on a log scale is an exponential. Try a few more starting imbalances.`;
+      else s = `Each time you make the start 10× smaller, the line starts one decade lower and the latch needs the same extra ${tau ? (tau * Math.LN10).toFixed(0) : '—'} ps to climb back. That fixed cost per decade is ${tau ? '2.3 τ' : 'τ times ln 10'}. So a start a million times smaller only costs about 14 τ more. Never infinite, but with no upper bound either: a small enough start can take as long as you like.`;
+      say.innerHTML = s; say.className = `xp-say ${dv0 < 1e-6 ? 'warn' : 'good'}`;
+      if (!st.done && n >= 4) { st.done = true; record('resolution-time', { kind: 'practice', ok: true }); }
+    }
+
+    function simulate() {
+      const vdd = +st.vdd, dv = 10 ** +dvR.value, cap = +capR.value;
+      st.tried.add(+dvR.value);
+      const net = latchNetlist({ dv, vdd, cap });
+      $('[data-net]').textContent = net;
+      spice.run(net, (d: any) => show(d, 1e12), { ok: (d: any) => latchDecide(d, vdd) != null, netlist: latchNetlist({ dv, vdd, cap, loose: true }) });
+    }
+
+    const label = () => { $('[data-dv-out]').textContent = volts(10 ** +dvR.value); $('[data-cap-out]').textContent = `${capR.value} fF`; };
+    let t: any = 0;
+    for (const r of [dvR, capR]) r.addEventListener('input', () => { label(); clearTimeout(t); t = setTimeout(simulate, 60); });
+    root.querySelectorAll<HTMLButtonElement>('[data-vdd]').forEach((b) => b.addEventListener('click', () => {
+      st.vdd = b.dataset.vdd!;
+      root.querySelectorAll('[data-vdd]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      simulate();
+    }));
+    $('[data-clear]').addEventListener('click', () => { st.ghosts = []; ghosts.replaceChildren(); pg.removeAttribute('d'); });
+
+    frame(150);
+    label();
+    show(pre.wave, 1);
+  });
+</script>

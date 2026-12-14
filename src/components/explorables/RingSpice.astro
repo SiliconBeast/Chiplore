@@ -1,0 +1,186 @@
+---
+// A driver, the package's bond wire and the receiving pin: an R, an L and a C.
+// The grey dashed curve is the pen-and-paper RLC answer, the green one is ngspice.
+// Watch for the pin falling back through the logic threshold: a second edge.
+import './xp.css';
+import { RING, ringNetlist } from '../../lib/analog/circuits.js';
+const id = `rg-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-ringspice>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · ngspice · Ringing on a pin</p>
+    <p class="caps quiet" data-status role="status">pen-and-paper model · ngspice loads when you move something</p>
+  </figcaption>
+  <p class="xp-prompt">A clock driver switches in 100 ps. Between its output and the next chip's input sits a few nanohenries of bond wire and package lead, and a few picofarads of pin. How much resistance does it take to stop the pin from ringing through the threshold?</p>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 360" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <label for={`${id}-r`}>Series resistor</label>
+      <input id={`${id}-r`} type="range" min="0" max="90" step="1" value="0" data-rs />
+      <output for={`${id}-r`} data-rs-out>0 Ω</output>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-l`}>Bond wire + lead</label>
+      <input id={`${id}-l`} type="range" min="1" max="10" step="0.5" value={RING.L} data-l />
+      <output for={`${id}-l`} data-l-out>{RING.L} nH</output>
+    </div>
+    <div class="xp-ctrl">
+      <label for={`${id}-t`}>Driver edge</label>
+      <input id={`${id}-t`} type="range" min="0.05" max="2" step="0.05" value="0.1" data-tr />
+      <output for={`${id}-t`} data-tr-out>100 ps</output>
+    </div>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Overshoot</span><span class="xp-v" data-os>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Rings at</span><span class="xp-v" data-f0>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Edges the pin sees</span><span class="xp-v" data-edges>—</span></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+  <details class="netlist">
+    <summary class="caps">The netlist ngspice is running</summary>
+    <pre class="xp-report" data-net>{ringNetlist({})}</pre>
+  </details>
+</figure>
+
+<style>
+  .netlist { margin-top: 14px; }
+  .netlist summary { cursor: pointer; color: var(--text3); }
+  [data-status].bad { color: var(--red); }
+</style>
+
+<script>
+  import { el, still, MS, ease } from '../../lib/explorables/kit.js';
+  import { plot, axes, runner, levelColour, at } from '../../lib/analog/scope.js';
+  import { RING, ringNetlist, ringTheory } from '../../lib/analog/circuits.js';
+  import { record } from '../../scripts/progress.js';
+
+  const VDD = 1.8, VIH = 0.65 * VDD, VIL = 0.35 * VDD;
+
+  /** Series RLC driven by a ramp of rise time tr (ns), by superposing two ramp responses. */
+  function model(R: number, L: number, C: number, tr: number, ts: number[]) {
+    const l = L * 1e-9, c = C * 1e-12;
+    const a = R / (2 * l), w0 = 1 / Math.sqrt(l * c);
+    const step = (t: number) => {
+      if (t <= 0) return 0;
+      if (a < w0 - 1e-3) { const wd = Math.sqrt(w0 * w0 - a * a); return 1 - Math.exp(-a * t) * (Math.cos(wd * t) + (a / wd) * Math.sin(wd * t)); }
+      if (a > w0 + 1e-3) { const s = Math.sqrt(a * a - w0 * w0), r1 = -a + s, r2 = -a - s; return 1 - (r2 * Math.exp(r1 * t) - r1 * Math.exp(r2 * t)) / (r2 - r1); }
+      return 1 - Math.exp(-a * t) * (1 + a * t);
+    };
+    const T = tr * 1e-9, N = 24;
+    return ts.map((t) => {
+      // ramp = average of steps spread over the rise time
+      let s = 0;
+      for (let k = 0; k < N; k++) s += step(t * 1e-9 - 0.5e-9 - ((k + 0.5) / N) * T);
+      return VDD * (s / N);
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-ringspice]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const rsR = root.querySelector<HTMLInputElement>('[data-rs]')!;
+    const lR = root.querySelector<HTMLInputElement>('[data-l]')!;
+    const trR = root.querySelector<HTMLInputElement>('[data-tr]')!;
+    const spice = runner($('[data-status]'));
+    const st = { spice: null as any, done: false };
+
+    // ---- schematic: driver -> R -> L -> pin ----
+    const g = el('g', {}, svg);
+    const W = (d: string) => el('path', { d, class: 'wire' }, g);
+    el('path', { d: 'M24 24L54 40L24 56Z', fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.5 }, g);
+    el('text', { x: 24, y: 76 }, g).textContent = `driver, ${RING.rdrv} Ω`;
+    W('M54 40H130'); W('M170 40H250');
+    el('path', { d: 'M130 40l5 -8l10 16l10 -16l10 16l5 -8', fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.5 }, g);
+    const rsT = el('text', { x: 150, y: 76, 'text-anchor': 'middle', class: 'lbl' }, g);
+    el('path', { d: 'M250 40c4 -14 12 -14 16 0c4 -14 12 -14 16 0c4 -14 12 -14 16 0c4 -14 12 -14 16 0', fill: 'none', stroke: 'var(--purple)', 'stroke-width': 1.5 }, g);
+    W('M314 40H420');
+    const lT = el('text', { x: 282, y: 76, 'text-anchor': 'middle', fill: 'var(--purple)' }, g);
+    W('M420 40V54'); el('path', { d: 'M406 54H434M406 60H434', stroke: 'var(--line3)', 'stroke-width': 1.5 }, g); W('M420 60V72');
+    el('text', { x: 444, y: 64 }, g).textContent = `pin, ${RING.C} pF`;
+    const pinDot = el('circle', { cx: 420, cy: 40, r: 6, fill: 'var(--line3)', stroke: 'var(--bg)', 'stroke-width': 2 }, g);
+    el('text', { x: 420, y: 22, 'text-anchor': 'middle', class: 'lbl', fill: 'var(--link)' }, g).textContent = 'pin';
+    el('text', { x: 520, y: 34, class: 'lbl' }, g).textContent = 'the receiver reads';
+    const reads = el('text', { x: 520, y: 58, style: 'font-size: 18px' }, g);
+
+    // ---- plot ----
+    const B = { x0: 64, x1: 700, y0: 112, y1: 320 };
+    const p = plot(B, [0, RING.stop], [-0.4, 3.4]);
+    axes(svg, p, { x: [0, 2, 4, 6, 8].map((n) => [n, n === 8 ? '8 ns' : `${n}`] as [number, string]), y: [[0, '0'], [VDD, `${VDD} V`], [3, '3']] });
+    for (const [v, t] of [[VIH, 'above here reads as 1'], [VIL, 'below here reads as 0']] as const) {
+      el('line', { x1: B.x0, x2: B.x1, y1: p.sy(v), y2: p.sy(v), class: 'warn', 'stroke-dasharray': '3 4', 'stroke-width': 1 }, svg);
+      el('text', { x: B.x1, y: p.sy(v) - 5, 'text-anchor': 'end', class: 'warn' }, svg).textContent = t;
+    }
+    const theory = el('path', { fill: 'none', stroke: 'var(--text3)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }, svg);
+    const sim = el('path', { fill: 'none', stroke: 'var(--link)', 'stroke-width': 2 }, svg);
+    const marks = el('g', {}, svg);
+    const cursor = el('line', { stroke: 'var(--gold)', 'stroke-width': 1, y1: B.y0, y2: B.y1 }, svg);
+    el('text', { x: B.x0 + 6, y: B.y0 + 12 }, svg).textContent = 'dashed: RLC formula · solid: ngspice';
+
+    function edges(ts: number[], vs: number[]) {
+      // Receiver with no hysteresis: count rising crossings of VIH, mark each one after the first.
+      marks.replaceChildren();
+      let n = 0, hi = false;
+      for (let i = 0; i < vs.length; i++) {
+        if (!hi && vs[i] > VIH) { hi = true; n++; if (n > 1) el('circle', { cx: p.sx(ts[i]), cy: p.sy(VIH), r: 5, fill: 'none', class: 'bad', 'stroke-width': 2 }, marks); }
+        else if (hi && vs[i] < VIH) hi = false;
+      }
+      return n;
+    }
+
+    let play = 0;
+    function draw(animate = false) {
+      const rs = +rsR.value, L = +lR.value, tr = +trR.value;
+      const ts = Array.from({ length: 801 }, (_, i) => (i / 800) * RING.stop);
+      const th = model(RING.rdrv + rs, L, RING.C, tr, ts);
+      theory.setAttribute('d', p.path(ts, th));
+      const sp = st.spice;
+      const vs = sp ? sp.v : th, tt = sp ? sp.t : ts;
+      if (sp) sim.setAttribute('d', p.path(sp.t, sp.v)); else sim.setAttribute('d', '');
+      const n = edges(tt, vs);
+      const peak = Math.max(...vs);
+      const { f0, rcrit } = ringTheory(L, RING.C);
+      $('[data-os]').textContent = `${Math.max(0, peak - VDD).toFixed(2)} V`;
+      $('[data-f0]').textContent = `${(f0 / 1e9).toFixed(2)} GHz`;
+      const e = $('[data-edges]'); e.textContent = String(n); e.className = `xp-v ${n > 1 ? 'bad' : 'good'}`;
+      rsT.textContent = `${rs} Ω`; lT.textContent = `${L} nH`;
+      $('[data-rs-out]').textContent = `${rs} Ω`; $('[data-l-out]').textContent = `${L} nH`; $('[data-tr-out]').textContent = `${Math.round(tr * 1000)} ps`;
+      const need = Math.max(0, rcrit - RING.rdrv);
+      const say = $('[data-say]');
+      let s: string, cls: string;
+      if (n > 1) { s = `The pin overshoots to ${peak.toFixed(2)} V, then swings back down through the 1 threshold and up again. A receiver with no hysteresis sees <b>${n} rising edges</b> from one switch. On a clock pin, that's ${n} clock edges: your counter just counted ${n}.`; cls = 'bad'; }
+      else if (peak - VDD > 0.15) { s = `Still ringing, ${(peak - VDD).toFixed(2)} V above the rail at the peak, but it no longer falls back through the threshold. The receiver's input diodes are taking that overshoot, and they don't love it. A total of about ${rcrit.toFixed(0)} Ω (so ${need.toFixed(0)} Ω on top of the driver's ${RING.rdrv}) damps it completely.`; cls = 'warn'; }
+      else if (+rsR.value > need + 15) { s = `No ringing, but now the pin crawls up. Too much resistance turns the LC into a slow RC and you've traded ringing for delay. The sweet spot is near ${need.toFixed(0)} Ω here, which is the same idea as matching a transmission line.`; cls = 'warn'; }
+      else { s = `Clean. With ${RING.rdrv + rs} Ω in total against √(L/C) = ${Math.sqrt((L * 1e-9) / (RING.C * 1e-12)).toFixed(0)} Ω, the circuit is close to critically damped: it rises once and stays. Now try a slower driver edge with no resistor, and see why slow edges forgive a lot.`; cls = 'good'; if (!st.done && sp && rs > 0) { st.done = true; record('ringing', { kind: 'practice', ok: true }); } }
+      say.innerHTML = s; say.className = `xp-say ${cls}`;
+      // play a cursor across and light the pin by what the receiver reads
+      const show = (t: number) => {
+        cursor.setAttribute('x1', String(p.sx(t))); cursor.setAttribute('x2', String(p.sx(t)));
+        const v = at(tt, vs, t);
+        pinDot.setAttribute('fill', levelColour(v, VDD));
+        reads.textContent = v > VIH ? '1' : v < VIL ? '0' : 'not sure';
+        reads.setAttribute('fill', v > VIH ? 'var(--link)' : v < VIL ? 'var(--text3)' : 'var(--amber)');
+      };
+      cancelAnimationFrame(play);
+      if (!animate || still()) { show(RING.stop); return; }
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / (MS.signal * 2));
+        show(ease(k) * RING.stop);
+        if (k < 1) play = requestAnimationFrame(step);
+      };
+      play = requestAnimationFrame(step);
+    }
+
+    function simulate() {
+      const net = ringNetlist({ rs: +rsR.value, L: +lR.value, tr: +trR.value });
+      $('[data-net]').textContent = net;
+      spice.run(net, (d: any) => { st.spice = { t: d.time.map((x: number) => x * 1e9), v: d['v(pin)'] }; draw(true); });
+    }
+
+    let t: any = 0;
+    for (const r of [rsR, lR, trR]) r.addEventListener('input', () => { st.spice = null; draw(); clearTimeout(t); t = setTimeout(simulate, 80); });
+    draw(true);
+  });
+</script>
