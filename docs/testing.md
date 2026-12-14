@@ -46,7 +46,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |
 | `sv.spec.js` | each SV lab: starter says "Not yet", solution passes, Verilator checked it; a syntax error comes from Verilator; the constraint and assertion explorables respond |
-| `offline.spec.js` | after one visit, unvisited lessons open with the network cut; Yosys runs offline after its first run; *Save every simulator* on `/offline/`, then cocotb, synthesis, ngspice, the AVR and KiCanvas all run offline; a new deploy waits for Reload and keeps every saved cache |
+| `offline.spec.js` | after one visit, unvisited lessons open with the network cut; Yosys runs offline after its first run; *Save every simulator* on `/offline/`, then cocotb, Verilator (an SV lab), synthesis, ngspice, the AVR and KiCanvas all run offline; a new deploy waits for Reload and keeps every saved cache |
 
 The service worker is blocked in every spec except `offline.spec.js` (`serviceWorkers: 'block'` in `playwright.config.js`), so the other tests see the network exactly as before. The offline spec cuts the network with `context.setOffline(true)` and checks that a fetch of an unsaved file really fails, so a pass means the worker answered. Its deploy test runs a tiny server for `dist/` on a spare port and changes the bytes of `sw.js`, which is what a real deploy does.
 
