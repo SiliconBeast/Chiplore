@@ -23,6 +23,7 @@ npm run test:all     #    all of the above, in order
 | `tests/judge/units.test.js` | stimulus, compare, friendly Yosys messages |
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
 | `tests/placement.test.js` | starting quiz: placement rules, and every route unit has a lesson and two well-formed questions |
+| `tests/offline/manifest.test.js` | what the service worker precaches, which engine each file belongs to, and that a lesson edit leaves the engine caches alone |
 
 Run one problem's tests with `PROBLEM=sync-fifo npm test`.
 
@@ -43,6 +44,9 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |
 | `placement.spec.js` | the starting quiz: a beginner skips to lesson one; clearing units places you further in and marks skills; starting high steps back down; the home page remembers |
+| `offline.spec.js` | after one visit, unvisited lessons open with the network cut; Yosys runs offline after its first run; *Save every simulator* on `/offline/`, then cocotb, synthesis, ngspice, the AVR and KiCanvas all run offline; a new deploy waits for Reload and keeps every saved cache |
+
+The service worker is blocked in every spec except `offline.spec.js` (`serviceWorkers: 'block'` in `playwright.config.js`), so the other tests see the network exactly as before. The offline spec cuts the network with `context.setOffline(true)` and checks that a fetch of an unsaved file really fails, so a pass means the worker answered. Its deploy test runs a tiny server for `dist/` on a spare port and changes the bytes of `sw.js`, which is what a real deploy does.
 
 Useful while working:
 
