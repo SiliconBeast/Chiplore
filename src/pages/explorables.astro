@@ -8,6 +8,10 @@ import SyncMTBF from '../components/explorables/SyncMTBF.astro';
 import GrayCrossing from '../components/explorables/GrayCrossing.astro';
 import TimingPath from '../components/explorables/TimingPath.astro';
 import Pipeline from '../components/explorables/Pipeline.astro';
+import FlopSpice from '../components/explorables/FlopSpice.astro';
+import LatchSpice from '../components/explorables/LatchSpice.astro';
+import RingSpice from '../components/explorables/RingSpice.astro';
+import CrosstalkSpice from '../components/explorables/CrosstalkSpice.astro';
 import { REPO } from '../lib/url.js';
 
 const items = [
@@ -18,9 +22,13 @@ const items = [
   { id: 'timing-path', n: '05', title: 'A timing path', tag: 'TimingPath', blurb: 'Every register-to-register path is a race against the next clock edge, and a second race against the same one. This is what a static timing report is counting.' },
   { id: 'clock-skew', n: '06', title: 'Clock skew', tag: 'TimingPath skew', blurb: 'The clock does not arrive everywhere at once. A late clock lends one check time and takes it from the other.' },
   { id: 'pipelining', n: '07', title: 'Pipelining', tag: 'Pipeline', blurb: 'Too much logic for one clock? Cut it with registers. Each answer takes longer, yet more answers come out. Find where it stops paying.' },
+  { id: 'flop-spice', n: '08', title: 'A flip-flop in SPICE', tag: 'FlopSpice', blurb: 'Twenty transistors, simulated in your browser. Slide the data edge toward the clock and draw the curve that a datasheet setup time is read from.' },
+  { id: 'latch-spice', n: '09', title: 'Measuring τ', tag: 'LatchSpice', blurb: 'Two inverters released a microvolt off balance. On a log scale the gap between them is a straight line, and its slope is the τ in every MTBF formula.' },
+  { id: 'ring-spice', n: '10', title: 'Ringing on a pin', tag: 'RingSpice', blurb: 'A bond wire and a pin make an RLC circuit. Find the series resistor that stops one clock edge from becoming two.' },
+  { id: 'crosstalk-spice', n: '11', title: 'Crosstalk', tag: 'CrosstalkSpice', blurb: 'A fast trace kicks its quiet neighbour at both ends, for different reasons. Change spacing, length, edge rate and layer, and see which end cares.' },
 ];
 ---
-<Base title="Explorables" description="Interactive figures for timing: setup and hold, metastability, clock-domain crossing, pipelining and timing paths." search={{ kind: 'Page' }}>
+<Base title="Explorables" description="Interactive figures for timing: setup and hold, metastability, clock-domain crossing, pipelining, timing paths, and transistor-level SPICE for setup time, τ, ringing and crosstalk." search={{ kind: 'Page' }}>
   <div class="wrap narrow" style="padding-top: 56px">
     <p class="kicker" data-scramble>Explorables</p>
     <h1 class="title" style="margin-top: 12px">Timing, with your <span class="it hl">hands</span> on it.</h1>
@@ -41,6 +49,10 @@ const items = [
         {it.tag === 'TimingPath' && <TimingPath />}
         {it.tag === 'TimingPath skew' && <TimingPath focus="skew" />}
         {it.tag === 'Pipeline' && <Pipeline />}
+        {it.tag === 'FlopSpice' && <FlopSpice />}
+        {it.tag === 'LatchSpice' && <LatchSpice />}
+        {it.tag === 'RingSpice' && <RingSpice />}
+        {it.tag === 'CrosstalkSpice' && <CrosstalkSpice />}
         <p class="quiet use">In a lesson: <code>&lt;{it.tag === 'TimingPath skew' ? 'TimingPath focus="skew"' : it.tag} /&gt;</code> from <code>components/explorables/{it.tag.split(' ')[0]}.astro</code></p>
       </section>
     ))}

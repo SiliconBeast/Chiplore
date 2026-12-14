@@ -24,7 +24,7 @@ In the last lesson the flip-flop looked at `d` at the exact instant of the risin
 
 Inside a flip-flop is a loop of two inverters that holds a bit by feeding it back to itself. Storing a new bit means overpowering that loop. On the clock edge, a switch closes, the new value of `d` pushes into the loop, and then the loop is closed again to hold it.
 
-That push takes time. If `d` changes just before the edge, the new value hasn't finished travelling through the input stage. If it changes just after the edge, the switch hasn't fully closed and the new value leaks in. Either way the loop gets a value that's neither clearly 0 nor clearly 1.
+That push takes time. If `d` changes just before the edge, the new value hasn't finished travelling through the input stage. If it changes just after the edge, the switch hasn't fully closed and the new value leaks in. Either way the loop gets a value that's neither clearly 0 nor clearly 1. (If you want to watch this happen transistor by transistor, the timing course [runs a real flip-flop in SPICE](/Chiplore/learn/timing/where-setup-comes-from/). Come back to it after this one.)
 
 So every flip-flop comes with two numbers:
 
