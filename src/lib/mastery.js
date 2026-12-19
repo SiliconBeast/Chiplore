@@ -19,6 +19,7 @@ export const KINDS = {
   lab: SYNTHESIZED, //  a lab with tests
   quiz: VERIFIED, //    the unit quiz
   test: VERIFIED, //    the unit test (also a step toward Taped out, see below)
+  placement: SYNTHESIZED, // the starting quiz (/start/): counts like a practice, so review checks it soon after
   review: NONE, //      a spaced review: refreshes the lock, can complete Taped out
 };
 
