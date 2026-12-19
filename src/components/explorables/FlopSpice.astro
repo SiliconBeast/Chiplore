@@ -1,0 +1,250 @@
+---
+// A real flip-flop, transistor by transistor, run in ngspice. Slide the data edge
+// toward the clock edge and watch clock-to-q stretch, then fail. The curve on the
+// bottom is where a datasheet's setup time comes from.
+import './xp.css';
+import data from '../../data/analog.json';
+import { flopNetlist } from '../../lib/analog/circuits.js';
+const id = `fs-${Math.random().toString(36).slice(2, 8)}`;
+const VDDS = ['1.8', '1.4', '1.1'];
+---
+<figure class="xp" data-flopspice data-curves={JSON.stringify({ flop: data.flop, wave: data.flopWave })}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · ngspice · Flip-flop at transistor level</p>
+    <p class="caps quiet" data-status role="status">precomputed curve · ngspice loads when you move something</p>
+  </figcaption>
+  <p class="xp-prompt">This is a real master-slave flip-flop: 20 transistors, simulated by ngspice in your browser. Move the data edge closer to the clock edge. When does the flip-flop start to struggle, and when does it give up?</p>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 512" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <label for={`${id}-l`}>d arrives before clk</label>
+      <input id={`${id}-l`} type="range" min="-20" max="100" step="any" value="100" data-lead />
+      <output for={`${id}-l`} data-lead-out>100 ps</output>
+    </div>
+  </div>
+  <div class="xp-btns">
+    <div class="xp-seg" role="group" aria-label="Supply voltage">
+      {VDDS.map((v) => <button type="button" aria-pressed={String(v === '1.8')} data-vdd={v}>{v} V</button>)}
+    </div>
+    <button type="button" class="btn sm" data-halve>Halve the gap to the knife edge</button>
+    <button type="button" class="btn sm" data-sweep>Sweep it in ngspice</button>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Clock to q</span><span class="xp-v" data-tcq>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Relaxed clock to q</span><span class="xp-v" data-nom>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Setup time (+10% rule)</span><span class="xp-v" data-setup>—</span></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+  <details class="netlist">
+    <summary class="caps">The netlist ngspice is running</summary>
+    <pre class="xp-report" data-net>{flopNetlist({ lead: 100, vdd: 1.8 })}</pre>
+  </details>
+</figure>
+
+<style>
+  .netlist { margin-top: 14px; }
+  .netlist summary { cursor: pointer; color: var(--text3); }
+  .netlist pre { max-height: 280px; overflow: auto; }
+  [data-status].bad { color: var(--red); }
+</style>
+
+<script>
+  import { el, still, MS, ease } from '../../lib/explorables/kit.js';
+  import { plot, axes, runner, levelColour, at } from '../../lib/analog/scope.js';
+  import { flopNetlist, flopMeasure, flopEdge } from '../../lib/analog/circuits.js';
+  import { record } from '../../scripts/progress.js';
+
+  document.querySelectorAll<HTMLElement>('[data-flopspice]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const lead = root.querySelector<HTMLInputElement>('[data-lead]')!;
+    const pre = JSON.parse(root.dataset.curves!);
+    const spice = runner($('[data-status]'));
+    const EDGE = flopEdge() * 1000; // ps
+    const st = { vdd: '1.8', wave: null as any, tcq: null as number | null, caught: true, sweep: [] as [number, number | null][], halves: 0, done: false };
+
+    // ---- the schematic strip: d -> master -> m -> slave -> q, nodes lit by voltage ----
+    const sch = el('g', { transform: 'translate(0 6)' }, svg);
+    const W = (d: string) => el('path', { d, class: 'wire' }, sch);
+    W('M60 40H120'); W('M200 40H250'); W('M330 40H400'); W('M480 40H540'); W('M610 40H660');
+    for (const [x, t, s] of [[120, 'pass gate', 'open: clk low'], [250, 'two inverters', 'hold the bit'], [400, 'pass gate', 'open: clk high'], [540, 'two inverters', 'hold the bit']] as const) {
+      el('rect', { x, y: 22, width: x === 120 || x === 400 ? 80 : 80, height: 36, rx: 4, fill: 'none', stroke: 'var(--line3)' }, sch);
+      el('text', { x: x + 40, y: 38, 'text-anchor': 'middle', class: 'lbl' }, sch).textContent = t;
+      el('text', { x: x + 40, y: 52, 'text-anchor': 'middle' }, sch).textContent = s;
+    }
+    el('text', { x: 205, y: 82, 'text-anchor': 'middle' }, sch).textContent = 'master latch';
+    el('text', { x: 485, y: 82, 'text-anchor': 'middle' }, sch).textContent = 'slave latch';
+    el('path', { d: 'M120 70H330M400 70H610', stroke: 'var(--line2)' }, sch);
+    const node = (x: number, label: string, fill: string) => {
+      el('text', { x, y: 14, 'text-anchor': 'middle', class: 'lbl', fill }, sch).textContent = label;
+      return el('circle', { cx: x, cy: 40, r: 6, fill: 'var(--line3)', stroke: 'var(--bg)', 'stroke-width': 2 }, sch);
+    };
+    const nd = node(60, 'd', 'var(--blue)'), nm = node(225, 'm', 'var(--text2)'), nq = node(660, 'q', 'var(--link)');
+    const vtxt = el('text', { x: 360, y: 104, 'text-anchor': 'middle', class: 'lbl' }, sch);
+
+    // ---- waveforms ----
+    const ROWS = [['v(clk)', 'clk', 'var(--text)'], ['v(d)', 'd', 'var(--blue)'], ['v(m)', 'm', 'var(--text2)'], ['v(q)', 'q', 'var(--link)']] as const;
+    const WB = { x0: 64, x1: 700, y0: 128, y1: 300 };
+    const rowH = (WB.y1 - WB.y0) / ROWS.length;
+    const wg = el('g', {}, svg);
+    const waveAxes = el('g', {}, svg);
+    const edgeLine = el('line', { class: 'edge', y1: WB.y0 - 4, y2: WB.y1 }, svg);
+    const dLine = el('line', { stroke: 'var(--blue)', 'stroke-width': 1, 'stroke-dasharray': '2 3', opacity: 0.6, y1: WB.y0 - 4, y2: WB.y1 }, svg);
+    const cursor = el('line', { stroke: 'var(--gold)', 'stroke-width': 1, y1: WB.y0 - 4, y2: WB.y1 }, svg);
+    const tcqBar = el('path', { class: 'meas' }, svg);
+    const tcqTxt = el('text', { class: 'meas-t', 'text-anchor': 'middle' }, svg);
+    const paths = ROWS.map(([, , c]) => el('path', { fill: 'none', stroke: c, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, wg));
+    ROWS.forEach(([, l, c], i) => el('text', { x: 52, y: WB.y0 + i * rowH + rowH / 2 + 4, 'text-anchor': 'end', class: 'lbl', fill: c }, svg).textContent = l);
+    let wp = plot(WB, [EDGE - 150, EDGE + 300], [0, 1]);
+
+    // ---- the curve: clock-to-q against how early d arrived ----
+    const CB = { x0: 64, x1: 700, y0: 382, y1: 486 };
+    const cg = el('g', {}, svg);
+    el('text', { x: CB.x0, y: CB.y0 - 16, class: 'lbl' }, svg).textContent = 'clock to q, against how early d arrived';
+    const cAxes = el('g', {}, svg);
+    const knifeL = el('line', { class: 'bad', 'stroke-width': 1, y1: CB.y0, y2: CB.y1 }, svg);
+    const knifeT = el('text', { class: 'bad', 'text-anchor': 'start', y: CB.y1 - 8 }, svg);
+    const setupL = el('line', { class: 'warn', 'stroke-width': 1, 'stroke-dasharray': '3 4', y1: CB.y0, y2: CB.y1 }, svg);
+    const setupT = el('text', { class: 'warn', 'text-anchor': 'end', y: CB.y0 + 12 }, svg);
+    const curve = el('path', { fill: 'none', stroke: 'var(--text3)', 'stroke-width': 2 }, cg);
+    const swept = el('g', {}, cg);
+    const me = el('circle', { r: 5, fill: 'var(--bg)', stroke: 'var(--link)', 'stroke-width': 2 }, svg);
+    let cp = plot(CB, [100, -20], [0, 200]);
+
+    const fmt = (ps: number) => (Math.abs(ps) >= 10 ? ps.toFixed(1) : Math.abs(ps) >= 0.1 ? ps.toFixed(2) : ps.toPrecision(2));
+
+    function drawCurve() {
+      const f = pre.flop[st.vdd];
+      const ymax = Math.ceil((f.nominal * 4) / 50) * 50;
+      cp = plot(CB, [100, -20], [0, ymax]);
+      axes(svg, cp, {
+        x: [[100, '100 ps early'], [50, '50'], [0, 'at the edge'], [-20, '20 after']],
+        y: [[0, '0'], [ymax / 2, `${ymax / 2}`], [ymax, `${ymax} ps`]],
+      }, cAxes);
+      const pts = f.points.filter((p: any) => p[1] != null && p[0] <= 100);
+      curve.setAttribute('d', cp.path(pts.map((p: any) => p[0]), pts.map((p: any) => p[1])));
+      knifeL.setAttribute('x1', String(cp.sx(f.knife))); knifeL.setAttribute('x2', String(cp.sx(f.knife)));
+      knifeT.setAttribute('x', String(cp.sx(f.knife) + 6)); knifeT.textContent = 'knife edge';
+      setupL.setAttribute('x1', String(cp.sx(f.setup))); setupL.setAttribute('x2', String(cp.sx(f.setup)));
+      setupT.setAttribute('x', String(cp.sx(f.setup) - 6)); setupT.textContent = `setup ${f.setup.toFixed(0)} ps`;
+      swept.replaceChildren();
+      for (const [l, q] of st.sweep) if (q != null) el('circle', { cx: cp.sx(l), cy: cp.sy(Math.min(q, ymax)), r: 2.5, fill: 'var(--blue)' }, swept);
+      $('[data-nom]').textContent = `${f.nominal.toFixed(0)} ps`;
+      $('[data-setup]').textContent = `${f.setup.toFixed(0)} ps`;
+    }
+
+    function drawWave(wave: any, scale = 1e12) {
+      const vdd = +st.vdd;
+      const t = wave.time.map((x: number) => x * scale);
+      const end = st.tcq != null ? Math.max(300, st.tcq + 120) : 420;
+      wp = plot(WB, [EDGE - 150, EDGE + end], [0, 1]);
+      axes(svg, wp, { x: [[EDGE - 100, '−100 ps'], [EDGE, 'clk edge'], [EDGE + 100, '+100'], [EDGE + 200, '+200'], ...(end > 400 ? [[EDGE + 400, '+400'] as [number, string]] : [])] }, waveAxes);
+      ROWS.forEach(([k], i) => {
+        const base = WB.y0 + (i + 1) * rowH - 6;
+        const ys = wave[k].map((v: number) => v / vdd);
+        const sub = plot({ x0: WB.x0, x1: WB.x1, y0: base - rowH + 14, y1: base }, wp.x, [0, 1]);
+        paths[i].setAttribute('d', sub.path(t, ys));
+      });
+      const ex = wp.sx(EDGE);
+      edgeLine.setAttribute('x1', String(ex)); edgeLine.setAttribute('x2', String(ex));
+      const dx = wp.sx(EDGE - +lead.value);
+      dLine.setAttribute('x1', String(dx)); dLine.setAttribute('x2', String(dx));
+      if (st.tcq != null) {
+        const qx = wp.sx(EDGE + st.tcq), y = WB.y1 + 30;
+        tcqBar.setAttribute('d', `M${ex} ${y}H${qx}M${ex} ${y - 4}V${y + 4}M${qx} ${y - 4}V${y + 4}`);
+        tcqTxt.setAttribute('x', String(qx + 8)); tcqTxt.setAttribute('y', String(y + 4)); tcqTxt.setAttribute('text-anchor', 'start');
+        tcqTxt.textContent = `${fmt(st.tcq)} ps`;
+      } else { tcqBar.setAttribute('d', ''); tcqTxt.textContent = ''; }
+      // Play a time cursor across, lighting the schematic's nodes as it goes.
+      const t0 = wp.x[0], t1 = wp.x[1];
+      const show = (time: number) => {
+        const x = wp.sx(time);
+        cursor.setAttribute('x1', String(x)); cursor.setAttribute('x2', String(x));
+        const v = (k: string) => at(t, wave[k], time);
+        nd.setAttribute('fill', levelColour(v('v(d)'), vdd));
+        nm.setAttribute('fill', levelColour(v('v(m)'), vdd));
+        nq.setAttribute('fill', levelColour(v('v(q)'), vdd));
+        vtxt.textContent = `at ${(time - EDGE).toFixed(0)} ps: m = ${v('v(m)').toFixed(2)} V, q = ${v('v(q)').toFixed(2)} V`;
+      };
+      if (still()) { show(st.tcq != null ? EDGE + st.tcq : t1); return; }
+      const start = performance.now();
+      cancelAnimationFrame(play);
+      const step = (now: number) => {
+        const k = Math.min(1, (now - start) / MS.signal);
+        show(t0 + ease(k) * (t1 - t0));
+        if (k < 1) play = requestAnimationFrame(step);
+      };
+      play = requestAnimationFrame(step);
+    }
+    let play = 0;
+
+    function readout() {
+      const f = pre.flop[st.vdd];
+      const l = +lead.value;
+      $('[data-lead-out]').textContent = l >= 0 ? `${fmt(l)} ps` : `${fmt(-l)} after`;
+      const tcq = $('[data-tcq]');
+      tcq.textContent = st.tcq != null ? `${fmt(st.tcq)} ps` : 'missed';
+      tcq.className = `xp-v ${!st.caught ? 'bad' : st.tcq! > f.nominal * 1.1 ? 'warn' : 'good'}`;
+      me.setAttribute('cx', String(cp.sx(Math.max(-20, Math.min(100, l)))));
+      me.setAttribute('cy', String(cp.sy(st.tcq != null ? Math.min(st.tcq, cp.y[1]) : 0)));
+      me.setAttribute('stroke', !st.caught ? 'var(--red)' : st.tcq! > f.nominal * 1.1 ? 'var(--amber)' : 'var(--link)');
+      const say = $('[data-say]');
+      const gap = l - f.knife;
+      let s: string, cls: string;
+      if (!st.caught && l < 0) { s = `d changed after the clock edge, so the master latch had already shut. q keeps the old 0, which is the correct answer for this edge. In this flop the window ends <b>before</b> the edge: its hold time is negative, about ${(-f.knife).toFixed(0)} ps.`; cls = 'good'; }
+      else if (!st.caught) { s = `Missed. d arrived ${fmt(l)} ps early, but the master latch closed before the new value got all the way in. q stays at the old 0, and you'd see the new value one cycle late. Move it a little earlier to find the edge between catching and missing.`; cls = 'bad'; }
+      else if (gap < 1) { s = `You're ${fmt(gap)} ps from the knife edge. The master node m sat near the middle before it fell one way, and clock-to-q is ${fmt(st.tcq!)} ps instead of ${f.nominal.toFixed(0)}. Halve the gap again: each halving adds about the same few picoseconds. That steady staircase is metastability, and the next lesson measures it.`; cls = 'bad'; }
+      else if (st.tcq! > f.nominal * 1.1) { s = `Caught, but late: ${fmt(st.tcq!)} ps instead of ${f.nominal.toFixed(0)}. d arrived inside the setup time, so the master latch was still settling when it closed, and the slave had to wait for it. Nothing in a timing report models this slow-down, which is why the library calls this region off-limits.`; cls = 'warn'; }
+      else { s = `Plenty of time. d was in the master latch long before the edge, so q follows clk after the flop's relaxed ${f.nominal.toFixed(0)} ps. Slide d closer to the edge.`; cls = 'good'; }
+      say.innerHTML = s; say.className = `xp-say ${cls}`;
+    }
+
+    function simulate() {
+      const vdd = +st.vdd, l = +lead.value;
+      const net = flopNetlist({ lead: l, vdd });
+      $('[data-net]').textContent = net;
+      spice.run(net, (d: any) => {
+        const m = flopMeasure(d, vdd);
+        st.caught = m.caught; st.tcq = m.tcq;
+        drawWave(d); readout();
+        const f = pre.flop[st.vdd];
+        if (!st.done && m.caught && l - f.knife < 0.5) { st.done = true; record('where-setup-comes-from', { kind: 'practice', ok: true }); }
+      });
+    }
+
+    let t: any = 0;
+    lead.addEventListener('input', () => { readout(); clearTimeout(t); t = setTimeout(simulate, 60); });
+    root.querySelectorAll<HTMLButtonElement>('[data-vdd]').forEach((b) => b.addEventListener('click', () => {
+      st.vdd = b.dataset.vdd!; st.sweep = [];
+      root.querySelectorAll('[data-vdd]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      const f = pre.flop[st.vdd];
+      lead.max = String(Math.max(100, Math.ceil(f.setup * 2.5)));
+      drawCurve(); simulate();
+    }));
+    $('[data-halve]').addEventListener('click', () => {
+      const f = pre.flop[st.vdd];
+      const gap = Math.max(+lead.value - f.knife, 0.0004);
+      lead.value = String(f.knife + (gap > 40 ? 20 : gap / 2));
+      readout(); simulate();
+    });
+    $('[data-sweep]').addEventListener('click', async () => {
+      const f = pre.flop[st.vdd], vdd = +st.vdd;
+      st.sweep = [];
+      const leads = [100, 80, 60, 50, 40, 35, 30, 26, 22, 18, 14, 10, 6, 3, 1, 0.3].map((g) => f.knife + g).filter((x) => x <= 100);
+      const btn = $('[data-sweep]') as HTMLButtonElement;
+      btn.disabled = true;
+      for (const l of leads) {
+        await new Promise<void>((ok) => spice.run(flopNetlist({ lead: l, vdd }), (d: any) => { st.sweep.push([l, flopMeasure(d, vdd).tcq]); drawCurve(); ok(); }));
+      }
+      btn.disabled = false;
+      $('[data-say]').innerHTML = `Those blue dots are ${leads.length} fresh ngspice runs, and they land on the grey curve. Far from the edge clock-to-q is flat. Then it bends up and shoots off at the knife edge. A cell library calls the setup time the point where the curve has risen 10%, here <b>${f.setup.toFixed(0)} ps</b>, so you never have to live on the steep part.`;
+    });
+
+    drawCurve();
+    st.tcq = pre.flop['1.8'].nominal;
+    drawWave(pre.wave, 1);
+    readout();
+  });
+</script>
