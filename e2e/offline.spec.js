@@ -70,7 +70,7 @@ test('the offline page saves every simulator, and each one runs with no network'
 
   await page.locator('[data-all]').click();
   await expect(page.locator('[data-all]')).toHaveText('Every simulator is saved', { timeout: 240_000 });
-  for (const id of ['yosys', 'cocotb', 'ngspice', 'kicanvas']) {
+  for (const id of ['yosys', 'cocotb', 'ngspice', 'kicanvas', 'verilator']) {
     await expect(page.locator(`[data-group="${id}"] [data-state]`)).toHaveText('Saved');
   }
 
@@ -80,6 +80,11 @@ test('the offline page saves every simulator, and each one runs with no network'
   const lab = page.locator('[data-coco]').first();
   await lab.locator('[data-run]').click();
   await expect(lab.locator('[data-summary]')).toHaveText(/^\d+ passed · \d+ ms$/, { timeout: 150_000 });
+
+  await page.goto('learn/verification/constrained-random/');
+  const sv = page.locator('.svlab').first();
+  await sv.locator('[data-run]').click();
+  await expect(sv.locator('[data-engine]')).toContainText('Checked by Verilator', { timeout: 60_000 });
 
   await page.goto('learn/chip-design/what-synthesis-does/');
   const synth = page.locator('[data-verilog]').first();

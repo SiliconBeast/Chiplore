@@ -1,0 +1,233 @@
+---
+// Constraints carve a solution space; randomize() then picks uniformly from what's left.
+// Toggle constraints, watch the grid shrink, drop random packets on it. The second part
+// shows the classic surprise: an implication skews one variable, solve...before fixes it.
+// Both parts call the same solver the SystemVerilog labs use (src/lib/sv/solve.js).
+import './xp.css';
+const id = `cs-${Math.random().toString(36).slice(2, 8)}`;
+const CONS = [
+  { k: 'len', text: 'len inside {[1:8]};', on: true },
+  { k: 'page', text: 'addr + len <= 16;', on: false },
+  { k: 'align', text: 'addr % 4 == 0;', on: false },
+];
+---
+<figure class="xp" data-cspace>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Constrained random</p>
+    <p class="caps quiet">rand bit [3:0] addr, len · the real solver</p>
+  </figcaption>
+  <p class="xp-prompt">Each square is one (addr, len) pair. Switch constraints on and off, then randomize. Which squares can the solver still pick?</p>
+  <div class="xp-btns cs-cons" role="group" aria-label="Constraints">
+    {CONS.map((c) => <button type="button" class="btn sm cs-c" aria-pressed={String(c.on)} data-c={c.k}><code>{c.text}</code></button>)}
+  </div>
+  <div class="xp-fig">
+    <svg viewBox="0 0 720 330" role="img" aria-labelledby={`${id}-say`} data-svg></svg>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Allowed pairs</span><span class="xp-v" data-n>—</span></div>
+    <div class="xp-stat"><span class="xp-k">Packets drawn</span><span class="xp-v" data-k>0</span></div>
+    <div class="xp-stat"><span class="xp-k">addr = 0 drawn</span><span class="xp-v" data-a0>—</span></div>
+  </div>
+  <div class="xp-btns">
+    <button type="button" class="btn sm" data-one>randomize() once</button>
+    <button type="button" class="btn go sm" data-many>200 times</button>
+    <button type="button" class="btn sm" data-clear>Clear</button>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+
+  <div class="cs-part2">
+    <p class="xp-prompt">Now a trap. <code>rand bit zero; rand bit [3:0] len; constraint c &#123; zero -&gt; len == 0; &#125;</code> How often is <code>zero</code> true?</p>
+    <div class="xp-btns">
+      <div class="xp-seg" role="group" aria-label="Ordering">
+        <button type="button" aria-pressed="true" data-order="none">no ordering</button>
+        <button type="button" aria-pressed="false" data-order="before"><code>solve zero before len</code></button>
+      </div>
+      <button type="button" class="btn go sm" data-trap>randomize() 1000 times</button>
+    </div>
+    <div class="xp-fig"><svg viewBox="0 0 720 96" role="img" aria-labelledby={`${id}-say2`} data-bar></svg></div>
+    <p class="xp-say" id={`${id}-say2`} aria-live="polite" data-say2>Guess first, then press the button.</p>
+  </div>
+</figure>
+
+<style>
+  .cs-cons { gap: 8px; }
+  .cs-c[aria-pressed="false"] { opacity: .62; }
+  .cs-c[aria-pressed="false"] code { text-decoration: line-through; text-decoration-color: var(--text3); }
+  .cs-c[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
+  .cs-part2 { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+  [data-cspace] :global(.cell) { fill: none; stroke: #1F2937; transition: stroke var(--base) var(--ease), fill var(--base) var(--ease); }
+  [data-cspace] :global(.cell.ok) { stroke: #2C9A66; fill: rgba(63, 191, 134, .06); }
+  [data-cspace] :global(.drop) { fill: var(--gold); }
+  [data-cspace] :global(.drop.new) { animation: csDrop var(--slow) var(--ease) both; }
+  [data-cspace] :global(.hist) { fill: var(--blue); opacity: .8; transition: height var(--base) var(--ease), y var(--base) var(--ease); }
+  @keyframes csDrop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+</style>
+
+<script>
+  import { el, still } from '../../lib/explorables/kit.js';
+  import { solve } from '../../lib/sv/solve.js';
+
+  // Same PRNG as the simulator, fixed seed so a page reload replays the same packets.
+  function mulberry32(seed: number) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-cspace]').forEach((root) => {
+    const q = <T extends Element>(s: string) => root.querySelector(s) as T;
+    const svg = q<SVGSVGElement>('[data-svg]');
+    const say = q<HTMLElement>('[data-say]');
+    const rng = mulberry32(17);
+    const env: Record<string, number> = { addr: 0, len: 0 };
+    const set = (id: string, v: number) => { env[id] = v; };
+    const on = new Set(['len']);
+    const TESTS: Record<string, { vars: string[], test: () => boolean }> = {
+      len: { vars: ['len'], test: () => env.len >= 1 && env.len <= 8 },
+      page: { vars: ['addr', 'len'], test: () => env.addr + env.len <= 16 },
+      align: { vars: ['addr'], test: () => env.addr % 4 === 0 },
+    };
+    const vars = [{ id: 'addr', name: 'addr', type: { kind: 'int', width: 4, signed: false } }, { id: 'len', name: 'len', type: { kind: 'int', width: 4, signed: false } }];
+    const cons = () => [...on].map((k) => ({ vars: new Set(TESTS[k].vars), test: TESTS[k].test, soft: false, prio: 0, name: k, line: 0, text: k }));
+    let drawn: [number, number][] = [];
+
+    // Layout: 16 x 16 grid on the left, addr histogram under it.
+    const S = 14; const X0 = 70; const Y0 = 14;
+    const gx = (a: number) => X0 + a * S;
+    const gy = (l: number) => Y0 + (15 - l) * S;
+    const cells: SVGRectElement[][] = [];
+    const grid = el('g', {}, svg);
+    for (let a = 0; a < 16; a++) {
+      cells[a] = [];
+      for (let l = 0; l < 16; l++) cells[a][l] = el('rect', { class: 'cell', x: gx(a) + 1, y: gy(l) + 1, width: S - 2, height: S - 2, rx: 1.5 }, grid) as SVGRectElement;
+    }
+    for (const l of [0, 8, 15]) el('text', { x: X0 - 8, y: gy(l) + 11, 'text-anchor': 'end' }, svg).textContent = String(l);
+    el('text', { x: X0 - 40, y: Y0 + 8 * S, 'text-anchor': 'middle', transform: `rotate(-90 ${X0 - 40} ${Y0 + 8 * S})`, class: 'lbl' }, svg).textContent = 'len';
+    for (const a of [0, 4, 8, 12, 15]) el('text', { x: gx(a) + S / 2, y: Y0 + 16 * S + 14, 'text-anchor': 'middle' }, svg).textContent = String(a);
+    el('text', { x: X0 + 8 * S, y: Y0 + 16 * S + 30, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = 'addr';
+    const dots = el('g', {}, svg);
+    const HX = 380; const HY = 230; const HW = 300;
+    el('text', { x: HX, y: 26, class: 'lbl' }, svg).textContent = 'How often each addr came up';
+    el('path', { d: `M${HX} ${HY}H${HX + HW}`, class: 'wire' }, svg);
+    const bars: SVGRectElement[] = [];
+    for (let a = 0; a < 16; a++) {
+      bars.push(el('rect', { class: 'hist', x: HX + a * (HW / 16) + 2, y: HY, width: HW / 16 - 4, height: 0 }, svg) as SVGRectElement);
+      if (a % 4 === 0 || a === 15) el('text', { x: HX + a * (HW / 16) + HW / 32, y: HY + 16, 'text-anchor': 'middle' }, svg).textContent = String(a);
+    }
+    const flat = el('path', { d: '', stroke: '#F2B35A', 'stroke-dasharray': '4 4', fill: 'none' }, svg);
+    const flatT = el('text', { x: HX + HW, y: 0, 'text-anchor': 'end', class: 'warn' }, svg);
+
+    function allowed() {
+      let n = 0;
+      for (let a = 0; a < 16; a++) for (let l = 0; l < 16; l++) {
+        env.addr = a; env.len = l;
+        const ok = [...on].every((k) => TESTS[k].test());
+        cells[a][l].classList.toggle('ok', ok);
+        if (ok) n++;
+      }
+      return n;
+    }
+
+    function paintHist() {
+      const counts = new Array(16).fill(0);
+      for (const [a] of drawn) counts[a]++;
+      const max = Math.max(4, ...counts);
+      counts.forEach((c, a) => { const h = (150 * c) / max; bars[a].setAttribute('y', String(HY - h)); bars[a].setAttribute('height', String(h)); });
+      q<HTMLElement>('[data-k]').textContent = String(drawn.length);
+      q<HTMLElement>('[data-a0]').textContent = drawn.length ? `${Math.round((100 * counts[0]) / drawn.length)}%` : '—';
+      // The line a uniform pick of addr alone would give.
+      const live = new Set<number>();
+      for (let a = 0; a < 16; a++) for (let l = 0; l < 16; l++) if (cells[a][l].classList.contains('ok')) live.add(a);
+      if (drawn.length >= 50 && live.size) {
+        const y = HY - (150 * (drawn.length / live.size)) / max;
+        flat.setAttribute('d', `M${HX} ${y}H${HX + HW}`);
+        flatT.setAttribute('y', String(y - 6));
+        flatT.textContent = 'if each addr were equally likely';
+      } else { flat.setAttribute('d', ''); flatT.textContent = ''; }
+    }
+
+    function explain(n: number) {
+      const page = on.has('page');
+      if (!drawn.length) {
+        say.innerHTML = `<b>${n} of 256</b> pairs pass every constraint that's switched on. randomize() picks one of those at random, each with the same chance. Press <b>200 times</b>.`;
+        return;
+      }
+      if (page && drawn.length >= 100) {
+        say.innerHTML = `Low addresses come up far more often. Not a bug: every <b>pair</b> is equally likely, and addr 0 has eight lens that fit on the page while addr 15 has only one. Uniform over solutions is not uniform per variable.`;
+        say.className = 'xp-say warn';
+        return;
+      }
+      say.className = 'xp-say good';
+      say.innerHTML = `${drawn.length} packets, all inside the green squares. With only independent constraints, each addr is equally likely. Switch on <code>addr + len &lt;= 16</code> and draw again.`;
+    }
+
+    function update(clear = true) {
+      if (clear) { drawn = []; dots.innerHTML = ''; }
+      const n = allowed();
+      q<HTMLElement>('[data-n]').textContent = String(n);
+      say.className = 'xp-say';
+      paintHist();
+      explain(n);
+    }
+
+    function draw(k: number) {
+      const batch: [number, number][] = [];
+      for (let i = 0; i < k; i++) {
+        const r = solve({ vars, cons: cons(), set, rng });
+        if (!r.ok) { say.className = 'xp-say bad'; say.textContent = 'No pair satisfies these constraints, so randomize() would return 0.'; return; }
+        batch.push([r.values.get('addr'), r.values.get('len')]);
+      }
+      batch.forEach(([a, l], i) => {
+        const c = el('circle', { class: `drop${still() ? '' : ' new'}`, cx: gx(a) + S / 2 + (rng() - 0.5) * 6, cy: gy(l) + S / 2 + (rng() - 0.5) * 6, r: 2.2, style: `animation-delay:${still() ? 0 : Math.min(i * 6, 900)}ms` }, dots);
+        void c;
+      });
+      drawn.push(...batch);
+      paintHist();
+      explain(Number(q<HTMLElement>('[data-n]').textContent));
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-c]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.c!;
+      if (on.has(k)) on.delete(k); else on.add(k);
+      b.setAttribute('aria-pressed', String(on.has(k)));
+      update();
+    }));
+    q<HTMLButtonElement>('[data-one]').addEventListener('click', () => draw(1));
+    q<HTMLButtonElement>('[data-many]').addEventListener('click', () => draw(200));
+    q<HTMLButtonElement>('[data-clear]').addEventListener('click', () => update());
+    update();
+
+    // Part 2: zero -> len == 0, with and without solve...before.
+    const bar = q<SVGSVGElement>('[data-bar]');
+    const say2 = q<HTMLElement>('[data-say2]');
+    let before = false;
+    root.querySelectorAll<HTMLButtonElement>('[data-order]').forEach((b) => b.addEventListener('click', () => {
+      before = b.dataset.order === 'before';
+      root.querySelectorAll('[data-order]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      bar.innerHTML = '';
+      say2.className = 'xp-say';
+      say2.textContent = before ? 'Same constraint, but now zero is chosen first. Guess again, then randomize.' : 'Guess first, then press the button.';
+    }));
+    q<HTMLButtonElement>('[data-trap]').addEventListener('click', () => {
+      const e2: Record<string, number> = { zero: 0, len: 0 };
+      const v2 = [{ id: 'zero', name: 'zero', type: { kind: 'int', width: 1, signed: false } }, { id: 'len', name: 'len', type: { kind: 'int', width: 4, signed: false } }];
+      const c2 = [{ vars: new Set(['zero', 'len']), test: () => !e2.zero || e2.len === 0, soft: false, prio: 0, name: 'c', line: 0, text: 'zero -> len == 0' }];
+      let n = 0;
+      for (let i = 0; i < 1000; i++) {
+        const r = solve({ vars: v2, cons: c2, order: before ? [[['zero'], ['len']]] : [], set: (id: string, v: number) => { e2[id] = v; }, rng });
+        if (r.ok && r.values.get('zero') === 1) n++;
+      }
+      bar.innerHTML = '';
+      el('rect', { x: 0, y: 30, width: 720, height: 22, fill: 'none', stroke: '#273242' }, bar);
+      const w = (720 * n) / 1000;
+      const r = el('rect', { x: 0, y: 30, width: still() ? w : 0, height: 22, fill: '#E7A93A' }, bar);
+      if (!still()) requestAnimationFrame(() => { r.style.transition = 'width 600ms cubic-bezier(.2,.8,.2,1)'; r.setAttribute('width', String(w)); });
+      el('text', { x: 0, y: 20, class: 'lbl' }, bar).textContent = `zero = 1 in ${n} of 1000 draws`;
+      el('text', { x: 720, y: 74, 'text-anchor': 'end' }, bar).textContent = before ? 'half of 1000' : '1000 / 17 ≈ 59';
+      el('path', { d: `M${before ? 360 : 720 / 17} 26V56`, stroke: '#F2B35A', 'stroke-dasharray': '3 3' }, bar);
+      say2.className = `xp-say ${before ? 'good' : 'warn'}`;
+      say2.innerHTML = before
+        ? `About half. <code>solve zero before len</code> picks zero first, 50/50, and only then picks a len that fits. The set of legal answers didn't change; how the solver walks it did.`
+        : `Only about 1 in 17. There are 17 legal pairs: zero = 0 with any of 16 lens, and zero = 1 with len = 0. Each pair is equally likely, so zero is almost always 0. If your test needs zero = 1 often, this is how a corner goes untested.`;
+    });
+  });
+</script>

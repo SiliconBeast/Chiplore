@@ -101,24 +101,24 @@ export const courses = [
       {
         title: 'SystemVerilog for verification',
         skills: ['Classes', 'Constrained random'],
-        items: [{ kind: 'lesson', title: 'Constrained random, gently', minutes: 12 }],
+        items: [{ kind: 'lesson', title: 'Constrained random, gently', href: '/learn/verification/constrained-random/', minutes: 12 }],
       },
       {
         title: 'Functional coverage',
         skills: ['Covergroups and bins'],
-        items: [{ kind: 'lesson', title: "Knowing when you're done", minutes: 12 }],
+        items: [{ kind: 'lesson', title: "Knowing when you're done", href: '/learn/verification/knowing-when-youre-done/', minutes: 12 }],
       },
       {
         title: 'Assertions',
         skills: ['SVA basics'],
-        items: [{ kind: 'lesson', title: 'Properties that watch every cycle', minutes: 12 }],
+        items: [{ kind: 'lesson', title: 'Properties that watch every cycle', href: '/learn/verification/properties-that-watch-every-cycle/', minutes: 14 }],
       },
       {
         title: 'UVM',
         skills: ['UVM architecture', 'Sequences and agents'],
         items: [
           { kind: 'lesson', title: 'UVM, drawn out', href: '/learn/verification/uvm-drawn-out/', minutes: 10 },
-          { kind: 'lab', title: 'Scoreboard a FIFO', minutes: 20 },
+          { kind: 'lab', title: 'Scoreboard a FIFO', href: '/learn/verification/scoreboard-a-fifo/', minutes: 20 },
         ],
       },
       {
