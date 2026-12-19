@@ -20,6 +20,7 @@ export const ENGINES = [
   { id: 'ngspice', label: 'ngspice', runs: 'Analog and RF circuit simulation', match: (p) => /^_astro\/spice\.worker[-.][^/]+\.js$/.test(p) },
   { id: 'kicanvas', label: 'KiCanvas', runs: 'The interactive KiCad board viewer', match: (p) => p.startsWith('vendor/kicanvas/') || p.startsWith('boards/') },
   { id: 'verilator', label: 'Verilator', runs: 'Checks your SystemVerilog in the SV labs', match: (p) => p.startsWith('engines/verilator/') },
+  { id: 'fpga', label: 'FPGA board tools', runs: 'Builds your design for a real FPGA board and loads it over USB', match: (p) => /^engines\/(nextpnr-ice40|nextpnr-gowin|openfpgaloader)\//.test(p) },
   { id: 'surfer', label: 'Surfer', runs: 'The full waveform viewer tab', match: (p) => p.startsWith('engines/surfer/') },
 ];
 

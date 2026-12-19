@@ -13,6 +13,10 @@ Interactive figures that teach timing by letting you break things. They live in
 | `TimingPath.astro` | `<TimingPath />` | Setup and hold slack on a timeline and as an STA report, in the layout OpenSTA prints. |
 | `TimingPath.astro` | `<TimingPath focus="skew" />` | Same figure, opened on clock skew: a late capture clock helps setup and breaks hold. |
 | `Pipeline.astro` | `<Pipeline />` | Registers raise the clock and the latency at once; unbalanced stages waste time; overhead caps the gain. |
+| `FlopSpice.astro` | `<FlopSpice />` | A 20-transistor flip-flop in ngspice. Clock-to-q against data arrival, the 10% push-out setup time, the knife edge, negative hold. Supply presets. |
+| `LatchSpice.astro` | `<LatchSpice />` | Cross-coupled inverters released µV off balance. log(gap) is a straight line with slope 1/τ; smaller starts run parallel. τ = C/g_m, so load and supply change it. |
+| `RingSpice.astro` | `<RingSpice />` | Driver, bond wire and pin as an RLC. Dashed formula vs ngspice; red circles mark extra rising edges (double clocking). Series R, L and edge rate. |
+| `CrosstalkSpice.astro` | `<CrosstalkSpice />` | Two coupled traces as a ladder in ngspice. Near-end vs far-end crosstalk against spacing, length, edge rate, and outer layer vs between planes. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.
@@ -104,3 +108,9 @@ The numbers are chosen to teach, not to match a datasheet. What each one assumes
 - **Reset synchronizer:** asynchronous assert, synchronous de-assert.
 
 See [`timing-resources.md`](timing-resources.md) for the reading behind all of these.
+
+## The SPICE explorables
+
+`FlopSpice`, `LatchSpice`, `RingSpice` and `CrosstalkSpice` run real transient simulations in
+ngspice (WebAssembly, in a worker, via `src/lib/engines/spice.js`). Details, the netlists and how
+their numbers are checked are in [analog.md](analog.md).
