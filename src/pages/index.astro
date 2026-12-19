@@ -47,6 +47,7 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
         </a>
       ))}
     </div>
+    <p class="rule green place-line" data-place-line>Not sure which of these is you? <a href={u('/start/')}>Take the starting quiz</a>. A few questions, and we'll skip what you already know.</p>
   </div>
   </section>
 
@@ -97,6 +98,7 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
 </Base>
 
 <style>
+  .place-line { margin: 28px 0 0; max-width: 640px; font-size: 16px; }
   .hero-band { position: relative; overflow: hidden; }
   .hero { position: relative; z-index: 1; pointer-events: none; padding-top: 72px; padding-bottom: 80px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; }
   .hero > * { pointer-events: auto; }
@@ -128,3 +130,18 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
   @media (max-width: 960px) { .hero { grid-template-columns: 1fr; padding-top: 48px; padding-bottom: 56px; gap: 40px; } }
   @media (max-width: 720px) { .sect { padding: 64px 0; } .course-grid { gap: 32px; } }
 </style>
+
+<script>
+  // If the starting quiz has placed this browser, point straight at that lesson (src/pages/start.astro).
+  // Built with DOM calls, not an HTML string, so nothing stored can inject markup.
+  const line = document.querySelector<HTMLElement>('[data-place-line]');
+  try {
+    const p = JSON.parse(localStorage.getItem('chiplore:placement:v1') || 'null');
+    const retake = line?.querySelector('a')?.getAttribute('href');
+    if (line && retake && p?.href && p.unit && p.lesson) {
+      const a = (href: string, text: string) => Object.assign(document.createElement('a'), { href, textContent: text });
+      const b = Object.assign(document.createElement('strong'), { textContent: p.unit });
+      line.replaceChildren('Your starting point is ', b, '. ', a(p.href, `Open ${p.lesson}`), ', or ', a(retake, 'take the quiz again'), '.');
+    }
+  } catch { /* nothing stored */ }
+</script>
