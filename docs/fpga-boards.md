@@ -39,9 +39,12 @@ The student's module is never edited. `makeWrapper()` writes `chiplore_board.v`,
 
 - inverts active-low pins, so in the student's design 1 always means "LED on" and "button pressed";
 - puts every button and serial input through a two-flop synchronizer (the one from the synchronizer lesson);
-- makes the student's clock: the board crystal, a divided clock (10 or 2 ticks a second), or one tick per debounced button press;
+- makes the student's clock: the board crystal, a divided clock (460,800, 10 or 2 ticks a second), or one tick per debounced button press;
 - offers a power-on reset (high for 8 ticks) for reset ports, inverted automatically for `_n` names;
+- puts outputs called `gpio`, `hdr`, `header` or `pmod` on four header pins: PMOD 1A pins 1 to 4 on the iCEBreaker, pins 25 to 28 on the Tang Nano 9K. Unused header pins are left alone;
 - drives every unused LED off.
+
+The 460,800 Hz clock is there for serial: 8 ticks a bit is 57600 baud, within 1% on both boards.
 
 The divided and button clocks are clocks made from logic. That is fine for watching LEDs and the page says so; it is not how a real design should be clocked, and the FPGA course will cover clock enables.
 
@@ -52,7 +55,7 @@ import { sendToBoard } from '../fpga/handoff.js';
 sendToBoard({ files: { 'edge_detect.v': code }, top: 'edge_detect', title: 'Lab: rising-edge detector', from: location.pathname, clock: 'hz10' });
 ```
 
-The Lab offers it once all checks pass; problem pages offer it in the debrief after a solve. Capstones (PR 18, not on this branch) can call the same function; designs with several files are fine, pass them all in `files`.
+The Lab offers it once all checks pass; problem pages offer it in the debrief after a solve. Capstones offer it once the last stage passes ([capstones.md](capstones.md#running-a-capstone-on-a-real-board)). A design can have several files: pass them all in `files`, and the page shows a tab for each. `about` is a line or two on what to expect from the board, shown above the code.
 
 ## Engines and sizes
 

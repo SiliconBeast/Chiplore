@@ -87,7 +87,7 @@ export function mount(box, { P }) {
       if (!n) live.reset('rst', 2);
       running = true;
       btn.textContent = 'Pause';
-      note.textContent = 'Your design, running in this tab. One frame is 1,160 clocks; the sprite moves once per frame and bounces off the edges.';
+      note.textContent = P.payoff.live ?? 'Your design, running in this tab. One frame is 1,160 clocks; the sprite moves once per frame and bounces off the edges.';
       note.style.color = 'var(--text2)';
       let last = 0;
       const tick = (t) => {

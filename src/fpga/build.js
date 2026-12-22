@@ -76,7 +76,7 @@ export async function buildForBoard({ files, top, board, map, clockMode = 'board
   const el = await elaborate({ files, top });
   if (!el.ok) {
     const first = el.diagnostics.find((d) => d.severity === 'error');
-    return fail('check', first ? `${first.line ? `Line ${first.line}: ` : ''}${first.message}` : 'Your code did not compile.', el.log);
+    return fail('check', first ? `${first.file && Object.keys(files).length > 1 ? `${first.file}: ` : ''}${first.line ? `Line ${first.line}: ` : ''}${first.message}` : 'Your code did not compile.', el.log);
   }
   result.ports = el.ports;
   const wrap = makeWrapper({ ports: el.ports, top: el.top, board, map: map ?? autoMap(el.ports, board, clockMode), clockMode });

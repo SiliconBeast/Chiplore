@@ -7,34 +7,13 @@ const STAGES = {
   video: ['sync-timing', 'colour-bars', 'sprite', 'bouncing-chip'],
   'serial-console': ['transmitter', 'receiver', 'command-parser', 'console'],
   'audio-filter': ['round-and-saturate', 'moving-average', 'fir-filter', 'one-multiplier'],
+  'logic-analyzer': ['trigger', 'capture', 'nth-match'],
+  'tiny-synth': ['oscillator', 'envelope', 'sequencer'],
+  'async-fifo': ['gray-pointer', 'full-and-empty', 'synchronizer', 'the-fifo'],
+  stepper: ['pwm', 'step-sequencer', 'ramp'],
+  'packet-sniffer': ['crc', 'frame-check', 'capture'],
+  life: ['cell-rule', 'row', 'board', 'on-screen'],
 };
-
-// Newer capstones whose payoff view isn't built yet: passing opens the wave tab instead.
-const EARLY = {
-  'logic-analyzer': ['trigger', 'capture'],
-  'tiny-synth': ['oscillator', 'envelope'],
-  'async-fifo': ['gray-pointer', 'full-and-empty'],
-  stepper: ['pwm', 'step-sequencer'],
-  'packet-sniffer': ['crc', 'frame-check'],
-  life: ['cell-rule', 'row'],
-};
-
-for (const [cap, stages] of Object.entries(EARLY)) {
-  for (const stage of stages) {
-    test(`capstone ${cap}/${stage}: starter fails, reference passes, waves open`, async ({ page }) => {
-      await page.goto(`capstones/${cap}/${stage}/`);
-      await expect(page.locator('[data-tab="payoff"]')).toHaveCount(0);
-      await page.locator('[data-run]').click();
-      await expect(page.locator('[data-verdict]')).toHaveText(/failing|doesn.t build|port/i, { timeout: 60_000 });
-      const { solution, id } = JSON.parse(await page.locator('[data-problem-json]').textContent());
-      await setCode(page.locator('[data-editor]'), solution);
-      await page.locator('[data-run]').click();
-      await expect(page.locator('[data-verdict]')).toContainText('checks pass', { timeout: 60_000 });
-      await expect(page.locator('[data-pane="waves"]')).toBeVisible();
-      await expect(page.locator(`[data-stage-mark="${id}"]`)).toHaveClass(/is-done/);
-    });
-  }
-}
 
 async function solve(page, path) {
   await page.goto(path);
@@ -59,7 +38,7 @@ for (const [cap, stages] of Object.entries(STAGES)) {
       // Passing opens the payoff tab, and it shows something other than the placeholder.
       const pay = page.locator('[data-pane="payoff"]');
       await expect(pay).toBeVisible();
-      await expect(pay.locator('canvas, svg, form, pre').first()).toBeVisible();
+      await expect(pay.locator('canvas, svg, form, pre, table, .cells').first()).toBeVisible();
       await expect(page.locator(`[data-stage-mark="${id}"]`)).toHaveClass(/is-done/);
       expect(await page.evaluate(() => localStorage.getItem('chiplore:capstones:v1'))).toContain(id);
     });
@@ -68,7 +47,7 @@ for (const [cap, stages] of Object.entries(STAGES)) {
 
 test('the capstones page lists every capstone, and progress shows up after a stage', async ({ page }) => {
   await page.goto('capstones/');
-  for (const cap of [...Object.keys(STAGES), ...Object.keys(EARLY)]) await expect(page.locator(`a[href$="/capstones/${cap}/"]`)).toHaveCount(1);
+  for (const cap of Object.keys(STAGES)) await expect(page.locator(`a[href$="/capstones/${cap}/"]`)).toHaveCount(1);
   await solve(page, 'capstones/video/sync-timing/');
   await page.goto('capstones/');
   await expect(page.locator('[data-cap-progress="video"]')).toHaveText('1/4');
@@ -127,4 +106,87 @@ test('the FIR bench synthesizes both filters and counts the cells', async ({ pag
   await page.locator('[data-synth-run]').click();
   await expect(page.locator('.synth-t tr:not(.sub)')).toHaveCount(3, { timeout: 90_000 });
   await expect(page.locator('[data-synth-out]')).toContainText('loadable weights');
+});
+
+test('the analyzer bench finds the glitch once enough requests are skipped', async ({ page }) => {
+  await solve(page, 'capstones/logic-analyzer/nth-match/');
+  const note = page.locator('[data-pane="payoff"] [data-note]');
+  await expect(note).toContainText('looks clean', { timeout: 15_000 });
+  await page.locator('#la-skip').fill('4');
+  await page.locator('[data-arm]').click();
+  await expect(note).toContainText('Got it', { timeout: 15_000 });
+});
+
+test('the synth bench works out the tune from the samples', async ({ page }) => {
+  await solve(page, 'capstones/tiny-synth/sequencer/');
+  await expect(page.locator('[data-pane="payoff"] svg')).toHaveAttribute('aria-label', /E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 D4 D4 rest/, { timeout: 30_000 });
+});
+
+test('the FIFO bench carries bytes across, and fills up when the reader stops', async ({ page }) => {
+  await solve(page, 'capstones/async-fifo/the-fifo/');
+  const pay = page.locator('[data-pane="payoff"]');
+  await expect(pay).toContainText('The', { timeout: 20_000 });
+  await pay.locator('[data-rr]').click();
+  await expect(pay.locator('.ring')).toHaveAttribute('aria-label', /Sixteen slots, 16 filled/, { timeout: 30_000 });
+  await expect(pay.locator('[data-note]')).not.toContainText(/wrong|lost/);
+});
+
+test('the motor bench plays a whole move', async ({ page }) => {
+  await solve(page, 'capstones/stepper/ramp/');
+  await page.locator('#mo-n').fill('5');
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.locator('[data-pane="payoff"] [data-note]')).toContainText('5 steps', { timeout: 20_000 });
+});
+
+test('the packet bench notices a flipped bit', async ({ page }) => {
+  await solve(page, 'capstones/packet-sniffer/frame-check/');
+  const pay = page.locator('[data-pane="payoff"]');
+  await expect(pay.locator('[data-out]')).toContainText('good');
+  await pay.locator('.bitrow button').nth(30).click();
+  await expect(pay.locator('[data-out]')).toContainText('bad');
+  await expect(pay.locator('[data-out]')).not.toContainText('good');
+});
+
+test('the Life bench steps the learner’s own board', async ({ page }) => {
+  await solve(page, 'capstones/life/board/');
+  const pay = page.locator('[data-pane="payoff"]');
+  await pay.locator('[data-step]').click();
+  await expect(pay.locator('.cell.on')).toHaveCount(5);
+  await pay.locator('[data-clear]').click();
+  await expect(pay.locator('.cell.on')).toHaveCount(0);
+  for (const i of [9, 10, 11]) await pay.locator('.cells .cell').nth(i).click();
+  await pay.locator('[data-step]').click();                       // a blinker turns on its side
+  for (const i of [2, 10, 18]) await expect(pay.locator('.cells .cell').nth(i)).toHaveClass(/on/);
+});
+
+test('Life borrows your own video timing from the video capstone', async ({ page }) => {
+  await solve(page, 'capstones/video/sync-timing/');
+  await page.goto('capstones/life/on-screen/');
+  await expect(page.locator('[data-whose="video/01-sync-timing"]')).toHaveText('yours');
+  await expect(page.locator('[data-whose="life/03-board"]')).toHaveText('ours');
+});
+
+test('a finished capstone goes to the board page, every part in its own file', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto('capstones/stepper/');
+  await expect(page.locator('[data-send-board]')).toBeHidden();
+  await solve(page, 'capstones/stepper/ramp/');
+  await page.goto('capstones/stepper/');
+  await page.locator('[data-send-board]').click();
+  await expect(page).toHaveURL(/\/board\/$/);
+  await expect(page.locator('[data-from]')).toContainText('Make it turn');
+  await expect(page.locator('[data-about]')).toContainText('ULN2003');
+  await expect(page.locator('[data-file]')).toHaveText(['stepper_board.v', 'board_parts.v', 'pwm16.v', 'step_seq.v', 'stepper_move.v']);
+  await expect(page.locator('[data-clock]')).toHaveValue('serial');
+  await expect(page.locator('select[data-port="gpio"]').first()).toHaveValue('hdr1', { timeout: 120_000 });
+  // An edit in one file is still there after a look at another.
+  await page.locator('[data-file="step_seq.v"]').click();
+  const editor = page.locator('[data-editor] textarea');
+  await expect(editor).toHaveValue(/module step_seq/);
+  await setCode(page.locator('[data-editor]'), `${await editor.inputValue()}\n// mine\n`);
+  await page.locator('[data-file="pwm16.v"]').click();
+  await page.locator('[data-file="step_seq.v"]').click();
+  await expect(editor).toHaveValue(/\/\/ mine/);
+  await page.locator('[data-build]').click();
+  await expect(page.locator('[data-verdict]')).toContainText('104,090-byte', { timeout: 180_000 });
 });

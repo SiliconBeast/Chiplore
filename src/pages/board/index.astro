@@ -67,6 +67,8 @@ const WHAT = {
         <span class="caps">Or start from</span>
         {Object.entries(EXAMPLES).map(([id, e]) => <button type="button" class="linkish" data-example={id}>{e.title}</button>)}
       </div>
+      <p class="rule about" data-about hidden></p>
+      <div class="tabs files" role="group" aria-label="Files in this design" data-files hidden></div>
       <div class="editor code-frame" data-editor>
         <pre data-gutter aria-hidden="true"></pre>
         <div class="ed">
@@ -161,6 +163,11 @@ const WHAT = {
   .linkish { background: none; border: 0; padding: 0; color: var(--link); font: inherit; font-size: 14px; cursor: pointer; }
   .linkish:hover { text-decoration: underline; }
   .code-frame { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 240px; }
+  .about { margin: 16px 0 0; max-width: 680px; font-size: 15px; line-height: 1.6; }
+  .files { margin-top: 18px; column-gap: 22px; }
+  .files :global(.tab) { font-family: var(--mono); font-size: 13px; font-weight: 400; height: 40px; }
+  .files + .code-frame { border-top: 0; }
+  .files[hidden] + .code-frame { border-top: 1px solid var(--line); }
   .engine { margin-top: 10px; }
   .boards { margin-top: 12px; }
   .board-row { display: flex; gap: 14px; align-items: center; min-height: 56px; border-bottom: 1px solid var(--line); cursor: pointer; }
@@ -226,14 +233,16 @@ const WHAT = {
   const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
   // ---- the design
-  const ed = mountEditor($('[data-editor]'), () => { dirty(); persist(); });
   let file = 'counter.v';
+  let files: Record<string, string> = { [file]: EXAMPLES.counter.code };
+  const ed = mountEditor($('[data-editor]'), () => { files[file] = ed.value; dirty(); persist(); });
   let top: string | null = 'counter';
   let clockMode = 'hz2';
-  const handed = takeDesign();
+  let handed = takeDesign();
   if (handed?.files && Object.keys(handed.files).length) {
-    file = Object.keys(handed.files)[0];
-    ed.value = handed.files[file];
+    files = { ...handed.files };
+    file = Object.keys(files)[0];
+    ed.value = files[file];
     top = handed.top;
     clockMode = handed.clock ?? 'hz2';
     if (handed.from) {
@@ -241,16 +250,37 @@ const WHAT = {
       from.hidden = false;
       from.innerHTML = `From <a href="${esc(handed.from)}">${esc(handed.title ?? 'your last page')}</a>. Edits here stay here; your original is unchanged.`;
     }
+    if (handed.about) { $('[data-about]').textContent = handed.about; $('[data-about]').hidden = false; }
   }
+  renderFiles();
+  // A design in several files gets a tab for each.
+  function renderFiles() {
+    const row = $('[data-files]');
+    const names = Object.keys(files);
+    row.hidden = names.length < 2;
+    row.innerHTML = names.map((n) => `<button type="button" class="tab" data-file="${esc(n)}" aria-pressed="${n === file}">${esc(n)}</button>`).join('');
+  }
+  $('[data-files]').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-file]');
+    if (!b) return;
+    file = b.dataset.file!;
+    ed.value = files[file];
+    root.querySelectorAll<HTMLElement>('[data-file]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  });
   root.querySelectorAll<HTMLButtonElement>('[data-example]').forEach((b) => b.addEventListener('click', () => {
     const e = EXAMPLES[b.dataset.example!];
     file = e.file; top = e.top; clockMode = e.clock;
+    files = { [file]: e.code };
+    handed = null;
     ed.value = e.code;
     $('[data-from]').hidden = true;
+    $('[data-about]').hidden = true;
+    renderFiles();
+    renderClock();
     mapping = null;
     dirty(); persist();
   }));
-  function persist() { saveDesign({ files: { [file]: ed.value }, top, title: handed?.title, from: handed?.from, clock: clockMode }); }
+  function persist() { saveDesign({ files, top, title: handed?.title, from: handed?.from, about: handed?.about, clock: clockMode }); }
 
   // ---- board
   let board = BOARDS[0];
@@ -288,13 +318,13 @@ const WHAT = {
   let timer = 0;
   function dirty() { invalidate(); clearTimeout(timer); timer = window.setTimeout(readPorts, 600); }
   async function readPorts() {
-    const code = ed.value;
+    const code = JSON.stringify(files);
     const s = await loadSim();
-    const r = await s.elaborate({ files: { [file]: code }, top: top ?? undefined });
-    if (code !== ed.value) return;
+    const r = await s.elaborate({ files, top: top ?? undefined });
+    if (code !== JSON.stringify(files)) return;
     if (!r.ok) {
       const first = r.diagnostics.find((d: any) => d.severity === 'error');
-      engine.textContent = `VERILOG ENGINE · ${first?.line ? `LINE ${first.line}: ` : ''}${(first?.message ?? 'does not compile').toUpperCase()}`;
+      engine.textContent = `VERILOG ENGINE · ${first?.file && Object.keys(files).length > 1 ? `${first.file} ` : ''}${first?.line ? `LINE ${first.line}: ` : ''}${(first?.message ?? 'does not compile').toUpperCase()}`;
       return;
     }
     if (!handed?.top || r.top !== top) top = r.top;
@@ -314,6 +344,7 @@ const WHAT = {
     sel.innerHTML = modes.map((m) => `<option value="${m.id}" ${m.id === clockMode ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
     const why: Record<string, string> = {
       board: `Your design runs at the board's full ${board.clock.hz / 1e6} MHz. Anything that changes every cycle will just look dimly lit.`,
+      serial: 'Fast enough to talk to a serial terminal at 57600 baud, with 8 ticks for every bit.',
       hz10: 'Slow enough to see each step, fast enough to feel alive.',
       hz2: 'Slow enough to read every cycle off the LEDs, like the waveform viewer in slow motion.',
       button: `Every press of the ${tickButton(board)?.label ?? 'first button'} is one rising edge. You are the clock.`,
@@ -407,7 +438,7 @@ const WHAT = {
       if (!ports.length) await readPorts();
       const { buildForBoard } = await import('../../fpga/build.js');
       const r = await buildForBoard({
-        files: { [file]: ed.value }, top: top ?? undefined, board, map: mapping ?? undefined, clockMode,
+        files, top: top ?? undefined, board, map: mapping ?? undefined, clockMode,
         onStage: (e: any) => {
           const el = stageEls.find((s) => s.dataset.stage === e.stage)!;
           el.dataset.state = e.state;

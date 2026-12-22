@@ -91,7 +91,7 @@ Input values in `set`:
 | `all` | every combination of all `all` inputs together (a truth table; at most 16 bits) |
 | not set | keep the previous phase's value (0 at the start) |
 
-Streams for data-carrying inputs (`uart`, `text`, `tone`, `strobe`) and transaction checks (`observe:` events, serial bytes, final values) were added for the capstones and work in problems too. See [capstones.md](capstones.md).
+Streams for data-carrying inputs (`uart`, `text`, `tone`, `strobe`), pulses on named cycles (`at`), a second clock (`clock`) and transaction checks (`observe:` events, serial bytes, final values) were added for the capstones and work in problems too. See [capstones.md](capstones.md).
 
 `seed:` at the top level changes the random stream. `check: false` on a phase runs it without grading it (for warm-up stimulus).
 
@@ -134,7 +134,7 @@ Write originals. These are good places to find *ideas* and check behaviour, not 
 
 ## Next
 
-- Problems that need two clocks (async FIFO, real pulse synchronizer) once the simulator has multiple clock domains.
+- Problems that need two clocks (async FIFO, real pulse synchronizer): the judge can run a second clock now (see `{ clock: ns }` in capstones.md), so these only need writing.
 - Swap `waves.js` for the shared `WaveView` (src/sim/ui) with marks on failing cycles.
 - More problems per skill, so every Registers, FSM and CDC skill has graded practice.
 - Testbench-writing problems: the learner writes stimulus, we run it against seeded buggy designs.

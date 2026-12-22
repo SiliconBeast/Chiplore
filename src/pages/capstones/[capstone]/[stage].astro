@@ -2,34 +2,42 @@
 import { getCollection, render } from 'astro:content';
 import Base from '../../../layouts/Base.astro';
 import { capstoneBySlug, refLibrary, stageSlug } from '../../../data/capstones.js';
+import { boardFor } from '../../../data/capstone-boards.js';
 import { md, inline } from '../../../lib/judge/md.js';
 import { u, REPO } from '../../../lib/url.js';
 import { skillId } from '../../../data/courses.js';
+import '../../../styles/payoffs.css';
 
 export async function getStaticPaths() {
   const all = (await getCollection('capstones')).sort((a, b) => a.data.stage - b.data.stage);
   return all.map((entry) => {
     const same = all.filter((s) => s.data.capstone === entry.data.capstone);
     const i = same.indexOf(entry);
-    return { params: { capstone: entry.data.capstone, stage: stageSlug(entry.id) }, props: { entry, same, next: same[i + 1] ?? null } };
+    return { params: { capstone: entry.data.capstone, stage: stageSlug(entry.id) }, props: { entry, same, next: same[i + 1] ?? null, borrowed: entry.data.uses.map((id) => all.find((s) => s.id === id)!) } };
   });
 }
-const { entry, same, next } = Astro.props;
+const { entry, same, next, borrowed } = Astro.props;
 const { Content } = await render(entry);
 const d = entry.data;
 const cap = capstoneBySlug[d.capstone];
 const last = !next;
-const earlier = same.filter((s) => s.data.stage < d.stage).map((s) => ({ id: s.id, top: s.data.top, title: s.data.title, stage: s.data.stage, solution: s.data.solution }));
+// Parts from other capstones (uses:) first, then the earlier stages of this one.
+const earlier = [...borrowed, ...same.filter((s) => s.data.stage < d.stage)].map((s) => ({
+  id: s.id, top: s.data.top, solution: s.data.solution,
+  where: s.data.capstone === d.capstone ? `stage ${s.data.stage}` : `from ${capstoneBySlug[s.data.capstone].title}`,
+}));
 const problem = {
   ...d, slug: `capstone/${entry.id}`, id: entry.id, last,
   skills: (d.skills ?? cap.skills).map(skillId),
-  refLibrary: refLibrary(same.map((s) => ({ stage: s.data.stage, top: s.data.top, solution: s.data.solution })), d.stage),
+  refLibrary: refLibrary(same.map((s) => ({ stage: s.data.stage, top: s.data.top, solution: s.data.solution })), d.stage, borrowed.map((s) => s.data)),
   earlier,
   stages: same.map((s) => ({ id: s.id, stage: s.data.stage })),
+  capTitle: cap.title,
+  board: last ? boardFor(cap) : null,
 };
 const checks = d.phases.filter((p) => p.check !== false).length;
 const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var(--link)');
-const payoffLabel = d.payoff ? { raster: 'Monitor', serial: d.payoff.show === 'terminal' ? 'Terminal' : 'Serial line', scope: 'Scope' }[d.payoff.kind] : null;
+const payoffLabel = d.payoff ? { raster: 'Monitor', serial: d.payoff.show === 'terminal' ? 'Terminal' : 'Serial line', scope: 'Scope', analyzer: 'Analyzer', synth: 'Speaker', fifo: d.payoff.show === 'bridge' ? 'FIFO' : 'Pointers', motor: 'Motor', packet: 'Decoder', life: 'Cells' }[d.payoff.kind] : null;
 const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id)}/`);
 ---
 <Base title={`${d.title} · ${cap.title}`} description={d.summary} active="Capstones" footer={false} search={{ kind: 'Problem', group: cap.title }}>
@@ -65,7 +73,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
           <p class="caps">Parts from earlier stages</p>
           <ul data-parts>
             {earlier.map((s) => (
-              <li><span class="mono" style="color: var(--text)">{s.top}</span><span>stage {s.stage}</span><span class="whose ours" data-whose={s.id}>ours</span></li>
+              <li><span class="mono" style="color: var(--text)">{s.top}</span><span>{s.where}</span><span class="whose ours" data-whose={s.id}>ours</span></li>
             ))}
           </ul>
           <div class="parts-switch" role="group" aria-label="Which parts to build on">
@@ -87,6 +95,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
         <div class="rule green" set:html={md(d.debrief ?? '')}></div>
         <button type="button" class="disclose" aria-expanded="false" data-ref-btn>Our reference solution<span class="quiet">Show</span></button>
         <pre class="refsol" data-ref hidden>{d.solution}</pre>
+        {last && <p class="to-board"><button type="button" class="btn sm" data-send-board>Run it on a real board</button><span class="quiet">{cap.board.see}</span></p>}
       </div>
 
       <p class="quiet" style="margin: 28px 0 0; font-size: 13px" data-pagefind-ignore><a class="quiet" href={`${REPO}/edit/main/src/content/capstones/${entry.id}.md`}>Suggest an edit on GitHub</a></p>
@@ -173,6 +182,8 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
   .debrief .rule { margin-top: 10px; font-size: 15px; }
   .debrief .rule :global(p) { margin: 0 0 10px; }
   .refsol { margin: 14px 0 0; font-size: 13px; line-height: 1.7; color: var(--body); white-space: pre; overflow-x: auto; }
+  .to-board { display: flex; gap: 14px; align-items: center; margin: 22px 0 0; font-size: 14px; line-height: 1.5; }
+  .to-board button { flex: none; }
   .work { display: flex; flex-direction: column; min-width: 0; }
   .files { display: flex; align-items: center; gap: 16px; padding: 0 20px; min-height: 52px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .active-file { display: inline-flex; align-items: center; height: 52px; font-size: 13px; box-shadow: inset 0 -2px 0 var(--accent); }

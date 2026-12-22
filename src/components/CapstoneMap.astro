@@ -62,6 +62,105 @@ const LAYOUTS: Record<string, { w: number; h: number; boxes: Box[]; wires: Wire[
     ],
     pins: [{ x: 6, y: 50, t: 'x' }, { x: 712, y: 105, t: 'y', anchor: 'end' }],
   },
+  'logic-analyzer': {
+    w: 720, h: 230,
+    boxes: [
+      { stage: 1, x: 60, y: 85, w: 160, note: 'does it match?' },
+      { stage: 3, x: 285, y: 85, w: 160, label: 'skip counter', note: 'not that one, the nth' },
+      { stage: 2, x: 510, y: 85, w: 160, note: '16 samples, in a ring' },
+    ],
+    wires: [
+      { d: 'M8 113 H60', dur: 0.8 },
+      { d: 'M220 113 H285', label: 'fire', lx: 252, ly: 105 },
+      { d: 'M445 113 H510', label: 'enough', lx: 477, ly: 105 },
+      { d: 'M30 113 V30 H590 V85', label: 'every sample, matched or not', lx: 310, ly: 22, dur: 2.2 },
+      { d: 'M670 113 H712', dur: 0.8 },
+    ],
+    pins: [{ x: 6, y: 134, t: 'probe' }, { x: 712, y: 134, t: 'rdata', anchor: 'end' }],
+  },
+  'tiny-synth': {
+    w: 720, h: 150,
+    boxes: [
+      { stage: 3, x: 40, y: 45, w: 190, label: 'tune ROM + timer', note: 'which note, how long' },
+      { stage: 1, x: 300, y: 45, w: 150, note: 'a saw at any pitch' },
+      { stage: 2, x: 520, y: 45, w: 150, note: 'swell and fade' },
+    ],
+    wires: [
+      { d: 'M230 73 H300', label: 'step', lx: 265, ly: 65 },
+      { d: 'M450 73 H520', label: 'saw', lx: 485, ly: 65 },
+      { d: 'M135 101 V128 H595 V101', label: 'gate: is the key down', lx: 365, ly: 143, dur: 2 },
+      { d: 'M670 73 H712', dur: 0.8 },
+    ],
+    pins: [{ x: 712, y: 65, t: 'out', anchor: 'end' }],
+  },
+  'async-fifo': {
+    w: 720, h: 250,
+    boxes: [
+      { stage: 1, x: 70, y: 30, w: 170, note: 'one per side' },
+      { stage: 3, x: 290, y: 30, w: 150, note: 'two flops, both ways' },
+      { stage: 2, x: 470, y: 30, w: 150, note: 'may I go?' },
+      { stage: 4, x: 290, y: 150, w: 150, label: 'the memory', note: '16 bytes, two clocks' },
+    ],
+    wires: [
+      { d: 'M240 58 H290', label: 'gray', lx: 265, ly: 50 },
+      { d: 'M440 58 H470', dur: 0.8 },
+      { d: 'M155 86 V178 H290', label: 'address', lx: 200, ly: 170, dur: 1.6 },
+      { d: 'M8 200 H290', dur: 1.8 },
+      { d: 'M440 178 H712', dur: 1.8 },
+      { d: 'M620 58 H712', dur: 0.9 },
+    ],
+    pins: [{ x: 6, y: 192, t: 'wdata' }, { x: 712, y: 170, t: 'rdata', anchor: 'end' }, { x: 712, y: 50, t: 'full, empty', anchor: 'end' }],
+  },
+  stepper: {
+    w: 720, h: 170,
+    boxes: [
+      { stage: 3, x: 60, y: 30, w: 180, label: 'ramp + count', note: 'when to step' },
+      { stage: 2, x: 310, y: 30, w: 170, note: 'which coils' },
+      { stage: 1, x: 310, y: 108, w: 170, note: 'how hard they pull' },
+    ],
+    wires: [
+      { d: 'M8 58 H60', dur: 0.8 },
+      { d: 'M240 58 H310', label: 'step', lx: 275, ly: 50 },
+      { d: 'M150 86 V136 H310', label: 'duty', lx: 230, ly: 128, dur: 1.6 },
+      { d: 'M480 58 H712', dur: 1.4 },
+      { d: 'M480 136 H560 V58', dur: 1 },
+    ],
+    pins: [{ x: 6, y: 50, t: 'go' }, { x: 712, y: 50, t: 'coils A B C D', anchor: 'end' }],
+  },
+  'packet-sniffer': {
+    w: 720, h: 200,
+    boxes: [
+      { stage: 2, x: 70, y: 30, w: 170, note: 'finds the start' },
+      { stage: 1, x: 70, y: 130, w: 170, note: 'one bit at a time' },
+      { stage: 3, x: 420, y: 80, w: 190, label: 'capture + counters', note: 'what it said' },
+    ],
+    wires: [
+      { d: 'M8 58 H70', dur: 0.8 },
+      { d: 'M130 86 V130', label: 'bits', lx: 108, ly: 112 },
+      { d: 'M180 130 V86', label: 'crc', lx: 202, ly: 112 },
+      { d: 'M240 58 H330 V100 H420', label: 'good, bad', lx: 284, ly: 50, dur: 1.4 },
+      { d: 'M30 58 V194 H380 V120 H420', dur: 2.4 },
+      { d: 'M610 108 H712', dur: 1 },
+    ],
+    pins: [{ x: 6, y: 50, t: 'din' }, { x: 712, y: 100, t: 'data, ok', anchor: 'end' }],
+  },
+  life: {
+    w: 720, h: 150,
+    boxes: [
+      { stage: 1, x: 10, y: 45, w: 140, note: 'live or die' },
+      { stage: 2, x: 200, y: 45, w: 140, note: 'eight at once' },
+      { stage: 3, x: 390, y: 45, w: 140, note: 'eight rows, kept' },
+      { stage: 4, x: 580, y: 45, w: 130, note: 'on your card' },
+    ],
+    wires: [
+      { d: 'M150 73 H200', dur: 0.9 },
+      { d: 'M340 65 H390', label: 'next', lx: 365, ly: 57 },
+      { d: 'M430 101 V128 H270 V101', label: 'the row, above and below', lx: 350, ly: 143, dur: 1.6 },
+      { d: 'M530 73 H580', dur: 0.9 },
+      { d: 'M645 45 V16 H712', dur: 1 },
+    ],
+    pins: [{ x: 712, y: 10, t: 'VGA', anchor: 'end' }],
+  },
 };
 const L = LAYOUTS[capstone];
 const byStage = Object.fromEntries(stages.map((s) => [s.stage, s]));

@@ -7,6 +7,7 @@ import { loadDraft, saveDraft, clearDraft } from './practice-store.js';
 import { hasPassed, markPassed, passed, libraryFor, partsChoice, setPartsChoice } from './capstone-store.js';
 import { judge } from '../lib/judge/index.js';
 import { record } from './progress.js';
+import { sendCapstone } from './capstone-board.js';
 import { showValue } from '../lib/judge/compare.js';
 import { waveRow, clockRow, mismatchRow, WAVE_DEFS } from '../lib/judge/waves.js';
 
@@ -17,7 +18,9 @@ const ICON = {
   info: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A94A6" stroke-width="2" stroke-linecap="round" role="img" aria-label="Note"><path d="M12 10v9M12 5v.5"/></svg>',
 };
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const PAYOFFS = { raster: () => import('./payoffs/raster.js'), serial: () => import('./payoffs/serial.js'), scope: () => import('./payoffs/scope.js') };
+const PAYOFFS = { raster: () => import('./payoffs/raster.js'), serial: () => import('./payoffs/serial.js'), scope: () => import('./payoffs/scope.js'),
+  analyzer: () => import('./payoffs/analyzer.js'), synth: () => import('./payoffs/synth.js'), fifo: () => import('./payoffs/fifo.js'),
+  motor: () => import('./payoffs/motor.js'), packet: () => import('./payoffs/packet.js'), life: () => import('./payoffs/life.js') };
 
 export function mountWorkbench(root) {
   const $ = (s) => root.querySelector(s);
@@ -67,6 +70,9 @@ export function mountWorkbench(root) {
 
   const showSolved = () => { $('[data-debrief]').hidden = false; $('[data-solved-tag]').hidden = false; };
   if (hasPassed(id)) showSolved();
+
+  // The last stage's code as you passed it, with your earlier parts, wrapped for a real board.
+  $('[data-send-board]')?.addEventListener('click', () => sendCapstone({ capstone: P.capstone, title: P.capTitle, board: P.board, stages: [...P.earlier, { id, top: P.top, solution: P.solution }] }));
 
   // ---- engine
   const engine = $('[data-engine]');
@@ -212,7 +218,7 @@ export function mountWorkbench(root) {
     const { user, ref } = last.traces;
     const firstFail = last.phases.find((p) => !p.pass)?.fail?.cycle ?? null;
     const center = focusCycle ?? firstFail;
-    const span = P.observe ? 48 : 16;          // serial and filter checks need a wider window
+    const span = P.observe || P.payoff?.show === 'bridge' ? 48 : 16;   // serial, filter and two-clock checks need a wider window
     const total = user.cycles.length;
     const c0 = center == null ? 0 : Math.max(0, Math.min(total - span, center - Math.round(span * 0.6)));
     const c1 = Math.min(total, c0 + span);

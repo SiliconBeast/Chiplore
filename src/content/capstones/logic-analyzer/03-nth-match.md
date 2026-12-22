@@ -51,8 +51,7 @@ solution: |
     reg        skipping;
     wire       hit, seen;
 
-    // The last one we skip hands over to the capture; the others re-arm the counter.
-    wire last  = skipping && hit && (left == 4'd1);
+    // Every match but the last one we skip arms the counter again.
     wire again = skipping && hit && (left != 4'd1);
 
     // One trigger that only counts. It disarms itself after every match, so
@@ -75,21 +74,18 @@ solution: |
       end
     end
 
-    wire [3:0] cap_data;
-    wire       cap_done;
-    la_capture cap (.clk(clk), .rst(rst), .arm(arm ? skip == 4'd0 : last),
+    // The capture sees every match too. Arming it again on each one we skip
+    // calls it off just in time, and because it never stops recording, the
+    // 8 samples before the match we do want are really the 8 before it.
+    la_capture cap (.clk(clk), .rst(rst), .arm(arm || (skipping && hit)),
                     .probe(probe), .mask(mask), .value(value),
-                    .rd_addr(rd_addr), .rdata(cap_data), .done(cap_done));
-
-    // While we're skipping, the capture still holds the last picture. Hide it.
-    assign done  = cap_done && !skipping;
-    assign rdata = done ? cap_data : 4'd0;
+                    .rd_addr(rd_addr), .rdata(rdata), .done(done));
   endmodule
 hints:
-  - "You have a part that spots one match and a part that captures around one match. Use a second la_trigger just to count, and arm la_capture when the count runs out."
+  - "You have a part that spots one match and a part that captures around one match. Use a second la_trigger just to count, and let la_capture run underneath."
   - "la_trigger disarms itself each time it fires. Arm it again on the cycle its trig comes out, until you've skipped enough."
-  - "skip = 0 has nothing to count, so arm goes straight to la_capture."
-  - "If you arm again after a finished capture, la_capture still says done until you arm it. Hold your own done at 0 while you're skipping."
+  - "la_capture will go for the first match too. Arming it again on the cycle the counter's trig comes out cancels that capture before it finishes."
+  - "Don't leave la_capture alone until the last moment. After a finished capture it has stopped recording, so the 8 samples before your match would be old ones. Arm it on arm, always."
 phases:
   - { name: "Reset", cycles: 3, set: { rst: 1, arm: 0, probe: 0, mask: 1, value: 1, skip: 0, rd_addr: 0 } }
   - { name: "Fill the buffer", cycles: 20, set: { rst: 0, probe: { seq: [2, 4, 6, 8, 10, 12, 14] } } }
@@ -114,6 +110,7 @@ Both your parts are compiled in, `la_trigger` and `la_capture`. The ports are th
 - Let the first `skip` of them go by. Capture around the next one, with the matching sample at `rd_addr` 8, exactly like last stage.
 - `skip` 0 captures the first match, so nothing changes from last stage. `skip` is read on the cycle `arm` is 1.
 - Matches can be as close as two cycles apart (match, no match, match). Don't miss any.
+- The 8 samples before the match are the 8 that really came before it, even if some of them were skipped matches or an old capture was sitting in the buffer when you armed.
 - `done` is 0 from the cycle after `arm` until the new capture has stopped, even if an old capture was finished before. `rdata` is 0 whenever `done` is 0.
 - Arming again at any point starts over, count included. `rst` stops everything.
 
