@@ -16,7 +16,9 @@ export function loadStages() {
       if (!m) throw new Error(`${dir}/${f}: no frontmatter`);
       return { ...parse(m[1]), slug: `${dir}/${f.replace(/\.md$/, '')}`, body: m[2], file: f };
     });
-    for (const s of stages) out.push({ ...s, refLibrary: refLibrary(stages, s.stage) });
+    out.push(...stages);
   }
+  const bySlug = Object.fromEntries(out.map((s) => [s.slug, s]));
+  for (const s of out) s.refLibrary = refLibrary(out.filter((o) => o.capstone === s.capstone), s.stage, (s.uses ?? []).map((id) => bySlug[id]));
   return out.sort((a, b) => a.capstone.localeCompare(b.capstone) || a.stage - b.stage);
 }

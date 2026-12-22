@@ -14,6 +14,7 @@ const CLOCK_NAMES = /^(clk|clock|i_clk|clk_i|sys_clk|clk_in|clkin)$/i;
 const RESET_NAMES = /^(rst|reset|arst|srst|rst_n|reset_n|arst_n|srst_n|rstn|resetn|nrst|nreset|i_rst|i_rst_n|rst_ni)$/i;
 const ACTIVE_LOW = /(_n|_ni|n)$/i;
 const TX_NAMES = /(^|_)(tx|txd|uart_tx|serial_out|o_tx)$/i;
+const HEADER_NAMES = /^(gpio|hdr|header|pmod)/i;
 const RX_NAMES = /(^|_)(rx|rxd|uart_rx|serial_in|i_rx)$/i;
 
 export const WRAPPER_TOP = 'chiplore_board';
@@ -30,12 +31,14 @@ export function tickButton(board) {
 
 /**
  * A sensible first mapping: outputs onto LEDs in order, resets onto the
- * power-on reset, serial names onto the serial pins, other inputs onto buttons.
+ * power-on reset, serial names onto the serial pins, gpio onto the header pins,
+ * other inputs onto buttons.
  * Returns { [port]: [{ src, invert }] } with one entry per bit, LSB first.
  */
 export function autoMap(ports, board, clockMode = 'board') {
   const clock = findClock(ports);
   const leds = board.resources.filter((r) => r.kind === 'led').map((r) => r.id);
+  const header = board.resources.filter((r) => r.kind === 'header').map((r) => r.id);
   const reserved = clockMode === 'button' && clock ? tickButton(board)?.id : null;
   const buttons = board.resources.filter((r) => r.kind === 'button' && r.id !== reserved).map((r) => r.id);
   const map = {};
@@ -47,6 +50,7 @@ export function autoMap(ports, board, clockMode = 'board') {
       let invert = false;
       if (p.direction === 'output') {
         if (p.width === 1 && TX_NAMES.test(p.name)) src = 'uart_tx';
+        else if (HEADER_NAMES.test(p.name)) src = header.shift() ?? null;
         else src = leds.shift() ?? null;
       } else if (p.direction === 'input') {
         if (p.width === 1 && RESET_NAMES.test(p.name)) { src = 'por'; invert = ACTIVE_LOW.test(p.name); }
@@ -65,7 +69,7 @@ export function choices(board) {
   const res = board.resources;
   return {
     input: [...res.filter((r) => r.kind === 'button' || r.kind === 'uart_rx'), ...VIRTUAL_INPUTS],
-    output: res.filter((r) => r.kind === 'led' || r.kind === 'uart_tx'),
+    output: res.filter((r) => r.kind === 'led' || r.kind === 'uart_tx' || r.kind === 'header'),
   };
 }
 
@@ -117,7 +121,7 @@ export function makeWrapper({ ports, top, board, map, clockMode = 'board' }) {
   pins.push({ name: board.clock.pin, dir: 'input', loc: board.clock.loc, res: { kind: 'clock' } });
   for (const r of board.resources) {
     if (r.kind === 'led') pins.push({ name: r.pin, dir: 'output', loc: r.loc, res: r });      // every LED, so unused ones are driven off
-    else if (r.kind === 'uart_tx' && drivers.has(r.id)) pins.push({ name: r.pin, dir: 'output', loc: r.loc, res: r });
+    else if ((r.kind === 'uart_tx' || r.kind === 'header') && drivers.has(r.id)) pins.push({ name: r.pin, dir: 'output', loc: r.loc, res: r });
     else if ((r.kind === 'button' || r.kind === 'uart_rx') && usedInputs.has(r.id)) pins.push({ name: r.pin, dir: 'input', loc: r.loc, res: r });
   }
 
@@ -168,8 +172,8 @@ export function makeWrapper({ ports, top, board, map, clockMode = 'board' }) {
     const half = Math.round(hz / (2 * mode.hz));
     const w = bitsFor(half);
     userClk = id('slow_clk');
-    L.push(`  // ${mode.hz} ticks a second, so you can watch every cycle on the LEDs. We count`);
-    L.push(`  // ${half.toLocaleString('en')} board cycles, then flip. Fine for watching; a real design would`);
+    L.push(`  // ${mode.hz.toLocaleString('en')} ticks a second${mode.hz <= 10 ? ', so you can watch every cycle on the LEDs' : ''}. We count`);
+    L.push(`  // ${half.toLocaleString('en')} board cycles, then flip. Fine for a demo; a real design would`);
     L.push('  // keep one fast clock and use a clock enable instead of a clock made from logic.');
     L.push(`  reg ${id('slow_clk')} = 1'b0;`);
     L.push(`  reg [${w - 1}:0] ${id('div')} = ${w}'d0;`);
@@ -230,7 +234,7 @@ export function makeWrapper({ ports, top, board, map, clockMode = 'board' }) {
   const constraints = board.family === 'ice40'
     ? pins.map((p) => `set_io -nowarn ${p.name} ${p.loc}`).join('\n') + '\n'
     : pins.map((p) => {
-      const opts = p.res.kind === 'led' ? 'PULL_MODE=UP DRIVE=8' : p.res.kind?.startsWith('uart') ? 'IO_TYPE=LVCMOS33 PULL_MODE=UP' : 'PULL_MODE=UP';
+      const opts = p.res.kind === 'led' ? 'PULL_MODE=UP DRIVE=8' : p.res.kind?.startsWith('uart') || p.res.kind === 'header' ? 'IO_TYPE=LVCMOS33 PULL_MODE=UP' : 'PULL_MODE=UP';
       return `IO_LOC "${p.name}" ${p.loc};\nIO_PORT "${p.name}" ${opts};`;
     }).join('\n') + '\n';
   const cname = board.family === 'ice40' ? 'chiplore.pcf' : 'chiplore.cst';

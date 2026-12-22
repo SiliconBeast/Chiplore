@@ -39,6 +39,7 @@ export const BOARDS = {
       { id: 'btn3', label: 'Snap-off button 3', kind: 'button', pin: 'BTN3', loc: '18' },
       { id: 'uart_tx', label: 'Serial out (to the computer)', kind: 'uart_tx', pin: 'TX', loc: '9' },
       { id: 'uart_rx', label: 'Serial in (from the computer)', kind: 'uart_rx', pin: 'RX', loc: '6' },
+      ...[4, 2, 47, 45].map((loc, i) => ({ id: `hdr${i + 1}`, label: `PMOD 1A pin ${i + 1}`, kind: 'header', pin: `P1A${i + 1}`, loc: String(loc) })),
     ],
     note: 'The five LEDs and three buttons are on the snap-off strip. If you broke it off, plug it back into PMOD 2.',
   },
@@ -64,6 +65,8 @@ export const BOARDS = {
       { id: 's2', label: 'Button S2', kind: 'button', pin: 'btn_s2', loc: '4', activeLow: true },
       { id: 'uart_tx', label: 'Serial out (to the computer)', kind: 'uart_tx', pin: 'uart_tx', loc: '17' },
       { id: 'uart_rx', label: 'Serial in (from the computer)', kind: 'uart_rx', pin: 'uart_rx', loc: '18' },
+      // 3.3 V pins on the header, numbered as printed on the board. (The LED and button pins are 1.8 V.)
+      ...[25, 26, 27, 28].map((loc, i) => ({ id: `hdr${i + 1}`, label: `Header pin ${loc}`, kind: 'header', pin: `hdr${loc}`, loc: String(loc) })),
     ],
     note: 'The six LEDs are in a row next to the HDMI socket. S1 and S2 are the two buttons by the USB-C port.',
   },
@@ -78,11 +81,15 @@ export const VIRTUAL_INPUTS = [
   { id: 'one', label: 'Tied to 1', kind: 'const', value: 1 },
 ];
 
+/** A clock that gives 57600 baud at 8 ticks a bit: 0.2% fast from 12 MHz, 1% fast from 27 MHz, and serial allows about 5%. */
+export const SERIAL_HZ = 460_800;
+
 /** Clock choices. `hz` of null means "the board's own clock". */
 export function clockModes(board) {
   const mhz = board.clock.hz / 1e6;
   return [
     { id: 'board', label: `Full speed (${mhz} MHz)`, hz: null },
+    { id: 'serial', label: '460,800 ticks a second (serial at 57600 baud)', hz: SERIAL_HZ },
     { id: 'hz10', label: '10 ticks a second', hz: 10 },
     { id: 'hz2', label: '2 ticks a second', hz: 2 },
     { id: 'button', label: 'One tick per button press', hz: 0 },

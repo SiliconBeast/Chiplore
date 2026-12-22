@@ -96,6 +96,7 @@ phases:
   - { name: "A frame with one bit flipped", cycles: 64, set: { din: { seq: [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } } }
   - { name: "Two frames back to back", cycles: 102, set: { din: { seq: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0] } } }
   - { name: "Line noise", cycles: 3000, set: { din: random } }
+payoff: { kind: packet, show: frame }
 skills: ["Registers", "States and transitions"]
 debrief: |
   The property you just used is the reason CRCs are built the way they are: append the remainder to the message and the whole thing divides exactly. The receiver doesn't need to know where the data stops and the check starts. It runs everything through the same circuit and looks for zero.

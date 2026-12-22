@@ -56,6 +56,7 @@ phases:
   - { name: "en low: the CRC holds", cycles: 6, set: { en: 0, din: 1 } }
   - { name: "\"123456789\", the standard check", cycles: 74, set: { clr: { seq: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, en: { seq: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0] }, din: { seq: [0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 0] } } }
   - { name: "Random bits, random clears", cycles: 2000, set: { clr: random, en: random, din: random } }
+payoff: { kind: packet, show: crc }
 skills: ["Registers", "States and transitions"]
 debrief: |
   The check value for "123456789" is 0xF4, and that number is how you know you've built the same CRC as everyone else. Every CRC has one, because there are dozens of variants: which polynomial, which bit order, what starting value, whether the answer is inverted at the end. Get any of them different and your CRC is self-consistent and useless, because nobody else's matches it.

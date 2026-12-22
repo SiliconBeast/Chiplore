@@ -64,6 +64,7 @@ phases:
   - { name: "A blinker in the middle", cycles: 3, set: { above: { seq: [0, 8, 0] }, row: { seq: [28, 8, 28] }, below: { seq: [0, 8, 0] } } }
   - { name: "Cells at the edges see round the corner", cycles: 4, set: { above: { seq: [1, 128, 129, 0] }, row: { seq: [129, 1, 0, 192] }, below: { seq: [128, 1, 129, 3] } } }
   - { name: "Random rows", cycles: 3000, set: { above: random, row: random, below: random } }
+payoff: { kind: life, show: row }
 skills: ["Combinational circuits", "Adders"]
 debrief: |
   Wrapping the edges turns the row into a ring, and once the rows wrap too, the board is the surface of a doughnut. Nothing ever falls off, so a glider that leaves on the right comes back on the left. Most hardware Life engines do this, because a wall at the edge makes patterns pile up against it.
