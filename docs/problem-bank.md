@@ -93,6 +93,17 @@ Input values in `set`:
 
 Streams for data-carrying inputs (`uart`, `text`, `tone`, `strobe`), pulses on named cycles (`at`), a second clock (`clock`) and transaction checks (`observe:` events, serial bytes, final values) were added for the capstones and work in problems too. See [capstones.md](capstones.md).
 
+`seed:` at the top level changes the random stream. `check: false` on a phase runs it without grading it (for warm-up stimulus).
+
+Then run:
+
+```
+npm test                                  # all of tests/
+PROBLEM=decade-counter node --test tests/judge/problems.test.js
+```
+
+`problems.test.js` fails if the reference doesn't build, doesn't pass, if a phase never sees a known output value, or if the starter already passes. Add the classic wrong answers to the `WRONG` table in `mistakes.test.js`, each with the check that has to catch it. A reference always agrees with itself, so also add a model to `truth.test.js`: a few lines of JavaScript that work out the right answer from the inputs alone. Do both: the first draft of the divider problem warned about an overflow that can't happen at that width, and only planting the bug showed it.
+
 ### Two clocks, or both edges
 
 The judge drives one clock (`clock:`, 10 ns) and compares outputs once per cycle of it. There are two ways to go beyond that.
@@ -104,17 +115,6 @@ The judge drives one clock (`clock:`, 10 ns) and compares outputs once per cycle
 Name clock inputs with `clk` in them. The problem page uses that for its "clocked" and "two clocks" labels, and leaves out "Run it on a real board" when there are two.
 
 What a simulator can't show: metastability, and a multi-bit bus sampled halfway through a change. A design that sends binary pointers across clocks passes a data-only check. If the lesson is about that, make the crossing signal an output and check it, as the async FIFO does with `wgray`.
-
-`seed:` at the top level changes the random stream. `check: false` on a phase runs it without grading it (for warm-up stimulus).
-
-Then run:
-
-```
-npm test                                  # all of tests/
-PROBLEM=decade-counter node --test tests/judge/problems.test.js
-```
-
-`problems.test.js` fails if the reference doesn't build, doesn't pass, if a phase never sees a known output value, or if the starter already passes. Add the classic wrong answers to the `WRONG` table in `mistakes.test.js`, each with the check that has to catch it. A reference always agrees with itself, so also add a model to `truth.test.js`: a few lines of JavaScript that work out the right answer from the inputs alone. Do both: the first draft of the divider problem warned about an overflow that can't happen at that width, and only planting the bug showed it.
 
 ### Good test phases
 
