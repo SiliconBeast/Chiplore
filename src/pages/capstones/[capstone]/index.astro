@@ -5,16 +5,19 @@ import CourseArt from '../../../components/CourseArt.astro';
 import CapstoneMap from '../../../components/CapstoneMap.astro';
 import Eye from '../../../components/Eye.astro';
 import { capstones, stageSlug } from '../../../data/capstones.js';
+import { boardFor } from '../../../data/capstone-boards.js';
 import { u, REPO } from '../../../lib/url.js';
 
 export async function getStaticPaths() {
   const all = await getCollection('capstones');
   return capstones.map((c) => ({
     params: { capstone: c.slug },
-    props: { cap: c, stages: all.filter((s) => s.data.capstone === c.slug).sort((a, b) => a.data.stage - b.data.stage) },
+    props: { cap: c, all, stages: all.filter((s) => s.data.capstone === c.slug).sort((a, b) => a.data.stage - b.data.stage) },
   }));
 }
-const { cap, stages } = Astro.props;
+const { cap, stages, all } = Astro.props;
+const parts = [...new Set(stages.flatMap((s) => s.data.uses))].map((id) => all.find((s) => s.id === id)!).concat(stages)
+  .map((s) => ({ id: s.id, top: s.data.top, solution: s.data.solution }));
 const pad = (n: number) => String(n).padStart(2, '0');
 const href = (id: string) => u(`/capstones/${cap.slug}/${stageSlug(id)}/`);
 const checks = stages.reduce((n, s) => n + s.data.phases.filter((p) => p.check !== false).length, 0);
@@ -65,7 +68,6 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
     <div>
       <p class="caps">What you get at the end</p>
       <p class="rule green" style="margin-top: 10px">{cap.payoff}</p>
-      {cap.more && <><p class="caps" style="margin-top: 22px">Still to come</p><p class="rule amber" style="margin-top: 10px">{cap.more}</p></>}
     </div>
     <div>
       <p class="caps">Skills it counts towards</p>
@@ -73,6 +75,13 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
         {cap.skills.map((sk) => <li><Eye skill={sk} /><span>{sk}</span></li>)}
       </ul>
     </div>
+  </section>
+
+  <section class="wrap" style="margin-top: 48px" aria-labelledby="board-h">
+    <h2 class="h3" id="board-h">Then run it on a real board</h2>
+    <p class="muted" style="margin: 6px 0 16px; max-width: 640px">{cap.board.see} It builds in your browser for an iCEBreaker or a Tang Nano 9K. <span data-board-lock>Pass the last stage and you can send it from here.</span></p>
+    <button type="button" class="btn" data-send-board hidden>Send it to the board page<span class="arrow" aria-hidden="true">→</span></button>
+    <script type="application/json" data-board-json set:html={JSON.stringify({ capstone: cap.slug, title: cap.title, last: stages.at(-1)!.id, board: boardFor(cap), stages: parts }).replace(/</g, '\\u003c')} />
   </section>
 
   <section class="wrap" style="margin-top: 56px">
@@ -106,6 +115,7 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
 
 <script>
   import { passed } from '../../../scripts/capstone-store.js';
+  import { sendCapstone } from '../../../scripts/capstone-board.js';
   const done = passed();
   let n = 0;
   document.querySelectorAll<HTMLElement>('[data-stage-mark]').forEach((el) => {
@@ -113,5 +123,12 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
   });
   document.querySelectorAll<HTMLElement>('[data-cmap-stage]').forEach((el) => el.classList.toggle('is-done', !!done[el.dataset.cmapStage!]));
   document.querySelector('[data-cap-done]')!.textContent = String(n);
+  const B = JSON.parse(document.querySelector('[data-board-json]')!.textContent!);
+  if (done[B.last]) {
+    const send = document.querySelector<HTMLButtonElement>('[data-send-board]')!;
+    send.hidden = false;
+    document.querySelector<HTMLElement>('[data-board-lock]')!.hidden = true;
+    send.addEventListener('click', () => sendCapstone(B));
+  }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll<SVGSVGElement>('[data-cmap]').forEach((s) => s.pauseAnimations?.());
 </script>

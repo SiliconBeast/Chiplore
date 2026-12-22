@@ -89,3 +89,48 @@ test('fir_serial: stopping one product short is caught by the event compare', as
   const { first } = await failsOn('audio-filter/04-one-multiplier', "if (k == 3'd7) begin", "if (k == 3'd6) begin", 'An impulse');
   assert.match(first.fail.message, /expected y=/);
 });
+
+test('la_top: arming the counter late misses matches that come close together', () =>
+  failsOn('logic-analyzer/03-nth-match', "(arm && skip != 4'd0) || again", "arm && skip != 4'd0", 'skip 2'));
+
+test('la_top: leaving the capture alone while skipping lets it stop at the first match', () =>
+  failsOn('logic-analyzer/03-nth-match', '.arm(arm || (skipping && hit))', '.arm(arm)', 'skip 2'));
+
+test('la_top: arming the capture only at the last skipped match leaves old samples in the buffer', () =>
+  failsOn('logic-analyzer/03-nth-match', '.arm(arm || (skipping && hit))', ".arm(arm ? skip == 4'd0 : skipping && hit && left == 4'd1)", 'skip 2'));
+
+test('la_capture: skipping the write on the arm cycle leaves a gap', () =>
+  failsOn('logic-analyzer/02-capture', 'if (!done) begin\n        mem', 'if (!done && !arm) begin\n        mem', 'Armed again mid-recording'));
+
+test('synth_player: counting to len makes every note one sample long', () =>
+  failsOn('tiny-synth/03-sequencer', "count == len - 12'd1", 'count == len', 'The first two notes'));
+
+test('synth_player: a rest that still presses the key', () =>
+  failsOn('tiny-synth/03-sequencer', "(step != 8'd0) && ", '', 'Round the whole tune'));
+
+test('sync_2ff: one flip-flop is a cycle early', () =>
+  failsOn('async-fifo/03-synchronizer', 'q     <= first;', 'q     <= d;', 'A pointer counting'));
+
+test('async_fifo: comparing binary across the crossing goes wrong', () =>
+  failsOn('async-fifo/04-the-fifo', '.d(wgray), .q(wgray_r)', '.d(wbin), .q(wgray_r)', 'Drain it'));
+
+test('async_fifo: writing while full loses bytes', () =>
+  failsOn('async-fifo/04-the-fifo', 'wire push = wr_en && !full;', 'wire push = wr_en;', 'Fill it up'));
+
+test('stepper_move: no ramp', () =>
+  failsOn('stepper/03-ramp', "5'd31 - {notch, 2'b00}", "5'd7", 'Five steps back'));
+
+test('sniffer: grabbing the bytes a bit too soon', () =>
+  failsOn('packet-sniffer/03-capture', 'data  <= sh[24:9];', 'data  <= sh[23:8];', 'One good frame'));
+
+test('sniffer: only reporting good frames', () =>
+  failsOn('packet-sniffer/03-capture', "valid <= 1'b1;\n", 'valid <= good;\n', 'A damaged frame'));
+
+test('life_board: a bottom row with nothing below it, instead of the top row', () =>
+  failsOn('life/03-board', '.below(rows[(i + 1) % 8])', ".below(i == 7 ? 8'd0 : rows[(i + 1) % 8])", 'The glider crosses'));
+
+test('life_video: a mirror image', () =>
+  failsOn('life/04-on-screen', "cells[3'd7 - col]", 'cells[col]', 'The first frame'));
+
+test('life_video: stepping every line instead of every frame', () =>
+  failsOn('life/04-on-screen', "(x == 6'd0) && (y == 5'd24)", "(x == 6'd0)", 'The first frame'));

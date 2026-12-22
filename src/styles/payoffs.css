@@ -1,0 +1,57 @@
+/* The newer payoff benches: analyzer, synth, FIFO, motor, packets, Life. Markup is built in
+   src/scripts/payoffs/, so these can't be scoped by Astro. Everything sits under .payoff. */
+.payoff .pay-lead { margin: 16px 0 0; font-size: 15px; line-height: 1.6; max-width: 640px; }
+.payoff .pay-cap { margin: 18px 0 0; }
+.payoff .pay-scroll { margin-top: 10px; overflow-x: auto; }
+.payoff .pay-svg { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 10px; }
+.payoff .pay-scroll .pay-svg { min-width: 480px; }
+.payoff .pay-svg text, .payoff .motor text, .payoff .ring text { font-family: var(--mono); font-size: 12px; }
+.payoff .hit { cursor: pointer; }
+.payoff .hit:hover { fill: rgba(157, 184, 255, .12); }
+.payoff .pair { display: inline-flex; gap: 12px; align-items: center; }
+.payoff .pair input.narrow { flex: none; width: 72px; }
+.payoff select { min-height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+.payoff .ser-row .small { font-size: 13px; letter-spacing: .02em; }
+.payoff .motor-row { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
+.payoff .motor-side { flex: 1 1 260px; min-width: 0; }
+.payoff .motor, .payoff .ring-box { flex: 0 0 auto; width: 240px; max-width: 100%; height: auto; }
+.payoff .ring { display: block; width: 100%; height: auto; }
+.payoff .lamp { flex: 0 0 auto; width: 80px; height: 80px; }
+.payoff [data-rotor] { transform-origin: 100px 100px; }
+.payoff [data-glow], .payoff [data-lamp] { transition: opacity var(--fast) var(--ease); }
+.payoff .gray-t { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 14px; }
+.payoff .gray-t th { text-align: left; font-weight: 400; font-size: 13px; color: var(--text3); padding: 6px 14px 6px 0; white-space: nowrap; }
+.payoff .gray-t td { padding: 9px 14px 9px 0; border-top: 1px solid var(--line); color: var(--text2); vertical-align: top; }
+.payoff .gray-t tbody th { border-top: 1px solid var(--line); color: var(--text); vertical-align: top; padding-top: 9px; }
+.payoff .gray-t .bits { font-size: 16px; letter-spacing: .1em; }
+.payoff .gray-t .moved { color: var(--text); box-shadow: inset 0 -2px 0 var(--link); }
+.payoff .gray-t .seen { font-size: 13px; line-height: 1.8; white-space: normal; }
+.payoff .gray-t .never { color: var(--red); }
+.payoff .frame-bits { display: flex; flex-wrap: wrap; gap: 14px 22px; margin-top: 18px; }
+.payoff .bitrow { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 6px; }
+.payoff .bitrow button { width: 24px; height: 32px; padding: 0; border: 0; border-bottom: 2px solid var(--line2); background: none; color: var(--text); font-size: 14px; cursor: pointer; }
+.payoff .bitrow button:hover { border-color: var(--text3); }
+.payoff .bitrow button.is-hurt { color: var(--red); border-color: var(--red); }
+.payoff .wire { margin-top: 16px; height: 22px; overflow: hidden; display: flex; justify-content: flex-end; border-bottom: 2px solid var(--line2); font-family: var(--mono); font-size: 12px; color: var(--blue); white-space: nowrap; }
+.payoff .frames { list-style: none; margin: 14px 0 0; padding: 0; columns: 2; column-gap: 32px; }
+.payoff .frames li { display: flex; gap: 18px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); break-inside: avoid; font-size: 14px; color: var(--text2); }
+.payoff .frames .chars { flex: 1 1 auto; white-space: pre; color: var(--text); font-size: 16px; }
+.payoff .frames .is-bad .chars { color: var(--text3); }
+.payoff .frames .is-bad .caps { color: var(--red); }
+.payoff .cells { display: grid; gap: 3px; flex: 0 0 auto; }
+.payoff .cells.three { grid-template-columns: repeat(3, 52px); }
+.payoff .cells.eight { grid-template-columns: repeat(8, 30px); }
+.payoff .cells.one { grid-template-columns: 52px; margin-top: 10px; }
+.payoff .cell { aspect-ratio: 1; padding: 0; border: 0; border-radius: 3px; background: var(--line); cursor: pointer; transition: background var(--fast) var(--ease); }
+.payoff span.cell { cursor: default; }
+.payoff .cell.on { background: var(--accent); }
+.payoff .cell.mid { box-shadow: 0 0 0 2px var(--text3); }
+.payoff .cell.wrong { box-shadow: 0 0 0 2px var(--red); }
+.payoff .cell:focus-visible, .payoff .bitrow button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.payoff [aria-pressed="false"].btn { color: var(--text3); }
+@media (max-width: 560px) {
+  .payoff .frames { columns: 1; }
+  .payoff .gray-t { min-width: 0; }
+  .payoff .gray-t th:nth-child(4), .payoff .gray-t td:nth-child(4) { display: none; }
+  .payoff .gray-t th { white-space: normal; }
+}
