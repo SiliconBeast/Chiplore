@@ -6,10 +6,11 @@
 //   sendToBoard({ files: { 'edge_detect.v': code }, top: 'edge_detect', title: 'Rising-edge detector', from: location.pathname, clock: 'hz10' });
 //
 // clock is an id from clockModes() in boards.js; the board page picks 2 ticks a second if it's left out.
+// about is a line or two on what to expect from the board, shown above the code.
 const KEY = 'chiplore:board-design';
 
-export function sendToBoard({ files, top, title, from, clock }, { go = true } = {}) {
-  const design = { files, top: top ?? null, title: title ?? top ?? 'Your design', from: from ?? null, clock: clock ?? null, at: Date.now() };
+export function sendToBoard({ files, top, title, from, clock, about }, { go = true } = {}) {
+  const design = { files, top: top ?? null, title: title ?? top ?? 'Your design', from: from ?? null, clock: clock ?? null, about: about ?? null, at: Date.now() };
   try { localStorage.setItem(KEY, JSON.stringify(design)); } catch { /* private mode: the page falls back to its example */ }
   if (go) location.href = boardURL();
   return design;

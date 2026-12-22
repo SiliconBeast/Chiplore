@@ -7,22 +7,31 @@ Bigger builds at `/capstones/`. Each capstone is one real design split into stag
 | **Pixels on a screen** (`video`) | sync timing, colour bars, sprite, the whole card | a monitor that locks onto the learner's syncs and plays the bouncing sprite live |
 | **A console over serial** (`serial-console`) | UART transmitter, receiver, command parser, console | a terminal wired to the learner's chip, with its eight LEDs |
 | **Quiet the hiss** (`audio-filter`) | round and saturate, moving average, 8-tap FIR, one-multiplier FIR | a scope and speaker, then Yosys counting the gates in both filters |
+| **Catch the glitch** (`logic-analyzer`) | trigger, capture buffer, skip to the nth match | a bus with one bad request in it, and the 16 samples the learner's analyzer kept |
+| **A synth that plays** (`tiny-synth`) | oscillator, envelope, a player with a tune in ROM | the tune, rendered through the learner's design and played out loud |
+| **Across two clocks** (`async-fifo`) | Gray pointer, full and empty, synchronizer, the whole FIFO | two clocks with a speed slider each, and bytes going round the ring between them |
+| **Make it turn** (`stepper`) | PWM, step sequencer, a move with a ramp | a motor that turns with the coil outputs, and the speed of every step |
+| **What went past on the wire** (`packet-sniffer`) | CRC, frame check, capture | text sent as frames over a noisy line, decoded and marked good or damaged |
+| **Life on the video card** (`life`) | one cell, a row, the board, on the screen | a glider on the monitor, drawn by the learner's own video card |
 
-Why not a RISC-V CPU: every other course builds one. These three each end in something you can see, hear or talk to, and they cover what a CPU doesn't (sync timing, clock-tolerant serial, fixed point, area against time). A CPU capstone can still be added; see the last section.
+Why not a RISC-V CPU: every other course builds one. These each end in something you can see, hear or use, and they cover what a CPU doesn't (sync timing, clock-tolerant serial, fixed point, area against time, crossing clocks, checking data on a wire). A CPU capstone can still be added; see the last section.
 
 ## Files
 
 | path | what |
 |---|---|
-| `src/data/capstones.js` | the capstones: title, blurb, what it builds, payoff line, skills, art; `refLibrary()`, `stageSlug()` |
+| `src/data/capstones.js` | the capstones: title, blurb, what it builds, payoff line, skills, art, and `board` (how it runs on real hardware); `refLibrary()`, `stageSlug()` |
 | `src/content/capstones/<capstone>/<NN>-<stage>.md` | one stage: the problem format plus `capstone`, `stage`, `payoff` |
+| `src/content/capstones/<capstone>/board.v` | the top module that gives the finished design buttons, LEDs and a serial line on a real board |
+| `src/data/capstone-boards.js` | hands the pages each `board.v` plus the shared `src/lib/capstone/board_parts.v` |
+| `src/scripts/capstone-board.js` | "Run it on a real board": the learner's parts plus `board.v`, sent to `/board/` |
 | `src/content.config.ts` | the `capstones` schema (shares the graded fields with `problems`) |
 | `src/pages/capstones/` | the list, each capstone's page (block diagram, stages) and the stage workbench |
 | `src/components/CapstoneMap.astro` | the block diagram: one box per stage, dots moving along the wires; layouts per capstone |
 | `src/scripts/capstone-stage.js` | the workbench: editor, checks, waves, messages, payoff tab |
 | `src/scripts/capstone-store.js` | passed code per stage, and the "mine or ours" parts choice, in localStorage |
-| `src/scripts/payoffs/{raster,serial,scope}.js` | the payoff views |
-| `src/lib/capstone/` | pure helpers: the monitor model (`raster.js`), live stepping and UART encode/decode (`live.js`), scope drawing and audio (`scope.js`), comparison designs (`designs.js`) |
+| `src/scripts/payoffs/` | the payoff views, one file per `kind`; `src/styles/payoffs.css` styles the newer ones |
+| `src/lib/capstone/` | pure helpers: the monitor model (`raster.js`), live stepping and UART encode/decode (`live.js`), scope drawing and audio (`scope.js`), comparison designs (`designs.js`), and one file per newer bench (`analyzer`, `synth`, `fifo`, `motor`, `packet`, `life`) |
 | `tests/capstones/` | every stage's reference and starter, the classic mistakes, and checks that the references do what the statements say |
 | `e2e/capstones.spec.js` | every stage in the browser, plus the benches (monitor, sprite, receiver slider, terminal, synthesis) |
 
@@ -48,6 +57,8 @@ observe:                     # optional
     - { on: wr_en, fields: [wr_addr, wr_data] }
 ```
 
+A stage can also borrow parts from another capstone with `uses: [video/01-sync-timing]`. The learner's own passing code for that stage is used if they have it, ours if not, exactly like an earlier stage. Life draws on the video card's timing this way.
+
 The starter has to build against the earlier references and fail. Starters for later stages usually instantiate one earlier part, to show how.
 
 ### Stream stimulus
@@ -60,6 +71,13 @@ Three generators for inputs that carry data, all seeded and all in `src/lib/judg
 | `{ text: "W2A5", every: 3 }` | one byte every 3 cycles, held in between |
 | `{ tone: [[70, 48], [30, 4]], noise: 12, every: 4, samples: 120 }` | signed samples: sines of the given amplitude and period (in samples), plus noise |
 | `{ strobe: in_byte }` | 1 on the cycles where the named stream input gets a new value: the valid that goes with `text` or `tone` |
+
+Two more, for control inputs:
+
+| value | gives |
+|---|---|
+| `{ at: [0, 9] }` | 1 on those cycles of the phase, 0 on the rest. Easier to read than a long `seq` of zeros |
+| `{ clock: 14 }` | a second clock with a 14 ns period (the judged clock's is 10 ns; fractions are fine). It runs on its own time, and an edge that would land exactly on a judged-clock edge moves half a nanosecond later, so the result never depends on which came first |
 
 ### Transaction checks
 
@@ -86,6 +104,14 @@ Outputs named here leave the cycle-by-cycle compare. Each phase compares the eve
 | `{ kind: scope, show: transfer }` | sweeps a combinational block's input, full range and zoomed |
 | `{ kind: scope, input: x, every: 4 }` | input and output of a filter, and one second of audio rendered through the learner's design. `synth: [a, b]` adds a cell count of both, plus `fir8_loadable` |
 
+| `{ kind: raster, mode: sync, live: "..." }` | the monitor again, with the capstone's own line of text while it plays live (Life uses it) |
+| `{ kind: analyzer, show: trigger / capture / skip }` | probe waves to click on; a bus and the 16 samples kept; the same with a glitch to find |
+| `{ kind: synth, show: tone / note / tune }` | pitch slider and speaker; one note's envelope; the whole tune, with each pitch measured off the samples |
+| `{ kind: fifo, show: gray / flags / sync / bridge }` | what a late sample could read; a ring worked by hand; a pointer crossing over; the whole FIFO between two clocks |
+| `{ kind: motor, show: pwm / steps / move }` | duty and a lamp; a motor stepped by hand; a whole move with its speed curve |
+| `{ kind: packet, show: crc / frame / decoder }` | flip a data bit; flip any bit of a frame; send text over a noisy line |
+| `{ kind: life, show: cell / row / board }` | nine cells; a board stepped by the learner's row; the learner's own board |
+
 All of them run the learner's design with the Simulator the judge already built (`trace.sim`), through `Live` in `src/lib/capstone/live.js`. Nothing leaves the browser; audio is Web Audio from a generated buffer.
 
 ### Voice
@@ -100,7 +126,26 @@ STAGE=video/03-sprite node --test tests/capstones/stages.test.js
 npx playwright test e2e/capstones.spec.js        # after npm run build
 ```
 
-`stages.test.js` builds every reference against the earlier references and fails the starter. `mistakes.test.js` holds one wrong answer per lesson a stage teaches (active-high sync, sprite wrap-around, sampling at the bit edge, no reply queue, truncating instead of rounding...) and the check that must catch it. `truth.test.js` checks the references from outside: decoded bytes, the FIR impulse response, monitor lock, the cost story.
+`stages.test.js` builds every reference against the earlier references and fails the starter. `mistakes.test.js` holds one wrong answer per lesson a stage teaches (active-high sync, sprite wrap-around, sampling at the bit edge, no reply queue, truncating instead of rounding...) and the check that must catch it. `truth.test.js` checks the references from outside: decoded bytes, the FIR impulse response, monitor lock, the cost story. `payoffs.test.js` does the same for the newer benches: the tune really is Ode to Joy when you measure its pitch, a move really takes the steps asked for, a glider comes home after 32 generations.
+
+## Running a capstone on a real board
+
+Passing the last stage shows "Run it on a real board", there and on the capstone's own page. It sends the learner's parts, the last stage and a small top module to `/board/` ([fpga-boards.md](fpga-boards.md)), where they get a file tab each.
+
+`board.v` is that top module. It turns what the design needs into what a board has: at most five or six LEDs, two buttons (a third, `slow`, is optional because the Tang Nano 9K only has two), a serial line and four header pins. All nine run from the board page's 460,800 Hz clock, which is 8 ticks per bit at 57600 baud. The wrapper wires ports by name, so use these: `clk`, `rst`, `led`, `tx`, `rx`, `gpio`; any other input gets a button.
+
+| capstone | on the board |
+|---|---|
+| `video`, `life` | the picture in a serial terminal, one letter per pixel, about 4 frames a second |
+| `serial-console` | the last stage as it is, no `board.v` |
+| `audio-filter` | makes its own noisy tone, and plots input and output down the terminal |
+| `logic-analyzer` | samples the buttons 1,800 times a second and prints the 16 samples around a press, bounces included |
+| `tiny-synth` | LEDs follow the tune; a 1-bit sigma-delta output on a header pin for an amplified speaker |
+| `async-fifo` | a writer on a clock seven times slower, a reader feeding the terminal, and an LED that latches on any wrong byte |
+| `stepper` | two buttons, coils on the LEDs and on the header for a ULN2003 driver board |
+| `packet-sniffer` | sends itself numbered frames; a button damages them |
+
+`tests/capstones/boards.test.js` runs all nine in the simulator and reads their serial output. `node scripts/build-capstone-boards.mjs` takes them through place and route to a bitstream for both boards (about four minutes for all; name one or two to be quicker). On 2026-12-22 all 18 builds fitted and met timing, the largest being Life at 899 of 5,280 cells on the iCEBreaker and 1,101 of 8,640 on the Tang Nano 9K. **None of them has been run on a physical board yet.**
 
 ## Adding a capstone
 
@@ -108,15 +153,7 @@ npx playwright test e2e/capstones.spec.js        # after npm run build
 2. Write its stages in `src/content/capstones/<slug>/`.
 3. Add a layout to `CapstoneMap.astro` (boxes per stage, wires in the direction data flows).
 4. If none of the payoffs fit, add one under `src/scripts/payoffs/` and to `PAYOFFS` in `capstone-stage.js`.
-5. Add the stages to `e2e/capstones.spec.js`.
+5. Write a `board.v` and the `board` entry in `capstones.js`, and add a test to `tests/capstones/boards.test.js`.
+6. Add the stages to `e2e/capstones.spec.js`.
 
 Good next ones: a direct-mapped cache in front of a slow memory (hit/miss, refill FSM, hit counter), an SPI flash reader, and yes, a small RISC-V core for people who want it.
-
-## Early capstones (two stages, more to come)
-
-Six capstones were added with their first two stages: logic analyzer, tiny synth, async FIFO, stepper, packet sniffer and Game of Life. They follow the same format with two differences:
-
-- `payoff:` is left out of their stage files. The stage page then has no payoff tab, and passing opens the wave tab instead.
-- Their entry in `src/data/capstones.js` has a `more:` line saying what's still to come. The overview page shows it under "Still to come", and `tests/capstones/stages.test.js` accepts two stages for a capstone that has it (three otherwise).
-
-When a capstone gets its payoff view and its remaining stages, add `payoff:` to the stages, drop `more:`, move its e2e entry from `EARLY` to `STAGES` in `e2e/capstones.spec.js`, and add a diagram for it in `src/components/CapstoneMap.astro` (capstones with no diagram simply don't draw one).

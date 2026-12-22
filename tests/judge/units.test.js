@@ -27,6 +27,18 @@ test('stimulus is seeded and repeatable', () => {
   assert.deepEqual(buildStimulus(p).vectors, buildStimulus(p).vectors);
 });
 
+test('at: 1 on the cycles listed, 0 everywhere else', () => {
+  const s = buildStimulus({ ports, clock: 'clk', phases: [{ name: 't', cycles: 5, set: { b: { at: [0, 3] } } }] });
+  assert.deepEqual(s.vectors.map((v) => v.b), [1, 0, 0, 1, 0]);
+});
+
+test('clock: a second clock toggles on its own times, never on an edge of the judged one', () => {
+  const s = buildStimulus({ ports, clock: 'clk', phases: [{ name: 't', cycles: 10, set: { b: { clock: 14 } } }, { name: 'u', cycles: 10, set: { b: { clock: 10 } } }] });
+  assert.deepEqual(s.timed.b.slice(0, 5), [[0, 0], [7, 1], [14, 0], [21, 1], [28, 0]]);
+  assert.ok(s.timed.b.slice(1).every(([t], i) => t > s.timed.b[i][0] && !Number.isInteger(t / 5)), 'in order, and off the grid');
+  assert.ok(s.vectors.every((v) => !('b' in v)));
+});
+
 test('an x in the reference is a don\'t-care', () => {
   assert.ok(bitsMatch('1x0', '110'));
   assert.ok(!bitsMatch('100', '1x0'));

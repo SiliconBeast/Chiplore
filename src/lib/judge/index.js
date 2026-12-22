@@ -39,7 +39,7 @@ export function checkPorts(problem, actual) {
 }
 
 function simInputs(problem, stim) {
-  const ins = problem.ports.filter((p) => p.dir === 'in' && p.name !== problem.clock);
+  const ins = problem.ports.filter((p) => p.dir === 'in' && p.name !== problem.clock && !stim.timed[p.name]);
   const inputs = {};
   for (const p of ins) inputs[p.name] = stim.vectors.map((v) => toBits(v[p.name], p.width ?? 1));
   return inputs;
@@ -82,7 +82,7 @@ export async function judge(problem, code, sim, { library = {} } = {}) {
   }
 
   const stimulus = buildStimulus(problem);
-  const opts = { clock: problem.clock ?? null, inputs: simInputs(problem, stimulus), cycles: stimulus.cycles, top, probe: problem.ports.map((p) => p.name) };
+  const opts = { clock: problem.clock ?? null, inputs: simInputs(problem, stimulus), timed: stimulus.timed, cycles: stimulus.cycles, top, probe: problem.ports.map((p) => p.name) };
   let u;
   try {
     u = await sim.simulate(mine, opts);

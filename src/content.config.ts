@@ -28,12 +28,14 @@ const gen = z.union([
   z.number(), z.string(),
   z.object({ p: z.number().min(0).max(1) }),
   z.object({ seq: z.array(num).min(1) }),
+  z.object({ at: z.array(z.number().int().min(0)) }), // 1 on these cycles of the phase, 0 on the rest
   z.object({ pick: z.array(num).min(1) }),
   // Streams (src/lib/judge/stimulus.js): a UART line, bytes every few cycles, audio samples.
   z.object({ uart: bytes, baud: z.number().positive().optional(), gap: z.number().int().min(0).optional(), lead: z.number().int().min(0).optional(), stop: z.number().int().min(0).max(1).optional() }),
   z.object({ text: bytes, every: z.number().int().min(1).optional(), lead: z.number().int().min(0).optional() }),
   z.object({ tone: z.array(z.tuple([z.number(), z.number()])), noise: z.number().optional(), every: z.number().int().min(1).optional(), lead: z.number().int().min(0).optional(), samples: z.number().int().min(1).optional() }),
   z.object({ strobe: z.string() }),
+  z.object({ clock: z.number().positive() }), // a second clock, period in ns (the judged clock's is 10)
 ]);
 // Checks that compare what came out, not exactly when (src/lib/judge/compare.js).
 const observe = z.object({
@@ -95,10 +97,11 @@ const capstones = defineCollection({
     capstone: z.string(),
     stage: z.number().int().min(1),
     ...graded,
-    // The view that opens once it passes: a monitor, a serial bench or a scope.
+    // The view that opens once it passes: a monitor, a terminal, a motor... See docs/capstones.md.
     payoff: z.object({
-      kind: z.enum(['raster', 'serial', 'scope']),
+      kind: z.enum(['raster', 'serial', 'scope', 'analyzer', 'synth', 'fifo', 'motor', 'packet', 'life']),
       mode: z.enum(['sync', 'xy', 'sprite']).optional(),
+      live: z.string().optional(),
       frames: z.number().int().optional(),
       line: z.string().optional(),
       baud: z.number().optional(),
@@ -106,7 +109,8 @@ const capstones = defineCollection({
       input: z.string().optional(),
       every: z.number().int().optional(),
       synth: z.array(z.string()).optional(),
-    }).optional(), // left out where the payoff view isn't built yet: the wave tab stands in
+    }).optional(), // left out where there's no payoff view: the wave tab stands in
+    uses: z.array(z.string()).default([]), // stages of other capstones this one builds on: 'video/01-sync-timing'
   }),
 });
 

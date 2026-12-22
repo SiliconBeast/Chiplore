@@ -4,6 +4,10 @@
 //
 // skills: signal-lock skills (names from src/data/courses.js). Passing a stage records
 // a 'practice' for each; passing the last stage records a 'lab'.
+//
+// board: how the finished design runs on a real board. `top` is the module in
+// src/content/capstones/<slug>/board.v that wraps it (or the last stage itself, with no
+// board.v). `see` goes by the button, `about` on the board page.
 
 export const capstones = [
   {
@@ -17,6 +21,11 @@ export const capstones = [
     skills: ['Counters', 'Pipelining'],
     level: 'Intermediate',
     hours: 3,
+    board: {
+      top: 'video_board',
+      see: 'No monitor needed: your picture arrives in a serial terminal, one letter per pixel.',
+      about: 'Open a serial terminal at 57600 baud, at least 34 characters wide and 26 lines tall. Every pixel from your video card arrives as one letter, about four frames a second. The LEDs count frames.',
+    },
   },
   {
     slug: 'serial-console',
@@ -29,6 +38,11 @@ export const capstones = [
     skills: ['UART transmitter', 'States and transitions'],
     level: 'Intermediate',
     hours: 4,
+    board: {
+      top: 'serial_console',
+      see: 'This one talks over the board\'s own USB cable, no extra parts.',
+      about: 'Open a serial terminal at 57600 baud and type W0A5, then R0. The LEDs show the low bits of register 0.',
+    },
   },
   {
     slug: 'audio-filter',
@@ -41,84 +55,113 @@ export const capstones = [
     skills: ['Fixed point', 'Multipliers'],
     level: 'Intermediate',
     hours: 3,
+    board: {
+      top: 'filter_board',
+      see: 'The board makes its own hissy tone and draws both waves in a serial terminal.',
+      about: 'Open a serial terminal at 57600 baud. Each line is one sample: the dot is the noisy input and the # is what your filter made of it. The dot jumps about; the # should draw a smooth wave.',
+    },
   },
   {
     slug: 'logic-analyzer',
     title: 'Catch the glitch',
     short: 'A logic analyzer',
     art: 'verify',
-    blurb: 'A trigger that fires on the first cycle of a pattern, then a capture buffer that keeps what happened before it.',
-    builds: 'A 4-channel logic analyzer: arm it, set a pattern, and read back 16 samples centred on the moment it matched.',
-    payoff: 'The wave tab shows your capture next to ours. A live analyzer view is coming next.',
+    blurb: 'A trigger that fires on the first cycle of a pattern, then a capture buffer that keeps what happened before it, and a way to skip to the match you actually want.',
+    builds: 'A 4-channel logic analyzer: arm it, set a pattern, and read back 16 samples centred on the moment it matched, or on the third time it matched, or the tenth.',
+    payoff: 'Aim your analyzer at a misbehaving bus on the page. It fires, and draws the glitch it caught along with everything that led up to it.',
     skills: ['Rising-edge detector', 'Counters'],
     level: 'Intermediate',
-    hours: 1.5,
-    more: 'An analyzer view on the page that draws your captured samples, and a third stage with edge-and-count triggers.',
+    hours: 2.5,
+    board: {
+      top: 'analyzer_board',
+      see: 'Point it at a real button and catch the contacts bouncing.',
+      about: 'Open a serial terminal at 57600 baud and press the first button. Your analyzer prints 16 samples around the press, a little over half a millisecond each. Many presses will show the contacts bouncing: on, off, on again.',
+    },
   },
   {
     slug: 'tiny-synth',
     title: 'A synth that plays',
     short: 'Oscillators and envelopes',
     art: 'rf',
-    blurb: 'A phase-accumulator oscillator that can hit any pitch, then an envelope that makes it start and stop like a note.',
-    builds: 'One synth voice: pick a pitch with a step size, hold a key, and the saw wave swells and fades.',
-    payoff: 'For now the wave tab. Playback through your speakers and a step sequencer are next.',
+    blurb: 'A phase-accumulator oscillator that can hit any pitch, then an envelope that makes it start and stop like a note, then a player that reads a tune out of a ROM.',
+    builds: 'A one-voice synth that plays the opening of Ode to Joy by itself, with every note swelling and fading.',
+    payoff: 'Press play and hear the samples your design worked out, through your own speakers, with the wave drawn underneath.',
     skills: ['Counters', 'Fixed point'],
     level: 'Intermediate',
-    hours: 1.5,
-    more: 'A sequencer stage that plays a tune from a small ROM, and a listen button that runs your voice through Web Audio.',
+    hours: 2.5,
+    board: {
+      top: 'synth_board',
+      see: 'The LEDs play along. Add a resistor, a capacitor and a small amplified speaker to hear it.',
+      about: 'The first LED follows the volume and the next four count through the notes. To hear it, take the header pin through a 1 kΩ resistor to an amplified speaker, with a 100 nF capacitor from the speaker side to ground. Don\'t connect a bare speaker: the pin can\'t drive one.',
+    },
   },
   {
     slug: 'async-fifo',
     title: 'Across two clocks',
     short: 'An async FIFO bridge',
     art: 'clock',
-    blurb: 'Gray-code pointers that are safe to send between clocks, then full and empty flags worked out from them.',
-    builds: 'The pointer and flag logic at the heart of a 16-entry FIFO that joins two clock domains.',
-    payoff: 'The wave tab shows one bit of the Gray pointer moving per clock. A two-clock animation is next.',
+    blurb: 'Gray-code pointers that are safe to send between clocks, full and empty flags worked out from them, a synchronizer, and then the whole FIFO.',
+    builds: 'A 16-entry FIFO that carries bytes between two clocks with nothing in common, without losing or doubling one.',
+    payoff: 'Two clocks run side by side on the page, each at a speed you set, and bytes travel through your FIFO from one to the other.',
     skills: ['Async FIFOs', 'Clock-domain crossing'],
     level: 'Advanced',
-    hours: 1.5,
-    more: 'Synchronizer and memory stages, and the whole FIFO run with two unrelated clocks.',
+    hours: 3.5,
+    board: {
+      top: 'fifo_board',
+      see: 'Bytes cross between two clocks on the chip and come out in a serial terminal.',
+      about: 'Open a serial terminal at 57600 baud. Lines of every printable character arrive after crossing your FIFO. LED 1 is full, LED 2 is empty, and LED 3 comes on for good if a byte is ever lost, doubled or changed.',
+    },
   },
   {
     slug: 'stepper',
     title: 'Make it turn',
     short: 'A stepper motor controller',
     art: 'board',
-    blurb: 'Sixteen-level PWM to set how hard the coils pull, then the four-coil step sequence, forwards and back.',
-    builds: 'A stepper driver: pulse step and the shaft moves one position, in whichever direction you choose.',
-    payoff: 'The wave tab shows the coil pattern walking round. An animated motor is next.',
+    blurb: 'Sixteen-level PWM to set how hard the coils pull, the four-coil step sequence, forwards and back, then a move that speeds up gently and slows down again.',
+    builds: 'A motor controller: ask for 40 steps and it ramps up, runs, ramps down and stops exactly where you said.',
+    payoff: 'A motor on the page turns with your coil outputs, and a chart shows the speed of every step: up the ramp, along the top, and back down.',
     skills: ['Counters', 'Encoding states'],
     level: 'Beginner',
-    hours: 1,
-    more: 'An acceleration ramp stage, and a motor on the page that turns with your coil outputs.',
+    hours: 2,
+    board: {
+      top: 'stepper_board',
+      see: 'The LEDs show the four coils. With a driver board it turns a real motor.',
+      about: 'Hold the first button to go forwards, the second to go back. The first four LEDs are the coils. On the iCEBreaker, hold the third button as well and it runs slowly enough to follow. For a real motor, wire the four header pins to a ULN2003 driver board with its own 5 V supply, and join the grounds. Never wire a motor straight to an FPGA pin.',
+    },
   },
   {
     slug: 'packet-sniffer',
     title: 'What went past on the wire',
     short: 'A packet sniffer',
     art: 'chip',
-    blurb: 'A bit-serial CRC, then a receiver that finds the start of each frame and checks it arrived intact.',
-    builds: 'A sniffer for a cut-down Ethernet-style line: it finds frames by their 0xD5 marker and flags damaged ones.',
-    payoff: 'The wave tab shows your good and bad pulses. A frame decoder view is next.',
+    blurb: 'A bit-serial CRC, then a receiver that finds the start of each frame and checks it arrived intact, then a capture that hands over what it said.',
+    builds: 'A sniffer for a cut-down Ethernet-style line: it finds frames by their 0xD5 marker, keeps the two bytes inside, and counts the good and the damaged.',
+    payoff: 'Type two letters, flip a bit on the way if you like, and watch your sniffer pick the frame apart and rule on it.',
     skills: ['Registers', 'States and transitions'],
     level: 'Intermediate',
-    hours: 1.5,
-    more: 'A stage that captures each frame\'s bytes, and a decoder view that prints them as they arrive.',
+    hours: 2.5,
+    board: {
+      top: 'sniffer_board',
+      see: 'The board sends itself frames. Hold a button to damage them.',
+      about: 'Open a serial terminal at 57600 baud. A numbered frame arrives four times a second and your sniffer says whether it\'s ok. Hold the first button to flip one bit in each, and it should say BAD every time.',
+    },
   },
   {
     slug: 'life',
     title: 'Life on the video card',
     short: 'A Game of Life engine',
     art: 'gate',
-    blurb: 'The birth-and-death rule for one cell, then a whole row stepped in one clock with the edges wrapped round.',
-    builds: 'The engine that steps a Game of Life row in one clock, ready to be driven by the video card from Pixels on a screen.',
-    payoff: 'The wave tab for now. Next it goes on your video card and runs on the monitor.',
+    blurb: 'The birth-and-death rule for one cell, a whole row stepped in one clock, a board to keep them in, and finally your own video card to show it.',
+    builds: 'An 8 × 8 Game of Life that works out the next generation while the monitor isn\'t looking, drawn by the video card from Pixels on a screen.',
+    payoff: 'A glider crawls across the monitor on the page, one generation a frame, every pixel from your Verilog.',
     skills: ['Combinational circuits', 'Adders'],
     level: 'Beginner',
-    hours: 1,
-    more: 'A board memory stage, and the engine wired to your video card so gliders run on the page monitor.',
+    hours: 3,
+    board: {
+      top: 'life_board_demo',
+      see: 'The glider runs in a serial terminal, one letter per pixel.',
+      about: 'Open a serial terminal at 57600 baud, at least 34 characters wide and 26 lines tall. The glider moves one generation a frame, about four a second. The LEDs count generations.',
+    },
   },
 ];
 
@@ -130,9 +173,10 @@ export const capstoneBySlug = Object.fromEntries(capstones.map((c) => [c.slug, c
  * parts when they have them (src/scripts/capstone-store.js), and against these otherwise.
  * @param {{ stage: number, top: string, solution: string }[]} stages  one capstone's stages
  * @param {number} stage
+ * @param {{ top: string, solution: string }[]} [borrowed]  stages of other capstones this one `uses:`
  */
-export function refLibrary(stages, stage) {
-  return Object.fromEntries(stages.filter((s) => s.stage < stage).sort((a, b) => a.stage - b.stage).map((s) => [`${s.top}.v`, s.solution]));
+export function refLibrary(stages, stage, borrowed = []) {
+  return Object.fromEntries([...borrowed, ...stages.filter((s) => s.stage < stage).sort((a, b) => a.stage - b.stage)].map((s) => [`${s.top}.v`, s.solution]));
 }
 
 /** URL slug of a stage from its content id: 'video/01-sync-timing' -> 'sync-timing'. */

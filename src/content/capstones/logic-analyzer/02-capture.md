@@ -75,13 +75,15 @@ solution: |
         wp       <= 4'd0;
         done     <= 1'b0;
         counting <= 1'b0;
-      end else if (arm) begin
-        done     <= 1'b0;
-        counting <= 1'b0;
-      end else if (!done) begin
-        mem[wp] <= probe;                  // record every cycle, overwriting the oldest
-        wp      <= wp + 4'd1;
-        if (trig) begin
+      end else begin
+        if (!done) begin
+          mem[wp] <= probe;                // record every cycle, overwriting the oldest
+          wp      <= wp + 4'd1;
+        end
+        if (arm) begin
+          done     <= 1'b0;
+          counting <= 1'b0;
+        end else if (trig) begin
           counting <= 1'b1;                // this write is the 1st of 7 after the match
           left     <= 3'd5;
         end else if (counting) begin
@@ -108,8 +110,10 @@ phases:
   - { name: "Fill the buffer, then arm", cycles: 20, set: { rst: 0, arm: { seq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] }, probe: { seq: [1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4] } } }
   - { name: "The trigger fires, capture runs on and stops", cycles: 20, set: { probe: { seq: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 3, 4] } } }
   - { name: "Read back all 16 samples, oldest first", cycles: 16, set: { probe: 3, rd_addr: { seq: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] } } }
+  - { name: "Armed again mid-recording, just before a match: no gap", cycles: 40, set: { arm: { at: [0, 12] }, probe: { seq: [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 0, 9, 1, 2, 3, 4] }, rd_addr: count } }
   - { name: "Arm again, random traffic", cycles: 400, set: { arm: { seq: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, probe: random, rd_addr: random } }
   - { name: "Random soak", cycles: 2000, set: { arm: random, probe: random, rd_addr: random, mask: random, value: random } }
+payoff: { kind: analyzer, show: capture }
 skills: ["Counters", "Rising-edge detector"]
 debrief: |
   The trick that makes a logic analyzer useful is that it records *before* it knows what it's waiting for. It can't go back in time, so it never stops writing, and the trigger only decides when to stop. Half the buffer ends up before the moment and half after, which is usually what you want when you're asking "what caused that?"
@@ -125,7 +129,7 @@ Keep the last 16 samples of `probe` in a 16-entry memory:
 - When the trigger fires, keep going for 7 more samples, then stop and set `done`. The sample that matched should end up at `rd_addr` 8, with 8 samples before it and 7 after.
 - Count carefully: `trig` comes out one cycle after the matching sample went in, so the write on the cycle `trig` is high is the first of the 7.
 - Once `done`, `rdata` is the sample at `rd_addr`, counting from the **oldest** one as 0. Before `done`, `rdata` is 0.
-- `arm` clears `done` and arms the trigger (pass it straight through). Recording carries on from wherever the pointer was.
+- `arm` clears `done` and arms the trigger (pass it straight through). Recording carries on from wherever the pointer was, and if you arm it while it's still recording, that cycle's sample is written like any other: a gap would put two samples side by side that never were.
 - `rst` clears `done` and puts the write pointer back at 0.
 
 The wave tab shows your capture next to ours. After you pass, the samples you read back are the picture a logic analyzer draws.
