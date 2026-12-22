@@ -64,6 +64,12 @@ test('lint leaves a clean design alone', () => {
   assert.deepEqual(lint(code, { top: 'm' }), []);
 });
 
+test('lint ignores declarations after a clocked block, and for headers', () => {
+  const code = 'module m(input clk, input d, output reg q, output reg [3:0] y);\n always @(posedge clk) q <= d;\n wire n = ~d;\n integer i;\n always @(*) begin\n  y = 0;\n  for (i = 1; i <= 3; i = i + 1) y[i] = d;\n end\nendmodule';
+  assert.deepEqual(lint(code, { top: 'm' }), []);
+  assert.equal(lint(code.replace('q <= d', 'q = d'), { top: 'm' }).length, 1);
+});
+
 test('explain rewrites Yosys wording', () => {
   const r = explain([{ severity: 'warning', message: "Latch inferred for signal `\\top.\\y' from process `\\top.$proc$1'" }]);
   assert.equal(r[0].title, 'y turned into a latch');

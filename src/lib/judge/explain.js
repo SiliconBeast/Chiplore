@@ -139,12 +139,15 @@ export function lint(code, { top } = {}) {
   for (let i = 0; i < starts.length; i++) {
     const s = starts[i];
     const stop = c.slice(s.after).search(/\b(always|always_ff|always_comb|assign|endmodule)\b/);
-    const body = c.slice(s.after, stop < 0 ? undefined : s.after + stop);
+    // Blank out declarations after the block (wire x = ...) and for (...) headers, keeping positions:
+    // their = and <= aren't assignments to registers.
+    const body = c.slice(s.after, stop < 0 ? undefined : s.after + stop)
+      .replace(/\b(wire|reg|logic|integer|localparam|parameter)\b[^;]*;|\bfor\s*\([^)]*\)/g, (m) => m.replace(/[^\n]/g, ' '));
     const clocked = s.kw === 'always_ff' || /\b(posedge|negedge)\b/.test(s.sens);
     const comb = s.kw === 'always_comb' || /^\s*\*\s*$|^\(\s*\*\s*\)$/.test(s.sens.trim());
     if (clocked) {
       const b = body.match(/(^|[^<>=!])=(?!=)/m);
-      if (b && !/\bfor\s*\(/.test(body)) out.push({ severity: 'warning', line: lineOf(c, s.after + b.index + b[1].length), title: 'Blocking = in a clocked block', detail: 'Use <= for registers in always @(posedge clk). With =, the order of your lines starts to matter, and simulation can disagree with the hardware you get.' });
+      if (b) out.push({ severity: 'warning', line: lineOf(c, s.after + b.index + b[1].length), title: 'Blocking = in a clocked block', detail: 'Use <= for registers in always @(posedge clk). With =, the order of your lines starts to matter, and simulation can disagree with the hardware you get.' });
     } else if (comb) {
       const b = body.match(/<=/);
       if (b) {

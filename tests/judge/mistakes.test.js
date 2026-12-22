@@ -110,3 +110,67 @@ test('extra output port is reported', async () => {
   assert.equal(r.status, 'port-error');
   assert.match(titles(r), /Extra port dbg/);
 });
+
+// ---- the interview set: one classic wrong answer (or two) per problem.
+// [slug, what's wrong, from, to, the check that must fail, pattern the judge should name (optional)]
+const WRONG = [
+  ['barrel-rotate', 'shifts in zeros', '{s2[6:0], s2[7]}', "{s2[6:0], 1'b0}", 'Rotate left'],
+  ['barrel-rotate', 'ignores the direction', 'right ? -amt : amt', 'amt', 'Rotate right'],
+  ['saturating-add', 'wraps', '!sat ? s[7:0] : (s[8] ? -8\'sd128 : 8\'sd127)', 's[7:0]', 'Too big'],
+  ['saturating-add', 'sticks at the wrong limit', 's[8] ? -8\'sd128 : 8\'sd127', 's[8] ? 8\'sd127 : -8\'sd128', 'Too big', 'inverted'],
+  ['forward-or-stall', 'forwards x0', "mem_we && (mem_rd != 5'd0)", 'mem_we', 'x0 never'],
+  ['forward-or-stall', 'WB beats MEM', "(mem_ok && mem_rd == ex_rs1) ? FROM_MEM : (wb_ok && wb_rd == ex_rs1) ? FROM_WB", "(wb_ok && wb_rd == ex_rs1) ? FROM_WB : (mem_ok && mem_rd == ex_rs1) ? FROM_MEM", 'Both match'],
+  ['divide-by-three', 'one third duty', 'assign clk_out = p | n;', 'assign clk_out = p;', 'One and a half'],
+  ['top-two', 'forgets the old best', 'second <= first;', '', 'Rising numbers'],
+  ['top-two', 'loses a repeated maximum', 'x > second', 'x > second && x != first', 'A tie'],
+  ['serial-divider', '8-bit partial remainder', 'wire [8:0] part = {rem, quo[15]};', "wire [8:0] part = {1'b0, rem[6:0], quo[15]};", 'A big divisor'],
+  ['serial-divider', 'reads den live', "part >= {1'b0, d}", "part >= {1'b0, den}", 'The inputs can change'],
+  ['serial-divider', 'restarts while busy', 'if (!busy) begin', 'if (!busy || start) begin', 'start is ignored'],
+  ['divisible-by-three', 'least significant bit first', 'R1: state <= b ? R0 : R2;', 'R1: state <= b ? R2 : R1;', '110 is six'],
+  ['spi-controller', 'least significant bit first', 'assign mosi = sh[7];', 'assign mosi = sh[0];', 'Sends A5'],
+  ['spi-controller', 'reads miso on the falling edge', '{sh[6:0], 1\'b0};', "{sh[6:0], 1'b0}; rx <= {rx[6:0], miso}; if (0)", 'Reads a byte'],
+  ['weighted-round-robin', 'ignores the weights', "req[cur] && (left != 2'd0)", "1'b0", 'Longer turns'],
+  ['weighted-round-robin', 'keeps an idle turn alive', "end else begin left <= 2'd0; end", 'end', 'An idle cycle'],
+  ['bytes-to-word', 'stalls while a word waits', "(count != 2'd3) || out_free", 'out_free', 'Output stuck'],
+  ['bytes-to-word', 'loses a cycle per word', '!out_valid || out_ready', '!out_valid', 'Take a word'],
+  ['bytes-to-word', 'big-endian', '{in_data, part}', '{part[7:0], part[15:8], part[23:16], in_data}', '11 22 33 44'],
+  ['credit-counter', 'counts a send and a refund as a send', 'send && !refund', 'send', 'Send and refund together'],
+  ['credit-counter', 'goes past eight', "refund && !send && count != 4'd8", 'refund && !send', 'Never more than eight'],
+  ['lru-four-way', 'takes turns instead', 'else if (use)', 'else if (use && way == oldest)', 'Using a way again'],
+  ['cache-tags', 'no valid bit', 'valid[line] && (tag[line] == addr[7:5])', '(tag[line] == addr[7:5])', 'First touch'],
+  ['cache-tags', 'saves to the new address', '{tag[line], line, 2\'b00}', "{addr[7:2], 2'b00}", 'Written lines'],
+  ['cache-tags', 'saves clean lines too', 'valid[line] && dirty[line]', 'valid[line]', 'Same line, new tag'],
+  ['cache-tags', 'a write miss stays clean', 'dirty[line] <= we;', "dirty[line] <= 1'b0;", 'A write that misses'],
+  ['fifo-on-block-ram', 'no look-ahead', '.raddr(rp_next[2:0])', '.raddr(rp[2:0])', 'Drain it'],
+  ['fifo-on-block-ram', 'shows a byte before the RAM has it', 'empty <= (wp == rp_next);', "empty <= (wp + {3'd0, push} == rp_next);", 'One byte'],
+  ['reset-synchronizer', 'synchronous reset', '@(posedge clk or negedge arst_n)', '@(posedge clk)', 'Goes into reset', 'late'],
+  ['reset-synchronizer', 'one flip-flop', 'assign rst_n = safe;', 'assign rst_n = meta;', 'Leaves reset', 'early'],
+  ['pulse-with-receipt', 'no wait for the receipt', 'if (send && !busy)', 'if (send)', 'send is ignored'],
+  ['pulse-with-receipt', 'one flip-flop on the way back', 'back2 <= back1;', 'back2 <= b2;', 'One event'],
+  ['word-handshake', 'ready checks only req', 'assign ready = !req && !ack2;', 'assign ready = !req;', 'send is ignored'],
+  ['word-handshake', 'hold changes mid-flight', 'ack1 <= ack;', 'ack1 <= ack; if (send) hold <= din;', 'send is ignored'],
+  ['async-fifo', 'binary pointers across the clocks', 'wgray <= wnext ^ (wnext >> 1);', 'wgray <= wnext;', 'Fill it up'],
+  ['async-fifo', 'one flip-flop into the read side', 'w2 <= w1;', 'w2 <= wgray;', 'One byte'],
+  ['async-fifo', 'full never compares the lap', '{~r2[3:2], r2[1:0]}', '{~r2[3], r2[2:0]}', 'Fill it up'],
+  ['clock-switch', 'a plain mux', 'assign clk_out = (clk_a & a_on) | (clk_b & b_on);', 'assign clk_out = rst_n & (sel ? clk_b : clk_a);', 'Switch at an awkward'],
+  ['clock-switch', 'does not wait for the other gate', 'sel && !a_on', 'sel', 'Switch to clk_b'],
+];
+for (const [slug, what, from, to, check, pattern] of WRONG) {
+  test(`${slug}: ${what}`, async () => {
+    const r = await judge(P[slug], swap(slug, from, to), sim);
+    assert.equal(r.status, 'fail', JSON.stringify(r.notes));
+    const failed = r.phases.filter((p) => !p.pass);
+    const ph = failed.find((p) => p.name.startsWith(check));
+    assert.ok(ph, `"${check}" should fail. Failing: ${failed.map((p) => p.name).join(' | ')}`);
+    if (pattern) assert.equal(ph.pattern?.id, pattern);
+  });
+}
+
+test('sending on every clock without waiting for the receipt really loses events', async () => {
+  const r = await judge(P['pulse-with-receipt'], swap('pulse-with-receipt', 'if (send && !busy)', 'if (send)'), sim);
+  const ph = r.phases.find((p) => p.name.startsWith('Always sending'));
+  const { steps } = r.traces.user;
+  const arrived = steps.filter((s, i) => i && s.t >= ph.start * 10 && s.t < ph.end * 10
+    && steps[i - 1].values.bclk === '0' && s.values.bclk === '1' && steps[i - 1].values.pulse === '1').length;
+  assert.ok(arrived < (ph.end - ph.start) / 2, `${arrived} of ${ph.end - ph.start} events arrived`);
+});

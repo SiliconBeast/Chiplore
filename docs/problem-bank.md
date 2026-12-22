@@ -102,7 +102,19 @@ npm test                                  # all of tests/
 PROBLEM=decade-counter node --test tests/judge/problems.test.js
 ```
 
-`problems.test.js` fails if the reference doesn't build, doesn't pass, if a phase never sees a known output value, or if the starter already passes. Add a wrong answer to `mistakes.test.js` when a problem has a classic bug worth catching with a specific message.
+`problems.test.js` fails if the reference doesn't build, doesn't pass, if a phase never sees a known output value, or if the starter already passes. Add the classic wrong answers to the `WRONG` table in `mistakes.test.js`, each with the check that has to catch it. A reference always agrees with itself, so also add a model to `truth.test.js`: a few lines of JavaScript that work out the right answer from the inputs alone. Do both: the first draft of the divider problem warned about an overflow that can't happen at that width, and only planting the bug showed it.
+
+### Two clocks, or both edges
+
+The judge drives one clock (`clock:`, 10 ns) and compares outputs once per cycle of it. There are two ways to go beyond that.
+
+**A second clock.** Give the other clock input `{ clock: 14 }` in **every** phase. It runs on its own time, and an edge that would land on a judged-clock edge moves half a nanosecond later, so results never depend on which came first. Judge on the clock that the inputs belong to, use a slower, a faster and a nearly equal ratio, and spell out every register in the statement, because the compare is exact. `cdc/async-fifo.md` is the one to copy.
+
+**No judged clock.** Leave `clock:` out and drive the clock as an ordinary input: `clk: { seq: [0, 1] }`. Each "cycle" is then one step, and outputs are compared on every step, so half periods and glitches show. Make each phase a whole number of clock periods (every `seq` restarts per phase), and never change another input on the step where an edge that samples it happens. See `sequential/divide-by-three.md` and `cdc/clock-switch.md`.
+
+Name clock inputs with `clk` in them. The problem page uses that for its "clocked" and "two clocks" labels, and leaves out "Run it on a real board" when there are two.
+
+What a simulator can't show: metastability, and a multi-bit bus sampled halfway through a change. A design that sends binary pointers across clocks passes a data-only check. If the lesson is about that, make the crossing signal an output and check it, as the async FIFO does with `wgray`.
 
 ### Good test phases
 

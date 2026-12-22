@@ -13,7 +13,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
   <section class="wrap bank-head">
     <p class="kicker" data-scramble>Practice</p>
     <h1 class="display" style="margin-top: 14px">Write it, run it, <span class="it">get graded.</span></h1>
-    <p class="lead" style="max-width: 640px; margin: 18px 0 0">{all.length} problems, from a two-way switch to a skid buffer. Your Verilog runs against a hidden reference, cycle by cycle, right in this tab. When something's off, you get the cycle, the inputs and a guess at what went wrong, not just a red cross.</p>
+    <p class="lead" style="max-width: 640px; margin: 18px 0 0">{all.length} problems, from a two-way switch to a FIFO between two clocks. Your Verilog runs against a hidden reference, cycle by cycle, right in this tab. When something's off, you get the cycle, the inputs and a guess at what went wrong, not just a red cross.</p>
     <p class="caps" style="margin-top: 22px"><span data-solved-count>0</span> of {all.length} solved · {interview} tagged for interviews · nothing leaves your browser</p>
 
     <div class="tabs filters" role="group" aria-label="Filter by topic">

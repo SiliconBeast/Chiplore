@@ -19,6 +19,7 @@ npm run test:all     #    all of the above, in order
 | `tests/sim/engine.test.js` | the netlist simulator: 0/1/X, flops, memories, timed inputs, sampling |
 | `tests/sim/views.test.js` | waves, schematic and code ↔ net linking |
 | `tests/judge/problems.test.js` | every problem: reference builds and passes, starter builds and fails |
+| `tests/judge/truth.test.js` | the interview set's references against independent JavaScript models: queues, division, an SPI peripheral, bytes across two clocks |
 | `tests/judge/mistakes.test.js` | common wrong answers get the right diagnosis ("one clock late", ...) |
 | `tests/judge/units.test.js` | stimulus, compare, friendly Yosys messages |
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
