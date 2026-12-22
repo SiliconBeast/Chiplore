@@ -26,6 +26,66 @@ export const cards = {
       why: 'XOR is the "are these different?" gate. That is why it shows up in adders, parity and comparators.',
     },
   ],
+  'cmos-gates': [
+    {
+      q: 'Which input value closes a PMOS transistor?',
+      options: ['0', '1', 'Either one', 'It needs a clock edge'],
+      answer: 0,
+      why: 'A PMOS closes on 0 and an NMOS closes on 1. That is why one input can drive both and always have exactly one of them on.',
+    },
+    {
+      q: 'In a 2-input NAND, how are the two NMOS transistors wired?',
+      options: ['In series, between the output and ground', 'In parallel, between the output and ground', 'In series, between VDD and the output', 'In parallel, between VDD and the output'],
+      answer: 0,
+      why: 'The output should be 0 only when both inputs are 1, so the way to ground must need both switches closed. That means a row.',
+    },
+    {
+      q: 'Why does an AND gate take more transistors than a NAND in CMOS?',
+      options: ['A single CMOS stage always inverts, so AND is a NAND plus an inverter', 'AND needs bigger transistors', 'AND has an extra input', 'It does not, they are the same'],
+      answer: 0,
+      why: 'A 1 on an input closes an NMOS, which pulls the output down. Getting the inversion back out costs two more transistors: 6 against 4.',
+    },
+  ],
+  'boolean-algebra': [
+    {
+      q: 'What does xy + x(NOT y) simplify to?',
+      options: ['x', 'y', 'xy', '1'],
+      answer: 0,
+      why: 'x is 1 in both terms and y takes both values, so y has no say. A loop on a Karnaugh map is this move, drawn.',
+    },
+    {
+      q: 'Why are Karnaugh map columns labelled 00, 01, 11, 10?',
+      options: ['So neighbouring squares differ in exactly one input', 'It is ordinary counting order', 'To put the 1s in the middle', 'So the map fits on a page'],
+      answer: 0,
+      why: 'Squares that touch can only merge if they differ in one letter. Counting order would put 01 next to 10, which differ in two.',
+    },
+    {
+      q: 'What can you do with a don\'t-care square?',
+      options: ['Treat it as 0 or 1, whichever makes the loops bigger', 'Always treat it as 1', 'Always treat it as 0', 'Leave it out of every loop'],
+      answer: 0,
+      why: 'That input never happens, so either answer is fine. Bigger loops mean fewer letters, and that means fewer gates.',
+    },
+  ],
+  'combinational-circuits': [
+    {
+      q: 'How many select bits does an 8-to-1 multiplexer need?',
+      options: ['3', '8', '4', '1'],
+      answer: 0,
+      why: 'Three bits can name 2 × 2 × 2 = 8 inputs.',
+    },
+    {
+      q: 'A 3-to-8 decoder gets the input 101. Which outputs are 1?',
+      options: ['Only output 5', 'Outputs 0 and 2', 'Every output up to 5', 'Every output except 5'],
+      answer: 0,
+      why: 'A decoder raises exactly one wire, the one whose number is on the input. That pattern is called one-hot.',
+    },
+    {
+      q: 'What does a priority encoder do that a plain encoder can\'t?',
+      options: ['Give a sensible answer when several inputs are 1 at once', 'Remember its last answer', 'Work without a clock', 'Handle more than 8 inputs'],
+      answer: 0,
+      why: 'A plain encoder mixes the numbers together: inputs 1 and 2 come out as 3. A priority encoder picks one winner, and its valid output says if there was one.',
+    },
+  ],
   'clocks-and-edges': [
     {
       q: 'A clock runs at 100 MHz. How long is one period?',
@@ -64,6 +124,60 @@ export const cards = {
       options: ['sig inverted', 'sig delayed by one clock through a flip-flop', 'The clock divided by two', 'A debounced sig'],
       answer: 1,
       why: 'sig_d is last cycle\'s sig. "High now and low last cycle" is exactly a rising edge, which is why the inverter sits on the delayed copy.',
+    },
+  ],
+  latches: [
+    {
+      q: 'A latch is open while clk is 1. d changes while clk is 1. What does the output do?',
+      options: ['Follows d straight away', 'Waits for the next rising edge', 'Waits for clk to fall, then changes', 'Holds its old value'],
+      answer: 0,
+      why: 'An open latch is transparent. It only holds once its enable goes to 0.',
+    },
+    {
+      q: 'A rising-edge flip-flop is two latches in a row. When is the first one, the master, open?',
+      options: ['While clk is 0', 'While clk is 1', 'All the time', 'Only when q changes'],
+      answer: 0,
+      why: 'It gathers d while the clock is low and shuts as the clock rises. The second latch then opens, so there is never a straight path from d to q.',
+    },
+    {
+      q: 'Why does a clock-gating cell pass its enable through a latch?',
+      options: ['So the enable can\'t move while the clock is high and cut a pulse short', 'To delay the clock by a cycle', 'To store the clock', 'Because AND gates are slow'],
+      answer: 0,
+      why: 'The latch is only open while the clock is low. If the enable moved while the clock was high, the AND would let out a stub of a pulse.',
+    },
+  ],
+  registers: [
+    {
+      q: 'What does q <= {q[6:0], din}; build?',
+      options: ['An 8-bit shift register', 'An 8-bit counter', 'An adder', 'A 7-bit register that ignores din'],
+      answer: 0,
+      why: 'Every bit moves up one place and din drops into bit 0. It is eight flip-flops in a chain, with no other logic.',
+    },
+    {
+      q: 'A register\'s enable is 0. How does it keep its value in most designs?',
+      options: ['A mux feeds q back to d, so it reloads itself', 'The clock is switched off with an AND gate', 'The reset is held', 'It turns into a latch'],
+      answer: 0,
+      why: 'if (en) q <= d; leaves the clock alone. "Keep" really means "load what you already hold" on every edge.',
+    },
+  ],
+  counters: [
+    {
+      q: 'How many different values does a 5-bit counter go through before it repeats?',
+      options: ['32', '31', '5', '10'],
+      answer: 0,
+      why: '2 to the power 5 is 32: the values 0 to 31. The largest value is one less than the number of values.',
+    },
+    {
+      q: 'A counter runs 0, 1, ... up to N, then goes back to 0. How many cycles is one round?',
+      options: ['N + 1', 'N', 'N - 1', '2N'],
+      answer: 0,
+      why: 'Zero takes a cycle too. For a round of 10 you compare with 9.',
+    },
+    {
+      q: 'You need something to happen once every 1000 clocks. What is the clean way?',
+      options: ['A counter that makes a one-cycle enable, on the same clock', 'Use the counter\'s top bit as a new clock', 'An AND gate on the clock', 'A chain of 1000 latches'],
+      answer: 0,
+      why: 'A clock made from logic arrives late and can glitch. With an enable, every flip-flop stays on the one real clock.',
     },
   ],
   'where-setup-comes-from': [

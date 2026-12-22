@@ -1,0 +1,151 @@
+---
+// An inverter, a NAND and a NOR drawn as switches. Flip an input and see which
+// transistors close, and which rail the output ends up tied to.
+import './xp.css';
+interface Props { gate?: 'inv' | 'nand' | 'nor' }
+const { gate = 'inv' } = Astro.props;
+const id = `gs-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-gateswitches data-start={gate}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Gates from switches</p>
+    <p class="caps quiet">PMOS closes on 0 · NMOS closes on 1</p>
+  </figcaption>
+  <p class="xp-prompt">Flip the inputs. Before you do, guess which switches will close and which rail the output gets connected to.</p>
+  <div class="xp-btns" style="justify-content: space-between">
+    <div class="xp-seg" role="group" aria-label="Which gate">
+      <button type="button" data-gate="inv" aria-pressed="false">Inverter</button>
+      <button type="button" data-gate="nand" aria-pressed="false">NAND</button>
+      <button type="button" data-gate="nor" aria-pressed="false">NOR</button>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <button type="button" class="btn sm mono" data-in="a" aria-pressed="false">a = 0</button>
+      <button type="button" class="btn sm mono" data-in="b" aria-pressed="false">b = 0</button>
+    </div>
+  </div>
+  <div class="xp-fig"><svg viewBox="0 0 640 300" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, tween, still, MS } from '../../lib/explorables/kit.js';
+  import { gates, solve } from '../../lib/explorables/cmos.js';
+
+  // Where each transistor sits (centre of its channel), and the wire of each node.
+  const H = 26; // half the height of a transistor
+  const VDD = 26, GND = 274;
+  const LAYOUT: Record<string, any> = {
+    inv: {
+      fets: { P1: [320, 90], N1: [320, 210] },
+      wires: { vdd: `M320 ${VDD}V64`, gnd: `M320 236V${GND}`, y: 'M320 116V184M320 150H520' },
+      runs: [
+        { via: ['P1'], d: `M320 ${VDD}V150H520` },
+        { via: ['N1'], d: `M520 150H320V${GND}` },
+      ],
+    },
+    nand: {
+      fets: { P1: [230, 76], P2: [410, 76], N1: [320, 174], N2: [320, 234] },
+      wires: { vdd: `M230 ${VDD}V50M410 ${VDD}V50`, gnd: `M320 260V${GND}`, y: 'M230 102V126H410V102M320 126V148M410 126H520', m: 'M320 200V208' },
+      runs: [
+        { via: ['P1'], d: `M230 ${VDD}V126H520` },
+        { via: ['P2'], d: `M410 ${VDD}V126H520` },
+        { via: ['N1', 'N2'], d: `M520 126H320V${GND}` },
+      ],
+    },
+    nor: {
+      fets: { P1: [320, 66], P2: [320, 126], N1: [230, 224], N2: [410, 224] },
+      wires: { vdd: `M320 ${VDD}V40`, m: 'M320 92V100', gnd: `M230 250V${GND}M410 250V${GND}`, y: 'M320 152V174M230 198V174H410V198M410 174H520' },
+      runs: [
+        { via: ['P1', 'P2'], d: `M320 ${VDD}V174H520` },
+        { via: ['N1'], d: `M520 174H230V${GND}` },
+        { via: ['N2'], d: `M520 174H410V${GND}` },
+      ],
+    },
+  };
+  const colour = (v: number | string) => (v === 1 ? 'var(--link)' : v === 0 ? 'var(--text2)' : v === 'short' ? 'var(--red)' : 'var(--line3)');
+
+  document.querySelectorAll<HTMLElement>('[data-gateswitches]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const say = root.querySelector<HTMLElement>('[data-say]')!;
+    const inputs: Record<string, number> = { a: 0, b: 0 };
+    let kind = root.dataset.start!;
+    let last: number | string | null = null;
+    let stop = () => {};
+
+    function draw(moved: boolean) {
+      const g = (gates as any)[kind], L = LAYOUT[kind];
+      const { on, nodes } = solve(g, inputs);
+      stop();
+      svg.replaceChildren();
+      for (const [y, name] of [[VDD, 'VDD · 1'], [GND, 'GND · 0']] as const) {
+        el('path', { d: `M150 ${y}H490`, stroke: y === VDD ? 'var(--link)' : 'var(--text2)', 'stroke-width': 2 }, svg);
+        el('text', { x: 138, y: y + 4, 'text-anchor': 'end' }, svg).textContent = name;
+      }
+      for (const [n, d] of Object.entries(L.wires)) {
+        el('path', { d, fill: 'none', stroke: colour(nodes[n]), 'stroke-width': 2, 'stroke-dasharray': nodes[n] === 'z' ? '3 4' : null }, svg);
+      }
+      for (const f of g.fets) {
+        const [x, y] = L.fets[f.id], shut = on[f.id];
+        const c = shut ? colour(nodes[f.a]) : 'var(--line3)';
+        // The channel, drawn as a switch: closed is a straight bar, open swings away.
+        el('path', { d: `M${x} ${y - H}v8M${x} ${y + H}v-8`, stroke: c, 'stroke-width': 2 }, svg);
+        el('path', { d: shut ? `M${x} ${y - H + 8}V${y + H - 8}` : `M${x} ${y + H - 8}L${x + 17} ${y - H + 12}`, stroke: c, 'stroke-width': shut ? 3.5 : 2, 'stroke-linecap': 'round' }, svg);
+        for (const s of [-1, 1]) el('circle', { cx: x, cy: y + s * (H - 8), r: 2.6, style: `fill: ${c}` }, svg);
+        // The gate that works it. The bubble marks a PMOS: closed when the input is 0.
+        const gx = x - 14, v = inputs[f.gate];
+        el('path', { d: `M${gx} ${y - 12}V${y + 12}`, stroke: colour(v), 'stroke-width': 2 }, svg);
+        if (f.type === 'p') el('circle', { cx: gx - 5, cy: y, r: 4, fill: 'none', stroke: colour(v), 'stroke-width': 1.5 }, svg);
+        el('path', { d: `M${gx - (f.type === 'p' ? 9 : 0)} ${y}H${gx - 26}`, stroke: colour(v), 'stroke-width': 1.5 }, svg);
+        el('text', { x: gx - 31, y: y + 4, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = `${f.gate}=${v}`;
+        el('text', { x: x + 26, y: y + 4 }, svg).textContent = f.type === 'p' ? 'PMOS' : 'NMOS';
+      }
+      const out = nodes.y, oy = kind === 'inv' ? 150 : kind === 'nand' ? 126 : 174;
+      el('circle', { cx: 520, cy: oy, r: 4, style: `fill: ${colour(out)}` }, svg);
+      const t = el('text', { x: 534, y: oy + 7, style: `font-family: var(--dots); font-weight: 900; font-size: 22px; fill: ${colour(out)}` }, svg);
+      t.textContent = `y=${out}`;
+
+      // Charge runs along every path that is closed: in from VDD, or out to ground.
+      if (moved && out !== last && !still()) {
+        const live = L.runs.filter((r: any) => r.via.every((q: string) => on[q])).map((r: any) => {
+          const p = el('path', { d: r.d, fill: 'none', stroke: 'none' }, svg) as SVGPathElement;
+          return { p, len: p.getTotalLength(), dot: el('circle', { r: 5, style: `fill: ${colour(out)}` }, svg) };
+        });
+        stop = tween(MS.slow, (k: number) => live.forEach(({ p, len, dot }: any) => {
+          const q = p.getPointAtLength(len * k);
+          dot.setAttribute('cx', q.x); dot.setAttribute('cy', q.y);
+        }), () => live.forEach(({ dot }: any) => dot.remove()));
+      }
+      last = out;
+
+      root.querySelectorAll<HTMLButtonElement>('[data-gate]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.gate === kind)));
+      root.querySelectorAll<HTMLButtonElement>('[data-in]').forEach((b) => {
+        const k = b.dataset.in!;
+        b.hidden = !g.inputs.includes(k);
+        b.textContent = `${k} = ${inputs[k]}`;
+        b.setAttribute('aria-pressed', String(!!inputs[k]));
+      });
+      say.innerHTML = story(inputs.a, inputs.b);
+      say.className = `xp-say ${out ? 'good' : ''}`;
+    }
+
+    function story(a: number, b: number) {
+      if (kind === 'inv') {
+        return a
+          ? '<b>a = 1.</b> The bottom switch closes and the top one opens. The output is tied to ground, so y is 0.'
+          : '<b>a = 0.</b> The top switch closes and the bottom one opens. The output is tied to VDD, so y is 1. One transistor is always off, so there is never a path straight from VDD to ground.';
+      }
+      if (kind === 'nand') {
+        if (a && b) return '<b>Both inputs are 1.</b> Both NMOS close, and because they sit in a row that finally completes the path to ground. y is 0. It is the only way this gate can output 0.';
+        if (!a && !b) return '<b>Both inputs are 0.</b> Both PMOS close side by side, so VDD reaches the output twice over. y is 1, and it gets there faster than with one.';
+        return `<b>Only ${a ? 'a' : 'b'} is 1.</b> One NMOS closed, but the other still breaks the path to ground. The PMOS on ${a ? 'b' : 'a'} is enough to pull y up to 1.`;
+      }
+      if (!a && !b) return '<b>Both inputs are 0.</b> Both PMOS close, and since they sit in a row they both have to. Charge squeezes through two of the weaker kind of transistor to reach y. This is the slow move of a NOR.';
+      if (a && b) return '<b>Both inputs are 1.</b> Either NMOS alone would pull y to ground. Here both do. y is 0.';
+      return `<b>Only ${a ? 'a' : 'b'} is 1.</b> One NMOS is enough to reach ground, and the matching PMOS has cut the way up. y is 0.`;
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-gate]').forEach((b) => b.addEventListener('click', () => { kind = b.dataset.gate!; last = null; draw(false); }));
+    root.querySelectorAll<HTMLButtonElement>('[data-in]').forEach((b) => b.addEventListener('click', () => { inputs[b.dataset.in!] ^= 1; draw(true); }));
+    draw(false);
+  });
+</script>

@@ -1,0 +1,103 @@
+---
+title: Karnaugh maps
+course: digital-logic
+unit: 1
+order: 4
+minutes: 11
+art: gate
+skill: Boolean algebra
+summary: Rearrange a truth table so that simplification becomes something you can see. Then find out why nobody does it by hand at work.
+next:
+  title: Multiplexers, decoders and encoders
+  href: /learn/digital-logic/multiplexers-and-decoders/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import KMap from '../../../components/explorables/KMap.astro';
+
+Boolean algebra will shrink any expression, if you spot the right move. That's the trouble with it. In the majority circuit two lessons ago, the trick was to write $abc$ three times, and nothing on the page told you to. Miss it and you build a bigger circuit without ever knowing a smaller one existed.
+
+In 1953 Maurice Karnaugh, at Bell Labs, published a way to lay out a truth table so your eyes find those moves for you.[^karnaugh]
+
+## The one move that matters
+
+Nearly every simplification is this one, used again and again:
+
+$$
+x\,y + x\,\bar{y} = x
+$$
+
+Two terms that agree on everything except one letter merge, and that letter disappears. If the output is 1 whether $y$ is 0 or 1, then $y$ has no say.
+
+So the job is to find rows of the truth table that differ in exactly one input and both output 1. In an ordinary table those rows can be far apart. With four inputs, `0000` and `1000` are eight rows from each other.
+
+## The map
+
+Fold the table into a grid. Two inputs run down the side, two along the top. Label the rows and columns in the order `00, 01, 11, 10`, not in counting order. Each step in that sequence changes one bit, including the step from `10` back round to `00`.
+
+<Note term="Gray code">A counting order where neighbours differ in one bit. You'll meet it again when numbers cross between clocks.</Note>
+
+Now any two squares that touch differ in exactly one input. So two 1s side by side are a pair you can merge. Four 1s in a block are two pairs that merge again, which drops two letters. Eight drop three.
+
+The rules for drawing loops:
+
+1. A loop is a rectangle holding 1, 2, 4, 8 or 16 squares, all of them 1.
+2. The map wraps. The left edge touches the right, the top touches the bottom, and the four corners make a block.
+3. Make every loop as big as you can. Bigger loops mean fewer letters.
+4. Use as few loops as you can, as long as every 1 is in one. Overlaps are free, because $x + x = x$.
+
+Each loop becomes one term. To read it, ask which inputs stay the same all the way across the loop, and keep only those.
+
+<KMap />
+
+## A worked example: one bar of a digit
+
+The first map is a real circuit. A seven-segment display shows a digit using seven bars. The top bar is lit for 0, 2, 3, 5, 6, 7, 8 and 9, and dark for 1 and 4. The input is the digit in binary, $abcd$, with $a$ worth 8.
+
+Straight from the truth table you'd get eight terms of four letters each, 32 letters. The map gets it down to four terms and 11 letters:
+
+$$
+y = \bar{a}c + \bar{a}bd + a\bar{b}\bar{c} + \bar{b}\bar{c}\bar{d}
+$$
+
+Now use something the table never told you. The input is a decimal digit, so 10 to 15 never arrive. You don't care what the circuit does for them. Mark those six squares **x** and let each loop swallow them or not, whichever makes it bigger. That's the second map:
+
+$$
+y = a + c + bd + \bar{b}\bar{d}
+$$
+
+Six letters. Same display, for every input that can happen.
+
+<Note term="Don't-care">An input combination that can't occur, or whose output nobody looks at. It's freedom you can spend on a smaller circuit.</Note>
+
+Don't-cares have a price. If a 12 does turn up one day, because of a bug or a flipped bit, this circuit will light the bar without complaint. You've only said you don't care. Be sure you mean it.
+
+## Where the map gives up
+
+Click **Checkerboard**. It's a parity circuit: the output is 1 when an odd number of inputs are 1. No two 1s touch, so nothing merges, and the map's answer is all eight terms. Yet three XOR gates do the job. A map only finds the best *AND-OR* circuit. It can't see XOR, or any trick that shares a piece of logic between outputs.
+
+It also runs out of paper. Four inputs fit on a square. Five or six need several maps and a good imagination, and one 32-bit adder has 64.
+
+<InSilicon>
+Nobody draws these at work. Synthesis tools do the job for you, and they don't use maps either. Yosys hands your logic to ABC, which works on a network of small gates and rewrites it piece by piece, with real cell areas and delays in view.[^abc] It'll happily use *more* letters if the result is faster.
+
+So why learn it? Three reasons. Interviewers still ask. The word "don't-care" is everywhere in real RTL: writing `default: y = 'x;` in a `case` hands the synthesis tool exactly the freedom you just used by hand. And once you've seen that $y$ drops out because the output ignores it, you'll read tool output and spot the same thing.
+</InSilicon>
+
+<Quiz
+  skill="Boolean algebra"
+  question="A loop covers the four corners of the map: abcd = 0000, 0010, 1000 and 1010. Which term is it?"
+  options={[
+    '(NOT b) AND (NOT d)',
+    '(NOT a) AND (NOT c)',
+    'a AND c',
+    '(NOT a) AND (NOT b) AND (NOT c) AND (NOT d)',
+  ]}
+  answer={0}
+  right="Right. a and c each take both values across the corners, so they drop out. b and d are 0 in all four."
+  wrong="Write the four numbers under each other and look down each column. Which bits never change?"
+/>
+
+[^karnaugh]: M. Karnaugh, "The map method for synthesis of combinational logic circuits", Transactions of the American Institute of Electrical Engineers, Part I, vol. 72, no. 5, pp. 593–599, 1953. https://doi.org/10.1109/TCE.1953.6371932
+[^abc]: ABC: A System for Sequential Synthesis and Verification, Berkeley Logic Synthesis and Verification Group. https://people.eecs.berkeley.edu/~alanmi/abc/

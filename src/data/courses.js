@@ -13,22 +13,27 @@ export const courses = [
     units: [
       {
         title: 'Bits and gates',
-        skills: ['Binary and bits', 'Logic gates', 'Truth tables', 'Boolean algebra', 'Combinational circuits'],
+        skills: ['Binary and bits', 'Logic gates', 'Truth tables', 'CMOS gates', 'Boolean algebra', 'Combinational circuits'],
         items: [
           { kind: 'lesson', title: 'What a logic gate really is', href: '/learn/digital-logic/logic-gates/', minutes: 8 },
           { kind: 'lesson', title: 'Truth tables and Boolean algebra', href: '/learn/digital-logic/truth-tables/', minutes: 10 },
-          { kind: 'practice', title: 'Build a 2-to-1 multiplexer' },
+          { kind: 'lesson', title: 'From transistor to gate', href: '/learn/digital-logic/transistor-to-gate/', minutes: 12 },
+          { kind: 'lesson', title: 'Karnaugh maps', href: '/learn/digital-logic/karnaugh-maps/', minutes: 11 },
+          { kind: 'lesson', title: 'Multiplexers, decoders and encoders', href: '/learn/digital-logic/multiplexers-and-decoders/', minutes: 12 },
+          { kind: 'practice', title: 'Build a 2-to-1 multiplexer', href: '/practice/combinational/two-way-switch/' },
         ],
       },
       {
         title: 'Flip-flops and clocks',
-        skills: ['Clocks and edges', 'The D flip-flop', 'Registers', 'Counters', 'Setup and hold'],
+        skills: ['Clocks and edges', 'The D flip-flop', 'Setup and hold', 'Latches', 'Registers', 'Counters'],
         items: [
           { kind: 'lesson', title: 'Clocks and edges', href: '/learn/digital-logic/clocks-and-edges/', minutes: 6 },
           { kind: 'lesson', title: 'The D flip-flop', href: '/learn/digital-logic/d-flip-flop/', minutes: 12 },
           { kind: 'practice', title: 'Draw the waveform', href: '/practice/draw-the-waveform/' },
           { kind: 'lab', title: 'Rising-edge detector', href: '/lab/' },
           { kind: 'lesson', title: 'Setup and hold, gently', href: '/learn/digital-logic/setup-and-hold/', minutes: 10 },
+          { kind: 'lesson', title: 'Latches vs flip-flops', href: '/learn/digital-logic/latches-vs-flip-flops/', minutes: 12 },
+          { kind: 'lesson', title: 'Registers, shift registers and counters', href: '/learn/digital-logic/registers-and-counters/', minutes: 13 },
         ],
       },
       {

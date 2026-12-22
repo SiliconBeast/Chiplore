@@ -1,7 +1,7 @@
 # Explorables
 
-Interactive figures that teach timing by letting you break things. They live in
-`src/components/explorables/`, drop into any MDX lesson, and are all on one page at
+Interactive figures that teach by letting you break things. They live in
+`src/components/explorables/` and drop into any MDX lesson. The timing ones are also on one page at
 [`/explorables/`](../src/pages/explorables.astro).
 
 | Component | Use it in a lesson | What the learner finds out |
@@ -17,6 +17,11 @@ Interactive figures that teach timing by letting you break things. They live in
 | `LatchSpice.astro` | `<LatchSpice />` | Cross-coupled inverters released µV off balance. log(gap) is a straight line with slope 1/τ; smaller starts run parallel. τ = C/g_m, so load and supply change it. |
 | `RingSpice.astro` | `<RingSpice />` | Driver, bond wire and pin as an RLC. Dashed formula vs ngspice; red circles mark extra rising edges (double clocking). Series R, L and edge rate. |
 | `CrosstalkSpice.astro` | `<CrosstalkSpice />` | Two coupled traces as a ladder in ngspice. Near-end vs far-end crosstalk against spacing, length, edge rate, and outer layer vs between planes. |
+| `GateSwitches.astro` | `<GateSwitches gate="nand" />` | An inverter, NAND and NOR as switches. Which transistors close, which rail the output reaches, and why a NOR rises slowly. Digital logic unit 1. |
+| `KMap.astro` | `<KMap />` | An editable four-variable Karnaugh map with don't-cares. The loops and the expression are the exact minimum; pick a term to see which letters cancel. Digital logic unit 1. |
+| `MuxInside.astro` | `<MuxInside />` | A 4-to-1 mux is a decoder, four ANDs and an OR. Changes on unselected inputs stop at their gate. Digital logic unit 1. |
+| `TwoLatches.astro` | `<TwoLatches />` | One latch against two back to back. Scrub time, redraw d, and see why only the pair acts on the edge. Digital logic unit 2. |
+| `FourFlops.astro` | `<FourFlops />` | The same four flip-flops as a register, a shift register and a counter. Only the wiring into d changes. Digital logic unit 2. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.
@@ -82,6 +87,12 @@ The numbers are chosen to teach, not to match a datasheet. What each one assumes
   except for the skew you add. The report mirrors OpenSTA's `report_checks` layout.
 - **Pipeline.** Eight blocks totalling 11.4 ns; 0.40 ns per register. "Place them evenly"
   brute-forces the best positions for the current register count.
+- **GateSwitches.** Transistors are perfect switches (`src/lib/explorables/cmos.js`). No resistance,
+  leakage or threshold drop; the lesson text covers those.
+- **KMap.** Exact two-level minimum by search (`src/lib/explorables/kmap.js`): fewest terms, then
+  fewest letters. Where several answers tie, it shows one.
+- **TwoLatches.** Zero delay, 16 steps, four per clock. A d that changes in the same step as the
+  rising edge is too late for that edge.
 
 ## Adding one
 
@@ -93,7 +104,8 @@ The numbers are chosen to teach, not to match a datasheet. What each one assumes
    then what to try. Write like you'd explain it at a whiteboard: short sentences, no
    "Let's dive in", no "crucial", no exclamation marks.
 5. Check: keyboard only, reduced motion, 390 px wide, no console errors.
-6. Add it to `src/pages/explorables.astro` and the table above.
+6. Add it to the table above, and to `src/pages/explorables.astro` if it's about timing.
+7. Put any logic worth testing in `src/lib/explorables/` as plain functions and test it in `tests/explorables/`.
 
 ## Ideas for the next ones
 

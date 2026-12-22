@@ -1,0 +1,117 @@
+---
+// Four flip-flops, three things to put in front of them. The flip-flops never
+// change; only the wiring into d does. Clock it and every bit moves at once.
+import './xp.css';
+const id = `ff-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-fourflops>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Same four flip-flops</p>
+    <p class="caps quiet">bit 3 on the left, bit 0 on the right</p>
+  </figcaption>
+  <p class="xp-prompt">Read the d values first. They show what will happen. Then press Clock and see if you were right.</p>
+  <div class="xp-btns" style="justify-content: space-between">
+    <div class="xp-seg" role="group" aria-label="What feeds the flip-flops">
+      <button type="button" data-mode="load" aria-pressed="false">Register</button>
+      <button type="button" data-mode="shift" aria-pressed="false">Shift register</button>
+      <button type="button" data-mode="count" aria-pressed="true">Counter</button>
+    </div>
+    <button type="button" class="btn sm go" data-clock>Clock</button>
+  </div>
+  <div class="xp-btns" data-inputs style="min-height: 38px"></div>
+  <div class="xp-fig"><svg viewBox="0 0 640 262" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">q in binary</span><span class="xp-v" data-bin></span></div>
+    <div class="xp-stat"><span class="xp-k">q in decimal</span><span class="xp-v" data-dec></span></div>
+    <div class="xp-stat"><span class="xp-k">Edges so far</span><span class="xp-v" data-n></span></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, tween, still, MS } from '../../lib/explorables/kit.js';
+  import { nextBits, toNumber } from '../../lib/explorables/seq.js';
+
+  const col = (v: number) => (v ? 'var(--link)' : 'var(--line3)');
+  const cx = (i: number) => 520 - i * 130; // bit 0 on the right, like a written number
+  const Q = 62, FF = 100, D = 190;         // y of the q label, the flip-flop's top edge, the d label
+  const fmt = (q: number[]) => [...q].reverse().join('');
+
+  document.querySelectorAll<HTMLElement>('[data-fourflops]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    let mode = 'count', q = [1, 0, 1, 0], edges = 0, din = 1;
+    let load = [1, 0, 0, 1];
+    let stop = () => {};
+
+    const next = () => nextBits(mode, q, { load, din });
+
+    /** The wire into bit i's d input: where the new value comes from. */
+    function feed(i: number) {
+      const x = cx(i);
+      if (mode === 'load') return `M${x} 246V${D + 6}`;
+      if (mode === 'shift') return i === 0 ? `M620 226H${x}V${D + 6}` : `M${cx(i - 1)} ${Q + 8}V${Q + 22}H${x + 65}V226H${x}V${D + 6}`;
+      return `M${x} ${Q + 22}H${x - 50}V226H${x}V${D + 6}`;
+    }
+
+    function draw() {
+      const n = next();
+      svg.replaceChildren();
+      for (let i = 0; i < 4; i++) {
+        const x = cx(i);
+        const src = mode === 'load' ? load[i] : mode === 'shift' ? (i ? q[i - 1] : din) : q[i];
+        el('path', { d: feed(i), fill: 'none', stroke: col(src), 'stroke-width': 1.8 }, svg);
+        el('path', { d: `M${x} ${D - 14}V${FF + 58}M${x} ${FF}V${Q + 8}`, fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.5 }, svg);
+        el('rect', { x: x - 26, y: FF, width: 52, height: 58, rx: 3, fill: 'var(--bg)', stroke: 'var(--line3)', 'stroke-width': 1.5 }, svg);
+        el('path', { d: `M${x - 26} ${FF + 36}l9 6l-9 6`, fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.5 }, svg);
+        const big = (yy: number, v: number, size: number, c: string) => { el('text', { x, y: yy, 'text-anchor': 'middle', style: `font-family: var(--dots); font-weight: 900; font-size: ${size}px; fill: ${c}` }, svg).textContent = String(v); };
+        big(Q - 6, q[i], 34, q[i] ? 'var(--link)' : 'var(--text2)');
+        el('text', { x: x + 16, y: Q - 8 }, svg).textContent = `q${i}`;
+        big(D, n[i], 20, n[i] ? 'var(--link)' : 'var(--text3)');
+        el('text', { x: x + 13, y: D - 2 }, svg).textContent = `d${i}`;
+        if (n[i] !== q[i]) el('text', { x: x + 13, y: D + 13, class: 'warn' }, svg).textContent = 'flips';
+        if (mode === 'load') el('text', { x: x + 10, y: 244 }, svg).textContent = 'in';
+      }
+      if (mode === 'count') el('text', { x: 320, y: 250, 'text-anchor': 'middle' }, svg).textContent = 'each d is its own q, flipped only if every bit to its right is 1';
+      if (mode === 'shift') el('text', { x: 622, y: 246, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = `din=${din}`;
+
+      const inputs = $('[data-inputs]');
+      inputs.replaceChildren();
+      const btn = (label: string, on: number, act: () => void) => {
+        const b = document.createElement('button');
+        const k = inputs.children.length;
+        b.type = 'button'; b.className = 'btn sm mono'; b.textContent = label; b.setAttribute('aria-pressed', String(!!on));
+        b.addEventListener('click', () => { act(); draw(); (inputs.children[k] as HTMLElement)?.focus(); });
+        inputs.append(b);
+      };
+      if (mode === 'load') [3, 2, 1, 0].forEach((i) => btn(`in${i} = ${load[i]}`, load[i], () => { load[i] ^= 1; }));
+      if (mode === 'shift') btn(`din = ${din}`, din, () => { din ^= 1; });
+
+      root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+      $('[data-bin]').textContent = fmt(q); $('[data-dec]').textContent = String(toNumber(q)); $('[data-n]').textContent = String(edges);
+      const say = $('[data-say]');
+      say.className = 'xp-say good';
+      const flips = n.filter((v, i) => v !== q[i]).length;
+      if (mode === 'load') say.innerHTML = `d is wired to the outside. On the next edge q becomes <b>${fmt(n)}</b>, whatever it holds now. Change the inputs as often as you like in between; only what's there at the edge counts.`;
+      else if (mode === 'shift') say.innerHTML = `Each d is wired to the q on its right. On the next edge everything moves one place left: <b>${fmt(q)} becomes ${fmt(n)}</b>. din = ${din} enters on the right and q3 = ${q[3]} falls off the end.`;
+      else if (toNumber(q) === 15) say.innerHTML = 'All ones. Every bit is about to flip, and there is no fifth bit to carry into, so the next edge takes it from <b>15 back to 0</b>. Nobody wrote code for that. It is what four bits do.';
+      else say.innerHTML = `d already shows ${toNumber(n)}: the adder worked it out as soon as q settled. The next edge copies it in. <b>${flips} ${flips === 1 ? 'bit flips' : 'bits flip'}</b> going from ${toNumber(q)} to ${toNumber(n)}.`;
+    }
+
+    function clock() {
+      stop();
+      const n = next();
+      const commit = () => { q = n; edges += 1; draw(); };
+      if (still()) { commit(); return; }
+      // All four bits cross their flip-flops together. That is the point.
+      const dots = n.map((v, i) => el('circle', { cx: cx(i), cy: D, r: 5, style: `fill: ${v ? 'var(--link)' : 'var(--text2)'}` }, svg));
+      let done = false;
+      const finish = () => { if (!done) { done = true; commit(); } };
+      const cancel = tween(MS.morph, (k: number) => dots.forEach((c) => c.setAttribute('cy', String(D - 14 + (Q + 8 - D + 14) * k))), finish);
+      stop = () => { cancel(); finish(); stop = () => {}; }; // a fast second click still counts both edges
+    }
+    $('[data-clock]').addEventListener('click', clock);
+    root.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { stop(); mode = b.dataset.mode!; edges = 0; draw(); }));
+    draw();
+  });
+</script>

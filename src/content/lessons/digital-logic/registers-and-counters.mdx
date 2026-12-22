@@ -1,0 +1,131 @@
+---
+title: Registers, shift registers and counters
+course: digital-logic
+unit: 2
+order: 7
+minutes: 13
+art: flipflop
+skill: Registers
+summary: Put flip-flops in a row and what they do depends only on what you wire to their inputs. Three wirings cover most of the hardware you'll write.
+next:
+  title: Your first state machine
+  href: /learn/digital-logic/first-state-machine/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+import FourFlops from '../../../components/explorables/FourFlops.astro';
+
+A 50 MHz clock ticks fifty million times a second. You want an LED to blink once a second. One flip-flop remembers one bit for one tick, and it has no idea how many ticks have gone by. To count that far, you need a number that survives from tick to tick and changes a little each time.
+
+That takes no new parts. It takes a row of flip-flops and a decision about what to connect to their inputs.
+
+## A register is flip-flops in a row
+
+Eight flip-flops sharing one clock hold a byte. That's a **register**. On each rising edge, all eight copy their inputs at the same moment, so you never see half of an old number and half of a new one.
+
+Most registers have two extras:
+
+- **Reset** forces a known starting value. When power comes on, flip-flops wake up holding anything.
+- **Enable** says "take the new value on this edge". When it's 0, the register keeps what it has.
+
+An enable doesn't touch the clock. It's a mux in front of `d` that picks between the new value and the register's own output. "Keep" means "load what you already hold", every single tick.
+
+## The rule: next value in, current value out
+
+Every circuit in this lesson, and nearly all of the ones after it, has the same shape:
+
+$$
+q_{\text{next}} = f(q,\ \text{inputs})
+$$
+
+Some logic $f$ looks at the current value and works out the next one. It has a whole clock period to do it. Then the edge comes, and next becomes current. Only $f$ changes from one circuit to another.
+
+| Circuit | $f$ | In Verilog |
+| --- | --- | --- |
+| Register | the input | `q <= in;` |
+| Shift register | $q$ moved along by one, new bit at the end | `q <= {q[2:0], din};` |
+| Counter | $q + 1$ | `q <= q + 1;` |
+
+<FourFlops />
+
+In the counter, look at which bits say "flips". Bit 0 always does. Bit 1 flips when bit 0 is 1. Bit 2 flips when both bits below it are 1. That's carrying, the same as in decimal, where the tens digit only moves when the units digit is 9.
+
+## Shift registers: a queue for bits
+
+In a shift register each flip-flop feeds the next, so a bit walks along by one place per tick. People use them for two things.
+
+**Serial to parallel.** A long cable with one data wire is cheaper than one with eight. The sender puts out one bit per tick, and after eight ticks the receiver's shift register holds the byte. That's the heart of a UART and of SPI.
+
+**Delay.** A bit that goes into a chain of $n$ flip-flops comes out $n$ ticks later. The rising-edge detector in the Lab was a shift register of length one, comparing a signal with its own past.
+
+## Counters: keeping time
+
+An $n$-bit counter has $2^n$ values, 0 to $2^n - 1$. After the last one it wraps to 0, because the carry out of the top bit has nowhere to go.
+
+Back to the LED. To turn it on and off once a second, flip it every half second, which is every 25,000,000 ticks at 50 MHz. How wide must the counter be?
+
+$$
+2^{24} = 16{,}777{,}216 \qquad 2^{25} = 33{,}554{,}432
+$$
+
+24 bits fall short. You need 25, and you have to stop early: count from 0 to 24,999,999, then go back to 0. Forget that counting starts at 0, compare with 25,000,000 instead, and you're one tick slow each time. Off by one is the most common counter bug there is.
+
+This one wraps at 5 so that you can see it. `tick` is 1 for the last count of each round.
+
+<Verilog
+  file="every_five.v"
+  code={`module every_five (
+    input  wire       clk,
+    input  wire       rst,
+    output reg  [2:0] count,
+    output wire       tick
+  );
+    assign tick = (count == 3'd4);
+
+    always @(posedge clk)
+      if (rst || tick) count <= 3'd0;
+      else             count <= count + 3'd1;
+  endmodule`}
+  sim={{ reset: { name: 'rst', active: 1, cycles: 1 }, cycles: 14 }}
+  order={['clk', 'rst', 'count', 'tick']}
+/>
+
+**Your turn.** Change the `4` to `5` and run it. How many ticks from one `tick` to the next?
+
+Now you have a `tick`, and it's tempting to use it as a clock for something slower. Don't. `tick` comes out of logic, so it arrives late and can glitch while the counter's bits are changing. Keep every flip-flop on the one real clock and use `tick` as an **enable**: `if (tick) led <= ~led;`.
+
+<InSilicon>
+When a chip is being tested, most of its registers turn into shift registers. A finished chip has a few hundred pins and perhaps millions of flip-flops, so how do you check for a transistor that came out broken? Each flip-flop gets a small mux on its input. In normal use the mux picks the logic. In test mode it picks the flip-flop next door, and the registers join up into long **scan chains**. The tester shifts in a pattern, lets the logic run for one tick, and shifts the answer out.[^dft]
+
+It isn't free. SKY130's smallest scan flip-flop, `sdfxtp_1`, is 26.3 µm² against 20.0 µm² for the plain one, about 31% bigger.[^scan] Chip makers pay it, because the alternative is shipping parts they can't check.
+</InSilicon>
+
+<Quiz
+  skill="Counters"
+  question="A counter must produce a tick every 10 cycles. It starts at 0 and resets to 0. Which value should it compare against, and how many bits does it need?"
+  options={['Compare with 10, 4 bits', 'Compare with 9, 4 bits', 'Compare with 9, 3 bits', 'Compare with 10, 10 bits']}
+  answer={1}
+  right="Right. 0 to 9 is ten values. Three bits stop at 7, so it takes four."
+  wrong="List the values it goes through, starting at 0. What's the tenth one?"
+/>
+
+<Quiz
+  skill="Registers"
+  question="An 8-bit register has an enable, and the enable is 0. What happens on the rising edge?"
+  options={[
+    'Nothing reaches the flip-flops, because the clock is blocked',
+    'q becomes 0',
+    'The flip-flops load their own current value, so q stays the same',
+    'q becomes unknown (X)',
+  ]}
+  answer={2}
+  right="Right. The clock still ticks. A mux in front of d feeds q back in, so each bit reloads itself."
+  wrong="An enable written in Verilog as if (en) q <= d; leaves the clock alone. So what must be arriving at d when en is 0?"
+/>
+
+To build these for real, start with [a register with reset](/Chiplore/practice/sequential/register-with-reset/), then the [shift register](/Chiplore/practice/sequential/shift-in/) and the [decade counter](/Chiplore/practice/sequential/decade-counter/).
+
+[^dft]: Scan design: National Yang Ming Chiao Tung University, VLSI Testing course notes, chapter 8, "Design for Testability". https://tiger.iee.nycu.edu.tw/course/Testing2016/notes/pdf/ch8.DFT.pdf
+[^scan]: SKY130 high-density library, `sdfxtp` (scan flip-flop) and `dfxtp` (flip-flop): cell areas. https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/tree/main/cells/sdfxtp

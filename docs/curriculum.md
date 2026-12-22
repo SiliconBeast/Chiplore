@@ -59,10 +59,10 @@ Short refreshers a learner can jump into from any course.
 **Unit 1. Bits and gates**
 1. What a logic gate really is — live
 2. Truth tables and Boolean algebra — live
-3. From transistor to gate: CMOS inverter, NAND, NOR, why NAND is cheap
-4. Karnaugh maps and why tools do this for you now
-5. Multiplexers, decoders, encoders
-6. Practice: build a 2-to-1 multiplexer
+3. From transistor to gate: CMOS inverter, NAND, NOR, why NAND is cheap — live
+4. Karnaugh maps and why tools do this for you now — live
+5. Multiplexers, decoders, encoders — live
+6. Practice: build a 2-to-1 multiplexer — live (the problem bank's "Two-way switch")
 
 **Unit 2. Flip-flops and clocks**
 1. Clocks and edges — live
@@ -70,8 +70,8 @@ Short refreshers a learner can jump into from any course.
 3. Practice: draw the waveform — live
 4. Lab: rising-edge detector — live
 5. Setup and hold, gently — live
-6. Latches vs flip-flops, and how a flip-flop is two latches back to back
-7. Registers, shift registers, counters
+6. Latches vs flip-flops, and how a flip-flop is two latches back to back — live
+7. Registers, shift registers, counters — live
 
 **Unit 3. State machines**
 1. Your first state machine — live
@@ -237,7 +237,7 @@ These get extra care, extra diagrams and war stories:
 
 ## Writing order
 
-1. Fill the planned items in digital-logic units 1–2 (the first thing every learner sees).
+1. ~~Fill the planned items in digital-logic units 1–2 (the first thing every learner sees).~~ Done. Still open there: a lesson for the "Binary and bits" skill (see Foundations above).
 2. Timing course, units 1, 2 and 4 (the biggest free gap).
 3. Digital-logic units 3–5.
 4. Resets, then verification units 1–3 alongside the cocotb work.

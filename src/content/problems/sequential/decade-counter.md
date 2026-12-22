@@ -56,6 +56,7 @@ debrief: |
   Making `carry` combinational lets you chain counters: feed one counter's `carry` into the next one's `en` and the tens digit ticks in exactly the same cycle the ones digit wraps.
 
   Note that `carry` depends on `en`. If it didn't, a paused counter sitting on 9 would keep telling the next digit to count.
+learn: { title: "Registers, shift registers and counters", href: "/learn/digital-logic/registers-and-counters/" }
 ---
 
 Count from 0 to 9 on every clock edge where `en` is 1, then wrap back to 0. `rst` clears the count.

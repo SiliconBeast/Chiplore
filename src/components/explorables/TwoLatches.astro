@@ -1,0 +1,124 @@
+---
+// One latch against two latches back to back. Move through time and see which
+// doors are open; edit d and see which output leaks.
+import './xp.css';
+const id = `tl-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-twolatches>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Two doors, never both open</p>
+    <p class="caps quiet">click d to redraw it</p>
+  </figcaption>
+  <p class="xp-prompt">Slide through time and watch the doors. When can a change on d get all the way to q?</p>
+  <div class="xp-fig"><svg viewBox="0 0 720 404" role="group" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl">
+      <label for={`${id}-t`}>Time</label>
+      <input id={`${id}-t`} type="range" min="0" max="15" step="1" value="7" data-t />
+      <output for={`${id}-t`} data-t-out></output>
+    </div>
+  </div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">One latch: changes</span><span class="xp-v" data-nl></span></div>
+    <div class="xp-stat"><span class="xp-k">Two latches: changes</span><span class="xp-v" data-nq></span></div>
+    <div class="xp-stat"><span class="xp-k">Rising edges</span><span class="xp-v">4</span></div>
+  </div>
+  <div class="xp-btns"><button type="button" class="btn sm" data-play>Play it through</button></div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, dragToRange, still, MS } from '../../lib/explorables/kit.js';
+  import { changes, latches } from '../../lib/explorables/seq.js';
+
+  const N = 16, X0 = 88, SW = 38.5;
+  const clk = Array.from({ length: N }, (_, i) => (i % 4 >= 2 ? 1 : 0));
+  const ROWS = [
+    { k: 'clk', y: 196, c: 'var(--text)' }, { k: 'd', y: 236, c: 'var(--blue)' },
+    { k: 'one latch', y: 286, c: 'var(--text2)' }, { k: 'master', y: 332, c: 'var(--text2)' }, { k: 'q', y: 372, c: 'var(--link)' },
+  ];
+  const v2c = (v: number) => (v ? 'var(--link)' : 'var(--text3)');
+
+  document.querySelectorAll<HTMLElement>('[data-twolatches]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const range = root.querySelector<HTMLInputElement>('[data-t]')!;
+    const d = [0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1];
+
+    const doors = el('g', {}, svg);
+    // Shade nothing: hairlines mark each rising edge instead.
+    for (let i = 2; i < N; i += 4) el('path', { class: 'edge', d: `M${X0 + i * SW} 178V390` }, svg);
+    const lines = ROWS.map((r) => {
+      el('text', { x: X0 - 12, y: r.y + 4, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = r.k;
+      return el('path', { fill: 'none', stroke: r.c, 'stroke-width': 2 }, svg);
+    });
+    const cells = d.map((_, i) => {
+      const g = el('g', { class: 'handle', role: 'button', tabindex: 0, style: 'cursor: pointer' }, svg);
+      el('rect', { class: 'hit', x: X0 + i * SW, y: 218, width: SW, height: 36 }, g);
+      const flip = () => { d[i] ^= 1; range.value = String(i); update(); };
+      g.addEventListener('click', flip);
+      g.addEventListener('keydown', (e) => { const k = (e as KeyboardEvent).key; if (k === 'Enter' || k === ' ') { e.preventDefault(); flip(); } });
+      return g;
+    });
+    const cur = el('g', { class: 'handle' }, svg);
+    el('rect', { class: 'hit', x: -12, y: 166, width: 24, height: 46 }, cur);
+    el('path', { d: 'M0 176V392', class: 'meas' }, cur);
+    el('circle', { class: 'knob', cx: 0, cy: 174, r: 5 }, cur);
+    dragToRange(svg, cur, range, (x: number) => Math.floor((x - X0) / SW));
+
+    const wave = (s: number[], y: number) => s.reduce((p, v, i) => `${p}${i ? 'V' : `M${X0} `}${y + (v ? -11 : 11)}H${X0 + (i + 1) * SW}`, '');
+
+    // A door on a wire: a gap that is bridged when open to data, swung away when not.
+    function door(x: number, y: number, open: boolean, v: number, name: string, when: string) {
+      el('path', { d: open ? `M${x - 16} ${y}H${x + 16}` : `M${x - 16} ${y}L${x + 8} ${y - 21}`, stroke: open ? v2c(v) : 'var(--line3)', 'stroke-width': open ? 3 : 2, 'stroke-linecap': 'round' }, doors);
+      for (const s of [-16, 16]) el('circle', { cx: x + s, cy: y, r: 2.6, style: `fill: ${open ? v2c(v) : 'var(--line3)'}` }, doors);
+      el('text', { x, y: y + 20, 'text-anchor': 'middle', class: open ? 'good' : '' }, doors).textContent = `${name} ${open ? 'open' : 'shut'}`;
+      el('text', { x, y: y + 34, 'text-anchor': 'middle', style: 'font-size: 10px' }, doors).textContent = when;
+    }
+    // The loop that keeps a bit: two inverters in a ring, drawn as one box with its value.
+    function keeper(x: number, y: number, v: number, name: string) {
+      el('rect', { x: x - 21, y: y - 17, width: 42, height: 34, rx: 3, fill: 'var(--bg)', stroke: v2c(v), 'stroke-width': 1.5 }, doors);
+      el('text', { x, y: y + 8, 'text-anchor': 'middle', style: `font-family: var(--dots); font-weight: 900; font-size: 22px; fill: ${v2c(v)}` }, doors).textContent = String(v);
+      el('text', { x, y: y - 24, 'text-anchor': 'middle' }, doors).textContent = name;
+    }
+    const wire = (x1: number, x2: number, y: number, v: number) => el('path', { d: `M${x1} ${y}H${x2}`, stroke: v2c(v), 'stroke-width': 2 }, doors);
+
+    function update() {
+      const t = +range.value, r = latches(clk, d), hi = clk[t] === 1;
+      doors.replaceChildren();
+      const A = 38, B = 118;
+      el('text', { x: 0, y: A + 4, class: 'lbl' }, doors).textContent = 'one latch';
+      el('text', { x: 0, y: B + 4, class: 'lbl' }, doors).textContent = 'two latches';
+      wire(120, 204, A, d[t]); door(220, A, hi, d[t], '', 'clk = 1'); wire(236, 319, A, hi ? d[t] : r.latch[t]); keeper(340, A, r.latch[t], 'out'); wire(361, 420, A, r.latch[t]);
+      wire(120, 204, B, d[t]); door(220, B, !hi, d[t], 'master', 'clk = 0'); wire(236, 319, B, r.master[t]); keeper(340, B, r.master[t], 'master');
+      wire(361, 444, B, r.master[t]); door(460, B, hi, r.master[t], 'slave', 'clk = 1'); wire(476, 559, B, r.q[t]); keeper(580, B, r.q[t], 'q'); wire(601, 660, B, r.q[t]);
+      for (const y of [A, B]) el('text', { x: 112, y: y + 4, 'text-anchor': 'end', class: 'meas-t' }, doors).textContent = 'd';
+
+      [clk, d, r.latch, r.master, r.q].forEach((s, i) => lines[i].setAttribute('d', wave(s, ROWS[i].y)));
+      cells.forEach((g, i) => g.setAttribute('aria-label', `d in step ${i} is ${d[i]}, click to flip`));
+      cur.setAttribute('transform', `translate(${X0 + (t + 0.5) * SW} 0)`);
+      $('[data-t-out]').textContent = `${t}`;
+      $('[data-nl]').textContent = String(changes(r.latch));
+      $('[data-nq]').textContent = String(changes(r.q));
+
+      const say = $('[data-say]');
+      const rose = hi && !clk[t - 1], moved = t > 0 && r.latch[t] !== r.latch[t - 1];
+      say.className = `xp-say ${rose ? 'good' : hi && moved ? 'warn' : ''}`;
+      if (rose) say.innerHTML = `<b>Rising edge.</b> The master shuts with ${r.master[t]} inside, and the slave opens and passes that on. q is now ${r.q[t]}. This is the only moment q can change.`;
+      else if (hi && moved) say.innerHTML = `<b>clk is still high and d just moved.</b> The single latch is open, so its output moved too. In the pair the master is already shut, so q stays at ${r.q[t]}.`;
+      else if (hi) say.innerHTML = 'clk is high. The single latch is open and copies d. In the pair, the master is shut, so d has no way in. Click d here to check.';
+      else if (t < 2) say.innerHTML = 'clk is low. The master is open and follows d, but the slave is shut, so q keeps the 0 we started it with.';
+      else say.innerHTML = `clk is low. The master is open and follows d again, but the slave is shut, so q holds ${r.q[t]}. One door is always shut: d never sees straight through to q.`;
+    }
+    range.addEventListener('input', update);
+    let timer = 0;
+    $('[data-play]').addEventListener('click', () => {
+      clearInterval(timer);
+      if (still()) { range.value = '15'; update(); return; }
+      let t = 0; range.value = '0'; update();
+      timer = window.setInterval(() => { t += 1; range.value = String(t); update(); if (t >= N - 1) clearInterval(timer); }, MS.slow);
+    });
+    range.addEventListener('pointerdown', () => clearInterval(timer));
+    update();
+  });
+</script>

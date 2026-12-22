@@ -1,0 +1,161 @@
+---
+// A four-variable Karnaugh map you can edit. The loops and the expression are
+// recomputed exactly on every click (src/lib/explorables/kmap.js).
+import './xp.css';
+const id = `km-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-kmap>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Karnaugh map</p>
+    <p class="caps quiet">click a square: 0 → 1 → don't care</p>
+  </figcaption>
+  <p class="xp-prompt">Find the biggest loops of 1s before you turn them on. Then pick a term and see which letters its loop makes irrelevant.</p>
+  <div class="xp-btns" style="justify-content: space-between">
+    <div class="xp-seg" role="group" aria-label="Example maps">
+      <button type="button" data-preset="seg" aria-pressed="true">Digit segment</button>
+      <button type="button" data-preset="segx" aria-pressed="false">With don't-cares</button>
+      <button type="button" data-preset="corners" aria-pressed="false">Corners</button>
+      <button type="button" data-preset="xor" aria-pressed="false">Checkerboard</button>
+    </div>
+    <button type="button" class="btn sm" data-loops aria-pressed="false">Show the loops</button>
+  </div>
+  <div class="xp-fig"><svg viewBox="0 0 640 316" role="group" aria-label="Karnaugh map, ab down the side and cd along the top" data-svg></svg></div>
+  <div class="km-terms" data-terms role="group" aria-label="Terms in the expression"></div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+<style is:global>
+  .km-terms { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; min-height: 46px; margin-top: 8px; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 17px; color: var(--text3); }
+  .km-terms button { padding: 4px 2px; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
+  .km-terms button:hover { color: var(--link); }
+  .km-terms button[aria-pressed="true"] { color: var(--link); box-shadow: inset 0 -2px 0 var(--accent); }
+  /* One bar per letter: a bar across two letters would mean something else. */
+  .km-terms .n { display: inline-block; margin: 0 2px; line-height: 1.15; border-top: 1.5px solid currentColor; }
+  .xp .km-cell { cursor: pointer; }
+  .xp .km-cell rect { fill: transparent; stroke: var(--line2); }
+  .xp .km-cell:hover rect { stroke: var(--line3); }
+  .xp .km-cell text { font-family: var(--dots); font-weight: 900; font-size: 24px; fill: var(--line3); pointer-events: none; }
+  .xp .km-cell.one text { fill: var(--text); }
+  .xp .km-cell.dc text { fill: var(--text3); }
+  .xp .km-cell.lit text { fill: var(--link); }
+  .xp .km-cell text.num { font-family: var(--mono); font-weight: 400; font-size: 10px; fill: var(--text3); }
+  .xp .km-loop { fill: none; stroke: var(--line3); stroke-width: 1.8; transition: stroke var(--base) var(--ease); pointer-events: none; }
+  .xp .km-loop.on { stroke: var(--link); stroke-width: 2.4; }
+</style>
+
+<script>
+  import { el, tween, MS } from '../../lib/explorables/kit.js';
+  import { cellAt, footprint, literals, members, minimise, runs, term, VARS } from '../../lib/explorables/kmap.js';
+
+  const PRESETS: Record<string, { on: number[]; dc: number[] }> = {
+    seg: { on: [0, 2, 3, 5, 6, 7, 8, 9], dc: [] },
+    segx: { on: [0, 2, 3, 5, 6, 7, 8, 9], dc: [10, 11, 12, 13, 14, 15] },
+    corners: { on: [0, 2, 8, 10], dc: [] },
+    xor: { on: [1, 2, 4, 7, 8, 11, 13, 14], dc: [] },
+  };
+  const X0 = 170, Y0 = 48, W = 88, H = 62;
+  const LAB = ['00', '01', '11', '10'];
+  type Cube = { mask: number; value: number };
+
+  document.querySelectorAll<HTMLElement>('[data-kmap]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const terms = root.querySelector<HTMLElement>('[data-terms]')!;
+    const say = root.querySelector<HTMLElement>('[data-say]')!;
+    const loopBtn = root.querySelector<HTMLButtonElement>('[data-loops]')!;
+    const state: (0 | 1 | 'x')[] = Array(16).fill(0);
+    let cubes: Cube[] = [], picked = -1, shown = false, preset = 'seg';
+
+    el('text', { x: X0 - 62, y: Y0 - 16, class: 'lbl' }, svg).textContent = 'ab \\ cd';
+    LAB.forEach((t, i) => {
+      el('text', { x: X0 + i * W + W / 2, y: Y0 - 16, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = t;
+      el('text', { x: X0 - 18, y: Y0 + i * H + H / 2 + 4, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = t;
+    });
+    const cells: { g: SVGGElement; v: SVGTextElement; m: number }[] = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      const m = cellAt(r, c), x = X0 + c * W, y = Y0 + r * H;
+      const g = el('g', { class: 'km-cell', role: 'button', tabindex: 0 }, svg) as SVGGElement;
+      el('rect', { x, y, width: W, height: H }, g);
+      el('text', { class: 'num', x: x + W - 7, y: y + H - 7, 'text-anchor': 'end' }, g).textContent = String(m);
+      const v = el('text', { x: x + W / 2, y: y + H / 2 + 8, 'text-anchor': 'middle' }, g) as SVGTextElement;
+      const flip = () => { state[m] = state[m] === 0 ? 1 : state[m] === 1 ? 'x' : 0; preset = ''; picked = -1; update(); };
+      g.addEventListener('click', flip);
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+      cells.push({ g, v, m });
+    }
+    const loops = el('g', {}, svg);
+
+    // One rectangle per run. A run that wraps round an edge is left open on that side.
+    function shape(cube: Cube, inset: number) {
+      const { rows, cols } = footprint(cube);
+      let d = '';
+      for (const R of runs(rows)) for (const C of runs(cols)) {
+        const x1 = X0 + C.from * W + inset, x2 = X0 + (C.to + 1) * W - inset;
+        const y1 = Y0 + R.from * H + inset, y2 = Y0 + (R.to + 1) * H - inset;
+        const L = C.open === 'start' ? X0 - 12 : x1, Rr = C.open === 'end' ? X0 + 4 * W + 12 : x2;
+        const T = R.open === 'start' ? Y0 - 12 : y1, B = R.open === 'end' ? Y0 + 4 * H + 12 : y2;
+        if (R.open !== 'start') d += `M${L} ${T}H${Rr}`;
+        if (R.open !== 'end') d += `M${L} ${B}H${Rr}`;
+        if (C.open !== 'start') d += `M${L} ${T}V${B}`;
+        if (C.open !== 'end') d += `M${Rr} ${T}V${B}`;
+      }
+      return d;
+    }
+    const spell = (c: Cube) => term(c).map((l: any) => (l.inv ? `not ${l.v}` : l.v)).join(' and ') || 'always 1';
+    const html = (c: Cube) => term(c).map((l: any) => (l.inv ? `<span class="n">${l.v}</span>` : l.v)).join('') || '1';
+    const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]);
+
+    function update(draw = false) {
+      const on = state.flatMap((v, m) => (v === 1 ? [m] : [])), dc = state.flatMap((v, m) => (v === 'x' ? [m] : []));
+      cubes = minimise(on, dc) as Cube[];
+      const lit = shown && picked >= 0 ? members(cubes[picked]) : [];
+      cells.forEach(({ g, v, m }) => {
+        v.textContent = String(state[m]);
+        g.setAttribute('class', `km-cell ${state[m] === 1 ? 'one' : state[m] === 'x' ? 'dc' : ''} ${lit.includes(m) ? 'lit' : ''}`);
+        g.setAttribute('aria-label', `Row ${m}, abcd = ${m.toString(2).padStart(4, '0')}: ${state[m] === 'x' ? "don't care" : state[m]}`);
+      });
+      loops.replaceChildren();
+      terms.replaceChildren();
+      if (shown) cubes.forEach((c, i) => {
+        const p = el('path', { class: `km-loop ${i === picked ? 'on' : ''}`, d: shape(c, 5 + (i % 5) * 4), pathLength: 1 }, loops) as SVGPathElement;
+        if (draw) { p.setAttribute('stroke-dasharray', '1'); tween(MS.slow, (k: number) => p.setAttribute('stroke-dashoffset', String(1 - k)), () => p.removeAttribute('stroke-dasharray')); }
+      });
+      terms.append('y =');
+      if (!cubes.length) terms.append(' 0');
+      else if (!shown) terms.append(` ${on.length} rows of 1s, one ${on.length === 1 ? 'term' : 'term each'} if you don't simplify`);
+      else cubes.forEach((c, i) => {
+        if (i) terms.append('+');
+        const b = document.createElement('button');
+        b.type = 'button'; b.innerHTML = html(c);
+        b.setAttribute('aria-pressed', String(i === picked));
+        b.setAttribute('aria-label', spell(c));
+        b.addEventListener('click', () => { picked = picked === i ? -1 : i; update(); terms.querySelectorAll('button')[i]?.focus(); });
+        terms.append(b);
+      });
+      loopBtn.textContent = shown ? 'Hide the loops' : 'Show the loops';
+      loopBtn.setAttribute('aria-pressed', String(shown));
+      root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === preset)));
+      say.innerHTML = story(on, dc);
+      say.className = `xp-say ${shown && cubes.length ? 'good' : ''}`;
+    }
+
+    function story(on: number[], dc: number[]) {
+      if (!on.length) return 'No 1s anywhere, so the output is always 0 and there is nothing to build.';
+      const letters = cubes.reduce((n, c) => n + literals(c), 0);
+      if (!shown) return `${on.length} squares hold a 1${dc.length ? `, and ${dc.length} are marked x: those inputs never happen, so you may treat them as whichever suits you` : ''}. Look for rectangles of 1, 2, 4, 8 or 16. The map wraps, so the left edge touches the right edge and the top touches the bottom.`;
+      if (picked >= 0) {
+        const c = cubes[picked], size = members(c).length;
+        const kept = term(c).map((l: any) => l.v), gone = VARS.filter((v: string) => !kept.includes(v));
+        if (!gone.length) return `This loop holds a single square, so nothing cancels and all four letters stay. It has no neighbour with a 1.`;
+        if (!kept.length) return 'The loop covers the whole map. Every letter cancels and the output is simply 1.';
+        const free = members(c).filter((m: number) => state[m] === 'x').length;
+        return `<b>${size} squares.</b> Across this loop ${list(gone)} ${gone.length > 1 ? 'take' : 'takes'} both values and the output stays 1, so ${gone.length > 1 ? 'they drop' : 'it drops'} out. What never changes is ${spell(c)}. That is the whole term.${free ? ` ${free} of the squares ${free > 1 ? 'are' : 'is'} a don't-care, borrowed to make the loop bigger.` : ''}`;
+      }
+      if (cubes.length === on.length && letters === 4 * on.length && on.length > 1) return `No two 1s are neighbours, so no loop holds more than one square. ${cubes.length} terms of four letters is the best an AND-OR circuit can do here. This is a pattern an XOR gate handles easily, and the map can't show you that.`;
+      return `<b>${cubes.length} ${cubes.length === 1 ? 'term' : 'terms'}, ${letters} ${letters === 1 ? 'letter' : 'letters'}.</b> Written straight from the table it would be ${on.length} ${on.length === 1 ? 'term' : 'terms'} and ${on.length * 4} letters. Pick a term to see its loop.`;
+    }
+
+    const load = (k: string) => { preset = k; const p = PRESETS[k]; for (let m = 0; m < 16; m++) state[m] = p.on.includes(m) ? 1 : p.dc.includes(m) ? 'x' : 0; picked = -1; };
+    root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => b.addEventListener('click', () => { load(b.dataset.preset!); update(shown); }));
+    loopBtn.addEventListener('click', () => { shown = !shown; picked = -1; update(shown); });
+    load('seg'); update();
+  });
+</script>
