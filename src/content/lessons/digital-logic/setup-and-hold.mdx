@@ -8,8 +8,8 @@ art: clock
 skill: Setup and hold
 summary: A flip-flop needs its input to sit still for a moment around the clock edge. That one rule sets how fast every chip can run.
 next:
-  title: Why gates take time
-  href: /learn/timing/why-gates-take-time/
+  title: Latches vs flip-flops
+  href: /learn/digital-logic/latches-vs-flip-flops/
 ---
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
@@ -100,6 +100,6 @@ So timing tools check hold with the fastest corner (cold, high voltage, fast tra
   wrong="Look at the hold inequality again. Which term would the clock change?"
 />
 
-The timing course takes this further: where the delays come from in the first place, what happens when the clock reaches two flip-flops at different times, and how tools check millions of paths at once.
+The next lesson opens the flip-flop up and shows where the window comes from. The [timing course](/Chiplore/learn/timing/why-gates-take-time/) takes the rest further: where the delays come from in the first place, what happens when the clock reaches two flip-flops at different times, and how tools check millions of paths at once.
 
 [^openroad]: OpenROAD documentation, timing repair (`repair_timing`) and clock tree synthesis. https://openroad.readthedocs.io/en/latest/main/README.html

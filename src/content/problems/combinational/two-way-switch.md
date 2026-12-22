@@ -39,6 +39,7 @@ mistakes:
 why: "Muxes are everywhere: every if/else and case you write turns into one. Knowing that is the first step to reading synthesis results."
 debrief: |
   `sel ? b : a` synthesizes to four 2:1 muxes, one per bit. An `always @(*)` with an if/else would give exactly the same hardware. Pick whichever reads better.
+learn: { title: "Multiplexers, decoders and encoders", href: "/learn/digital-logic/multiplexers-and-decoders/" }
 ---
 
 A multiplexer picks one of several inputs and passes it through. This one has two 4-bit inputs and a select line.

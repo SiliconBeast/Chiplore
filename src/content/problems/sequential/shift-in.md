@@ -48,6 +48,7 @@ mistakes:
 why: "Serial links (UART, SPI, I2C, PCIe lanes) all end in a shift register. It's also the easiest way to build a delay line."
 debrief: |
   `{q[6:0], din}` is eight flip-flops wired in a chain. No adders, no muxes beyond the enable. A UART receiver is this, plus a state machine that decides when to sample.
+learn: { title: "Registers, shift registers and counters", href: "/learn/digital-logic/registers-and-counters/" }
 ---
 
 Bits arrive one per clock on `din`. On every edge where `en` is 1, shift `q` left by one and put `din` into bit 0. After eight shifts, the first bit you received sits in `q[7]`.

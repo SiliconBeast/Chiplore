@@ -1,0 +1,118 @@
+---
+title: Multiplexers, decoders and encoders
+course: digital-logic
+unit: 1
+order: 5
+minutes: 12
+art: gate
+skill: Combinational circuits
+summary: How hardware chooses. Three small blocks that turn a number into a selection and back, and that sit behind every if and case you'll ever write.
+next:
+  title: Practice — build a 2-to-1 multiplexer
+  href: /practice/combinational/two-way-switch/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+import MuxInside from '../../../components/explorables/MuxInside.astro';
+
+Software can skip work. `if (add) y = a + b; else y = a - b;` runs one line and ignores the other. Hardware can't. The adder and the subtractor are both made of silicon, both always there, both always producing an answer. And you can't just join their outputs: when one drives 1 and the other drives 0 onto the same wire, you've connected the supply to ground.
+
+So you need a circuit that takes several answers and lets one through.
+
+## The multiplexer
+
+A **multiplexer**, or mux, is a selector. A 2-to-1 mux has two data inputs and a select. When $s$ is 0 the output follows $a$, and when $s$ is 1 it follows $b$:
+
+$$
+y = \bar{s}\,a + s\,b
+$$
+
+Read it as two guards on two doors. AND a signal with 1 and it passes unchanged. AND it with 0 and you get 0, whatever it was. Since $s$ and $\bar{s}$ are never both 1, only one door is ever open, and the OR merges the open one with a harmless 0.
+
+To choose between $n$ inputs you need enough select bits to count them: $k = \lceil \log_2 n \rceil$. Four inputs take 2 bits, 32 take 5.
+
+<MuxInside />
+
+## The decoder
+
+The left half of that figure is useful on its own. A **decoder** takes a $k$-bit number and raises exactly one of $2^k$ wires, the one with that number. Each output is a single AND of the select bits, some of them inverted. Line 2 of a 2-bit decoder is $s_1\,\bar{s_0}$.
+
+<Note term="One-hot">A group of wires where exactly one is 1. A decoder turns binary into one-hot.</Note>
+
+Decoders are how a number becomes a place. A CPU puts out an address, and a decoder picks the one memory row, the one register or the one peripheral that should answer.
+
+So a mux is a decoder, a row of ANDs and an OR. You'll see the three pieces apart more often than you'd think. In a memory, the decoder sits at one edge and the "OR" is a wire running the whole height of the array.
+
+## The encoder, and its awkward question
+
+An **encoder** goes the other way: one-hot in, number out. Eight wires in, 3 bits out.
+
+But what if two inputs are 1 at once? A plain encoder ORs their numbers together, so inputs 1 and 2 give you 3, which nobody asked for. And if none are 1, it says 0, the same as when input 0 is on.
+
+A **priority encoder** settles both. It reports the highest input that's on (or the lowest, you choose) and adds a `valid` output that says whether there was one at all:
+
+| in | y | valid |
+| --- | --- | --- |
+| 0000 | - | 0 |
+| 0001 | 00 | 1 |
+| 001x | 01 | 1 |
+| 01xx | 10 | 1 |
+| 1xxx | 11 | 1 |
+
+An **x** in the input column means "either". This is how an interrupt controller works: many devices raise a hand, and one number comes out.
+
+## In Verilog, you already know how
+
+You rarely draw a mux. You write a decision, and the tool builds one. Here's a 4-to-1 mux, with the select counting up while the data stays put. Look at `y` in the waves, then open the **Schematic** tab.
+
+<Verilog
+  file="mux4.v"
+  code={`module mux4 (
+    input  wire [3:0] d,
+    input  wire [1:0] sel,
+    output reg        y
+  );
+    always @(*)
+      case (sel)
+        2'd0:    y = d[0];
+        2'd1:    y = d[1];
+        2'd2:    y = d[2];
+        default: y = d[3];
+      endcase
+  endmodule`}
+  sim={{ clock: null, inputs: { d: [6, 6, 6, 6, 9, 9, 9, 9], sel: [0, 1, 2, 3, 0, 1, 2, 3] } }}
+  order={['sel', 'd', 'y']}
+/>
+
+**Your turn.** Replace the whole `always` block with one line, `assign y = d[sel];`, and change `output reg` to `output wire`. The waves don't move. Indexing a bus with a signal *is* a mux.
+
+## What a choice costs
+
+Every way of choosing is hardware that exists all the time. Say a design picks between 32 registers, each 32 bits wide. That's one 32-to-1 mux per bit, so 32 of them. A 32-to-1 mux is a tree of $16 + 8 + 4 + 2 + 1 = 31$ two-input muxes, so the whole thing takes
+
+$$
+32 \times 31 = 992
+$$
+
+two-input muxes, with a signal passing through five of them in a row. A CPU that reads two registers at once needs that twice. Nearly 2,000 muxes, before anything has been added to anything.
+
+<InSilicon>
+Inside an FPGA, logic itself is made of muxes. The basic element of a Lattice iCE40 is a **LUT4**, a table of 16 stored bits. Your four inputs pick one of them.[^ice] In other words it's a 16-to-1 mux whose data inputs are a truth table and whose select lines are your signals. Any function of four inputs fits, and they all cost the same.
+
+A 2-to-1 mux has three inputs, so it fits in one LUT4. A 4-to-1 mux has six, so it can't. That's why wide muxes are what fills up an FPGA, while an adder, which gets its own special carry wires, is cheap.
+</InSilicon>
+
+<Quiz
+  skill="Combinational circuits"
+  question="You need to choose one of 12 signals. How many select bits does the mux need?"
+  options={['3', '4', '6', '12']}
+  answer={1}
+  right="Right. Three bits only name 8 inputs. Four name 16, and four of those codes go unused, which makes them don't-cares."
+  wrong="How many different values can k bits take? Find the smallest k that reaches 12."
+/>
+
+Next, write one yourself. The [2-to-1 multiplexer practice](/Chiplore/practice/combinational/two-way-switch/) checks every combination of inputs. After that, try the [address decoder](/Chiplore/practice/combinational/decoder/) and the [priority encoder](/Chiplore/practice/combinational/priority-encoder/).
+
+[^ice]: Project IceStorm, logic tile documentation: each logic cell holds a 4-input LUT with 16 configuration bits, a flip-flop and carry logic. https://prjicestorm.readthedocs.io/en/latest/logic_tile.html

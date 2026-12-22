@@ -51,6 +51,7 @@ debrief: |
   The loop works because the *last* assignment in a combinational block wins, so the highest set bit overwrites everything below it. When `req` is 0, `idx` is 0 and `valid` is 0, so the receiver must check `valid` before trusting `idx`.
 
   An arbiter is a priority encoder with opinions. You'll build one in the arbiters track.
+learn: { title: "Multiplexers, decoders and encoders", href: "/learn/digital-logic/multiplexers-and-decoders/" }
 ---
 
 Eight devices can ask for attention at once by raising a bit of `req`. Bit 7 is the most important, bit 0 the least.

@@ -48,6 +48,7 @@ debrief: |
   Driving flip-flops from a home-made divided clock creates a second clock domain, with its own skew and timing paths the tools don't expect. A one-cycle `tick` used as an enable keeps everything on one clock, and timing analysis stays simple.
 
   Divide-by-3 with a 50% duty cycle is a classic follow-up. It needs the falling edge too, and it's exactly the kind of thing you want to avoid in real designs.
+learn: { title: "Registers, shift registers and counters", href: "/learn/digital-logic/registers-and-counters/" }
 ---
 
 Make `tick` go high for one cycle out of every five, forever.

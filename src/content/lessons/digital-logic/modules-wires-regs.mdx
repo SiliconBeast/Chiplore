@@ -80,7 +80,7 @@ endmodule`}
 
 ## The latch you didn't ask for
 
-`always @(*)` promises combinational logic, which means every output must have a value for every possible input. Forget one case and the block has to remember the old value for that case. Remembering needs storage, so synthesis gives you a **latch**: a level-sensitive memory element, transparent while its enable is high.
+`always @(*)` promises combinational logic, which means every output must have a value for every possible input. Forget one case and the block has to remember the old value for that case. Remembering needs storage, so synthesis gives you a **latch**: a level-sensitive memory element, transparent while its enable is high. ([Latches vs flip-flops](/Chiplore/learn/digital-logic/latches-vs-flip-flops/) has the full story.)
 
 ```verilog
 always @(*)
