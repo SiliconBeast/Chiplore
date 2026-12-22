@@ -6,8 +6,8 @@ export const tracks = [
   { id: 'sequential', skills: ['Registers'], title: 'Registers and counters', blurb: 'Flip-flops, resets and enables. Everything that remembers starts here.' },
   { id: 'fsm', skills: ['States and transitions'], title: 'State machines', blurb: 'Detectors, controllers and a serial port. Name your states well and the rest follows.' },
   { id: 'arbiters', skills: [], title: 'Arbiters and handshakes', blurb: 'Who goes next, and how data moves between blocks without getting lost.' },
-  { id: 'memory', skills: [], title: 'Memories and FIFOs', blurb: 'Register files, stacks and the FIFO every interviewer asks about.' },
-  { id: 'cdc', skills: ['Synchronizers'], title: 'Crossing clock domains', blurb: 'Synchronizers, Gray code and pulses that must not slip through the cracks.' },
+  { id: 'memory', skills: [], title: 'Memories and FIFOs', blurb: 'Register files, caches and the FIFO every interviewer asks about.' },
+  { id: 'cdc', skills: ['Synchronizers'], title: 'Crossing clock domains', blurb: 'Synchronizers, Gray code and an async FIFO, some of them on two real clocks.' },
 ];
 
 export const difficulties = { warmup: 'Warm-up', easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -20,5 +20,7 @@ export const topics = [
   { id: 'arbiter', label: 'Arbiters', tags: ['arbiter', 'fairness'] },
   { id: 'cdc', label: 'CDC', tags: ['cdc', 'metastability', 'gray-code'] },
   { id: 'handshake', label: 'Handshakes', tags: ['handshake', 'valid-ready'] },
+  { id: 'cpu', label: 'CPU and cache', tags: ['cpu', 'cache'] },
+  { id: 'arithmetic', label: 'Arithmetic', tags: ['arithmetic'] },
   { id: 'counter', label: 'Counters', tags: ['counter'] },
 ];
