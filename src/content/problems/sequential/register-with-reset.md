@@ -55,6 +55,7 @@ debrief: |
   The `if (rst) ... else if (en)` chain decides priority: reset wins over enable. Synthesis builds a mux in front of each flip-flop that picks 0, `d` or the old `q`.
 
   This reset is *synchronous*: it only acts on a clock edge. An asynchronous reset would be `always @(posedge clk or posedge rst)`. Both are common, and teams argue about it the way people argue about tabs and spaces.
+learn: { title: "Registers, shift registers and counters", href: "/learn/digital-logic/registers-and-counters/" }
 ---
 
 Build an 8-bit register. On each rising edge of `clk`:

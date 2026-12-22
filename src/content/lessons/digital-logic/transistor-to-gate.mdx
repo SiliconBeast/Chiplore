@@ -1,0 +1,109 @@
+---
+title: From transistor to gate
+course: digital-logic
+unit: 1
+order: 3
+minutes: 12
+art: gate
+skill: CMOS gates
+summary: Two kinds of switch, one that closes on 0 and one that closes on 1. Wire them in rows and side by side and you have every gate there is.
+next:
+  title: Karnaugh maps
+  href: /learn/digital-logic/karnaugh-maps/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import GateSwitches from '../../../components/explorables/GateSwitches.astro';
+
+Try to build an inverter from a single switch and you hit a wall. Connect the output to ground through the switch, and closing it gives you a solid 0. But open it, and the output is connected to nothing. It isn't 1. It's a wire left dangling, holding whatever charge it had. You could tie it to the supply through a resistor, and early chips did, but then every closed switch burns current through that resistor for as long as it stays closed. Multiply by a million gates and the chip cooks itself.
+
+The fix is to use two switches, and to make them opposites.
+
+## Two switches that disagree
+
+A **transistor** in a digital chip is a switch worked by a voltage. There are two kinds.
+
+- An **NMOS** closes when its gate is 1. It's good at pulling a wire down to 0.
+- A **PMOS** closes when its gate is 0. It's good at pulling a wire up to 1.
+
+<Note term="Gate, twice">A transistor's control terminal is called its gate. A circuit that computes AND or OR is also called a gate. The names have nothing to do with each other, and you'll get used to it.</Note>
+
+Put a PMOS between the supply ($V_{DD}$) and the output, an NMOS between the output and ground, and drive both from the same input. Whatever the input is, one closes and the other opens. The output is always firmly tied to one rail, and there's never a path straight from supply to ground. That pairing is what the C in **CMOS** stands for: complementary.
+
+<GateSwitches />
+
+Stay on the inverter until it's boring. Then switch to NAND and try to get a 0 out of it.
+
+## The rule: rows and side by side
+
+Two switches in a row (**in series**) connect only if both are closed. That's an AND of the switches. Two switches side by side (**in parallel**) connect if either is closed. That's an OR.
+
+A CMOS gate is two networks built from those two moves:
+
+- The **pull-down** network, all NMOS, connects the output to ground when the output should be 0.
+- The **pull-up** network, all PMOS, connects the output to $V_{DD}$ when it should be 1.
+
+For a NAND, the output is 0 only when a and b are both 1. So the pull-down is two NMOS in series. The pull-up has to do exactly the opposite job, closing whenever *either* input is 0, so it's two PMOS in parallel. That's De Morgan's law made of silicon:
+
+$$
+\overline{a \cdot b} = \bar{a} + \bar{b}
+$$
+
+The left side describes the bottom half of the gate. The right side describes the top. A NOR swaps the two arrangements: NMOS in parallel, PMOS in series.
+
+This works for any inverting gate. Series on the bottom becomes parallel on top, and the other way round. Get it wrong and there's some input for which both networks conduct, which is a short circuit, or neither does, which leaves the output floating.
+
+## Why there's no AND gate down here
+
+Look at which way everything points. A 1 on an input closes an NMOS, and an NMOS pulls the output *down*. So a single CMOS stage always inverts. You can have NAND and NOR in one stage, but not AND or OR.
+
+Could you flip it, with NMOS on top and PMOS below? The switches would close at the right times. But an NMOS needs its gate to sit above its other terminals by a **threshold voltage** $V_t$ to stay on. As it pulls the output up, the output closes in on the gate's voltage, and the transistor shuts itself off at about $V_{DD} - V_t$. With a 1.8 V supply and a threshold around 0.5 V you'd get a 1 that only reaches 1.3 V. The next gate gets a weaker 1, and the one after it might not recognise it at all.
+
+So an AND is a NAND with an inverter behind it:
+
+| Gate | Transistors |
+| --- | --- |
+| Inverter | 2 |
+| NAND, NOR | 4 |
+| AND, OR | 6 |
+
+## Why NAND is the cheap one
+
+NAND and NOR have the same number of transistors. NAND still wins, and the reason is in the series pair.
+
+Two transistors in a row have twice the resistance of one, so they fill or empty the output more slowly. Every two-input gate has to put one pair in series. The question is which pair. Holes, which carry current in a PMOS, move less easily through silicon than the electrons in an NMOS, so a PMOS is the weaker switch at the same size.[^hmc] A NAND puts the strong pair in series. A NOR puts the weak pair in series, and its rising edge pays for it.
+
+You can see it in a real library. In SKY130, the smallest NAND and the smallest NOR take the same area, 3.75 µm², and use the same transistor sizes: 1 µm wide PMOS and 0.65 µm wide NMOS.[^nand][^nor] Driving 10 fF at 1.8 V and 25 °C, with an input edge of 50 ps, their timing tables give roughly:
+
+| Cell | Output rising | Output falling |
+| --- | --- | --- |
+| nand2_1 | 0.10 to 0.11 ns | 0.08 to 0.09 ns |
+| nor2_1 | 0.17 to 0.19 ns | 0.06 to 0.07 ns |
+
+The NOR falls a little faster, because its NMOS sit side by side. But its rise is about 70% slower, and a path is only as fast as its slowest edge. You could widen the NOR's PMOS to catch up. Then it's bigger, and harder for the gate before it to drive.
+
+<InSilicon>
+Real libraries go well past NAND and NOR. A cell called **AOI21** (and-or-invert) computes $\overline{ab + c}$ in one stage with six transistors: two NMOS in series, with a third beside them, and the mirror image on top. Built from separate AND and NOR gates the same function takes ten. Synthesis tools reach for these compound cells all the time, which is why a netlist rarely looks like the logic you wrote. SKY130 has a whole family of them, with names like `a21oi`, `a22oi` and `o21ai`.[^sky130] To see the rectangles an inverter is really made of, visit [Inside a standard cell](/Chiplore/learn/chip-design/standard-cell/).
+</InSilicon>
+
+One simplification to own up to: real switches aren't perfect. A transistor that's "off" still leaks a little, and for a moment while the input is changing both networks conduct. Across billions of transistors that adds up, and low-power design is largely about fighting it.
+
+<Quiz
+  skill="CMOS gates"
+  question="A three-input NAND: how are its transistors arranged?"
+  options={[
+    'Three NMOS in parallel to ground, three PMOS in series to VDD',
+    'Three NMOS in series to ground, three PMOS in parallel to VDD',
+    'Three NMOS in series to VDD, three PMOS in parallel to ground',
+    'All six transistors in series',
+  ]}
+  answer={1}
+  right="Right. It only outputs 0 when all three inputs are 1, so the way down needs all three NMOS closed. Any single 0 opens a way up."
+  wrong="When should the output be 0? Only when every input is 1. What arrangement of NMOS connects only when all of them are closed?"
+/>
+
+[^hmc]: CMOS gate structure, series and parallel networks, and carrier mobility: Harvey Mudd E158, Introduction to CMOS VLSI Design, lecture notes by David Harris. https://pages.hmc.edu/harris/class/e158/11/index.html
+[^nand]: SKY130 high-density library, `nand2` cell: SPICE netlist, area and timing tables (the `tt_025C_1v80` corner). Delays here are interpolated from those tables. https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/tree/main/cells/nand2
+[^nor]: SKY130 high-density library, `nor2` cell, same corner. https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/tree/main/cells/nor2
+[^sky130]: SKY130 high-density library, list of cells. https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/tree/main/cells

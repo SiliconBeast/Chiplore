@@ -1,0 +1,116 @@
+---
+title: Latches vs flip-flops
+course: digital-logic
+unit: 2
+order: 6
+minutes: 12
+art: flipflop
+skill: Latches
+summary: A latch is a door. A flip-flop is two doors that are never open together. That's the whole trick behind "only on the edge".
+next:
+  title: Registers, shift registers and counters
+  href: /learn/digital-logic/registers-and-counters/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+import TwoLatches from '../../../components/explorables/TwoLatches.astro';
+
+Here's a counter that can't work. Take a memory that lets its input through while the clock is high, and wire its output back to its input through a "+1". The clock goes high. The output becomes 1. That goes round, through the +1, and comes back as 2, and the memory is still letting things in. So it becomes 3, then 4, until the clock finally goes low. You asked for one step per tick and got as many as would fit.
+
+You need something that takes one look per tick. Nature doesn't supply it. An edge isn't a thing a transistor can see: transistors respond to levels, high or low. So how does a flip-flop act only on the edge?
+
+## Start with a loop
+
+Join two inverters in a ring. If the first outputs 1, the second outputs 0, which makes the first output 1. It's happy. Start it the other way and it's just as happy. Two stable states: that's one bit of memory, and it lasts as long as the power does.
+
+The catch is that you can't write to it. So add a switch in front to let a new value in, and another to break the ring while that happens. That's a **latch**.
+
+<Note term="Latch">Memory controlled by a level. While its enable is 1 it's transparent: the output follows the input. While the enable is 0 it holds.</Note>
+
+Think of a door. Open, and anything walks through. Shut, and whoever is inside stays inside. The runaway counter above was built from latches, and its problem was a door that stayed open for half the clock period.
+
+## Two doors in a row
+
+Now put two latches back to back and give them opposite clocks.
+
+- The first, the **master**, is open while the clock is *low*.
+- The second, the **slave**, is open while the clock is *high*.
+
+One of the doors is always shut, so nothing ever walks straight through. While the clock is low, the master follows `d` but the slave holds the old value on `q`. When the clock rises, the master shuts with whatever `d` was at that moment, and the slave opens and shows it. `d` can do what it likes after that. The master isn't listening.
+
+The value moves to `q` at one moment only: when the clock goes from low to high. Nobody built an edge detector. The edge is just when the doors swap.
+
+<TwoLatches />
+
+Compare the two outputs. The single latch changes every time `d` moves while the clock is high. The pair changes at most once per rising edge.
+
+## Setup time, explained at last
+
+You've met [setup and hold](/Chiplore/learn/digital-logic/setup-and-hold/) as a rule. Now you can see where it comes from. `d` has to get through the master's open door and settle in its loop before the door shuts. That takes a little time, and it's the **setup time**. The door also takes a moment to close, and if `d` changes during it, the new value can sneak in. That's the **hold time**. Clock-to-Q is the slave opening and passing the value on.
+
+If you want to watch it happen in volts, there's [a real flip-flop in SPICE](/Chiplore/learn/timing/where-setup-comes-from/) in the timing course.
+
+## Side by side in Verilog
+
+The code differs by one word. `posedge` gives you a flip-flop. Without it, the block runs whenever `clk` or `d` changes, and `ql` keeps its value when `clk` is 0. That's a latch.
+
+`d` here moves at awkward times on purpose. Find a place where `ql` changes and `qf` doesn't.
+
+<Verilog
+  file="latch_vs_flop.v"
+  code={`module latch_vs_flop (
+    input  wire clk,
+    input  wire d,
+    output reg  ql,   // latch: open while clk is 1
+    output reg  qf    // flip-flop: looks once, on the edge
+  );
+    always @(*)
+      if (clk) ql = d;
+
+    always @(posedge clk)
+      qf <= d;
+  endmodule`}
+  sim={{ period: 80, cycles: 7, timed: { d: [[0, 1], [60, 0], [100, 1], [140, 0], [145, 1], [220, 0], [300, 1], [380, 0], [395, 1], [440, 0]] } }}
+  order={['clk', 'd', 'ql', 'qf']}
+  cursor={60}
+/>
+
+Yosys builds exactly what you asked for, latch included. If you wanted a latch, good. If you forgot an `else`, it's the bug in [Modules, wires and regs](/Chiplore/learn/digital-logic/modules-wires-regs/).
+
+## So why not always use flip-flops?
+
+Mostly, you should. With flip-flops, every signal has one deadline: be ready before the next edge. With latches, a value that arrives late can pass through while the door is open and eat into the next stage's time. That's called time borrowing. It makes fast designs faster and makes timing much harder to reason about.
+
+What latches have going for them is size. In SKY130, the smallest plain latch uses 18 transistors and 15.0 µm². The smallest plain flip-flop uses 24 transistors and 20.0 µm².[^dlx][^dfx] Both counts include the inverters that make the clock's opposite and drive the output, so the flip-flop isn't twice the latch:
+
+$$
+\frac{15.0}{20.0} = 0.75
+$$
+
+A quarter smaller. For a few bits, nobody cares. For a big block of storage, it's worth a look.
+
+<InSilicon>
+There's one latch in nearly every low-power chip, and it's there on purpose. To save power you stop the clock to registers that aren't doing anything, a trick called **clock gating**. The obvious circuit is an AND of the clock and an enable. But if the enable changes while the clock is high, the AND lets out a stub of a pulse, and every flip-flop behind it may or may not catch it.
+
+So the enable goes through a latch that's open only while the clock is *low*. When the clock is high, the enable can't move. Libraries sell the pair as one cell. In SKY130 it's `dlclkp`: a latch and an AND gate in 20 transistors.[^dlclk] It's the same door trick as the master in a flip-flop, used to keep a clock clean.
+</InSilicon>
+
+<Quiz
+  skill="Latches"
+  question="The clock is high. d changes from 0 to 1, then the clock falls. What happens to a latch that's open when clk = 1, and to a rising-edge flip-flop?"
+  options={[
+    'Both go to 1',
+    'The latch goes to 1, the flip-flop keeps its old value',
+    'The flip-flop goes to 1, the latch keeps its old value',
+    'Neither changes until the next rising edge',
+  ]}
+  answer={1}
+  right="Right. The latch's door was open, so it followed d and then held the 1. The flip-flop's first door had already shut when the clock rose."
+  wrong="Set the explorable to a moment when clk is high and flip d there. Which of the two outputs moves?"
+/>
+
+[^dlx]: SKY130 high-density library, `dlxtp` (latch): SPICE netlist and area. https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/tree/main/cells/dlxtp
+[^dfx]: SKY130 high-density library, `dfxtp` (flip-flop): SPICE netlist and area. https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/tree/main/cells/dfxtp
+[^dlclk]: SKY130 high-density library, `dlclkp` (clock gate): SPICE netlist. https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/tree/main/cells/dlclkp

@@ -52,3 +52,68 @@ test('the Lab: wrong ports say why nothing ran, the right answer passes all four
   await expect(page.locator('[data-extra-label]')).toHaveText('Tests 4/4');
   await expect(page.locator('[data-solved]')).toContainText('Solved');
 });
+
+test('gates from switches: a NAND only outputs 0 when both inputs are 1', async ({ page }) => {
+  await page.goto('learn/digital-logic/transistor-to-gate/');
+  const fig = page.locator('[data-gateswitches]');
+  await fig.getByRole('button', { name: 'NAND' }).click();
+  await expect(fig.locator('svg')).toContainText('y=1');
+  await fig.locator('[data-in="a"]').click();
+  await expect(fig.locator('svg')).toContainText('y=1');
+  await fig.locator('[data-in="b"]').click();
+  await expect(fig.locator('svg')).toContainText('y=0');
+  await expect(fig.locator('[data-say]')).toContainText('path to ground');
+});
+
+test('Karnaugh map: don\'t-cares shrink the answer, and editing a square changes it', async ({ page }) => {
+  await page.goto('learn/digital-logic/karnaugh-maps/');
+  const fig = page.locator('[data-kmap]'), say = fig.locator('[data-say]');
+  await fig.locator('[data-loops]').click();
+  await expect(say).toContainText('4 terms, 11 letters');
+  await fig.locator('[data-preset="segx"]').click();
+  await expect(say).toContainText('4 terms, 6 letters');
+  await fig.locator('[data-preset="corners"]').click();
+  await fig.locator('[data-terms] button').first().click();
+  await expect(say).toContainText('not b and not d');
+  await fig.locator('.km-cell').first().focus();
+  await page.keyboard.press('Enter'); // 1 → don't care: the corner loop still holds
+  await expect(fig.locator('[data-terms] button')).toHaveCount(1);
+  await page.keyboard.press('Enter'); // → 0: now it needs two smaller loops
+  await expect(fig.locator('[data-terms] button')).toHaveCount(2);
+});
+
+test('inside a mux: an unselected input can\'t reach the output', async ({ page }) => {
+  await page.goto('learn/digital-logic/multiplexers-and-decoders/');
+  const fig = page.locator('[data-muxinside]');
+  await expect(fig.locator('svg')).toContainText('y=0');
+  await fig.locator('[data-d="3"]').click();
+  await expect(fig.locator('[data-say]')).toContainText("d3 changed and y didn't");
+  await fig.locator('[data-s="0"]').click();
+  await expect(fig.locator('svg')).toContainText('y=1');
+});
+
+test('two latches: moving d while the clock is high changes the latch but not the flip-flop', async ({ page }) => {
+  await page.goto('learn/digital-logic/latches-vs-flip-flops/');
+  const fig = page.locator('[data-twolatches]');
+  const q = await fig.locator('[data-nq]').textContent();
+  const latch = await fig.locator('[data-nl]').textContent();
+  await fig.getByRole('button', { name: 'd in step 7 ' }).focus();
+  await page.keyboard.press('Enter'); // clk is high in step 7: the blip goes away
+  await expect(fig.locator('[data-nl]')).not.toHaveText(latch);
+  await expect(fig.locator('[data-nq]')).toHaveText(q);
+});
+
+test('four flip-flops: count wraps after 15, shift moves every bit one place', async ({ page }) => {
+  await page.goto('learn/digital-logic/registers-and-counters/');
+  const fig = page.locator('[data-fourflops]'), dec = fig.locator('[data-dec]');
+  await expect(dec).toHaveText('5');
+  // Eleven clicks in one go, faster than the animation: none may be lost.
+  await fig.locator('[data-clock]').evaluate((b) => { for (let i = 0; i < 11; i++) b.click(); });
+  await expect(dec).toHaveText('0');
+  await expect(fig.locator('[data-n]')).toHaveText('11');
+  await fig.locator('[data-mode="shift"]').click();
+  await fig.locator('[data-clock]').click();
+  await expect(fig.locator('[data-bin]')).toHaveText('0001');
+  await fig.locator('[data-clock]').click();
+  await expect(fig.locator('[data-bin]')).toHaveText('0011');
+});

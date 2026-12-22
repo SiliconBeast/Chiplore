@@ -1,0 +1,90 @@
+---
+// A 4-to-1 multiplexer opened up: the select bits light one decoder line, that
+// line opens one AND gate, and the OR collects whatever comes through.
+import './xp.css';
+const id = `mx-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-muxinside>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Inside a multiplexer</p>
+    <p class="caps quiet">decoder + 4 ANDs + 1 OR</p>
+  </figcaption>
+  <p class="xp-prompt">Change the select bits and follow the lit line. Then flip a data input that isn't selected. Does the output notice?</p>
+  <div class="xp-btns">
+    <span class="xp-k">select</span>
+    <button type="button" class="btn sm mono" data-s="1" aria-pressed="false">s1 = 0</button>
+    <button type="button" class="btn sm mono" data-s="0" aria-pressed="false">s0 = 0</button>
+    <span class="xp-k" style="margin-left: 12px">data</span>
+    {[0, 1, 2, 3].map((i) => <button type="button" class="btn sm mono" data-d={i} aria-pressed="false">{`d${i} = 0`}</button>)}
+  </div>
+  <div class="xp-fig"><svg viewBox="0 0 640 300" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el, tween, still, MS } from '../../lib/explorables/kit.js';
+  import { muxInside } from '../../lib/explorables/mux.js';
+
+  const col = (v: number) => (v ? 'var(--link)' : 'var(--line3)');
+  const row = (i: number) => 48 + i * 60; // y of AND gate i
+
+  document.querySelectorAll<HTMLElement>('[data-muxinside]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const say = root.querySelector<HTMLElement>('[data-say]')!;
+    const d = [0, 1, 1, 0], s = [0, 0]; // s[0] is the low bit
+    let stop = () => {};
+
+    function draw(what: 'sel' | 'data' | '', which = -1) {
+      stop();
+      svg.replaceChildren();
+      const sel = s[1] * 2 + s[0];
+      const { lines, gated, y } = muxInside(d, sel);
+      const w = (path: string, v: number, extra = {}) => el('path', { d: path, fill: 'none', stroke: col(v), 'stroke-width': v ? 2.2 : 1.5, ...extra }, svg);
+      const t = (x: number, yy: number, str: string, o = {}) => { el('text', { x, y: yy, ...o }, svg).textContent = str; };
+
+      // Decoder
+      w('M40 110H100', s[1]); w('M40 170H100', s[0]);
+      t(34, 114, `s1=${s[1]}`, { 'text-anchor': 'end', class: 'lbl' }); t(34, 174, `s0=${s[0]}`, { 'text-anchor': 'end', class: 'lbl' });
+      el('rect', { x: 100, y: 28, width: 92, height: 216, rx: 3, fill: 'var(--bg)', stroke: 'var(--line3)', 'stroke-width': 1.5 }, svg);
+      t(146, 262, 'decoder', { 'text-anchor': 'middle' });
+      lines.forEach((v, i) => {
+        t(182, row(i) - 8, ['00', '01', '10', '11'][i], { 'text-anchor': 'end', class: v ? 'good' : '' });
+        w(`M192 ${row(i) - 12}H330`, v);
+        // Data comes in underneath each decoder line.
+        w(`M270 ${row(i) + 12}H330`, d[i]);
+        t(262, row(i) + 16, `d${i}=${d[i]}`, { 'text-anchor': 'end', class: 'lbl' });
+        // AND gate, then its wire into the OR
+        el('path', { d: `M330 ${row(i) - 20}h16a20 20 0 0 1 0 40h-16z`, fill: 'var(--bg)', stroke: v ? 'var(--link)' : 'var(--line3)', 'stroke-width': 1.5 }, svg);
+        const j = 108 + i * 20;
+        w(`M366 ${row(i)}H${400 + (i === 0 || i === 3 ? 26 : 12)}V${j}H462`, gated[i]);
+      });
+      el('path', { d: 'M452 96q24 42 0 84h18q36 0 56 -42q-20 -42 -56 -42z', fill: 'var(--bg)', stroke: 'var(--line3)', 'stroke-width': 1.5 }, svg);
+      t(484, 142, 'OR', { 'text-anchor': 'middle' });
+      w('M526 138H574', y);
+      el('text', { x: 582, y: 145, style: `font-family: var(--dots); font-weight: 900; font-size: 22px; fill: ${y ? 'var(--link)' : 'var(--text2)'}` }, svg).textContent = `y=${y}`;
+
+      // The change runs from where you made it, as far as it gets.
+      if (what && !still()) {
+        const i = what === 'sel' ? sel : which, j = 108 + i * 20;
+        const rest = `H${400 + (i === 0 || i === 3 ? 26 : 12)}V${j}H462L526 138H574`;
+        const open = lines[i] === 1;
+        const path = what === 'sel' ? `M192 ${row(i) - 12}H330` : `M270 ${row(i) + 12}H330${open ? `L366 ${row(i)}${rest}` : ''}`;
+        const p = el('path', { d: path, fill: 'none', stroke: 'none' }, svg) as SVGPathElement;
+        const len = p.getTotalLength();
+        const dot = el('circle', { r: 5, style: `fill: ${what === 'data' && !open ? 'var(--text3)' : 'var(--link)'}` }, svg);
+        stop = tween(MS.slow, (k: number) => { const q = p.getPointAtLength(len * k); dot.setAttribute('cx', String(q.x)); dot.setAttribute('cy', String(q.y)); }, () => dot.remove());
+      }
+
+      root.querySelectorAll<HTMLButtonElement>('[data-s]').forEach((b) => { const i = +b.dataset.s!; b.textContent = `s${i} = ${s[i]}`; b.setAttribute('aria-pressed', String(!!s[i])); });
+      root.querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) => { const i = +b.dataset.d!; b.textContent = `d${i} = ${d[i]}`; b.setAttribute('aria-pressed', String(!!d[i])); });
+      const bits = `${s[1]}${s[0]}`;
+      say.className = `xp-say ${what === 'data' && which !== sel ? '' : 'good'}`;
+      say.innerHTML = what === 'data' && which !== sel
+        ? `<b>d${which} changed and y didn't.</b> The decoder line for d${which} is 0, and anything AND 0 is 0, so the change stops at its gate. Only d${sel} can get through while select is ${bits}.`
+        : `<b>Select is ${bits}, so line ${sel} is lit.</b> Its AND gate passes d${sel} = ${d[sel]}. The other three gates are held at 0 and add nothing to the OR. y = d${sel} = ${y}.`;
+    }
+    root.querySelectorAll<HTMLButtonElement>('[data-s]').forEach((b) => b.addEventListener('click', () => { s[+b.dataset.s!] ^= 1; draw('sel'); }));
+    root.querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) => b.addEventListener('click', () => { d[+b.dataset.d!] ^= 1; draw('data', +b.dataset.d!); }));
+    draw('');
+  });
+</script>

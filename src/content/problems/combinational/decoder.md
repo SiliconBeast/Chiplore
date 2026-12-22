@@ -37,6 +37,7 @@ mistakes:
 why: "Every bus has one. A CPU puts an address out and a decoder like this decides which memory or peripheral answers."
 debrief: |
   The shift version and the case version give the same eight AND gates. Decoders are also how you turn a binary number into one-hot, which you'll meet again in state machines and arbiters.
+learn: { title: "Multiplexers, decoders and encoders", href: "/learn/digital-logic/multiplexers-and-decoders/" }
 ---
 
 A small memory map has eight devices. The CPU puts a 3-bit address on `addr`, and exactly one device should see its select line go high.
