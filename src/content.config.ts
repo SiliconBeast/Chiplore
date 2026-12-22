@@ -28,12 +28,14 @@ const gen = z.union([
   z.number(), z.string(),
   z.object({ p: z.number().min(0).max(1) }),
   z.object({ seq: z.array(num).min(1) }),
+  z.object({ at: z.array(z.number().int().min(0)) }), // 1 on these cycles of the phase, 0 on the rest
   z.object({ pick: z.array(num).min(1) }),
   // Streams (src/lib/judge/stimulus.js): a UART line, bytes every few cycles, audio samples.
   z.object({ uart: bytes, baud: z.number().positive().optional(), gap: z.number().int().min(0).optional(), lead: z.number().int().min(0).optional(), stop: z.number().int().min(0).max(1).optional() }),
   z.object({ text: bytes, every: z.number().int().min(1).optional(), lead: z.number().int().min(0).optional() }),
   z.object({ tone: z.array(z.tuple([z.number(), z.number()])), noise: z.number().optional(), every: z.number().int().min(1).optional(), lead: z.number().int().min(0).optional(), samples: z.number().int().min(1).optional() }),
   z.object({ strobe: z.string() }),
+  z.object({ clock: z.number().positive() }), // a second clock, period in ns (the judged clock's is 10)
 ]);
 // Checks that compare what came out, not exactly when (src/lib/judge/compare.js).
 const observe = z.object({

@@ -64,7 +64,7 @@ debrief: |
 
   The catch: if pulses arrive faster than the destination can see each toggle (roughly one per three destination cycles), two flips cancel out and you lose events. When that can happen, you need a handshake or an async FIFO instead.
 
-  The simulator here runs one clock, so both domains share it. The structure is exactly what you'd build with two clocks; the source half goes in the source domain, the three flops in the destination.
+  Both halves share a clock here to keep the first version simple. With two clocks the structure is the same: the toggle goes in the source domain, the three flops in the destination. "A pulse with a receipt" does it that way.
 ---
 
 Send an event from one clock domain to another. In the source domain, `src_pulse` is high for exactly one cycle per event. In the destination, `dst_pulse` should be high for exactly one cycle per event.
@@ -75,4 +75,4 @@ Build the classic **toggle synchronizer**:
 2. Destination side: two flops to synchronize `toggle` (`s1`, `s2`), and a third (`s3`) holding the previous value.
 3. `dst_pulse` is 1 whenever `s2` and `s3` differ.
 
-Our simulator has one clock, so both halves run on `clk` here. Pulses arrive at least four cycles apart.
+To keep this first version simple, both halves run on `clk`. Pulses arrive at least four cycles apart.

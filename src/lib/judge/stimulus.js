@@ -41,6 +41,7 @@ export function buildStimulus(problem) {
   const prev = Object.fromEntries(inputs.map((p) => [p.name, 0]));
   const vectors = [];
   const phases = [];
+  const timed = {};      // inputs that are clocks of their own: { rclk: [[t, 0|1], ...] } in ns
 
   for (const phase of problem.phases) {
     const set = phase.set ?? {};
@@ -62,11 +63,15 @@ export function buildStimulus(problem) {
     const cycles = phase.cycles ?? (all.length ? 2 ** tableBits : streamLen || 1);
     if (streamLen > cycles) throw new Error(`Phase "${phase.name}" is ${cycles} cycles, but its ${Object.keys(streams).join(', ')} stream needs ${streamLen}. Make the phase longer.`);
     const start = vectors.length;
+    for (const p of inputs) {
+      if (set[p.name] && typeof set[p.name] === 'object' && 'clock' in set[p.name]) addClock(timed[p.name] ??= [[0, 0]], set[p.name].clock, start * PERIOD, (start + cycles) * PERIOD);
+    }
 
     for (let c = 0; c < cycles; c++) {
       let row = c;
       const v = {};
       for (const p of inputs) {
+        if (timed[p.name]) continue;               // a clock doesn't follow the judged clock's cycles
         const w = width[p.name];
         const spec = p.name in set ? set[p.name] : 'hold';
         let x;
@@ -82,6 +87,7 @@ export function buildStimulus(problem) {
         }
         else if (typeof spec === 'object' && spec !== null && 'p' in spec) x = rand() < spec.p ? 1 : 0;
         else if (typeof spec === 'object' && spec !== null && 'seq' in spec) x = parseValue(spec.seq[c % spec.seq.length]);
+        else if (typeof spec === 'object' && spec !== null && 'at' in spec) x = spec.at.includes(c) ? 1 : 0;
         else if (typeof spec === 'object' && spec !== null && 'pick' in spec) x = parseValue(spec.pick[Math.floor(rand() * spec.pick.length)]);
         else x = parseValue(spec);
         x = (x & mask(w)) >>> 0;
@@ -92,7 +98,24 @@ export function buildStimulus(problem) {
     }
     phases.push({ name: phase.name, start, end: vectors.length, check: phase.check !== false });
   }
-  return { cycles: vectors.length, vectors, phases };
+  return { cycles: vectors.length, vectors, phases, timed };
+}
+
+/** ns per judged cycle: the same as src/sim/run.js, whose clock rises at 10k + 5. */
+const PERIOD = 10;
+
+/**
+ * Toggles for a second clock with the given period (ns), from t0 up to t1, carrying on from
+ * whatever level it was at. An edge that would land right on one of the judged clock's own
+ * edges is moved half a nanosecond later, so the result never depends on which came first.
+ */
+function addClock(points, period, t0, t1) {
+  const half = period / 2;
+  let level = points[points.length - 1][1];
+  for (let t = t0 + half; t < t1; t += half) {
+    level ^= 1;
+    points.push([Number.isInteger(t / (PERIOD / 2)) ? t + 0.5 : t, level]);
+  }
 }
 
 const bytesOf = (v, rand) => {

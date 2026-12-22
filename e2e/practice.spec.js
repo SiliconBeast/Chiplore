@@ -11,6 +11,8 @@ const ONE_PER_TRACK = [
   'arbiters/round-robin-arbiter',
   'memory/sync-fifo',
   'cdc/two-flop-synchronizer',
+  'cdc/async-fifo',             // two clocks
+  'sequential/divide-by-three', // no judged clock, both edges
 ];
 
 for (const slug of ONE_PER_TRACK) {
@@ -47,4 +49,13 @@ test('the bank lists every problem', async ({ page }) => {
   const slugs = readdirSync(dir).flatMap((t) => readdirSync(join(dir, t)).filter((f) => f.endsWith('.md')).map((f) => `${t}/${f.slice(0, -3)}`));
   await page.goto('practice/');
   for (const slug of slugs) await expect(page.locator(`a[href$="/practice/${slug}/"]`)).toHaveCount(1);
+});
+
+test('two-clock problems say so and are not offered to a one-clock board', async ({ page }) => {
+  await page.goto('practice/cdc/async-fifo/');
+  await expect(page.locator('.problem')).toContainText('two clocks');
+  await expect(page.locator('[data-send-board]')).toHaveCount(0);
+  await page.goto('practice/sequential/divide-by-three/');
+  await expect(page.locator('.problem')).toContainText('· clocked');
+  await expect(page.locator('[data-send-board]')).toHaveCount(1);
 });
