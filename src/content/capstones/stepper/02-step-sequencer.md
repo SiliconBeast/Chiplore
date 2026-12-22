@@ -86,6 +86,7 @@ phases:
   - { name: "Four steps backwards", cycles: 40, set: { dir: 0, step: { seq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] } } }
   - { name: "Half strength", cycles: 64, set: { duty: 8, dir: 1, step: { seq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] } } }
   - { name: "Random steps both ways", cycles: 1500, set: { step: random, dir: random, duty: random } }
+payoff: { kind: motor, show: steps }
 skills: ["Counters", "Encoding states"]
 debrief: |
   A stepper motor has no brain. Its shaft has a magnet on it, and it turns to face whichever coils are pulling. Change the pattern in order and it follows, one step at a time; change it in the opposite order and it goes back. The sequence is the motor's whole interface.

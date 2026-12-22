@@ -80,6 +80,7 @@ phases:
   - { name: "A match already going when you arm is not an edge", cycles: 10, set: { arm: { seq: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0] }, probe: { seq: [5, 5, 5, 5, 5, 0, 0, 5, 5, 0] } } }
   - { name: "Masked wires don't count", cycles: 10, set: { arm: { seq: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, mask: 3, value: 1, probe: { seq: [0, 4, 8, 13, 13, 2, 9, 0, 0, 0] } } }
   - { name: "Random soak", cycles: 2000, set: { arm: random, probe: random, mask: random, value: random, rst: 0 } }
+payoff: { kind: analyzer, show: trigger }
 skills: ["Rising-edge detector", "States and transitions"]
 debrief: |
   The starter fires on every matching cycle. On a real bus that's useless: the pattern you're looking for usually sits there for many cycles, and what you want is the instant it starts, once. That's why every logic analyzer has an arm button and an edge trigger, and why "trigger on level" is a separate, rarer setting.

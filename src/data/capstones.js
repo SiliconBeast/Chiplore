@@ -130,9 +130,10 @@ export const capstoneBySlug = Object.fromEntries(capstones.map((c) => [c.slug, c
  * parts when they have them (src/scripts/capstone-store.js), and against these otherwise.
  * @param {{ stage: number, top: string, solution: string }[]} stages  one capstone's stages
  * @param {number} stage
+ * @param {{ top: string, solution: string }[]} [borrowed]  stages of other capstones this one `uses:`
  */
-export function refLibrary(stages, stage) {
-  return Object.fromEntries(stages.filter((s) => s.stage < stage).sort((a, b) => a.stage - b.stage).map((s) => [`${s.top}.v`, s.solution]));
+export function refLibrary(stages, stage, borrowed = []) {
+  return Object.fromEntries([...borrowed, ...stages.filter((s) => s.stage < stage).sort((a, b) => a.stage - b.stage)].map((s) => [`${s.top}.v`, s.solution]));
 }
 
 /** URL slug of a stage from its content id: 'video/01-sync-timing' -> 'sync-timing'. */

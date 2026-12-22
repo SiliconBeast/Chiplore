@@ -110,6 +110,7 @@ phases:
   - { name: "Read back all 16 samples, oldest first", cycles: 16, set: { probe: 3, rd_addr: { seq: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] } } }
   - { name: "Arm again, random traffic", cycles: 400, set: { arm: { seq: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, probe: random, rd_addr: random } }
   - { name: "Random soak", cycles: 2000, set: { arm: random, probe: random, rd_addr: random, mask: random, value: random } }
+payoff: { kind: analyzer, show: capture }
 skills: ["Counters", "Rising-edge detector"]
 debrief: |
   The trick that makes a logic analyzer useful is that it records *before* it knows what it's waiting for. It can't go back in time, so it never stops writing, and the trigger only decides when to stop. Half the buffer ends up before the moment and half after, which is usually what you want when you're asking "what caused that?"

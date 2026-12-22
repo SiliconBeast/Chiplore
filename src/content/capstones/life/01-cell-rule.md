@@ -40,6 +40,7 @@ phases:
   - { name: "Exactly three: born", cycles: 6, set: { alive: 0, n: { seq: [7, 11, 112, 3, 15, 0] } } }
   - { name: "Crowded cells die", cycles: 4, set: { alive: 1, n: { seq: [15, 255, 85, 31] } } }
   - { name: "Every case", cycles: 512, set: { alive: random, n: random } }
+payoff: { kind: life, show: cell }
 skills: ["Combinational circuits", "Adders"]
 debrief: |
   Four lines of rules, two lines of Verilog, and it's enough for gliders, oscillators, and patterns that build other patterns. Conway picked these numbers by hand in 1970 so that nothing would obviously explode or obviously die out.

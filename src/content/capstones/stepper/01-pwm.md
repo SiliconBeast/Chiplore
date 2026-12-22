@@ -54,6 +54,7 @@ phases:
   - { name: "duty 8: half", cycles: 32, set: { duty: 8 } }
   - { name: "duty 15: nearly all", cycles: 32, set: { duty: 15 } }
   - { name: "Duty changing as it runs", cycles: 1000, set: { duty: random } }
+payoff: { kind: motor, show: pwm }
 skills: ["Counters"]
 debrief: |
   A motor coil, an LED or a heater doesn't follow every pulse. It averages them, so a pin that's on a quarter of the time looks, to the coil, like a quarter of the voltage. That's PWM, and it's how almost everything digital controls power.

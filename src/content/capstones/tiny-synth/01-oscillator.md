@@ -59,6 +59,7 @@ phases:
   - { name: "step 200: a high note wraps fast", cycles: 60, set: { step: 200 } }
   - { name: "step 37: a pitch between two easy ones", cycles: 300, set: { step: 37 } }
   - { name: "Random steps", cycles: 1500, set: { step: random } }
+payoff: { kind: synth, show: tone }
 skills: ["Counters", "Fixed point"]
 debrief: |
   This is how nearly every digital synthesizer makes a pitch. The phase goes round and round, and the step says how fast. Pitch is step × sample rate / 4096, so pitch goes up in steps of sample rate / 4096 instead of / 256. At a 48 kHz sample rate that's 12 Hz apart instead of 188 Hz: the difference between being able to play in tune and not.

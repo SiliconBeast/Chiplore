@@ -70,6 +70,7 @@ phases:
   - { name: "Key up: a slow fade, then silence", cycles: 300, set: { gate: 0 } }
   - { name: "Short taps", cycles: 120, set: { gate: { seq: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } } }
   - { name: "Random keys and notes", cycles: 2000, set: { gate: random, step: random } }
+payoff: { kind: synth, show: note }
 skills: ["Fixed point", "Multipliers"]
 debrief: |
   A tone that switches straight on and off clicks, because the wave jumps. An envelope is the fix, and it's why a synth note sounds like it was played instead of switched. Real synths split it into attack, decay, sustain and release; this one is attack and release, which is enough to stop the clicks.
