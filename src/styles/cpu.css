@@ -99,3 +99,19 @@
 .pv .pv-fwd.was { opacity: .45; }
 .cpu .pv-tally { margin: 10px 0 0; font-size: 13px; color: var(--text3); white-space: pre-wrap; }
 .pipe .cpu-code li::after { content: attr(data-in); margin-left: auto; color: var(--link); }
+
+/* The cache bench */
+.cb-addr { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; font-size: 13px; color: var(--text3); min-height: 1.6em; }
+.cb-addr b { font-weight: 400; color: var(--text); }
+.cb-addr .i b { color: var(--link); }
+.cb-addr .w b { color: var(--blue); }
+.cachebench .cb-lines { margin-top: 10px; }
+.cachebench .cb-lines th { font-family: var(--mono); font-size: 12px; }
+.cachebench .cb-lines td { padding: 4px 14px 4px 0; color: var(--text3); }
+.cachebench .cb-lines td:first-child { padding-left: 10px; }
+.cachebench .cb-lines tr.is-on td { color: var(--text2); }
+.cachebench .cb-lines tr td.is-in { color: var(--amber); }
+.cachebench .cb-lines tr td.is-hot { color: var(--link); font-weight: 600; }
+.cachebench .cb-lines tr td.is-in.is-hot { color: var(--amber); }
+.cachebench .cb-lines i { font-style: normal; color: var(--purple); }
+@media (max-width: 640px) { .cachebench .cb-lines td, .cachebench .cb-lines th { padding-right: 6px; font-size: 12px; } }

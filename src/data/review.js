@@ -414,6 +414,62 @@ export const cards = {
       why: 'Every guess is checked when the branch is worked out. Wrongly fetched instructions are thrown away before they write anything.',
     },
   ],
+  locality: [
+    {
+      q: 'Why does a cache fetch four words when the program asked for one?',
+      options: ['The neighbours are cheap to fetch and likely to be wanted next', 'The CPU can only read four at a time', 'To make the tags longer', 'Memory has no smaller unit'],
+      answer: 0,
+      why: 'Finding the place is the slow part. The next few words come almost free, and programs tend to walk through memory.',
+    },
+    {
+      q: 'Hits take 1 clock, a miss costs 24 more, and 1 access in 8 misses. What does an access take on average?',
+      options: ['4 clocks', '3 clocks', '24 clocks', '12.5 clocks'],
+      answer: 0,
+      why: '1 + 24/8 = 4. Even a small miss rate hurts when a miss is this dear.',
+    },
+  ],
+  'direct-mapped-caches': [
+    {
+      q: 'A direct-mapped cache has 8 lines of 16 bytes. Which line does address 0x234 look in?',
+      options: ['3', '2', '4', '1'],
+      answer: 0,
+      why: '0x234 ends in 011 0100. The low four bits pick the byte in the line, and the next three, 011, are the line.',
+    },
+    {
+      q: 'Why does a cache line need a valid bit as well as a tag?',
+      options: ['After a reset the tag is junk that might match', 'To count hits', 'To mark changed lines', 'So two tags can share a line'],
+      answer: 0,
+      why: 'Without it, the first look after a reset could compare with a leftover tag, match, and hand out leftover data.',
+    },
+  ],
+  associativity: [
+    {
+      q: 'Two lists 128 bytes apart are read in turn, in a direct-mapped cache of 128 bytes. What happens?',
+      options: ['Every read misses', 'Every read hits', 'One in four misses', 'Only the first list hits'],
+      answer: 0,
+      why: 'a[i] and b[i] want the same line, so each throws the other out just before it is needed. A second way ends the fight.',
+    },
+    {
+      q: 'A cache keeps its size but goes from 1 way to 2. What happens to the index?',
+      options: ['It gets one bit shorter', 'It gets one bit longer', 'It stays the same', 'It is no longer needed'],
+      answer: 0,
+      why: 'The same lines make half as many sets, so one bit less picks the set. That bit moves into the tag.',
+    },
+  ],
+  'write-policies': [
+    {
+      q: 'What does a dirty bit say?',
+      options: ['This line is newer than memory', 'This line is empty', 'This line was used last', 'This line failed a check'],
+      answer: 0,
+      why: 'With write-back a store only changes the cache. The dirty bit remembers that the line has to be saved before it is thrown out.',
+    },
+    {
+      q: 'Why must a "line busy" flag on a device never go through the cache?',
+      options: ['The program would keep reading its old copy', 'Devices are faster than caches', 'Its address is too long', 'It would fill the cache'],
+      answer: 0,
+      why: 'The first load brings in a copy. Every load after that hits, and the flag never seems to change.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */

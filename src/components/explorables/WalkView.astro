@@ -1,0 +1,72 @@
+---
+// The same 64 numbers, visited in two orders, over a cache of 32 words. Model: src/lib/riscv/cache.js.
+import './xp.css';
+import '../../styles/cpu.css';
+const id = `wv-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp cpu" data-walkview>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Which way do you walk?</p>
+    <p class="caps quiet"><span style="color: var(--link)">hit</span> · <span style="color: var(--amber)">miss</span></p>
+  </figcaption>
+  <p class="xp-prompt">64 numbers, kept in memory a row at a time. The cache holds 32 of them. Press Play, then turn the walk round.</p>
+  <div class="cpu-in">
+    <label>Walk <select data-walk><option value="rows">along the rows</option><option value="cols">down the columns</option></select></label>
+    <label for={`${id}-l`}>Fetched together <select id={`${id}-l`} data-words><option value="1">1 word</option><option value="2">2 words</option><option value="4" selected>4 words</option><option value="8">8 words</option></select></label>
+  </div>
+  <div class="wv" role="img" data-grid></div>
+  <div class="cpu-in">
+    <button type="button" class="btn sm" data-step>Step</button>
+    <button type="button" class="btn sm go" data-play>Play</button>
+    <button type="button" class="btn sm" data-all>All of it</button>
+  </div>
+  <p class="xp-say" aria-live="polite" data-say></p>
+</figure>
+
+<style is:global>
+  .wv { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); max-width: 520px; margin-top: 18px; border-top: 1px solid var(--line); font: 13px var(--mono); }
+  .wv span { padding: 6px 0; border-bottom: 1px solid var(--line); text-align: center; color: var(--text3); }
+  .wv .hit { color: var(--link); }
+  .wv .miss { color: var(--amber); }
+  .wv .in { box-shadow: inset 0 -2px 0 var(--line3); }
+  .wv .now { box-shadow: inset 0 -2px 0 var(--text); font-weight: 600; }
+</style>
+
+<script>
+  import { runAccesses, LATENCY } from '../../lib/riscv/cache.js';
+  document.querySelectorAll<HTMLElement>('[data-walkview]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const grid = $<HTMLElement>('[data-grid]');
+    grid.innerHTML = Array.from({ length: 64 }, (_, i) => `<span>${i + 1}</span>`).join('');
+    const cells = [...grid.children] as HTMLElement[];
+    let list: any[] = [], order: number[] = [], words = 4, at = 0, timer = 0;
+    const stop = () => { clearTimeout(timer); timer = 0; $('[data-play]').textContent = at >= 64 ? 'Play again' : 'Play'; };
+    const load = () => {
+      stop();
+      const cols = $<HTMLSelectElement>('[data-walk]').value === 'cols';
+      words = +$<HTMLSelectElement>('[data-words]').value;
+      order = Array.from({ length: 64 }, (_, i) => (cols ? (i % 8) * 8 + (i >> 3) : i));
+      list = runAccesses(order.map((k) => ({ addr: 0x200 + 4 * k, we: false })), { lines: 32 / words, words });
+      at = 0; paint(); stop();
+    };
+    const paint = () => {
+      const last = list[at - 1], inside = new Set<number>();
+      last?.after.forEach((set: any[], i: number) => set.forEach((l) => { if (l.valid) for (let k = 0; k < words; k++) inside.add(((l.tag * last.after.length + i) * words) + k - 128); }));
+      cells.forEach((c, k) => { c.className = inside.has(k) ? 'in' : ''; });
+      list.slice(0, at).forEach((a, i) => cells[order[i]].classList.add(a.hit ? 'hit' : 'miss'));
+      if (at) cells[order[at - 1]].classList.add('now');
+      const misses = list.slice(0, at).filter((a) => !a.hit).length, cost = LATENCY + words;
+      const text = !at ? `Nothing read yet. The underline will show what’s in the cache.`
+        : `${at - misses} hits and ${misses} misses. A miss costs ${cost} clocks here, so on average each number took ${(1 + (misses * cost) / at).toFixed(1)}.${at === 64 && misses === 64 ? ' It never found anything it had fetched before.' : ''}`;
+      $('[data-say]').textContent = text;
+      grid.setAttribute('aria-label', `A table of 64 numbers. ${text}`);
+      for (const s of ['[data-step]', '[data-all]']) $<HTMLButtonElement>(s).disabled = at >= 64;
+    };
+    const tick = () => { if (at >= 64) return stop(); at++; paint(); timer = window.setTimeout(tick, at < 12 ? 260 : 70); };
+    $('[data-play]').addEventListener('click', () => { if (timer) return stop(); if (at >= 64) at = 0; $('[data-play]').textContent = 'Pause'; timer = window.setTimeout(tick, 60); });
+    $('[data-step]').addEventListener('click', () => { stop(); at++; paint(); stop(); });
+    $('[data-all]').addEventListener('click', () => { stop(); at = 64; paint(); stop(); });
+    for (const s of ['[data-walk]', '[data-words]']) $(s).addEventListener('change', load);
+    load();
+  });
+</script>

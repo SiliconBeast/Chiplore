@@ -1,12 +1,11 @@
-// Assembles src/content/capstones/riscv-cpu/board.s into the two tables in board.v beside it,
-// and in the pipelined CPU's board.v, which runs the same program.
-// tests/riscv/board.test.js fails if they get out of step.
+// Assembles the CPU capstones' board.s files into the two tables in each board.v. The pipelined
+// CPU runs the single-cycle one's program. The tests in tests/riscv/ fail if they get out of step.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { assemble } from '../src/lib/riscv/asm.js';
 import { disasm } from '../src/lib/riscv/isa.js';
 
-const DIR = new URL('../src/content/capstones/riscv-cpu/', import.meta.url);
+const DIR = new URL('../src/content/capstones/', import.meta.url);
 
 export function withRom(verilog, src) {
   const { words, data } = assemble(src);
@@ -17,8 +16,8 @@ export function withRom(verilog, src) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  for (const f of ['board.v', '../riscv-pipeline/board.v']) {
-    const v = new URL(f, DIR);
-    writeFileSync(v, withRom(readFileSync(v, 'utf8'), readFileSync(new URL('board.s', DIR), 'utf8')));
+  for (const [v, asm] of [['riscv-cpu/board.v', 'riscv-cpu/board.s'], ['riscv-pipeline/board.v', 'riscv-cpu/board.s'], ['riscv-cache/board.v', 'riscv-cache/board.s']]) {
+    const file = new URL(v, DIR);
+    writeFileSync(file, withRom(readFileSync(file, 'utf8'), readFileSync(new URL(asm, DIR), 'utf8')));
   }
 }

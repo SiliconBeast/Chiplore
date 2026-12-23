@@ -30,6 +30,8 @@ Interactive figures that teach by letting you break things. They live in
 | `StageBudget.astro` | `<StageBudget />` | The same delays cut into five stages. The slowest stage and one register set the clock. Computer architecture unit 2. |
 | `PipeBench.astro` | `<PipeBench program="chain" compare />` | A program on the pipelined CPU: instructions down, clocks across, with forwarding, waits and thrown-away instructions. `compare` adds a switch that turns forwarding off. |
 | `BranchGuess.astro` | `<BranchGuess />` | Four branch predictors on the branches our programs really run, or on a pattern the learner types. |
+| `WalkView.astro` | `<WalkView />` | 64 numbers added up along the rows or down the columns, with 1, 2, 4 or 8 words fetched at a time. Computer architecture unit 3. |
+| `CacheBench.astro` | `<CacheBench program="pair" ways policy prompt="..." />` | A program and its cache, one load or store at a time. `ways` adds a menu for two ways, `policy` one for write-back. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.

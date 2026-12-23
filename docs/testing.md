@@ -30,7 +30,7 @@ npm run test:all     #    all of the above, in order
 | `tests/sv/designs.test.js` | every SV lab design's JS model matches its Verilog (Yosys + netlist sim) over 400 random cycles |
 | `tests/explorables/digital.test.js` | the models behind the digital-logic figures: CMOS switch networks, exact Karnaugh minimisation, latches, shift and count, the mux, reading a byte |
 | `tests/lesson-code.test.js` | Verilog inside lessons keeps its indentation (MDX strips two spaces) |
-| `tests/riscv/` | the RISC-V assembler against GNU `as`, the model against the reference CPU, the pipeline model against the pipelined one, the clock counts in the lessons, the hex words in the stage files, and the board programs |
+| `tests/riscv/` | the RISC-V assembler against GNU `as`, the model against the reference CPU, the pipeline model against the pipelined one, the cache model against the cache, the clock counts in the lessons, the hex words in the stage files, and the board programs |
 | `tests/dive/rig.test.js` | the home page dive: every level at true scale inside its parent, no jump when passing a level, scroll and zoom convert both ways, edges on wires |
 | `tests/art.test.js` | every course icon is drawn at the right size, and courses only use icons that exist |
 | `tests/placement.test.js` | starting quiz: placement rules, and every route unit has a lesson and two well-formed questions |
@@ -58,7 +58,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `capstones.spec.js` | every capstone stage: starter fails, reference passes, payoff opens; the monitor plays live, the sprite moves, the receiver slider, the terminal answers, synthesis counts cells; each newer bench gets driven once, and a finished capstone goes to the board page |
 | `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |
 | `sv.spec.js` | each SV lab: starter says "Not yet", solution passes, Verilator checked it; a syntax error comes from Verilator; the constraint and assertion explorables respond |
-| `cpu.spec.js` | the CPU bench steps, plays, takes the learner's own program and stops a wrong CPU at the right clock; the instruction and clock figures respond; forwarding on and off, a load that waits, the learner's five stages and finished pipeline, and the branch guesses |
+| `cpu.spec.js` | the CPU bench steps, plays, takes the learner's own program and stops a wrong CPU at the right clock; the instruction and clock figures respond; forwarding on and off, a load that waits, the learner's five stages and finished pipeline, the branch guesses, rows against columns, two ways, write-back, and the learner's cache |
 | `placement.spec.js` | the starting quiz: a beginner skips to lesson one; clearing units places you further in and marks skills; starting high steps back down; the home page remembers |
 | `search.spec.js` | opens search with / and Cmd-K (even from a code editor), finds lessons, problems and `always_ff`, filters by kind, keeps hints and solutions out of the index, loads nothing until asked (see docs/search.md) |
 | `offline.spec.js` | after one visit, unvisited lessons open with the network cut; Yosys runs offline after its first run; *Save every simulator* on `/offline/`, then cocotb, Verilator (an SV lab), synthesis, ngspice, the AVR and KiCanvas all run offline; a new deploy waits for Reload and keeps every saved cache |

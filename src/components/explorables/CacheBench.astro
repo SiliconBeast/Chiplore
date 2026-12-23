@@ -1,0 +1,22 @@
+---
+// A program and the cache under it, one load or store at a time. The model in src/lib/riscv/cache.js,
+// which the tests hold to the reference Verilog of the "A cache for your CPU" capstone (one way,
+// write-through), and to a plain list of lines for the rest.
+import './xp.css';
+import '../../styles/cpu.css';
+interface Props { program?: string; prompt: string; ways?: boolean; policy?: boolean; caption?: string }
+const { program = 'list', prompt, ways = false, policy = false, caption = 'Eight lines' } = Astro.props;
+---
+<figure class="xp" data-cachebench data-program={program} data-ways={ways ? '' : undefined} data-policy={policy ? '' : undefined}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · {caption}</p>
+    <p class="caps quiet"><span style="color: var(--link)">hit</span> · <span style="color: var(--amber)">fetched</span></p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div data-bench></div>
+</figure>
+
+<script>
+  import { mountCacheBench } from '../../scripts/cache-bench.js';
+  document.querySelectorAll<HTMLElement>('[data-cachebench]').forEach((r) => mountCacheBench(r.querySelector<HTMLElement>('[data-bench]')!, { program: r.dataset.program, ways: r.dataset.ways !== undefined, policy: r.dataset.policy !== undefined }));
+</script>

@@ -8,6 +8,9 @@ art: arch
 level: Advanced
 skill: Branch prediction
 summary: Your CPU already guesses. It always guesses no, and it's often wrong. Four better and worse ways, tried on the branches of real programs.
+next:
+  title: Why caches work at all
+  href: /learn/computer-architecture/why-caches-work/
 ---
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
@@ -77,7 +80,7 @@ All four rules are in real cores. Ibex doesn't guess by default, and a branch th
   wrong="Follow the counter. It's at 3 when the loop ends. What is it after one miss, and what does that guess?"
 />
 
-That's a real pipelined CPU: five at once, forwarding, waiting and throwing away. The next thing in its way isn't in the CPU at all. Both its memories answer within one clock, and a big memory needs a hundred. Unit 3 is about how to hide that.
+That's a real pipelined CPU: five at once, forwarding, waiting and throwing away. The next thing in its way isn't in the CPU at all. Both its memories answer within one clock, and a big memory needs a hundred. [Unit 3](/Chiplore/learn/computer-architecture/why-caches-work/) is about how to hide that.
 
 [^ibex]: Ibex documentation, "Pipeline Details". https://github.com/lowRISC/ibex/blob/master/doc/03_reference/pipeline_details.rst
 [^ibexbp]: Ibex, `ibex_branch_predict.sv`. https://github.com/lowRISC/ibex/blob/master/rtl/ibex_branch_predict.sv

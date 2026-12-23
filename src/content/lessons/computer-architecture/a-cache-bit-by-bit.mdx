@@ -1,0 +1,80 @@
+---
+title: A direct-mapped cache, bit by bit
+course: computer-architecture
+unit: 3
+order: 2
+minutes: 12
+art: arch
+level: Advanced
+skill: Direct-mapped caches
+summary: A cache has to answer "have you got this?" in a fraction of a clock. The trick is to leave it only one place to look.
+next:
+  title: 'Build it: is it here?'
+  href: /capstones/riscv-cache/tag-store/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import CacheBench from '../../../components/explorables/CacheBench.astro';
+
+Your cache has room for eight lines. The CPU asks for address 0x234. Is it in there?
+
+You could search. Write the address next to each line and compare all eight. That's eight comparators, all working in the clock where the CPU also wants its answer, and a cache of any useful size has hundreds of lines. Or you could make a rule about where things go, so there's only one place it could be.
+
+## Cut the address up
+
+The rule comes straight out of the address. Take 0x234 in binary, and only the low ten bits, since the rest are zero:
+
+| tag | line | word | byte |
+|---|---|---|---|
+| 100 | 011 | 01 | 00 |
+
+From the right:
+
+- **Byte**, 2 bits. Our CPU loads whole words, so these are always 0.
+- **Word**, 2 bits. Which of the four words in the line.
+- **Line**, 3 bits, also called the **index**. This address goes in line 3. Always. It can't be anywhere else.
+- **Tag**, everything that's left.
+
+In general, with $L$ lines of $B$ bytes, that's $\log_2 B$ bits for the place in the line, $\log_2 L$ for the line, and the rest are tag. For us, $\log_2 16 = 4$ and $\log_2 8 = 3$, so a 32-bit address leaves $32 - 7 = 25$ bits of tag.
+
+Why the index from the *middle* of the address and not the top? Because neighbours should go in different lines. A list that runs on through memory fills line 0, then 1, then 2. With the top bits as the index, the whole list would want the same one.
+
+## What the tag is for
+
+Lots of addresses end up at line 3: 0x230, 0x2b0, 0x330, one every 128 bytes. So when the cache looks in line 3 it needs to know whose words those are. It stores the tag with the line, and compares it with the tag of the address it's been asked for.
+
+And right after a reset the tag is just whatever the flip-flops woke up with. So each line has a **valid** bit, cleared by reset and set when the line is first filled.
+
+$$
+\text{hit} = \text{valid}[\text{line}] \wedge (\text{tag}[\text{line}] = \text{tag of the address})
+$$
+
+One look, one comparison. That's a **direct-mapped** cache.
+
+<CacheBench program="list" prompt="Four loads from a list. The first has to wait. Step, and see what comes with it." />
+
+Now pick **Add up a table, along the rows** and hold Step down for a while. The first 32 numbers fill the cache from top to bottom. The 33rd wants line 0 again, and the first four numbers are gone.
+
+## What it costs to know
+
+The data in our cache is $8 \times 128 = 1024$ bits. Keeping track of it takes 25 bits of tag and one valid bit per line, $8 \times 26 = 208$ bits, a fifth on top. Longer lines need fewer tags for the same data. But they take longer to fetch, and there are fewer of them, so it's a balance and not a free win.
+
+<Note term="Miss">On a miss the CPU stands still while four words come in, the tag is written, and then the same load looks again. That second look is an ordinary hit. You'll build it that way, and it saves a lot of special cases.</Note>
+
+<InSilicon>
+In a real chip the words and the tags live in blocks of SRAM, and those take a clock to answer. So a pipeline either gives the data cache more than one stage, or starts the look-up a stage early, with the address straight out of the ALU. VexRiscv makes this a setting. Load values normally come back in the Write back stage, one later than ours, and there's an option to have them in Memory instead. Its documentation says the later choice is there to relax the timing.[^vex]
+
+Ours reads the words in the same clock, which works because 32 words are small enough to build from ordinary logic.
+</InSilicon>
+
+<Quiz
+  skill="Direct-mapped caches"
+  question="A direct-mapped cache has 64 lines of 32 bytes. Addresses have 32 bits. How many of them are tag?"
+  options={['21', '25', '26', '27']}
+  answer={0}
+  right="Right. 5 bits for the byte in the line, 6 for the line, and 32 - 11 = 21 are left."
+  wrong="How many bits do you need to pick one of 32 bytes? One of 64 lines? The tag is the rest."
+/>
+
+[^vex]: VexRiscv README, "DBusSimplePlugin" (`earlyInjection`). https://github.com/SpinalHDL/VexRiscv

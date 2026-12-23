@@ -137,3 +137,66 @@ test('two bits guess the sort better than anyone else', async ({ page }) => {
   await f.locator('[data-all]').click();
   await expect(f.locator('[data-rows] tr').nth(2)).toContainText('8 of 8');
 });
+
+test('walking down the columns never finds anything in the cache', async ({ page }) => {
+  await page.goto('learn/computer-architecture/why-caches-work/');
+  const f = page.locator('[data-walkview]');
+  await f.locator('[data-all]').click();
+  await expect(f.locator('[data-say]')).toContainText('48 hits and 16 misses');
+  await f.locator('[data-walk]').selectOption('cols');
+  await expect(f.locator('[data-say]')).toContainText('Nothing read yet');
+  await f.locator('[data-all]').click();
+  await expect(f.locator('[data-say]')).toContainText('0 hits and 64 misses');
+});
+
+test('two ways end the fight, and write-back moves fewer words', async ({ page }) => {
+  await page.goto('learn/computer-architecture/two-addresses-one-line/');
+  let f = page.locator('[data-cachebench]');
+  await f.scrollIntoViewIfNeeded();
+  await expect(f.locator('[data-clock]')).toHaveText('access 1 of 16');
+  await f.locator('[data-at]').fill('15');
+  await expect(f.locator('[data-tally]')).toContainText('0 of 16 hit');
+  await f.locator('[data-ways]').selectOption('2');
+  await f.locator('[data-at]').fill('15');
+  await expect(f.locator('[data-tally]')).toContainText('12 of 16 hit');
+  await expect(f.locator('[data-say]')).toContainText('183 clocks in all');
+  await page.goto('learn/computer-architecture/what-to-do-with-a-store/');
+  f = page.locator('[data-cachebench]');
+  await f.scrollIntoViewIfNeeded();
+  await f.locator('[data-at]').fill('69');
+  await expect(f.locator('[data-tally]')).toContainText('28 words moved');
+  await f.locator('[data-policy]').selectOption('back');
+  await f.locator('[data-at]').fill('69');
+  await expect(f.locator('[data-tally]')).toContainText('8 words moved');
+  await expect(f.locator('[data-say]')).toContainText('still only in the cache');
+});
+
+test('a wrong cache is stopped at the access where it goes wrong', async ({ page }) => {
+  await page.goto('capstones/riscv-cache/cache/');
+  const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
+  await setCode(page.locator('[data-editor]'), solution.replace('store && hit && mem_ack', "1'b0"));   // the copy goes stale
+  await page.locator('[data-run]').click();
+  await expect(page.locator('[data-verdict]')).toContainText(/failing/i, { timeout: 60_000 });
+  await page.locator('[data-tab="payoff"]').click();
+  const pay = page.locator('[data-pane="payoff"]');
+  await pay.locator('select').first().selectOption('sort');
+  await expect(pay.locator('[data-clock]')).toContainText('access 1 of');
+  await pay.locator('[data-at]').fill(await pay.locator('[data-at]').getAttribute('max'));
+  await expect(pay.locator('[data-say]')).toContainText('goes wrong here');
+  await expect(pay.locator('[data-say]')).toHaveClass(/bad/);
+});
+
+test('your CPU and your cache sort six numbers in 737 clocks', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('capstones/riscv-cache/cached-cpu/');
+  const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
+  await setCode(page.locator('[data-editor]'), solution);
+  await page.locator('[data-run]').click();
+  await expect(page.locator('[data-verdict]')).toContainText(/pass/i, { timeout: 60_000 });
+  await page.locator('[data-tab="payoff"]').click();
+  const pay = page.locator('[data-pane="payoff"]');
+  await pay.locator('select').first().selectOption('sort');
+  await expect(pay.locator('[data-clock]')).toHaveText('access 1 of 70');
+  await pay.locator('[data-at]').fill('69');
+  await expect(pay.locator('[data-say]')).toContainText('737 clocks in all');
+});
