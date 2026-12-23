@@ -52,7 +52,7 @@ function words(t) {
   } else if (level > 3) {
     const [p, q, y] = pins().map((n, i) => trace.at(n, i < 2 ? t - TRAVEL : t));
     band.querySelectorAll('[data-row]').forEach((r) => { const on = r.dataset.row === `${p}${q}`; r.classList.toggle('on', on); r.querySelector('button').setAttribute('aria-pressed', String(on)); });
-    const [pin0, pin1] = pins().map((n) => trace.at(n, t));
+    const [pin0, pin1] = driven ? pins().map((n) => trace.at(n, t)) : [p, q]; // a switch you press answers at once, before the wire does
     for (const [k, v] of [['0', pin0], ['1', pin1]]) press($(`[data-level="5"] [data-in="${k}"]`), v);
     const quiet = !driven && moment(trace, nets, bit) === null, moving = t - trace.last(pins()[2], t) < 0.95;
     say($('[data-switch]'), `${quiet ? `Bit ${bit} gives the same answer as before, so this gate has nothing to do. ` : ''}${explainSwitch(p, q, y, moving)}`);
