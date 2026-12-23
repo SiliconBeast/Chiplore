@@ -13,6 +13,8 @@ const starts = [
   { title: 'Aiming for a hardware job', body: 'Follow a role roadmap and practise real interview problems.', href: '/roadmaps/', icon: 'M4 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 19h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6' },
   { title: 'Teaching a class', body: 'Assign free lessons and labs, and fork them for your course.', href: 'https://github.com/SiliconBeast/Chiplore', icon: 'M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z' },
 ];
+// Every course page in order, so the hero can point a returning student at their next one.
+const places = courses.filter((c: any) => c.status === 'open').map((c: any) => [c.title, c.units.flatMap((un: any) => un.items).filter((i: any) => i.href).map((i: any) => [i.href, i.title])]);
 const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written');
 ---
 <Base>
@@ -23,9 +25,10 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
       </h1>
       <p class="lead">Free, hands-on lessons from a <b>single logic gate</b> to <b>your own chip</b> and the board it sits on. Everything <b>runs in the browser</b>.</p>
       <div class="hero-ctas">
-        <a class="btn go" href={u('/courses/digital-logic/')}>Start learning <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn go" href={u('/courses/digital-logic/')} data-carry={JSON.stringify(places)}><span data-carry-label>Start learning</span> <span class="arrow" aria-hidden="true">→</span></a>
         <a class="btn" href={u('/roadmaps/')}>See roadmaps</a>
       </div>
+      <p class="carry" data-carry-where hidden></p>
       <p class="pixel quiet tagline">No account · open source · free</p>
   </Dive>
 
@@ -110,6 +113,7 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
   .sect-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
   .sect-row > a { font-weight: 600; font-size: 15px; padding-bottom: 4px; }
   .sect-body { margin-top: 24px; }
+  .carry { margin: 14px 0 0; font-size: 15px; color: var(--text2); }
   .tagline { margin: 24px 0 0; font-size: 14px; letter-spacing: .06em; }
   .course-grid { margin-top: 48px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); gap: 40px 48px; }
   .course-card { display: flex; gap: 22px; align-items: flex-start; color: var(--text); text-decoration: none; }
@@ -123,6 +127,23 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
 </style>
 
 <script>
+  // A returning student gets "Carry on" in place of "Start learning" (src/scripts/place.js).
+  import { next } from '../scripts/place.js';
+  import { u } from '../lib/url.js';
+  const cta = document.querySelector<HTMLAnchorElement>('[data-carry]')!;
+  const places: [string, [string, string][]][] = JSON.parse(cta.dataset.carry!);
+  // pageshow also fires when the back button restores this page from memory.
+  window.addEventListener('pageshow', () => {
+    const spots = places.map(([course, items]) => ({ course, items, n: next(items.map(([href]) => href)) }));
+    const spot = spots.filter((s) => s.n?.at).sort((a, b) => b.n!.at - a.n!.at)[0];
+    if (!spot) return;
+    cta.href = u(spot.n!.href);
+    cta.querySelector('[data-carry-label]')!.textContent = 'Carry on';
+    const where = document.querySelector<HTMLElement>('[data-carry-where]')!;
+    where.textContent = `${spot.n!.resume ? 'You stopped at' : 'Next up:'} ${spot.items.find(([href]) => href === spot.n!.href)![1]}, in ${spot.course}.`;
+    where.hidden = false;
+  });
+
   // If the starting quiz has placed this browser, point straight at that lesson (src/pages/start.astro).
   // Built with DOM calls, not an HTML string, so nothing stored can inject markup.
   const line = document.querySelector<HTMLElement>('[data-place-line]');
