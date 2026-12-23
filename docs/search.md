@@ -49,3 +49,7 @@ The index only exists after a build, so in `npm run dev` the dialog says search 
 ## Tests
 
 `e2e/search.spec.js`: `/` and Enter land on a lesson; Cmd-K from inside an editor (and `/` there does not open it); arrows and Esc; the Problems and Courses tabs filter; `always_ff` is found; hints, solutions and editor text are not in the index; no-results message; nothing is fetched until search is used.
+
+## Nonsense words
+
+Pagefind shortens a word it doesn't know until something matches, down to a single letter, so "qqqqq" used to find every page that mentions `q`. `Search.astro` treats results where only single letters matched as nothing found, unless the learner typed a single letter.
