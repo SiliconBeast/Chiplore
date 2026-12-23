@@ -1,0 +1,28 @@
+<!doctype html><title>Course icon renderer</title><style>body{background:#0D131C;margin:0}</style>
+<script type="module">
+  import { AmbientLight, DirectionalLight, NeutralToneMapping, OrthographicCamera, Scene, WebGLRenderer } from 'three';
+  import { focus } from '/src/lib/dive/kit.js';
+  import { studio } from '/src/lib/dive/scene.js';
+  import { FIT, LIFT, LOOP, MODELS, START } from './models.js';
+  focus.value.set(10, 1e3, 1e4); // no spotlight here
+  const SS = 2; // drawn at twice the size, then scaled down
+  window.names = Object.keys(MODELS);
+  let r;
+  /** Returns { still, strip }: WebP data URLs. The strip stacks the frames from top to bottom. */
+  window.draw = (name, size, frames, quality) => {
+    if (!r) { r = new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(size * SS, size * SS, false); r.toneMapping = NeutralToneMapping; r.toneMappingExposure = 1.15; r.shadowMap.enabled = true; r.setClearColor(0, 0); r.env = studio(r); }
+    const scene = new Scene(); scene.environment = r.env; scene.environmentIntensity = 0.85;
+    const key = new DirectionalLight('#fff', 2.2); key.position.set(-4, 8, 1.5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5 }); key.shadow.normalBias = 0.02; key.shadow.radius = 3;
+    scene.add(key, new AmbientLight('#cfe0ff', 0.7));
+    const { g, play } = MODELS[name](); g.scale.setScalar(FIT[name] ?? 1); scene.add(g);
+    const v = 1.78, cam = new OrthographicCamera(-v, v, v, -v, 0.1, 40), lift = LIFT[name] ?? 0.2;
+    cam.position.set(-6.2, 8 + lift, 10.6); cam.lookAt(0, lift, 0);
+    const sheet = Object.assign(document.createElement('canvas'), { width: size, height: size * frames }), x = sheet.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    for (let i = 0; i < frames; i++) { play(((START[name] ?? 0) + (i / frames) * LOOP) % LOOP); r.render(scene, cam); x.drawImage(r.domElement, 0, i * size, size, size); }
+    const one = Object.assign(document.createElement('canvas'), { width: size, height: size }); one.getContext('2d').drawImage(sheet, 0, 0);
+    return { still: one.toDataURL('image/webp', 0.92), strip: sheet.toDataURL('image/webp', quality) };
+  };
+  window.ready = true;
+</script>

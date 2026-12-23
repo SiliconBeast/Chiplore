@@ -13,6 +13,7 @@
     "preview": "astro preview",
     "test": "node --test \"tests/**/*.test.js\"",
     "test:coco": "node scripts/coco-test.mjs",
+    "art": "node scripts/art/render.mjs",
     "analog:data": "node scripts/analog-data.mjs",
     "test:links": "node scripts/check-links.mjs",
     "test:e2e": "playwright test",
@@ -35,6 +36,7 @@
     "elkjs": "^0.12.2",
     "katex": "^0.19.1",
     "pyodide": "^314.0.8",
+    "three": "^0.188.0",
     "verilator-wasm": "1.1.1"
   },
   "devDependencies": {

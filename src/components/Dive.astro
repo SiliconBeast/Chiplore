@@ -1,0 +1,260 @@
+---
+// The home page hero. One 3D scene, from a whole board down to one transistor, and scrolling is the camera.
+// The scene is src/lib/dive/. Without WebGL (or on a machine that would crawl) the flat drawing in Zoom.astro
+// takes its place, and with reduced motion the levels cut instead of flying. How it all fits: docs/dive.md.
+import Zoom from './Zoom.astro';
+import TraceField from './TraceField.astro';
+import { u } from '../lib/url.js';
+const levels = [
+  { name: 'Board' }, // the page's own headline has the floor here
+  { name: 'Package', title: 'Inside the black square', body: 'Cut the plastic away and there’s a small piece of silicon. Gold wires, thinner than a hair, tie it to the pins. A wire turns green while it carries a 1.', course: 'Chip design', href: '/courses/chip-design/' },
+  { name: 'Die', title: 'Three millimetres of silicon', body: 'Memory in the top corners, analog parts at the bottom, and a sea of logic in the middle. We’re going into the logic.', course: 'Computer architecture', href: '/courses/computer-architecture/' },
+  { name: 'Cells', title: 'Rows of standard cells', body: 'Logic is built from small ready-made gates, all the same height, packed in rows between power rails. The wiring runs above them.', course: 'Timing and synthesis', href: '/courses/timing/' },
+  { name: 'Transistor', title: 'One inverter, sliced open', body: 'Put a 1 on the gate and a channel forms under it. Charge runs through until the output has changed, then it stops.', course: 'Digital logic and Verilog', href: '/learn/digital-logic/logic-gates/' },
+];
+---
+<script is:inline>
+  // Decide before the first paint, so nothing jumps. ?dive=on and ?dive=off force it either way.
+  (function () {
+    var root = document.documentElement, ask = new URLSearchParams(location.search).get('dive');
+    // A phone on its side has no room for words and a picture on one screen.
+    if (ask === 'off' || innerHeight < 520 || (ask !== 'on' && navigator.connection && navigator.connection.saveData)) return;
+    try {
+      var gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: ask !== 'on' });
+      if (!gl) return;
+      // Browsers don't always count drawing on the CPU as a caveat, so look at who is drawing.
+      var who = gl.getExtension('WEBGL_debug_renderer_info');
+      if (ask !== 'on' && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(who ? who.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) return;
+      var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+      root.classList.add('dive');
+      root.style.setProperty('--head', document.querySelector('.site-header').offsetHeight + 'px');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('dive-still');
+    } catch (e) { /* the flat drawing stays */ }
+  })();
+</script>
+<section class="dive-band" data-dive>
+  <div class="flat-only"><TraceField seed={11} fade="left" /></div>
+  <div class="dive-stage">
+    <div class="dive-view dive-only" aria-hidden="true">
+      <canvas data-dive-canvas></canvas>
+      <div class="dive-tags" data-dive-tags></div>
+    </div>
+    <div class="wrap hero">
+      <div class="hero-text" data-dive-intro><slot /></div>
+      <div class="zoom-hold flat-only"><Zoom /></div>
+      <div class="dive-caps dive-only" aria-live="polite">
+        {levels.map((s, i) => s.title && (
+          <div class="dive-cap" data-dive-cap={i} hidden>
+            <h2 class="dive-title">{s.title}</h2>
+            <p class="dive-body">{s.body}</p>
+            {i === 4 && <button type="button" class="btn go dive-flip" data-dive-flip>Set the input to <span class="dots" data-dive-next>1</span></button>}
+            <a href={u(s.href!)}>{s.course} →</a>
+          </div>
+        ))}
+      </div>
+    </div>
+    <p class="dive-hint dive-only" data-dive-hint aria-hidden="true">Scroll to go inside</p>
+    <div class="dive-bar dive-only" role="group" aria-label="Zoom from a circuit board down to one transistor">
+      <div class="wrap">
+        <p class="dive-fov"><span class="caps">Field of view</span><span class="dots" data-dive-fov>&nbsp;</span></p>
+        <div class="dive-scale">
+          <input type="range" min="0" max="400" step="1" value="0" aria-label="Zoom level" data-dive-range />
+          <div class="dive-stops">
+            {levels.map((s, i) => <button type="button" data-dive-stop={i} aria-pressed={i === 0 ? 'true' : 'false'}>{s.name}</button>)}
+          </div>
+        </div>
+        <button type="button" class="dive-pause" data-dive-pause aria-pressed="false" aria-label="Pause the signals" title="Pause the signals">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="is-pause" d="M9 6v12M15 6v12"></path><path class="is-play" d="M8 5.5v13l10-6.5z"></path></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style is:global>
+  .dive-band { position: relative; overflow: clip; }
+  .dive-only { display: none; }
+  .hero { position: relative; z-index: 1; pointer-events: none; padding-top: 72px; padding-bottom: 80px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; }
+  .hero > * { pointer-events: auto; }
+  .zoom-hold { background: var(--bg); box-shadow: 0 0 0 24px var(--bg); }
+  @media (max-width: 960px) { html:not(.dive) .hero { grid-template-columns: 1fr; padding-top: 48px; padding-bottom: 56px; gap: 40px; } }
+
+  html.dive .flat-only { display: none; }
+  html.dive .dive-only { display: block; }
+  /* The band is tall and the stage sticks to it: scrolling through the band is the dive. */
+  html.dive .dive-band { height: calc(100svh - var(--head) + 4 * 90svh); }
+  html.dive.dive-still .dive-band { height: auto; }
+  html.dive .dive-stage { position: sticky; top: var(--head); height: calc(100svh - var(--head)); min-height: 420px; }
+  html.dive .hero { height: 100%; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); padding-top: 0; padding-bottom: 110px; }
+  html.dive .hero-text, html.dive .dive-caps { grid-area: 1 / 1; }
+  .dive-view { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity var(--slow) linear; }
+  .dive-view.ready { opacity: 1; }
+  .dive-view canvas { width: 100%; height: 100%; display: block; }
+  .dive-view::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 170px; background: linear-gradient(transparent, var(--bg) 62%); }
+  /* Captions sit on the picture's dark side. */
+  .dive-view::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 46%; background: linear-gradient(90deg, var(--bg) 45%, transparent); opacity: 0; transition: opacity var(--slow) var(--ease); }
+  .dive-view.told::before { opacity: .82; }
+  .dive-tags { z-index: 2; position: absolute; inset: 0; overflow: hidden; }
+  .dive-tag { position: absolute; left: 0; top: 0; font-size: 13px; font-weight: 500; line-height: 1; color: var(--text); white-space: nowrap; opacity: 0; transition: opacity var(--base) var(--ease); }
+  .dive-tag.on { opacity: 1; }
+  .dive-tag::before { content: ''; position: absolute; left: 0; bottom: 0; width: 1px; height: 26px; background: var(--text2); }
+  .dive-tag { padding: 0 0 26px 7px; margin-top: -40px; text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg); }
+  .dive-tag.below { margin-top: 0; padding: 26px 0 0 7px; }
+  .dive-tag.below::before { bottom: auto; top: 0; }
+  .dive-cap { max-width: 400px; }
+  .dive-title { margin: 0; font-size: 32px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+  .dive-body { margin: 14px 0 18px; font-size: 17px; line-height: 1.6; color: var(--body); }
+  .dive-cap > a { font-size: 15px; font-weight: 500; }
+  .dive-cap:not([hidden]) { animation: capIn var(--morph) var(--ease) both; }
+  .dive-flip { display: flex; width: max-content; margin: 0 0 18px; }
+  @keyframes capIn { from { opacity: 0; } }
+  .dive-hint { position: absolute; z-index: 2; right: calc(50vw - min(50vw, 620px) + 100px); bottom: 104px; margin: 0; font-size: 15px; color: var(--text2); }
+  html.dive-still .dive-hint { display: none !important; }
+  .dive-bar { position: absolute; z-index: 2; left: 0; right: 0; bottom: 22px; }
+  .dive-bar .wrap { display: grid; grid-template-columns: 190px 1fr 36px; gap: 32px; align-items: center; }
+  .dive-fov { margin: 0; }
+  .dive-fov .dots { display: block; margin-top: 2px; font-size: 28px; line-height: 1.1; white-space: nowrap; }
+  .dive-scale input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 24px; margin: 0; background: none; cursor: pointer; }
+  .dive-scale input::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--accent) var(--at, 0%), var(--line3) var(--at, 0%)); }
+  .dive-scale input::-moz-range-track { height: 2px; background: linear-gradient(90deg, var(--accent) var(--at, 0%), var(--line3) var(--at, 0%)); }
+  .dive-scale input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 3px; background: var(--accent); }
+  .dive-scale input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 3px; background: var(--accent); }
+  .dive-stops { position: relative; height: 32px; }
+  .dive-stops button { position: absolute; top: 0; height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text2); font-size: 14px; cursor: pointer; transform: translateX(-50%); white-space: nowrap; }
+  .dive-stops button:nth-child(1) { left: 0; transform: none; padding-left: 0; } .dive-stops button:nth-child(2) { left: 25%; } .dive-stops button:nth-child(3) { left: 50%; } .dive-stops button:nth-child(4) { left: 75%; } .dive-stops button:nth-child(5) { left: auto; right: 0; transform: none; padding-right: 0; }
+  .dive-stops button:hover { color: var(--text); }
+  .dive-stops button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+  .dive-pause { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; }
+  .dive-pause:hover { border-color: var(--line3); }
+  .dive-pause[aria-pressed="false"] .is-play, .dive-pause[aria-pressed="true"] .is-pause { display: none; }
+  html.dive-still .dive-pause { visibility: hidden; }
+  /* Narrow: the picture takes the top, the words sit under it. */
+  @media (max-width: 960px) {
+    html.dive .hero { grid-template-columns: 1fr; align-items: end; padding-bottom: 116px; }
+    html.dive .dive-view { bottom: 104px; }
+    .dive-view::before { width: 100%; top: 56%; background: linear-gradient(transparent, var(--bg) 40%); }
+    .dive-view.told::before { opacity: 1; }
+    html.dive .hero-text .kicker, html.dive .hero-text .tagline { display: none; }
+    html.dive .hero-text .display { font-size: clamp(34px, 9.5vw, 52px); }
+    html.dive .hero-text .lead { margin-top: 12px; font-size: 16px; }
+    html.dive .hero-text .hero-ctas { margin-top: 18px; gap: 10px; }
+    html.dive .hero-text .hero-ctas .btn { padding: 0 18px; min-height: 44px; font-size: 15px; }
+    .dive-bar { bottom: 14px; }
+    .dive-bar .wrap { grid-template-columns: 1fr 36px; gap: 2px 14px; }
+    .dive-fov { display: flex; align-items: baseline; gap: 10px; }
+    .dive-fov .dots { margin: 0; font-size: 20px; }
+    .dive-scale { grid-row: 2; grid-column: 1 / -1; }
+    .dive-pause { grid-row: 1; grid-column: 2; width: 32px; height: 32px; }
+    .dive-stops button { font-size: 13px; padding: 0 4px; }
+    .dive-title { font-size: 24px; }
+    .dive-body { margin: 8px 0 10px; font-size: 15px; line-height: 1.5; }
+    .dive-cap { max-width: 520px; }
+    .dive-flip { margin-bottom: 10px; }
+    .dive-tag { font-size: 12px; }
+    html.dive .dive-hint { display: none; }
+  }
+</style>
+
+<script>
+  import { LAST, clamp, formatSize, progressAt, ramp, zoomAt } from '../lib/dive/rig.js';
+
+  const root = document.documentElement;
+  const band = document.querySelector<HTMLElement>('[data-dive]')!;
+  const $ = <T extends HTMLElement>(s: string) => band.querySelector<T>(s)!;
+
+  /** Put the flat drawing back. */
+  const flatten = () => root.classList.remove('dive', 'dive-still');
+
+  async function start() {
+    const still = root.classList.contains('dive-still');
+    const stage = $('.dive-stage'), view = $('.dive-view'), intro = $('[data-dive-intro]');
+    const range = $<HTMLInputElement>('[data-dive-range]'), fov = $('[data-dive-fov]'), pause = $('[data-dive-pause]');
+    const stops = [...band.querySelectorAll<HTMLElement>('[data-dive-stop]')], caps = [...band.querySelectorAll<HTMLElement>('[data-dive-cap]')];
+    const next = $('[data-dive-next]'), hint = $('[data-dive-hint]');
+
+    const narrow = matchMedia('(max-width: 960px)');
+    const { createDive } = await import('../lib/dive/scene.js');
+    let shown = -2, dragging = false, zoom = 0, reframe = () => {};
+    const dive = await createDive({
+      canvas: $<HTMLCanvasElement>('[data-dive-canvas]'), labels: $('[data-dive-tags]'), still,
+      onLost: flatten,
+      onInput(v: number) { next.textContent = String(1 - v); },
+      onView({ zoom: z, mm }: { zoom: number; mm: number }) {
+        const crossed = z < 0.2 !== zoom < 0.2;
+        zoom = z; if (crossed) reframe();
+        const size = formatSize(mm);
+        fov.textContent = size.replace('µm', 'um').toUpperCase(); fov.setAttribute('aria-label', size);
+        if (document.activeElement !== range || !dragging) range.value = String(Math.round(zoom * 100));
+        range.style.setProperty('--at', `${zoom * 25}%`);
+        range.setAttribute('aria-valuetext', `${stops[Math.round(zoom)].textContent}, ${size} across`);
+        const gone = ramp(zoom, 0.06, 0.3);
+        intro.style.opacity = String(1 - gone); intro.style.visibility = gone === 1 ? 'hidden' : '';
+        hint.style.opacity = String(1 - ramp(zoom, 0.01, 0.08));
+        const near = Math.round(zoom), cap = near > 0 && Math.abs(zoom - near) < 0.3 ? near : -1;
+        if (cap !== shown) { shown = cap; view.classList.toggle('told', cap > 0 || narrow.matches); caps.forEach((c) => (c.hidden = Number(c.dataset.diveCap) !== cap)); }
+        stops.forEach((b, i) => b.setAttribute('aria-pressed', String(i === near)));
+      },
+    });
+
+    /* Scroll position and zoom are the same thing, read one way or the other. */
+    let flight = 0, at = 0;
+    const top = () => band.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(stage).top);
+    const length = () => band.offsetHeight - stage.offsetHeight;
+    const read = () => { if (!still) dive.setZoom(zoomAt((scrollY - top()) / length())); };
+    const put = (progress: number) => scrollTo({ top: top() + clamp(progress) * length(), behavior: 'instant' });
+    const land = () => { cancelAnimationFrame(flight); flight = 0; };
+    function go(level: number) {
+      const to = Math.max(0, Math.min(LAST, level));
+      at = to;
+      if (still) { dive.setZoom(to, true); return; }
+      land();
+      const from = clamp((scrollY - top()) / length()), end = progressAt(to), hops = Math.abs(end - from) * LAST;
+      const ms = 1500 * Math.sqrt(Math.max(0.3, hops)); let t0 = 0;
+      const step = (t: number) => {
+        t0 ||= t;
+        const k = Math.min(1, (t - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
+        put(from + (end - from) * e);
+        flight = k < 1 ? requestAnimationFrame(step) : 0;
+      };
+      flight = requestAnimationFrame(step);
+    }
+    for (const e of ['wheel', 'touchstart', 'keydown']) addEventListener(e, () => flight && land(), { passive: true });
+    addEventListener('scroll', read, { passive: true });
+    range.addEventListener('input', () => {
+      dragging = true; land();
+      const z = Number(range.value) / 100;
+      if (still) dive.setZoom(z, true); else put(progressAt(z));
+    });
+    range.addEventListener('change', () => { dragging = false; });
+    stops.forEach((b, i) => b.addEventListener('click', () => go(i)));
+
+    /* Lean with the pointer; flip the inverter; hold the signals. */
+    if (matchMedia('(hover: hover)').matches) stage.addEventListener('pointermove', (e) => dive.lean((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1));
+    $('[data-dive-flip]').addEventListener('click', () => dive.flip());
+    pause.addEventListener('click', () => {
+      dive.setPaused(!dive.paused);
+      pause.setAttribute('aria-pressed', String(dive.paused));
+      const text = dive.paused ? 'Resume the signals' : 'Pause the signals';
+      pause.setAttribute('aria-label', text); pause.title = text;
+    });
+
+    /* Leave room for the words: beside the picture on a wide screen, under it on a narrow one. */
+    const header = document.querySelector<HTMLElement>('.site-header')!;
+    const aim = () => {
+      if (!narrow.matches) { dive.setAim({ x: 0.195, y: -0.04, span: 0.6, rise: 0.86 }); return; }
+      const h = view.clientHeight, words = zoom < 0.2 ? intro.offsetHeight : 230, free = Math.max(0.3, (stage.clientHeight - 116 - words) / h);
+      dive.setAim({ x: 0, y: free / 2 - 0.5 + 0.02, span: 0.98, rise: Math.min(1, free) * 0.94 });
+    };
+    reframe = aim; aim();
+    new ResizeObserver(() => { root.style.setProperty('--head', `${header.offsetHeight}px`); aim(); }).observe(header);
+    addEventListener('resize', aim);
+    if (still) dive.setZoom(at, true); else { dive.setZoom(zoomAt((scrollY - top()) / length()), true); }
+    view.classList.add('ready');
+    (window as any).chiploreDive = dive; // for the console, and for whatever drives it with real signals next
+  }
+
+  if (root.classList.contains('dive')) {
+    // Anything going wrong puts the flat drawing back.
+    start().catch((e) => { console.warn('3D hero unavailable, showing the drawing instead.', e); flatten(); });
+  }
+</script>

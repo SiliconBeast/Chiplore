@@ -25,7 +25,7 @@ const kindIcon: Record<string, string> = {
   <div class="wrap" style="padding-top: 48px">
     <a class="quiet" href={u('/courses/')} style="font-size: 14px" data-pagefind-ignore>← All courses</a>
     <div class="course-head">
-      <CourseArt name={course.art} size={96} vt={`art-${course.slug}`} />
+      <CourseArt name={course.art} size={112} vt={`art-${course.slug}`} />
       <div>
         <p class="kicker" data-scramble data-pagefind-ignore>Course · {open ? `${course.units.length} units` : 'being written'}</p>
         <h1 class="title" style={`margin-top: 8px; width: max-content; max-width: 100%; view-transition-name: title-${course.slug}`}>{course.title}</h1>
