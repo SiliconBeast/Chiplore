@@ -2,6 +2,7 @@
 // A four-variable Karnaugh map you can edit. The loops and the expression are
 // recomputed exactly on every click (src/lib/explorables/kmap.js).
 import './xp.css';
+import Stage3D from '../Stage3D.astro';
 const id = `km-${Math.random().toString(36).slice(2, 8)}`;
 ---
 <figure class="xp" data-kmap>
@@ -17,13 +18,19 @@ const id = `km-${Math.random().toString(36).slice(2, 8)}`;
       <button type="button" data-preset="corners" aria-pressed="false">Corners</button>
       <button type="button" data-preset="xor" aria-pressed="false">Checkerboard</button>
     </div>
-    <button type="button" class="btn sm" data-loops aria-pressed="false">Show the loops</button>
+    <span class="km-do"><button type="button" class="btn sm" data-roll aria-pressed="false" hidden>Roll it up</button>
+    <button type="button" class="btn sm" data-loops aria-pressed="false">Show the loops</button></span>
   </div>
-  <div class="xp-fig"><svg viewBox="0 0 640 316" role="group" aria-label="Karnaugh map, ab down the side and cd along the top" data-svg></svg></div>
+  <Stage3D label="The Karnaugh map rolled into a ring, so squares on opposite edges touch.">
+    <div class="xp-fig"><svg viewBox="0 0 640 316" role="group" aria-label="Karnaugh map, ab down the side and cd along the top" data-svg></svg></div>
+  </Stage3D>
   <div class="km-terms" data-terms role="group" aria-label="Terms in the expression"></div>
   <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
 </figure>
 <style is:global>
+  .km-do { display: flex; gap: 8px; }
+  [data-kmap] .xp-seg { flex-wrap: wrap; column-gap: 18px; }
+  [data-kmap] .xp-seg button { white-space: nowrap; }
   .km-terms { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; min-height: 46px; margin-top: 8px; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 17px; color: var(--text3); }
   .km-terms button { padding: 4px 2px; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
   .km-terms button:hover { color: var(--link); }
@@ -43,8 +50,10 @@ const id = `km-${Math.random().toString(36).slice(2, 8)}`;
 </style>
 
 <script>
-  import { el, tween, MS } from '../../lib/explorables/kit.js';
+  import { el, still, tween, MS } from '../../lib/explorables/kit.js';
   import { cellAt, footprint, literals, members, minimise, runs, term, VARS } from '../../lib/explorables/kmap.js';
+
+  import { can3d, mount3d } from '../../lib/figures3d/mount.js';
 
   const PRESETS: Record<string, { on: number[]; dc: number[] }> = {
     seg: { on: [0, 2, 3, 5, 6, 7, 8, 9], dc: [] },
@@ -82,6 +91,30 @@ const id = `km-${Math.random().toString(36).slice(2, 8)}`;
       cells.push({ g, v, m });
     }
     const loops = el('g', {}, svg);
+
+    // Rolled up, the map has no edges. The 3D sheet loads the first time someone asks for it.
+    const host = root.querySelector<HTMLElement>('[data-s3]')!, rollBtn = root.querySelector<HTMLButtonElement>('[data-roll]')!;
+    let sheet: any = null, rolled = false, loading = false;
+    const showSheet = () => sheet?.set({ state: [...state], cubes: shown ? cubes : [], picked: shown ? picked : -1 });
+    rollBtn.hidden = !can3d();
+    rollBtn.addEventListener('click', async () => {
+      if (loading) return;
+      if (!sheet) {
+        loading = true; rollBtn.textContent = 'Loading';
+        sheet = await mount3d(host, () => import('../../lib/figures3d/kmap.js'), { now: true });
+        loading = false;
+        if (!sheet) { rollBtn.hidden = true; return; }
+        sheet.onCell = (m: number) => cells.find((c) => c.m === m)!.g.dispatchEvent(new MouseEvent('click'));
+        showSheet();
+      }
+      rolled = !rolled;
+      host.classList.add('live');
+      sheet.roll(rolled);
+      // Unrolled, hand back to the flat map, which the keyboard can edit.
+      if (!rolled) setTimeout(() => { if (!rolled) host.classList.remove('live'); }, still() ? 0 : 1900);
+      rollBtn.textContent = rolled ? 'Lay it flat' : 'Roll it up';
+      rollBtn.setAttribute('aria-pressed', String(rolled));
+    });
 
     // One rectangle per run. A run that wraps round an edge is left open on that side.
     function shape(cube: Cube, inset: number) {
@@ -133,6 +166,7 @@ const id = `km-${Math.random().toString(36).slice(2, 8)}`;
       loopBtn.textContent = shown ? 'Hide the loops' : 'Show the loops';
       loopBtn.setAttribute('aria-pressed', String(shown));
       root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === preset)));
+      showSheet();
       say.innerHTML = story(on, dc);
       say.className = `xp-say ${shown && cubes.length ? 'good' : ''}`;
     }

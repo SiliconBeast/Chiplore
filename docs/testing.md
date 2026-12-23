@@ -33,6 +33,7 @@ npm run test:all     #    all of the above, in order
 | `tests/riscv/` | the RISC-V assembler against GNU `as`, the model against the reference CPU, the pipeline model against the pipelined one, the cache model against the cache, the clock counts in the lessons, the hex words in the stage files, and the board programs |
 | `tests/dive/rig.test.js` | the home page dive: every level at true scale inside its parent, no jump when passing a level, scroll and zoom convert both ways, edges on wires |
 | `tests/electron/electron.test.js` | Follow the electron: the gate-level CPU matches the pipeline model on every program, the adder is right, no gates overlap, every wire reaches its pins, time runs both ways |
+| `tests/figures3d/` | the math under the 3D lesson figures: the Karnaugh map's edges meet when it rolls up, transistor thresholds, the inverter's rectangles |
 | `tests/art.test.js` | every course icon is drawn at the right size, and courses only use icons that exist |
 | `tests/placement.test.js` | starting quiz: placement rules, and every route unit has a lesson and two well-formed questions |
 | `tests/capstones/` | every capstone stage builds on the earlier references, classic mistakes are caught, references match their statements, the benches report what the design did, and every board version works in the simulator |
