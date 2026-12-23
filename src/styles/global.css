@@ -247,14 +247,30 @@ html.js .settle.in, html.js .band > .wrap.in { opacity: 1; transform: none; }
 .pt canvas { width: 100%; height: 100%; display: block; }
 html.pt-in .pt { background: var(--bg); }
 
-/* ---------- Offline / update status line (src/offline/client.js) ---------- */
-/* One row, a hairline box, and a 2px rule that says what kind of news it is. */
-.netstate { position: fixed; left: 16px; bottom: 16px; z-index: 20; max-width: calc(100vw - 32px); background: var(--raised); border: 1px solid var(--line2); border-left: 2px solid var(--accent); border-radius: 6px; padding: 10px 14px; font-size: 14px; color: var(--body); animation: netstate-in var(--base) var(--ease); }
-.netstate[data-kind="offline"] { border-left-color: var(--amber); }
-.netstate p { margin: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.netstate .caps { color: var(--text); }
-.netstate[data-kind="offline"] .caps { color: var(--amber); }
-.netstate .nx { background: none; border: 0; padding: 0; color: var(--text3); cursor: pointer; font-size: 14px; }
-.netstate .nx:hover { color: var(--text); }
+/* ---------- Offline / update notice (src/offline/client.js) ---------- */
+/* A small signal says what kind of news it is: a wire that dropped, a wire that rose, or a new value waiting at D. */
+.netstate { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 20; width: max-content; max-width: min(400px, calc(100vw - 32px)); background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; font-size: 14px; line-height: 1.5; color: var(--text2); animation: netstate-in var(--base) var(--ease); }
+.netstate p { margin: 0; }
+.netstate strong, .ns-title { color: var(--text); font-weight: 600; }
+.netstate svg { flex: none; }
+.netstate path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ns-line { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
+.netstate[data-kind="offline"] .ns-wire path { stroke: var(--amber); }
+.ns-update { display: grid; grid-template-columns: auto 1fr; column-gap: 18px; padding: 16px 18px; }
+.ns-dq { margin-top: 3px; }
+.ns-dq text { font: 500 12px var(--mono); fill: var(--text3); }
+.ns-dq .q { stroke: var(--text3); }
+.ns-dq .next { stroke: var(--line3); stroke-dasharray: 2 4; }
+.ns-dq .now { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.ns-text p { text-wrap: balance; }
+.ns-title { font-size: 15px; }
+.ns-acts { grid-column: 2; display: flex; gap: 4px; margin-top: 14px; }
+.ns-later { border-color: transparent; color: var(--text2); }
+.ns-later:hover { color: var(--text); }
+/* Reload pressed: Q takes the value at D. */
+.netstate.is-loading .now { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset var(--base) var(--ease); }
+.netstate.is-loading .q { stroke: var(--accent); }
+.netstate.is-loading .ns-title ~ p { visibility: hidden; }
+.netstate.is-loading .btn { opacity: .5; cursor: progress; transform: none; }
 @keyframes netstate-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .netstate { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .netstate { animation: none; } .netstate.is-loading .now { transition: none; } }

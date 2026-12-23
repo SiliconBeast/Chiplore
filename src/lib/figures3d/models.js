@@ -1,25 +1,25 @@
 // The twelve course icons, as small 3D models. Each fits a 2.6-unit square on the ground, and each does its
 // job once per loop: the gate computes, the flip-flop waits for its clock, the wafer gives up a die.
-// render.js draws them into public/art/. They share their parts with the home page dive (src/lib/dive/kit.js).
+// scripts/art/ draws them as course icons, and the roadmaps climb uses them live. They share their parts with the home page dive.
 import { CylinderGeometry, ExtrudeGeometry, Group, Shape, SphereGeometry, TorusGeometry } from 'three';
-import { C, block, boxes, gold as metal, join, material, mesh, ribbon, steel } from '../../src/lib/dive/kit.js';
-import { Nets } from '../../src/lib/dive/nets.js';
+import { C, block, boxes, gold as metal, join, material, mesh, ribbon, steel } from '../dive/kit.js';
+import { Nets } from '../dive/nets.js';
 
 export const LOOP = 1.8; // seconds
 
-const gold = (x, o) => metal({ color: '#F0B64A', metalness: 0.45, roughness: 0.38, ...x }, o);
-const bright = (x, o) => material({ color: C.bright, roughness: 0.45, ...x }, o);
-const mid = (x, o) => material({ color: C.active, roughness: 0.5, ...x }, o);
-const deep = (x, o) => material({ color: C.board, roughness: 0.6, ...x }, o);
-const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+export const gold = (x, o) => metal({ color: '#F0B64A', metalness: 0.45, roughness: 0.38, ...x }, o);
+export const bright = (x, o) => material({ color: C.bright, roughness: 0.45, ...x }, o);
+export const mid = (x, o) => material({ color: C.active, roughness: 0.5, ...x }, o);
+export const deep = (x, o) => material({ color: C.board, roughness: 0.6, ...x }, o);
+export const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 /** Up between a and b, down between c and d, as a share of the loop. */
-const bump = (t, a, b, c, d) => ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)));
-const pad = (x, z, r = 0.17) => new CylinderGeometry(r, r, 0.12, 28).translate(x, 0.06, z);
-const solid = (shape, depth, y = 0, bevel = 0.04) =>
+export const bump = (t, a, b, c, d) => ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)));
+export const pad = (x, z, r = 0.17) => new CylinderGeometry(r, r, 0.12, 28).translate(x, 0.06, z);
+export const solid = (shape, depth, y = 0, bevel = 0.04) =>
   new ExtrudeGeometry(shape, { depth: depth - 2 * bevel, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 32 }).rotateX(-Math.PI / 2).translate(0, y + bevel, 0);
 
 /** Wires that follow a script: [[seconds, net, value], ...], repeated every loop. */
-function wires(list, script, w = 0.15) {
+export function wires(list, script, w = 0.15) {
   const nets = new Nets(list.map(([n]) => n), 7);
   const m = mesh(join(list.map(([, pts], i) => ribbon(pts, w, 0.09, 0.02, i))), material({ color: '#5B6B82', metalness: 0.3, roughness: 0.4 }, { nets }));
   return {
@@ -76,7 +76,7 @@ function clock() {
   g.add(mesh(block(2.6, 0.22, 1.5, 0, 0, 0, 0.08), mid()));
   let now = null;
   return { g, play(s) {
-    if (now) { g.remove(now); now.dispose(); }
+    if (now) { g.remove(now); now.geometry.dispose(); now.dispose(); }
     now = boxes(wave(-1.15, 1.05, 1.1, 0.78, 0, 0.4, s / LOOP), m); now.position.y = 0.21; g.add(now);
   } };
 }
@@ -162,7 +162,7 @@ function board() {
 }
 
 /** A package with legs on all four sides. */
-function packaged(n, size, top) {
+export function packaged(n, size, top) {
   const g = new Group(), legs = [], e = size / 2;
   for (let i = 0; i < n; i++) { const p = (i - (n - 1) / 2) * ((size * 0.78) / (n - 1)); for (const s of [-1, 1]) legs.push([0.32, 0.1, 0.17, s * (e + 0.12), 0.02, p], [0.17, 0.1, 0.32, p, 0.02, s * (e + 0.12)], [0.12, 0.26, 0.17, s * (e + 0.04), 0.02, p], [0.17, 0.26, 0.12, p, 0.02, s * (e + 0.04)]); }
   g.add(boxes(legs, gold()), mesh(block(size, 0.36, size, 0, 0.1, 0, 0.08), top));
@@ -193,7 +193,7 @@ function rf() {
 }
 
 export const MODELS = { gate, flipflop, clock, arch, verify, fpga, wafer, timing, board, chip, rf, mcu };
-/** Icons that stand tall sit lower in the frame. */
+
 /** Size corrections, so all twelve look equally big. */
 export const FIT = { fpga: 0.88, chip: 0.92, mcu: 0.92, board: 0.95, gate: 1.04, clock: 1.05, flipflop: 1.04 };
 /** Seconds into the loop where the still is taken; the hover strip starts from the same picture. */

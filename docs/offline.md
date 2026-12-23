@@ -4,13 +4,16 @@ Chiplore works without a connection. A student who opened the site once can read
 
 ## What a student sees
 
-- **First visit:** the worker installs and saves the *shell* (every page plus the small assets they use, about 5 MB). A line at the bottom of the page says *Saved · Every lesson now opens offline* once, then never again.
+- **First visit:** the worker installs and saves the *shell* (every page plus the small assets they use, about 5 MB). A small notice says *Saved. Every lesson now opens offline* once, then never again.
 - **First run of an engine:** the files it loads are saved as they arrive. The second run, online or not, reads them from the cache.
 - **`/offline/`** (*Use it offline* in the footer): one row per part with its size and state (*Saved*, *Saves on first run*, *40% saved*), a *Save now* / *Remove* button per engine, and *Save every simulator*. The row's bottom hairline fills as files arrive. Saving asks the browser to make storage persistent, so 120 MB of engines isn't evicted under storage pressure.
-- **Offline:** the bottom line turns amber: *Offline · Lessons and saved engines still run*, with a link to what's saved. It goes away when the connection returns.
-- **A new deploy:** the new worker installs beside the old one and waits. The bottom line says *New version · Lessons were updated* with *Reload* and *Later*. Nothing swaps under a student halfway through an exercise.
+- **Offline:** the notice shows a dropped amber signal: *You're offline. Lessons and saved engines still run*, with a link to what's saved. It goes away when the connection returns.
+- **A new deploy:** the new worker installs beside the old one and waits. The notice says *A newer version is ready* with *Reload now* and *Later*. Nothing swaps under a student halfway through an exercise.
+  - **It comes in by itself on the next page.** Clicking a link to another page lets the waiting version in on the way, behind the page transition. So most deploys need no decision at all.
+  - **Not with several tabs open.** Swapping deletes the old version's files, which another open lesson may still need. The waiting worker counts tabs first; if there are others, it stays put and the notice only offers *Reload now*.
+  - **Later** hides the notice in that tab until the waiting version has come in, not just until the next page.
 
-All of it follows the locked theme: one row, a hairline box, mono caps label, and a 2px left rule whose colour carries the meaning (green for saved/update, amber for offline). Red stays reserved for errors.
+The notice is one hairline panel in the corner (`.netstate`). A small drawn signal carries the kind of news: a wire that rises (saved), a wire that drops in amber (offline), or a flip-flop's D and Q (update). The new version is already at D; Q, the page being read, holds the old one until it is clocked in, and pressing *Reload now* draws that edge. Red stays reserved for errors.
 
 ## How it works
 
@@ -20,7 +23,7 @@ astro build
        walks dist/, hashes every file, sorts it into a group
        ├─ dist/offline-manifest.json   read by /offline/
        └─ dist/sw.js                   src/offline/sw.js with the manifest inlined
-src/offline/client.js                  registers the worker, drives the bottom line
+src/offline/client.js                  registers the worker, drives the notice
 src/pages/offline.astro                the /offline/ page
 public/manifest.webmanifest, icons/    installable app (standalone, site colours)
 ```
@@ -49,7 +52,7 @@ Each group's cache is named `chiplore-<group>-<hash>`, where the hash covers tha
 - A Yosys upgrade changes only `chiplore-yosys-*`; the old one is deleted when the new worker activates, and the new one is saved on the next run.
 - The manifest is inlined into `sw.js`, so any change to any file changes the worker's bytes. That is how the browser notices a deploy (it rechecks `sw.js` on navigation, bypassing the HTTP cache, and once an hour for a tab left open).
 - When a new shell installs, every `_astro/` file whose hashed name is already in some Chiplore cache is copied across instead of downloaded. Pages are fetched with `cache: 'no-cache'` so a page from the HTTP cache can't get pinned to the wrong version.
-- Rebuilding the same source gives the same hashes: no spurious *New version* prompt.
+- Rebuilding the same source gives the same hashes: no spurious *newer version* notice.
 
 ### Requests
 

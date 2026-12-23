@@ -1,0 +1,71 @@
+top: crossing_light
+name: A traffic light
+spec:
+  - "Green for four clocks, yellow for two, red for three, and round again. It starts at red."
+  - "`timer` counts down inside each colour. The light changes when it gets to 0."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: red, dir: out }
+  - { name: yellow, dir: out }
+  - { name: green, dir: out }
+design: |
+  module crossing_light (
+    input  wire clk,
+    input  wire rst,
+    output wire red,
+    output wire yellow,
+    output wire green
+  );
+    localparam GREEN = 2'd0, YELLOW = 2'd1, RED = 2'd2;
+
+    reg  [1:0] state;
+    reg  [2:0] timer;
+    wire       up = (timer == 3'd0);
+
+    always @(posedge clk) begin
+      if (rst) begin
+        state <= RED;
+        timer <= 3'd2;
+      end else if (!up) begin
+        timer <= timer - 3'd1;
+      end else begin
+        case (state)
+          GREEN:   begin state <= YELLOW; timer <= 3'd1; end
+          YELLOW:  begin state <= RED;    timer <= 3'd2; end
+          default: begin state <= GREEN;  timer <= 3'd3; end
+        endcase
+      end
+    end
+
+    assign red    = (state == RED);
+    assign yellow = (state == YELLOW);
+    assign green  = (state == GREEN);
+  endmodule
+watch: [clk, rst, state, timer, up, green, yellow, red]
+radix: { state: dec, timer: dec }
+cycles: 24
+drive: {}
+learn: { title: "Your first state machine", href: "/learn/digital-logic/first-state-machine/" }
+bugs:
+  - id: no-red
+    level: easy
+    report: "Yellow, then straight back to green. The other street has been waiting all morning."
+    from: "YELLOW:  begin state <= RED;    timer"
+    to: "YELLOW:  begin state <= GREEN;  timer"
+    others: ["YELLOW:  begin state <= YELLOW; timer", "RED:     begin state <= RED;    timer"]
+    why: "Each state names the one that follows, and yellow named the wrong one. In the waves you could see `state` go 1, 0, 1, 0 and never reach 2. A state that's never visited is worth checking for in every state machine you write."
+  - id: blink-of-yellow
+    level: easy
+    report: "Yellow is over before anybody can brake."
+    from: "state <= YELLOW; timer <= 3'd1;"
+    to: "state <= YELLOW; timer <= 3'd0;"
+    others: ["state <= YELLOW; timer <= 3'd2;", "state <= YELLOW; timer <= 3'd3;"]
+    why: "The timer counts down to 0 and the zero counts too, so loading N gives N + 1 clocks. Two clocks of yellow means loading 1. The line that sets how long yellow lasts is the one that leaves green."
+  - id: hurry
+    level: easy
+    report: "Every colour is one clock short. All three of them."
+    from: "timer == 3'd0"
+    to: "timer == 3'd1"
+    others: ["timer != 3'd0", "timer == 3'd2"]
+    why: "When one colour is wrong, look at that colour's line. When all three are wrong by the same amount, look at what they share. That's `up`, and it fired while there was still one clock to go."

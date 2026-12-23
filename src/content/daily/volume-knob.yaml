@@ -1,0 +1,66 @@
+top: volume_knob
+name: A volume control
+spec:
+  - "`up` and `down` change the volume by one per clock. Pressed together, they do nothing."
+  - "It goes from 0 to 6 and stays at either end. It starts at 4."
+  - "Each clock of `mute` switches the sound off or back on. While muted, `out` is 0."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: up, dir: in }
+  - { name: down, dir: in }
+  - { name: mute, dir: in }
+  - { name: out, dir: out, width: 4 }
+design: |
+  module volume_knob (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       up,
+    input  wire       down,
+    input  wire       mute,
+    output wire [3:0] out
+  );
+    localparam MAX = 4'd6;    // the loudest setting
+
+    reg [3:0] vol;
+    reg       muted;
+
+    always @(posedge clk) begin
+      if (rst) begin
+        vol   <= 4'd4;
+        muted <= 1'b0;
+      end else begin
+        if (mute) muted <= ~muted;
+        if (up && !down && vol != MAX)       vol <= vol + 4'd1;
+        else if (down && !up && vol != 4'd0) vol <= vol - 4'd1;
+      end
+    end
+
+    assign out = muted ? 4'd0 : vol;
+  endmodule
+watch: [clk, rst, up, down, mute, vol, muted, out]
+radix: { vol: dec, out: dec }
+cycles: 24
+drive: { up: { at: [1, 2, 3, 4, 5, 20, 21] }, down: { at: [5, 11, 12, 13, 14, 15, 16, 17, 18] }, mute: { at: [7, 9] } }
+bugs:
+  - id: sudden-party
+    level: easy
+    report: "Turned it all the way down, pressed once more, and woke up the whole house."
+    from: "down && !up && vol != 4'd0"
+    to: "down && !up"
+    others: ["down && !up && vol != MAX", "down && !up && vol == 4'd0"]
+    why: "0 minus 1 in four bits is 15. Nothing in Verilog stops a counter at the bottom unless you write it. Any counter that goes both ways has two ends to check."
+  - id: almost-loud
+    level: easy
+    report: "It should go up to 6. It stops at 5."
+    from: "vol != MAX)"
+    to: "vol != MAX - 4'd1)"
+    others: ["vol != MAX + 4'd1)", "vol == MAX)"]
+    why: "The test runs before the step. At 5 you still want one more, and only at 6 should it stop. So the value to compare with is the last one you allow, `MAX` itself."
+  - id: silence
+    level: easy
+    report: "Mute works. Unmute doesn't."
+    from: "muted <= ~muted;"
+    to: "muted <= 1'b1;"
+    others: ["muted <= ~mute;", "muted <= up;"]
+    why: "One button that does two things has to look at the current state. Setting `muted` to 1 handles the first press, and flipping it handles both."

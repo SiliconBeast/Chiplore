@@ -1,0 +1,68 @@
+top: packet_check
+name: A check on every packet
+spec:
+  - "Words of a packet arrive on `data` when `valid` is high. `last` marks the final word."
+  - "When the final word comes in, `sum` becomes the XOR of all words in that packet, and `done` is high for one clock."
+  - "Each packet starts from zero. When `valid` is low, `last` and `data` mean nothing."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: valid, dir: in }
+  - { name: last, dir: in }
+  - { name: data, dir: in, width: 4 }
+  - { name: sum, dir: out, width: 4 }
+  - { name: done, dir: out }
+design: |
+  module packet_check (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       valid,
+    input  wire       last,
+    input  wire [3:0] data,
+    output reg  [3:0] sum,
+    output reg        done
+  );
+    reg        busy;          // in the middle of a packet
+    reg  [3:0] acc;
+    wire [3:0] base = busy ? acc : 4'd0;
+    wire [3:0] next = base ^ data;
+
+    always @(posedge clk) begin
+      if (rst) begin
+        busy <= 1'b0;
+        acc  <= 4'd0;
+        sum  <= 4'd0;
+        done <= 1'b0;
+      end else begin
+        done <= valid && last;
+        if (valid) acc  <= next;
+        if (valid) busy <= !last;
+        if (valid && last) sum <= next;
+      end
+    end
+  endmodule
+watch: [clk, valid, last, data, busy, acc, base, next, sum, done]
+cycles: 20
+drive: { valid: { at: [1, 2, 3, 6, 7, 8, 11, 13, 14] }, last: { at: [3, 4, 8, 12, 14, 17] }, data: { seq: [0, 9, 5, 3, 6, 0, 1, 2, 7, 0, 0, 10, 4, 12, 5, 0, 0, 3, 0, 0] } }
+bugs:
+  - id: leftovers
+    level: medium
+    report: "The first packet checks out. Every one after that is reported as damaged."
+    from: "busy ? acc : 4'd0"
+    to: "acc"
+    others: ["busy ? 4'd0 : acc", "last ? acc : 4'd0"]
+    why: "`acc` still holds the last packet when a new one begins. `busy` is there to say whether the old value belongs to this packet, and the mux wasn't asking it. A test with a single packet can't see this one."
+  - id: missing-word
+    level: medium
+    report: "The check doesn't cover the last word. We damaged it on purpose and nobody complained."
+    from: "sum <= next;"
+    to: "sum <= acc;"
+    others: ["sum <= data;", "sum <= ~next;"]
+    why: "On the clock of the last word, `acc` has everything up to the word before. The last one is only in `next`. It'll be in `acc` a clock later, but by then `sum` has already been written."
+  - id: false-finish
+    level: medium
+    report: "We get told a packet is finished when nothing has arrived at all."
+    from: "done <= valid && last;"
+    to: "done <= last;"
+    others: ["done <= valid;", "done <= valid || last;"]
+    why: "`last` only means something while `valid` is high. The sender left it at 1 between packets, which it's allowed to do. Any signal that comes with a `valid` should be read together with it."
