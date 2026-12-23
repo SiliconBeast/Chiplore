@@ -1,0 +1,59 @@
+---
+// Instructions per clock against how many could start, for four programs. The numbers are worked
+// out here, while the site is built (src/lib/riscv/limits.js).
+import './xp.css';
+import '../../styles/cpu.css';
+import { limits, WIDTHS } from '../../lib/riscv/limits.js';
+const { prompt = 'How much of a wider CPU does a program use?' } = Astro.props;
+const all = limits();
+---
+<figure class="xp cpu" data-limits data-all={JSON.stringify(all)} data-widths={JSON.stringify(WIDTHS)}>
+  <figcaption class="xp-head"><p class="caps">Explorable · What you get</p><p class="caps quiet">instructions per clock</p></figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div class="cpu-in"><label>Program <select data-pick>{all.map((p) => <option value={p.id}>{p.title}</option>)}</select></label></div>
+  <div data-fig></div>
+  <table class="cpu-t"><thead><tr><th>slots per clock</th>{WIDTHS.map((w) => <th>{w}</th>)}</tr></thead><tbody data-rows></tbody></table>
+  <p class="cpu-say" aria-live="polite" data-say></p>
+</figure>
+
+<style is:global>
+  .wl { display: block; width: 100%; height: auto; margin-top: 18px; }
+  .wl text { font: 12px var(--mono); fill: var(--text3); }
+  .wl path { fill: none; stroke-width: 2; }
+  .wl .grid { stroke: var(--line); stroke-width: 1; }
+  .wl path.in { stroke: var(--blue); } .wl path.out { stroke: var(--link); } .wl path.all { stroke: var(--text3); stroke-dasharray: 5 4; }
+  [data-limits] select { max-width: calc(100vw - 156px); }
+  .wl circle.in, .wl text.in { fill: var(--blue); } .wl circle.out, .wl text.out { fill: var(--link); } .wl circle.all { fill: var(--text3); }
+  [data-limits] td.in { color: var(--blue); } [data-limits] td.out { color: var(--link); }
+  @media (max-width: 640px) { [data-limits] .cpu-t td, [data-limits] .cpu-t th { padding-right: 6px; font-size: 12px; } }
+</style>
+
+<script>
+  import { el } from '../../lib/explorables/kit.js';
+  document.querySelectorAll<HTMLElement>('[data-limits]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const all = JSON.parse(root.dataset.all!), widths: number[] = JSON.parse(root.dataset.widths!), host = $<HTMLElement>('[data-fig]');
+    const more = (x: number) => (x >= 2 ? `${x.toFixed(1)} times as much` : `${Math.round(100 * (x - 1))}% more`);
+    const paint = () => {
+      const p = all.find((q: any) => q.id === $<HTMLSelectElement>('[data-pick]').value), phone = host.clientWidth < 560;
+      const W = phone ? 350 : 700, H = 230, L = 30, R = phone ? 330 : 560, B = 190, max = Math.max(1, Math.ceil(Math.max(...p.lines.flatMap((l: any) => l.ipc))));
+      const x = (k: number) => L + 20 + (k * (R - L - 40)) / (widths.length - 1), y = (v: number) => B - (v * (B - 20)) / max;
+      host.replaceChildren();
+      const svg = el('svg', { class: 'wl', role: 'img', viewBox: `0 0 ${W} ${H}` }, host);
+      svg.setAttribute('aria-label', `${p.title}. ${p.lines.map((l: any) => `${l.name}: ${l.ipc.map((v: number, k: number) => `${v.toFixed(2)} with ${widths[k]}`).join(', ')}`).join('. ')}.`);
+      const t = (tx: number, ty: number, s: string, cls = '', anchor = 'start') => { el('text', { x: tx, y: ty, class: cls, 'text-anchor': anchor }, svg).textContent = s; };
+      for (let v = 0; v <= max; v++) { el('path', { d: `M${L} ${y(v)}H${R}`, class: 'grid' }, svg); t(L - 10, y(v) + 4, String(v), '', 'end'); }
+      widths.forEach((w, k) => t(x(k), B + 20, String(w), '', 'middle'));
+      t((L + R) / 2, B + 37, 'could start per clock', '', 'middle');
+      p.lines.forEach((l: any) => { el('path', { d: l.ipc.map((v: number, k: number) => `${k ? 'L' : 'M'}${x(k)} ${y(v)}`).join(''), class: l.key }, svg); l.ipc.forEach((v: number, k: number) => el('circle', { cx: x(k), cy: y(v), r: 3, class: l.key }, svg)); });
+      // Names at the end of the lines, moved apart where two lines end together.
+      if (!phone) { let low = Infinity; [...p.lines].sort((a: any, b: any) => a.ipc.at(-1) - b.ipc.at(-1)).forEach((l: any) => { const at = Math.min(y(l.ipc.at(-1)) + 4, low - 16); low = at; t(R - 4, at, l.key === 'all' ? 'never wrong' : l.name, l.key); }); }
+      $('[data-rows]').innerHTML = p.lines.map((l: any) => `<tr><td class="${l.key}" style="font-family: inherit">${l.name}</td>${l.ipc.map((v: number) => `<td>${v.toFixed(2)}</td>`).join('')}</tr>`).join('');
+      const [a, b] = p.lines, best = (l: any) => l.ipc.at(-1) / l.ipc[1];
+      const gain = b.ipc[1] / a.ipc[1];
+      $('[data-say]').textContent = `${p.count.toLocaleString('en')} instructions. With two per clock, overtaking gets ${more(gain)} done${gain >= 2 ? '' : ' than going in order'}. Going from two to eight per clock on top of that adds ${Math.round(100 * (best(b) - 1))}%.`;
+    };
+    $('[data-pick]').addEventListener('change', paint);
+    let w = 0; new ResizeObserver(() => { if (host.clientWidth !== w) { w = host.clientWidth; paint(); } }).observe(host);
+  });
+</script>

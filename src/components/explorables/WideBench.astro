@@ -1,0 +1,23 @@
+---
+// A program on a CPU that starts up to four instructions per clock, in order or not.
+// Timing model: src/lib/riscv/wide.js, which the tests hold to units 2 and 3. See docs/cpu-course.md.
+import './xp.css';
+import '../../styles/cpu.css';
+interface Props { program?: string; cpu?: string; knobs?: string; on?: string; off?: string; prompt?: string; caption?: string }
+const { program, cpu, knobs = 'guess', on = '', off = '', prompt = 'Press Step. Each clock adds a column.', caption = 'More than one' } = Astro.props;
+---
+<figure class="xp" data-widebench data-program={program} data-cpu={cpu} data-knobs={knobs} data-on={on} data-off={off}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · {caption}</p>
+    <p class="caps quiet"><span style="color: var(--link)">starts</span> · <span style="color: var(--amber)">waiting</span></p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div data-bench></div>
+  <p class="quiet" style="margin-top: 14px; font-size: 13px">F fetch, D decode, E starts, M memory, – waiting for memory, W finishes.</p>
+</figure>
+
+<script>
+  import { mountWideBench } from '../../scripts/wide-bench.js';
+  const words = (s?: string) => (s ?? '').split(' ').filter(Boolean);
+  document.querySelectorAll<HTMLElement>('[data-widebench]').forEach((r) => mountWideBench(r.querySelector<HTMLElement>('[data-bench]')!, { program: r.dataset.program, cpu: r.dataset.cpu, knobs: words(r.dataset.knobs), on: words(r.dataset.on), off: words(r.dataset.off) }));
+</script>

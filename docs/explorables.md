@@ -38,6 +38,9 @@ Interactive figures that teach by letting you break things. They live in
 | `CBench.astro` | `<CBench program="total" level={2} prompt="..." />` | A C program beside the instructions gcc made of it, with the registers and the stack. Computer architecture unit 5. |
 | `ByteLanes.astro` | `<ByteLanes op="lb" prompt="..." />` | Bytes on their way between a register and a word of memory. Computer architecture unit 5. |
 | `MandelC.astro` | `<MandelC prompt="..." />` | Eight million clocks of compiled C in a worker, and where they went. Computer architecture unit 5. |
+| `WideBench.astro` | `<WideBench program="sort" cpu="two" knobs="guess slow rename" on="guess" prompt="..." />` | A program on a CPU that starts one, two or four instructions per clock, in order or not. `knobs` picks the switches, `on` and `off` how they start. Computer architecture unit 6. |
+| `RenameView.astro` | `<RenameView program="reuse" />` | Register renaming, one instruction at a time, with the table of names. |
+| `WidthLimits.astro` | `<WidthLimits />` | Instructions per clock against width, for four programs. Worked out at build time. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.

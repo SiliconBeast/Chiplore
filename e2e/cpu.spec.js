@@ -333,3 +333,49 @@ test('your CPU runs compiled C and passes the official tests', async ({ page }) 
   await pay.locator('[data-tests]').click();
   await expect(pay).toContainText('All 40 pass', { timeout: 120_000 });
 });
+
+const toEnd = async (f) => { const at = f.locator('[data-at]'); await at.fill(await at.getAttribute('max')); };
+
+test('two per clock: strangers go together, a chain does not, and guessing helps the sort', async ({ page }) => {
+  await page.goto('learn/computer-architecture/two-at-a-time/');
+  const [a, b] = [page.locator('[data-widebench]').nth(0), page.locator('[data-widebench]').nth(1)];
+  await a.scrollIntoViewIfNeeded();
+  await toEnd(a);
+  await expect(a.locator('[data-say]')).toContainText('8 clocks, and 11 one at a time');
+  await a.locator('[data-program]').selectOption('chain');
+  await toEnd(a);
+  await expect(a.locator('[data-say]')).toContainText('8 clocks, and 9 one at a time');
+  await b.scrollIntoViewIfNeeded();
+  await toEnd(b);
+  await expect(b.locator('[data-say]')).toContainText('192 clocks, and 261 one at a time');
+  await b.locator('[data-knob="guess"]').click();
+  await toEnd(b);
+  await expect(b.locator('[data-say]')).toContainText('254 clocks, and 309 one at a time');
+});
+
+test('renaming lets the second job go ahead', async ({ page }) => {
+  await page.goto('learn/computer-architecture/two-results-one-name/');
+  const f = page.locator('[data-widebench]');
+  await f.scrollIntoViewIfNeeded();
+  await f.locator('[data-at]').fill('8');
+  await expect(f.locator('[data-say]')).toContainText('it would overwrite x5');
+  await f.locator('[data-knob="rename"]').click();
+  await f.locator('[data-at]').fill('8');
+  await expect(f.locator('[data-say]')).not.toContainText('overwrite');
+  const r = page.locator('[data-rename]');
+  for (let i = 0; i < 3; i++) await r.locator('[data-step]').click();
+  await expect(r.locator('[data-say]')).toContainText('that’s where x5 is from now on');
+});
+
+test('overtaking hides the slow loads, and the limits show for what', async ({ page }) => {
+  await page.goto('learn/computer-architecture/start-early-finish-in-order/');
+  const f = page.locator('[data-widebench]');
+  await f.scrollIntoViewIfNeeded();
+  await toEnd(f);
+  await expect(f.locator('[data-say]')).toContainText('553 clocks');
+  await page.goto('learn/computer-architecture/where-it-stops-paying/');
+  const l = page.locator('[data-limits]');
+  await expect(l.locator('[data-rows]')).toContainText('2.94');
+  await l.locator('[data-pick]').selectOption('cols');
+  await expect(l.locator('[data-rows]')).toContainText('0.18');
+});

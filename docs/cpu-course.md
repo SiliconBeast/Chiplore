@@ -1,6 +1,6 @@
 # The computer architecture course
 
-Learners build a small RISC-V core in stages and step real programs through it. Units 1 to 5 are written. Unit 6 is a plan, on the course page as a "coming" item.
+Learners build a small RISC-V core in stages and step real programs through it. All six units are written. Units 1 to 5 end in something the learner builds. Unit 6 has lessons only.
 
 ## Unit 1: a CPU in one clock
 
@@ -217,6 +217,35 @@ In the browser the learner presses a button in stage 4 and all 40 run on their o
 
 `mandel` compiled with `-O2`, printing 64 by 24 characters and counting rows on the LEDs. It takes 18 seconds at 460,800 Hz, starts again after about a second, and builds to 2,308 of 5,280 cells on the iCEBreaker and 3,485 of 8,640 on the Tang Nano 9K (2026-12-23). It meets timing on both. The data memory is block RAM read on the falling edge, which is how it answers in the same clock. It has been simulated, not run on a physical board.
 
+## Unit 6: more than one per clock
+
+| lesson | what it's about | figure |
+|---|---|---|
+| Two at a time | in-order superscalar, IPC, which pairs fit, why forwarding grows with the square of the width | `WideBench` |
+| Two results, one name | false dependencies and register renaming | `WideBench`, `RenameView` |
+| Start early, finish in order | the reorder buffer, interrupts, wrong guesses, how long the queue should be | `WideBench` |
+| Where it stops paying | what width and overtaking are worth on four programs, and Spectre in one paragraph | `WidthLimits` |
+
+There's no build stage. An out-of-order core is far more Verilog than a learner can write in an evening, and the ideas are about time, which a timing model shows better.
+
+### The model
+
+`runWide()` in `wide.js` takes the instructions a program ran and works out when each one is fetched, decoded, started and finished. Options: `width`, `order` (`in` or `out`), `window`, `rename`, `guess` and `slow` (data memory behind unit 3's cache).
+
+- One wide and in order, it gives exactly the clocks of `runPipe()` for every instruction, and with slow memory those of `runCached()` for programs that don't store. The tests hold it to that.
+- One load or store per clock and one jump per clock, however wide.
+- Out of order, a load waits until every older store has its address. Four cache lines can be on their way at a time, and they arrive one after the other on the bus.
+- Stores don't cost anything with slow memory. Unit 3's do.
+
+What's left out, and the pages say so: instructions fetched by mistake aren't followed, only their clocks count. A fetch can start at any address. Out of order costs no extra stages. Nothing is said about how fast the clock is.
+
+| program, two per clock | in order | any order, no renaming | any order |
+|---|---|---|---|
+| `sort`, guessing | 192 | 172 | 172 |
+| `cols`, guessing, slow memory | 1,858 | 1,674 | 553 (441 with 64 places) |
+
+The Mandelbrot program gets 1.53 instructions per clock in order and 1.54 out of order. That's the honest finding of the unit: overtaking pays when something slow is in the way, and otherwise hardly at all. `limits.js` works these numbers out when the site is built, from the first 150,000 clocks of the program. That takes about two seconds.
+
 ## The parts
 
 | file | what |
@@ -240,6 +269,9 @@ In the browser the learner presses a button in stage 4 and all 40 run on their o
 | `src/scripts/pipe-view.js`, `pipe-bench.js` | instructions against clocks, and the bench around it |
 | `src/scripts/cache-bench.js` | the cache, one load or store at a time |
 | `src/scripts/soc-bench.js` | a program on the chip, one instruction or interrupt at a time |
+| `src/lib/riscv/wide.js` | the timing model for wide and out-of-order CPUs, and renaming on paper |
+| `src/lib/riscv/narrate-wide.js`, `limits.js` | one clock of it in words, and the numbers for the last figure |
+| `src/scripts/wide-bench.js`, `wide-view.js` | the bench around it, and its instructions against clocks |
 | `src/scripts/c-bench.js` | C beside its instructions, with registers and the stack |
 | `src/scripts/byte-lanes.js` | the four byte lanes, for the lesson and stages 1 and 2 |
 | `src/scripts/mandel.worker.js` | runs the Mandelbrot program on the model, off the main thread |
@@ -250,16 +282,10 @@ In the browser the learner presses a button in stage 4 and all 40 run on their o
 | `src/scripts/payoffs/cpu.js` | the stage benches of all five capstones |
 | `src/pages/riscv/cpu.json.js` | the reference CPU, elaborated when the site is built, so the lesson doesn't have to load Yosys |
 
-`tests/riscv/` checks the assembler against words made by GNU `as`, the model against the reference CPU (all four programs and random code), and every hex word in the stage files against the instruction written beside it. `pipeline.test.js` holds the pipeline model to the reference on every clock, checks that it ends programs the way the single-cycle model does, and pins every clock count the lessons quote. `cache.test.js` does the same for the cache, checks two ways and write-back against a plain list of lines, and runs the board program. `soc.test.js` does it for unit 4's chip, with random programs that are interrupted all the time. `c.test.js` does it for unit 5, runs the official tests on the model and on the reference, and checks that they notice a wrong CPU. `tests/capstones/mistakes.test.js` has the classic mistakes, and `e2e/cpu.spec.js` drives the pages.
+`tests/riscv/` checks the assembler against words made by GNU `as`, the model against the reference CPU (all four programs and random code), and every hex word in the stage files against the instruction written beside it. `pipeline.test.js` holds the pipeline model to the reference on every clock, checks that it ends programs the way the single-cycle model does, and pins every clock count the lessons quote. `cache.test.js` does the same for the cache, checks two ways and write-back against a plain list of lines, and runs the board program. `soc.test.js` does it for unit 4's chip, with random programs that are interrupted all the time. `c.test.js` does it for unit 5, runs the official tests on the model and on the reference, and checks that they notice a wrong CPU. `wide.test.js` holds unit 6's model to units 2 and 3, checks its rules on random programs, and pins the lessons' numbers. `tests/capstones/mistakes.test.js` has the classic mistakes, and `e2e/cpu.spec.js` drives the pages.
 
 ### Changing the board program
 
 `board.s` is what the CPU runs on a real board. Edit it, then run `node scripts/riscv-board-rom.mjs`, which assembles it into the ROM tables of the first two `board.v` files. The cache has a program of its own, `riscv-cache/board.s`, and so has unit 4's chip. Unit 5's comes from C. The same script does all of them. A test fails if you forget.
 
 It builds to 4,242 of 5,280 cells on the iCEBreaker and 3,149 of 8,640 on the Tang Nano 9K (2026-12-23). The size on the iCEBreaker is mostly the register file: 31 x 32 flip-flops and two wide muxes, because its block RAM can't be read without a clock. Place and route there takes several minutes. It has been simulated, not run on a physical board.
-
-## The plan
-
-Each unit ends with something running, and each starts from a problem the unit before it left behind.
-
-**Unit 6. More than one per clock.** Ideas only, no build: two at a time, renaming, finishing out of order and retiring in order.
