@@ -1,0 +1,68 @@
+top: egg_timer
+name: A kitchen timer
+spec:
+  - "`set` loads `minutes` into `left` and starts the timer. One clock is one minute here."
+  - "While it runs, `left` counts down to 0."
+  - "`ring` is high for one clock, starting on the edge where `left` gets to 0. Then the timer waits at 0."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: set, dir: in }
+  - { name: minutes, dir: in, width: 4 }
+  - { name: left, dir: out, width: 4 }
+  - { name: ring, dir: out }
+design: |
+  module egg_timer (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       set,
+    input  wire [3:0] minutes,
+    output reg  [3:0] left,
+    output reg        ring
+  );
+    reg running;
+
+    always @(posedge clk) begin
+      ring <= 1'b0;
+      if (rst) begin
+        left    <= 4'd0;
+        running <= 1'b0;
+      end else if (set) begin
+        left    <= minutes;
+        running <= 1'b1;
+      end else if (running) begin
+        left <= left - 4'd1;
+        if (left == 4'd1) begin
+          running <= 1'b0;
+          ring    <= 1'b1;
+        end
+      end
+    end
+  endmodule
+watch: [clk, rst, set, minutes, running, left, ring]
+radix: { minutes: dec, left: dec }
+cycles: 18
+drive: { set: { at: [1, 9] }, minutes: { seq: [0, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3] } }
+learn: { title: "Registers, shift registers and counters", href: "/learn/digital-logic/registers-and-counters/" }
+bugs:
+  - id: late-ring
+    level: easy
+    report: "I asked for four minutes and got five. Then the display jumped to 15."
+    from: "left == 4'd1"
+    to: "left == 4'd0"
+    others: ["left == 4'd2", "left != 4'd1"]
+    why: "At the edge where `left` goes from 1 to 0, the code still sees 1. Checking for 0 notices one clock too late, and by then the subtraction has run once more and wrapped to 15. In clocked code you compare with the value before the edge."
+  - id: never-quiet
+    level: easy
+    report: "It rings on time. It just never stops ringing."
+    from: "ring <= 1'b0;"
+    to: "ring <= ring;"
+    others: ["ring <= running;", "ring <= ~ring;"]
+    why: "A register keeps its value until something changes it. `ring` had a line that sets it and none that clears it. Giving it 0 at the top of the block, and 1 only where it's wanted, is how you make a pulse."
+  - id: short-egg
+    level: easy
+    report: "Every egg comes out a minute early, whatever time I set."
+    from: "left    <= minutes;"
+    to: "left    <= minutes - 4'd1;"
+    others: ["left    <= minutes + 4'd1;", "left    <= left;"]
+    why: "Somebody corrected for a counter that starts at 0, but this one stops at 1 and needs no correction. The display showed it straight away: 3 on the clock after you asked for 4."

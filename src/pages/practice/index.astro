@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import DailyRow from '../../components/DailyRow.astro';
 import { tracks, difficulties, topics } from '../../data/tracks.js';
 import { u, REPO } from '../../lib/url.js';
 
@@ -24,6 +25,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
   </section>
 
   <section class="wrap" aria-label="Before you start">
+    <DailyRow />
     <a class="row-link warm" href={u('/practice/draw-the-waveform/')}>
       <span class="idx">00</span>
       <span class="grow"><span class="ptitle">Warm up: draw the waveform</span><span class="psum quiet">No code. Click the clock cycles to predict what a flip-flop does.</span></span>

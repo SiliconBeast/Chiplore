@@ -1,0 +1,190 @@
+---
+// The daily bug: one broken circuit a day, the same for everybody. The page picks today's file and
+// src/scripts/daily.js runs the game. How it fits together: docs/daily-bug.md.
+import '../../styles/waves.css';
+import Base from '../../layouts/Base.astro';
+import Stage3D from '../../components/Stage3D.astro';
+import { TRIES } from '../../lib/daily/game.js';
+import { u } from '../../lib/url.js';
+const site = new URL(u('/'), Astro.site!).href;
+const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+---
+<Base title="The daily bug" active="Practice" description="One small broken circuit a day, the same for everyone. Find the broken line, pick the fix, and share how you did." search={{ kind: 'Practice' }}>
+  <Fragment slot="head">
+    <meta property="og:url" content={`${site}daily/`} />
+    <meta property="og:image" content={`${site}og/daily-bug.png`} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </Fragment>
+  <div class="wrap daily" data-daily data-base={u('/').replace(/\/$/, '')} data-share={`${site}daily/`}>
+    <header class="top">
+      <div>
+        <p class="kicker" data-scramble>The daily bug</p>
+        <h1 class="title" style="margin-top: 12px">One line is wrong. <span class="it">Which one?</span></h1>
+      </div>
+      <p class="lead">A new broken circuit every day, the same for everyone. Find the line, then pick the fix. You have {words[TRIES]} tries for both.</p>
+    </header>
+
+    <div class="reel" data-reel>
+      <Stage3D label="A reel of chips, one for each day. The buttons under it move between days." hint="Drag to turn, click a chip to play that day">
+        <div class="flat" data-flat aria-hidden="true"></div>
+      </Stage3D>
+    </div>
+    <nav class="days" aria-label="Days">
+      <button type="button" class="btn sm" data-go="-1">← Day before</button>
+      <p class="which" aria-live="polite"><span class="dots" data-day>#</span> <span class="quiet" data-date></span></p>
+      <button type="button" class="btn sm" data-go="1">Day after →</button>
+    </nav>
+
+    <noscript><p class="rule amber">This page needs JavaScript to know what day it is.</p></noscript>
+    <p class="rule amber" data-trouble hidden role="alert"></p>
+
+    <div class="game" data-game hidden>
+      <section class="case" aria-labelledby="case-title">
+        <p class="caps"><span data-level></span> · <span data-name></span></p>
+        <h2 class="report" id="case-title" data-report></h2>
+        <ul class="spec" data-spec aria-label="What it should do"></ul>
+      </section>
+      <section class="waves-side" aria-label="Waves">
+        <p class="caps" data-wave-title>What it does</p>
+        <div data-waves></div>
+        <div class="pan" data-pan-row hidden role="group" aria-label="Move through the run">
+          <button type="button" class="btn sm" data-pan="-1">← Earlier</button>
+          <button type="button" class="btn sm" data-pan="1">Later →</button>
+        </div>
+        <p class="quiet hint" data-hint>Red is an output that's wrong, and the green row under it is what it should be. Drag across the waves to read the values, and click a signal to light up the lines that set it.</p>
+      </section>
+      <section class="code-side" aria-label="The design">
+        <div class="lines" data-lines tabindex="-1"></div>
+        <div class="fixes" data-fixes hidden role="group" aria-label="Fixes"></div>
+        <div class="bar" data-bar>
+          <button type="button" class="btn go" data-commit disabled>This line is broken</button>
+          <p class="tries" data-tries role="img"></p>
+        </div>
+        <ol class="log" data-log aria-live="polite"></ol>
+      </section>
+      <section class="end" data-end hidden aria-labelledby="end-title">
+        <div>
+          <h2 class="h2" id="end-title" data-end-title tabindex="-1"></h2>
+          <p class="mono diff" data-diff></p>
+          <p class="why" data-why></p>
+          <p class="more"><a data-learn></a> goes further into this. For more like it right now, there's the <a href={u('/gym/')}>debugging gym</a>.</p>
+        </div>
+        <div class="score">
+          <p class="row" data-row role="img"></p>
+          <div class="acts">
+            <button type="button" class="btn go" data-share-it>Share the result</button>
+            <button type="button" class="btn" data-today hidden>Play today's</button>
+          </div>
+          <p class="quiet note" data-note role="status">Only the squares and the link. It gives nothing away.</p>
+          <dl class="nums" data-nums></dl>
+          <ul class="spread" data-spread aria-label="Tries it took, over all your games"></ul>
+          <p class="next" data-next-row>Next one in <span class="dots" data-next></span></p>
+        </div>
+      </section>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { start } from '../../scripts/daily.js';
+  start(document.querySelector('[data-daily]')!);
+</script>
+
+<style>
+  .daily { padding-top: 48px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 48px; align-items: end; }
+  .top .lead { margin: 0; font-size: 17px; }
+  .reel { margin: 20px 0 0; }
+  .flat { height: 200px; overflow: hidden; }
+  .flat :global(svg) { width: 100%; height: 100%; }
+  .reel :global(.s3-view canvas) { -webkit-mask: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+  .days { display: flex; align-items: center; justify-content: center; gap: 12px 24px; margin-top: 12px; }
+  .which { margin: 0; min-width: 260px; text-align: center; font-size: 15px; }
+  .which .dots { font-size: 22px; }
+
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "case code" "waves code" "end end"; grid-template-rows: auto 1fr auto; gap: 28px 48px; margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
+  .case { grid-area: case; } .waves-side { grid-area: waves; min-width: 0; } .code-side { grid-area: code; min-width: 0; } .end { grid-area: end; }
+  .report { margin-top: 10px; font-size: 24px; line-height: 1.35; letter-spacing: -0.02em; }
+  .spec { margin: 16px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.6; color: var(--body); }
+  .spec :global(li) { padding: 6px 0 6px 16px; border-left: 2px solid var(--line3); }
+  .daily :global(code) { font-size: .92em; color: var(--text); }
+  .waves-side :global(.wv-plot) { touch-action: pan-y; }
+  .waves-side :global(.wv-row.dim) { opacity: .45; }
+  .pan { display: flex; gap: 10px; margin-top: 14px; }
+  .hint { margin: 14px 0 0; font-size: 13.5px; line-height: 1.55; }
+
+  .lines { overflow-x: auto; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 13.5px; line-height: 24px; outline: none; }
+  .lines :global(.ln) { display: grid; grid-template-columns: 14px 26px max-content; column-gap: 10px; align-items: center; width: max-content; min-width: 100%; margin: 0; padding: 0 12px 0 6px; border: 0; background: none; font: inherit; text-align: left; white-space: pre; color: var(--text); box-shadow: inset 2px 0 0 transparent; }
+  .lines :global(.ln .no) { color: #4A5668; text-align: right; }
+  .lines :global(button.ln) { cursor: pointer; }
+  .lines :global(button.ln .no) { color: var(--text3); }
+  .lines :global(button.ln:not([disabled]):hover) { background: var(--raised); }
+  .lines :global(button.ln.lit) { box-shadow: inset 2px 0 0 var(--line3); background: rgba(58, 74, 94, .22); }
+  .lines :global(button.ln[aria-pressed="true"]) { box-shadow: inset 2px 0 0 var(--accent); background: rgba(63, 191, 134, .09); }
+  .lines :global(button.ln:focus-visible) { outline-offset: -2px; }
+  .lines :global(button.ln[disabled]) { cursor: default; }
+  .lines :global(.ln.tried) { opacity: .6; }
+  .lines :global(.ln.answer) { box-shadow: inset 2px 0 0 var(--accent); }
+
+  /* One pad per try, on the lines, under the code and in the log. */
+  .daily :global(.pad) { display: inline-block; width: 12px; height: 12px; border: 1.5px solid var(--line3); border-radius: 2px; }
+  .daily :global(.pad.c) { background: var(--line3); }
+  .daily :global(.pad.p) { border-color: var(--amber); }
+  .daily :global(.pad.n) { border-color: var(--amber); background: var(--amber); }
+  .daily :global(.pad.f), .daily :global(.pad.w) { border-color: var(--accent); background: var(--accent); }
+  .daily :global(.pad.x) { border-color: var(--red); background: var(--red); }
+
+  .fixes { margin-top: 14px; border-top: 1px solid var(--line); }
+  .fixes :global(button) { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; min-height: 46px; padding: 8px 12px 8px 6px; border: 0; border-bottom: 1px solid var(--line); background: none; font-family: var(--mono); font-size: 13.5px; text-align: left; overflow-wrap: anywhere; white-space: pre-wrap; cursor: pointer; }
+  .fixes :global(button:not([disabled]):hover) { background: var(--raised); }
+  .fixes :global(button[aria-pressed="true"]) { box-shadow: inset 2px 0 0 var(--accent); background: rgba(63, 191, 134, .09); }
+  .fixes :global(button[disabled]) { cursor: default; opacity: .6; }
+  .bar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; background: var(--bg); }
+  .tries { display: flex; gap: 8px; margin: 0; }
+  .log { list-style: none; margin: 0; padding: 0; font-size: 15px; line-height: 1.55; color: var(--body); }
+  .log :global(li) { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .log :global(.pad) { margin-top: 6px; }
+  .log :global(b) { color: var(--text); font-weight: 600; }
+
+  .end { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 48px; padding-top: 28px; border-top: 1px solid var(--line); }
+  .end h2:focus { outline: none; }
+  .diff { margin: 16px 0 0; font-size: 13.5px; line-height: 24px; }
+  .diff :global(span) { display: block; padding-left: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .diff :global(.was) { box-shadow: inset 2px 0 0 var(--red); color: var(--text3); text-decoration: line-through; }
+  .diff :global(.now) { box-shadow: inset 2px 0 0 var(--accent); }
+  .why { margin: 18px 0 0; max-width: 60ch; line-height: 1.65; color: var(--body); }
+  .more { margin: 14px 0 0; max-width: 60ch; font-size: 15px; color: var(--text2); }
+  .row { display: flex; align-items: center; gap: 10px; margin: 4px 0 0; }
+  .row :global(.pad) { width: 26px; height: 26px; border-radius: 4px; }
+  .row :global(svg) { color: var(--text3); }
+  .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .note { margin: 12px 0 0; font-size: 13.5px; }
+  .nums { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; margin: 26px 0 0; }
+  .nums :global(div) { display: flex; flex-direction: column-reverse; }
+  .nums :global(dt) { font-size: 13.5px; color: var(--text3); }
+  .nums :global(dd) { margin: 0; font-family: var(--dots); font-weight: 900; font-size: 34px; line-height: 1.2; }
+  .spread { list-style: none; margin: 18px 0 0; padding: 0; font-family: var(--mono); font-size: 13px; }
+  .spread :global(li) { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 12px; align-items: center; height: 22px; color: var(--text3); }
+  .spread :global(.barr) { display: flex; align-items: center; gap: 8px; }
+  .spread :global(.barr i) { height: 10px; background: var(--line3); border-radius: 1px; }
+  .spread :global(.now .barr i) { background: var(--accent); }
+  .next { margin: 20px 0 0; color: var(--text2); }
+  .next .dots { font-size: 22px; color: var(--text); margin-left: 6px; }
+
+  @media (max-width: 980px) {
+    .top, .end { grid-template-columns: minmax(0, 1fr); }
+    .game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "case" "waves" "code" "end"; grid-template-rows: none; }
+  }
+  @media (max-width: 720px) {
+    .daily { padding-top: 28px; }
+    .flat { height: 128px; }
+    .reel { margin: 12px -20px 0; }
+    .reel :global(.s3-bar) { display: none; }
+    .days { gap: 8px; justify-content: space-between; } .which { min-width: 0; font-size: 14px; } .which .dots { display: block; }
+    .days .btn { padding: 0 10px; }
+    .report { font-size: 21px; }
+    .lines, .fixes :global(button) { font-size: 12.5px; }
+    .lines :global(.ln) { grid-template-columns: 12px 16px max-content; column-gap: 7px; padding-left: 4px; line-height: 28px; }
+    .waves-side :global(.wv-name .v) { display: inline; }
+  }
+</style>
