@@ -7,7 +7,7 @@ import { longestPath, run } from '../../src/lib/electron/cpu.js';
 import { PITCH, ROW, WIDTH, place } from '../../src/lib/electron/place.js';
 import { pack, unpack } from '../../src/lib/electron/pack.js';
 import { CLOCK, CLOCKS, SUM, adderNets, moment, pickBit, settledAt, windowOf } from '../../src/lib/electron/path.js';
-import { stageAt, trace } from '../../src/lib/electron/story.js';
+import { explainSwitch, stageAt, trace } from '../../src/lib/electron/story.js';
 import { route } from '../../src/lib/electron/route.js';
 import { assemble } from '../../src/lib/riscv/asm.js';
 import { pipePrograms } from '../../src/lib/riscv/programs.js';
@@ -109,4 +109,11 @@ test('every level plays a stretch of the run that holds the moment', () => {
 test('the add is where the page says it is', () => {
   const { prog } = trace(g, 25, 17), add = runPipe(prog).insts[2];
   for (let c = 0; c < CLOCKS; c++) assert.equal(stageAt(c), Object.entries(add.at).find(([, list]) => list.includes(c))?.[0] ?? null);
+});
+
+test('the words never call it settled while the output still disagrees with the inputs', () => {
+  assert.match(explainSwitch(1, 1, 1, false), /falls to 0/);
+  assert.match(explainSwitch(1, 1, 0, false), /sits at 0/);
+  assert.match(explainSwitch(0, 1, 0, false), /pulling the output up/);
+  assert.match(explainSwitch(0, 1, 1, false), /holds the output at 1/);
 });

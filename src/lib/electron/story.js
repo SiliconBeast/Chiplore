@@ -36,7 +36,8 @@ export function narrate(stage, a, b, ran) {
 }
 
 /** What the pair of transistors is doing. in1, in2: the gate's inputs. y: its output, before and now. */
-export function explainSwitch(a, b, y, moving) {
+export function explainSwitch(a, b, y, changing) {
+  const moving = changing || y === (a & b); // the inputs have arrived and the output is about to answer
   if (a && b) return moving ? 'Both inputs are 1, so a channel has formed under both gates. Electrons run from ground to the output, and it falls to 0.' : 'Both inputs are 1. The path to ground is open and the output sits at 0. Nothing moves now, because nothing has to change.';
   const off = !a && !b ? 'Both inputs are 0, so neither gate has a channel.' : `Input ${a ? 'B' : 'A'} is 0, so there’s no channel under its gate.`;
   return `${off} The way to ground is shut, and ${moving ? 'a PMOS behind the cut is pulling the output up to 1.' : `a PMOS behind the cut holds the output at ${y}.`}`;
