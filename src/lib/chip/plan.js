@@ -13,7 +13,7 @@ const ROOM = 0.07, GAP = 0.022;
 
 /** Neighbours on the die, as nested rows and columns. A region that has no designs yet is left out, and the rest close up. */
 const TREE = { col: [
-  { row: ['riscv-cache', { col: ['riscv-pipeline', 'riscv-soc'] }, 'riscv-cpu'] },
+  { row: ['riscv-cache', { col: ['riscv-pipeline', 'riscv-soc'] }, { col: ['riscv-cpu', 'riscv-c'] }] },
   { row: ['audio-filter', { col: ['async-fifo', 'cdc'] }, 'memory', { col: ['arbiters', 'fsm'] }, 'serial-console'] },
   { row: ['tiny-synth', { col: ['stepper', 'logic-analyzer'] }, 'gym', 'combinational', 'sequential', { col: ['packet-sniffer', 'video'] }, 'life'] },
 ] };

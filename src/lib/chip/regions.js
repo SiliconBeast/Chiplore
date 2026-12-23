@@ -10,7 +10,7 @@ export const looks = (top) => (MEMORY.test(top) ? 'memory' : MATH.test(top) ? 'm
 
 /** On the poster, where a capstone's own short name wouldn't read as a thing on a list. */
 const NAMES = {
-  'serial-console': 'a serial console', 'tiny-synth': 'a synth', 'audio-filter': 'an audio filter', 'riscv-cache': 'a data cache', 'riscv-soc': 'a bus with interrupts',
+  'serial-console': 'a serial console', 'tiny-synth': 'a synth', 'audio-filter': 'an audio filter', 'riscv-cache': 'a data cache', 'riscv-soc': 'a bus with interrupts', 'riscv-c': 'a CPU that runs C',
   arbiters: 'arbiters', memory: 'memories and FIFOs', cdc: 'clock crossings', gym: 'the debugging gym',
 };
 const named = (id, fallback) => NAMES[id] ?? fallback[0].toLowerCase() + fallback.slice(1);
