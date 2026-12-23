@@ -5,9 +5,9 @@ import { MAP } from './asm.js';
 import { step, u32 } from './isa.js';
 
 const NOP = 0x13;
-const num = (s) => (/x/i.test(s) ? null : parseInt(s, 2));
+export const num = (s) => (/x/i.test(s) ? null : parseInt(s, 2));
 
-class Memory {
+export class Memory {
   constructor({ words, data }) {
     this.words = words;
     this.ram = Array.from({ length: (MAP.END - MAP.DATA) / 4 }, (_, i) => data[i] ?? 0);
@@ -38,18 +38,27 @@ export function runModel(prog, max = 4000) {
 }
 
 const OUTS = ['pc', 'mem_valid', 'mem_we', 'mem_addr', 'mem_wdata', 'rd_we', 'rd', 'rd_data'];
+// Sets every register to 0, then drains a pipeline. An FPGA powers up that way; the simulator starts with x.
+const CLEAR = [...Array.from({ length: 31 }, (_, i) => 0x13 | ((i + 1) << 7)), ...Array(5).fill(NOP)];
 
 /**
  * Run on a design. Within one clock the program memory answers `pc`, then the data memory
  * answers `mem_addr`, exactly as plain logic would.
+ * @param {{ outs?: string[], clear?: boolean }} [o]  outs: ports to log besides the usual ones.
+ *   clear: start with every register at 0. A pipeline can read one before anything is written.
  * @returns {{ log: Record<string, number|null>[], out: string, ram: (number|null)[] }}  the ports, clock by clock
  */
-export function runDesign(sim, prog, cycles) {
+export function runDesign(sim, prog, cycles, { outs = [], clear = false } = {}) {
   const mem = new Memory(prog), log = [];
-  const read = () => Object.fromEntries(OUTS.map((n) => [n, num(sim.get(n))]));
+  const read = () => Object.fromEntries([...OUTS, ...outs].map((n) => [n, num(sim.get(n))]));
   const edge = () => { sim.set('clk', 1); sim.settle(); sim.set('clk', 0); sim.settle(); };
   sim.set('clk', 0); sim.set('rst', 1); sim.set('instr', NOP); sim.set('mem_rdata', 0); sim.settle();
   edge(); edge();
+  if (clear) {
+    sim.set('rst', 0);
+    for (const w of CLEAR) { sim.set('instr', w); sim.settle(); edge(); }
+    sim.set('instr', NOP); sim.set('rst', 1); sim.settle(); edge(); edge();
+  }
   sim.set('rst', 0); sim.settle();
   for (let i = 0; i < cycles; i++) {
     const instr = mem.fetch(num(sim.get('pc')));

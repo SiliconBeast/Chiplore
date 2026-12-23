@@ -164,3 +164,30 @@ test('cpu: a call that saves its own address instead of the next one', () =>
 
 test('cpu: a store that sends the constant', () =>
   failsOn('riscv-cpu/06-cpu', 'assign mem_wdata = r2;', 'assign mem_wdata = b_imm ? imm : r2;', 'Store and load'));
+
+test('pipe_reg: hold beats flush', () =>
+  failsOn('riscv-pipeline/01-pipe-reg', 'if (rst || flush)', 'if (rst || (flush && !hold))', 'Both at once'));
+
+test('five_stages: rd goes straight from Decode to the register file', () =>
+  failsOn('riscv-pipeline/02-five-stages', '.we(rd_we), .rd(rd)', '.we(rd_we), .rd(d_instr[11:7])', 'Arithmetic'));
+
+test('forward: the older of two answers', () =>
+  failsOn('riscv-pipeline/03-forward', 'in_m ? m_value : in_w ? w_value : value', 'in_w ? w_value : in_m ? m_value : value', 'In both'));
+
+test('forward: x0 passed on', () =>
+  failsOn('riscv-pipeline/03-forward', "(m_rd == rs) && (rs != 5'd0)", '(m_rd == rs)', 'x0 stays 0'));
+
+test('hazard: waiting for bits that are not a register number', () =>
+  failsOn('riscv-pipeline/04-hazard', '(reads1 && rs1 == x_rd)', '(rs1 == x_rd)', 'Bits that look like'));
+
+test('hazard: a jump that only empties one wall', () =>
+  failsOn('riscv-pipeline/04-hazard', 'assign flush_x = x_jump || too_soon;', 'assign flush_x = too_soon;', 'A jump empties'));
+
+test('pipe_cpu: nobody looks at what is being written during Decode', () =>
+  failsOn('riscv-pipeline/05-pipelined-cpu', "(rd_we && rd != 5'd0 && rd == d_rs1) ? rd_data : r1", 'r1', 'Two and three apart'));
+
+test('pipe_cpu: a store sends the value it read, not the forwarded one', () =>
+  failsOn('riscv-pipeline/05-pipelined-cpu', 'x_y,      b}', 'x_y,      x_b}', ''));
+
+test('pipe_cpu: a branch decides on old values', () =>
+  failsOn('riscv-pipeline/05-pipelined-cpu', 'yes = (a == b)', 'yes = (x_a == x_b)', ''));

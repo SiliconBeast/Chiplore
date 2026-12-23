@@ -82,3 +82,20 @@
 .cpu-pickregs button { display: flex; justify-content: space-between; gap: 6px; padding: 7px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-family: var(--mono); font-size: 12px; color: var(--text2); cursor: pointer; }
 .cpu-pickregs button span { color: var(--text3); }
 .cpu-pickregs button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+
+/* The pipeline: instructions against clocks */
+.pv { display: block; width: 100%; height: auto; }
+.pv text { font-family: var(--mono); font-size: 12.5px; fill: var(--text3); }
+.pv text.pv-i, .pv text.pv-s { fill: var(--text2); }
+.pv text.pv-now, .pv text.pv-on { fill: var(--text); font-weight: 600; }
+.pv text.pv-held { fill: var(--amber); }
+.pv text.pv-dead { fill: var(--text3); opacity: .6; }
+.pv text.pv-struck { text-decoration: line-through; }
+.pv text.pv-bad { fill: var(--red); }
+.pv path { fill: none; }
+.pv .pv-rule { stroke: var(--line); }
+.pv .pv-mark { stroke: var(--accent); stroke-width: 2; }
+.pv .pv-fwd { stroke: var(--link); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.pv .pv-fwd.was { opacity: .45; }
+.cpu .pv-tally { margin: 10px 0 0; font-size: 13px; color: var(--text3); white-space: pre-wrap; }
+.pipe .cpu-code li::after { content: attr(data-in); margin-left: auto; color: var(--link); }

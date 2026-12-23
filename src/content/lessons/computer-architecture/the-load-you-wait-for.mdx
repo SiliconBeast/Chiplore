@@ -1,0 +1,89 @@
+---
+title: The load you have to wait for
+course: computer-architecture
+unit: 2
+order: 3
+minutes: 10
+art: arch
+level: Advanced
+skill: Stalls
+summary: Forwarding passes on answers that exist. A load's answer doesn't, until a clock later. So something has to stop, or the program has to be written differently.
+next:
+  title: 'Build it: wait, or throw it away'
+  href: /capstones/riscv-pipeline/hazard/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import PipeBench from '../../../components/explorables/PipeBench.astro';
+
+```asm
+lw   x10, 0(x7)
+add  x5, x5, x10
+```
+
+At the end of Execute, an `add` has its answer. A `lw` has an **address**. The number it was sent for is still in the memory, and it'll be another clock before it comes out.
+
+So when the `add` reaches Execute, right behind the load, there's nothing to forward. The wire from Memory would hand it the address. No cleverness fixes this one: the `add` wants the value at the start of a clock, and the value turns up at the end of that same clock.
+
+## Stop, and leave a gap
+
+The `add` has to wait one clock. After that the load is in Write back with its value in hand, and forwarding does the rest.
+
+Making it wait takes two things at once:
+
+- **Hold** the pc and the wall between Fetch and Decode, so the `add` stays in Decode and the instruction behind it stays in Fetch.
+- **Empty** the wall into Execute, so that what goes ahead is a gap that does nothing. If you forget this, the `add` stays in Decode *and* goes into Execute, and runs twice.
+
+The gap is called a **bubble**, and the wait is a **stall**. A bubble is an instruction with every enable off: no register write, no memory, no branch. In your design that's a wall full of zeros.
+
+<PipeBench program="list" prompt="Four numbers in a list, added up. Find the clock where the add waits, and see what went into Execute instead." />
+
+You need to spot it early. By the time the `add` is in Execute it's too late to stop it, so the check happens while it's still in Decode: is the instruction in Execute a load, and does it write a register that I read?
+
+Mind the word "read". `lui x6, 0x28` has bits where rs1 would be, but it doesn't read any register. Hold it because of those bits and you still get the right answers, only later. That kind of mistake never shows up as a wrong result, so nobody finds it until somebody counts clocks.
+
+## Or don't stand there waiting
+
+In that loop, the line after the `add` moves the pointer. It doesn't need x10, and nothing between the two needs it. So swap them:
+
+```asm
+loop: lw   x10, 0(x7)
+      addi x7, x7, 4
+      add  x5, x5, x10
+      bne  x7, x8, loop
+```
+
+Now there's one instruction between the load and the `add`, which is exactly the clock it needed.
+
+<PipeBench program="list2" prompt="The same twenty instructions, in a different order." />
+
+20 instructions either way, and 34 clocks became 30. The CPU didn't change.
+
+So how often do the stalls happen? If a fraction $f$ of the instructions has to wait one clock for a load,
+
+$$
+\mathrm{CPI} = 1 + f
+$$
+
+before branches. In the first version it's 4 of 20, so 0.2 clocks on every instruction.
+
+<Note term="Load-use hazard">A load followed at once by an instruction that uses what it loaded. In a five-stage pipeline it's the only data hazard that forwarding can't hide.</Note>
+
+<InSilicon>
+Compilers do that swap for you, and to do it they have to know your pipeline. LLVM keeps a description of each processor. For Rocket, the in-order RISC-V core from Berkeley, it says that one instruction goes per cycle and that a load's result takes 3 cycles.[^llvm] The compiler uses that to look for something useful to put behind each load. It's why `-mtune` exists: the same program, in the order that suits a particular chip.
+
+Memory can be a lot slower than one clock, too. Ibex stalls for 1 to N clocks on every load **and** every store, where N is however long the memory takes to answer.[^ibex]
+</InSilicon>
+
+<Quiz
+  skill="Stalls"
+  question="With full forwarding, which pair makes the pipeline wait?"
+  options={['add x5, x1, x2 then sub x6, x5, x3', 'lw x5, 0(x1) then sub x6, x5, x3', 'lw x5, 0(x1) then sub x6, x2, x3', 'sw x5, 0(x1) then sub x6, x5, x3']}
+  answer={1}
+  right="Right. The sub wants a value that's still coming out of the memory."
+  wrong="Look for a load whose register is read by the very next instruction. A store doesn't write a register."
+/>
+
+[^llvm]: LLVM, `RISCVSchedRocket.td`. https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/RISCV/RISCVSchedRocket.td
+[^ibex]: Ibex documentation, "Pipeline Details". https://github.com/lowRISC/ibex/blob/master/doc/03_reference/pipeline_details.rst

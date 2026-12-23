@@ -5,6 +5,12 @@
 //   next     stage 4: two values, and which branches would go
 //   control  stage 5: the datapath, lit by your control signals
 //   cpu      stage 6: whole programs, a clock at a time
+// And for the pipeline that follows it:
+//   conveyor stage 1: four of the learner's registers in a row, with hold and flush
+//   bare     stage 2: programs on five stages with nothing looking out for hazards
+//   forward  stage 3: one operand, three places it could come from
+//   hazard   stage 4: two instructions, and what the learner's block does about them
+//   pipe     stage 5: programs again, five at once
 import '../../styles/cpu.css';
 import { Live } from '../../lib/capstone/live.js';
 import { ALU_NAMES, controls, step, u32 } from '../../lib/riscv/isa.js';
@@ -13,6 +19,8 @@ import { hex, show } from '../../lib/riscv/narrate.js';
 import { mountCpuBench } from '../cpu-bench.js';
 import { mountBits } from '../cpu-bits.js';
 import { mountDatapath } from '../cpu-datapath.js';
+import { mountPipeBench } from '../pipe-bench.js';
+import { Simulator } from '../../sim/index.js';
 import { bench, note, num } from './util.js';
 
 /** 12, -1, 0xff to 32 bits, or null. */
@@ -153,17 +161,98 @@ function control(box, r) {
   return dp;
 }
 
+/** Another copy of the same design, with its own state. */
+const another = (sim) => new Simulator({ modules: { [sim.top]: sim.module } }, { top: sim.top });
+
+function conveyor(box, r) {
+  const N = 4, regs = Array.from({ length: N }, () => new Live(another(r.traces.user.sim), { outputs: ['q'] }));
+  box.innerHTML = `
+    <p class="quiet pay-lead">Four of your registers in a row, like the walls of a pipeline. A new number goes in on every clock. Hold the first two, or empty one, and see what the others do.</p>
+    <table class="cpu-t"><thead><tr><th></th>${regs.map((_, i) => `<th>wall ${i + 1}</th>`).join('')}</tr></thead><tbody>
+      <tr><td>holds</td><td data-q></td><td data-q></td><td data-q></td><td data-q></td></tr></tbody></table>
+    <div class="cpu-in">
+      <label><input type="checkbox" data-hold /> hold walls 1 and 2, empty wall 3</label>
+      <label><input type="checkbox" data-flush /> empty walls 1 and 2</label>
+      <button type="button" class="btn sm go" data-clk>Clock edge</button></div>
+    <p class="mon-note" data-note role="status"></p>`;
+  let next = 1;
+  const at = (s) => box.querySelector(s);
+  regs.forEach((l) => l.cycle({ rst: 1, hold: 0, flush: 0, d: 0 }));
+  const look = () => regs.map((l) => num(l.eval({ clk: 0, rst: 0 }).q));
+  const paint = () => { const q = look(); box.querySelectorAll('[data-q]').forEach((td, i) => { td.textContent = q[i] === null ? 'x' : q[i] === 0 ? 'empty' : String(q[i]); }); return q; };
+  at('[data-clk]').addEventListener('click', () => {
+    const hold = at('[data-hold]').checked, flush = at('[data-flush]').checked, was = look();
+    const want = was.map((_, i) => ((flush && i < 2) || (hold && i === 2) ? 0 : hold && i < 2 ? was[i] : i ? was[i - 1] : next));
+    regs.forEach((l, i) => l.cycle({ rst: 0, hold: hold && i < 2 ? 1 : 0, flush: (flush && i < 2) || (hold && i === 2) ? 1 : 0, d: i ? was[i - 1] ?? 0 : next }));
+    const fed = next;
+    if (!hold || flush) next++;
+    const q = paint(), bad = q.findIndex((v, i) => v !== want[i]);
+    note(at('[data-note]'), bad >= 0 ? `Wall ${bad + 1} should be ${want[bad] || 'empty'} now.`
+      : flush ? `Walls 1 and 2 are empty. ${fed} was thrown away on its way in.` : hold ? `Walls 1 and 2 didn’t move, so ${fed} is still waiting to get in. The numbers past them carried on and left a gap.` : `${fed} went in, and everything moved along one.`, bad >= 0 ? 'bad' : 'good');
+  });
+  paint();
+  note(at('[data-note]'), 'All empty, just after a reset.');
+}
+
+function forward(box, r) {
+  box.innerHTML = `
+    <p class="quiet pay-lead">An instruction in Execute wants a register. Say what the two ahead of it are writing, and see which value your block picks.</p>
+    <div class="cpu-in">${field('rs', 'wants x', '5')}${field('m_rd', 'Memory writes x', '5')}${field('w_rd', 'Write back writes x', '5')}</div>
+    <table class="cpu-t"><thead><tr><th>where</th><th>register</th><th>value</th><th></th></tr></thead><tbody data-rows></tbody></table>
+    <p class="mon-note" data-note role="status"></p>`;
+  const [mine, ours] = bothOf(r, null, ['out', 'from']);
+  inputs(box, (v) => {
+    const rs = v.rs & 31, m = v.m_rd & 31, w = v.w_rd & 31, vals = [rs ? 100 : 0, 300, 200];
+    const set = { rs, value: vals[0], m_we: 1, m_rd: m, m_value: 300, w_we: 1, w_rd: w, w_value: 200 };
+    const y = mine.eval(set), g = ours.eval(set), from = num(y.from), right = num(g.from), ok = y.out === g.out && y.from === g.from;
+    const rows = [[1, 'Memory, one ahead', m], [2, 'Write back, two ahead', w], [0, 'the register file', rs]];
+    box.querySelector('[data-rows]').innerHTML = rows.map(([k, name, x]) => `<tr class="${from === k ? 'is-on' : ''}"><td>${name}</td><td>x${x}</td><td>${vals[k]}</td><td>${from === k ? 'picked' : ''}</td></tr>`).join('');
+    const why = right === 1 ? (w === rs ? 'Both have an x' + rs + '. The one in Memory comes later in the program, so it’s the newer one.' : `x${rs} is one instruction old and not written yet, so it comes from Memory.`)
+      : right === 2 ? `x${rs} is two instructions old, so it’s in Write back.` : rs === 0 ? 'x0 is always 0, whatever anyone writes to it.' : `Nobody ahead is writing x${rs}, so the register file had it right.`;
+    note(box.querySelector('[data-note]'), ok ? `out is ${show(num(y.out))}. ${why}` : `out is ${show(num(y.out))}, and it should be ${show(num(g.out))}. ${why}`, ok ? 'good' : 'bad');
+  })();
+}
+
+const PAIRS = [['lw x5, 0(x1)', 'add x6, x5, x5'], ['lw x5, 0(x1)', 'add x6, x7, x8'], ['lw x5, 0(x1)', 'lui x6, 0x28'], ['lw x5, 0(x1)', 'sw x5, 4(x1)'],
+  ['add x5, x1, x2', 'add x6, x5, x5'], ['lw x0, 0(x1)', 'add x6, x0, x1'], ['jal x0, 64', 'add x6, x5, x5'], ['beq x0, x0, 64', 'sw x5, 4(x1)']];
+function hazard(box, r) {
+  box.innerHTML = `
+    <p class="quiet pay-lead">Two instructions in a row, one in Execute and one right behind it in Decode. What does your block do on the next edge?</p>
+    <div class="cpu"><div class="cpu-in"><label>Execute, then Decode <select data-pick>${PAIRS.map(([a, b], i) => `<option value="${i}">${a}  then  ${b}</option>`).join('')}</select></label></div></div>
+    <table class="cpu-t"><thead><tr><th>signal</th><th>yours</th><th>what it does</th></tr></thead><tbody data-rows></tbody></table>
+    <p class="mon-note" data-note role="status"></p>`;
+  const [mine, ours] = bothOf(r, null, ['hold', 'flush_d', 'flush_x']);
+  const DOES = { hold: ['Fetch and Decode move on', 'Fetch and Decode stay as they are'], flush_d: ['the next instruction comes into Decode', 'what was just fetched is thrown away'], flush_x: ['Decode’s instruction goes into Execute', 'an empty slot goes into Execute'] };
+  const paint = () => {
+    const [a, b] = PAIRS[+box.querySelector('[data-pick]').value], [aw] = assemble(a).words, [bw] = assemble(b).words, c = controls(aw);
+    const set = { d_instr: bw, x_load: c.wb === 1 ? 1 : 0, x_rd: (aw >>> 7) & 31, x_jump: c.jal || c.jalr || c.branch };
+    const y = mine.eval(set), g = ours.eval(set), bad = Object.keys(DOES).filter((k) => y[k] !== g[k]);
+    box.querySelector('[data-rows]').innerHTML = Object.keys(DOES).map((k) => `<tr class="${y[k] === '1' ? 'is-on' : ''}"><td>${k}</td><td class="${bad.includes(k) ? 'wrong' : ''}">${y[k]}${bad.includes(k) ? `, should be ${g[k]}` : ''}</td><td>${DOES[k][y[k] === '1' ? 1 : 0]}</td></tr>`).join('');
+    note(box.querySelector('[data-note]'), bad.length ? `${bad.join(', ')} ${bad.length === 1 ? 'is' : 'are'} wrong for this pair.` : g.hold === '1' ? 'One clock of waiting. After it, forwarding can do the rest.' : g.flush_d === '1' ? 'Two instructions thrown away: this one, and the one being fetched.' : 'No reason to wait, so it doesn’t.', bad.length ? 'bad' : 'good');
+  };
+  box.querySelector('[data-pick]').addEventListener('change', paint);
+  paint();
+}
+
 export function mount(box, { P }) {
   const kind = P.payoff.show;
   let running = null;
   return bench(box, {
-    before: kind === 'cpu' ? 'Run the checks, then run a program.' : 'Run the checks, then try your own numbers.',
+    before: ['cpu', 'bare', 'pipe'].includes(kind) ? 'Run the checks, then run a program.' : 'Run the checks, then try your own numbers.',
     stop: () => { running?.stop?.(); running = null; },
     draw: (r) => {
       if (kind === 'alu') return alu(box, r);
       if (kind === 'regs') return regs(box, r);
       if (kind === 'next') return next(box, r);
       if (kind === 'control') { running = control(box, r); return; }
+      if (kind === 'conveyor') return conveyor(box, r);
+      if (kind === 'forward') return forward(box, r);
+      if (kind === 'hazard') return hazard(box, r);
+      if (kind === 'bare' || kind === 'pipe') {
+        box.innerHTML = `<p class="quiet pay-lead">${kind === 'bare' ? 'Your five stages, running programs. Start with the one full of nops, then try the chain.' : 'Your pipelined CPU, running programs. Each clock adds a column.'} F fetch, D decode, E execute, M memory, W write back.</p><div data-bench></div>`;
+        running = mountPipeBench(box.querySelector('[data-bench]'), { sim: () => r.traces.user.sim, mode: kind === 'bare' ? 'none' : 'forward', program: kind === 'pipe' ? 'list' : undefined });
+        return;
+      }
       if (kind === 'imm') {
         const l = new Live(r.traces.user.sim, { clock: null, outputs: ['imm'] });
         box.innerHTML = '<p class="quiet pay-lead">Type an instruction. The top row is what the memory holds, the bottom row is what your block makes of it.</p><div data-bits></div>';

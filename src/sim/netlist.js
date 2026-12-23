@@ -61,7 +61,9 @@ export function namedNets(netlist, top) {
   const out = [];
   const add = (name, bits, direction, src) => {
     const key = bits.join(',');
-    if (seen.has(key)) return;
+    // One name per net is enough inside a design. A port is always kept, even when it's the same
+    // wire as another one (assign out = in).
+    if (direction === 'internal' && seen.has(key)) return;
     seen.add(key);
     out.push({ name, bits, width: bits.length, direction, src: parseSrc(src) });
   };

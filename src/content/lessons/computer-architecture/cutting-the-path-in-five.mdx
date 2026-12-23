@@ -1,0 +1,90 @@
+---
+title: Cutting the path in five
+course: computer-architecture
+unit: 2
+order: 1
+minutes: 12
+art: arch
+level: Advanced
+skill: CPU pipelines
+summary: Put four walls of registers through your CPU and start a new instruction on every clock. What you gain, and what a register costs.
+next:
+  title: 'Build it: a register you can stop'
+  href: /capstones/riscv-pipeline/pipe-reg/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import StageBudget from '../../../components/explorables/StageBudget.astro';
+import PipeBench from '../../../components/explorables/PipeBench.astro';
+
+Your single-cycle CPU spends most of its time waiting for itself. While the ALU adds, the program memory has already answered and is just holding still. While the data memory looks something up, the ALU has finished. Each part works once per clock and then sits there until the slowest instruction could have got through.
+
+So don't let them sit there. As soon as the program memory has answered, give it the next address.
+
+## Where to cut
+
+For that to work, somebody has to remember the first instruction while the memory gets on with the second. That's what registers are for. Put a wall of them after each part, and every part can be working on a different instruction:
+
+| stage | what happens in it |
+|---|---|
+| **Fetch** | read the instruction at pc |
+| **Decode** | work out what it is, and read its registers |
+| **Execute** | the ALU does its sum, and a branch finds out if it goes |
+| **Memory** | a load or a store uses the data memory |
+| **Write back** | the answer goes into the register file |
+
+An instruction moves through one stage per clock, and takes everything it'll need later along with it. The number of the register it writes, for example, is known in Decode and used three clocks later in Write back. It has to come along through every wall. If it doesn't, the answer goes to whichever register the instruction now in Decode was talking about.
+
+<PipeBench program="apart" prompt="None of these instructions needs another one's answer. Step until all five letters are in the same column." />
+
+Read the picture by row and you follow one instruction. Read it by column and you see what the CPU is doing in that clock. From the fifth clock on there's something in every stage, and one instruction finishes per clock, just like before.
+
+The first one takes five clocks to come out and each of the others is one behind it, so $n$ instructions take
+
+$$
+n + 4\ \text{clocks}
+$$
+
+Seven instructions, eleven clocks. For a long program the 4 disappears.
+
+## How fast is the clock now?
+
+Take the delays from the last lesson of unit 1. The whole path was 2 + 0.5 + 1 + 2 + 0.3 = 5.8 ns. Cut in five it's tempting to say 5.8 / 5 = 1.16 ns, but the stages aren't the same length, and they all share one clock. It has to fit the slowest:
+
+$$
+T_{clk} \ge \max(2,\ 0.5,\ 1,\ 2,\ 0.3) + t_{reg}
+$$
+
+$t_{reg}$ is what one register costs: the time from the edge until its output is there, plus the [setup time](/Chiplore/learn/timing/the-timing-equation/) of the next one. Say 0.2 ns. (We left it out in unit 1, where there was only one to pay for. Counting it, that CPU needs 6.0 ns.) So the new clock period is 2.2 ns, which is 455 MHz against 167.
+
+<StageBudget />
+
+That's 2.7 times faster, not five. Two things ate the rest. The stages are uneven, so the short ones wait for the long ones, and every stage pays for a register. Set the register to 0 and make the memories fast enough to match the ALU, and see how close to five you can get.
+
+Notice the other number too. One load used to be done in 6 ns and now takes 11. **A pipeline doesn't make any instruction faster.** It makes them finish closer together.
+
+<Note term="Latency and throughput">Latency is how long one instruction takes from start to end. Throughput is how many finish per second. A pipeline makes the first slightly worse to make the second a lot better.</Note>
+
+## The catch
+
+All this assumed that the five instructions in flight have nothing to do with each other. In a real program the second line usually wants what the first one just worked out, and by the time a branch knows where it's going, two more instructions have been fetched from where it isn't.
+
+You'll build the five stages next without doing anything about that, and watch it get a sum wrong.
+
+<InSilicon>
+Five isn't a law. Ibex, a small open core from lowRISC, has two stages by default: fetch, and then everything else. It keeps the chip small and leaves very little to go wrong between instructions.[^ibex] CVA6, which is meant to run Linux, has six, and its authors say outright that the main goal was a short critical path.[^cva6] VexRiscv lets you choose anything from two to five or more when you generate it.[^vex]
+</InSilicon>
+
+<Quiz
+  skill="CPU pipelines"
+  question="The stages of a pipeline need 2, 0.5, 1, 2 and 0.3 ns, and a register costs 0.2 ns. Someone makes the ALU stage 0.5 ns faster. What's the new clock period?"
+  options={['1.7 ns', '2.2 ns, no change', '2.1 ns', '1.2 ns']}
+  answer={1}
+  right="Right. The ALU was already waiting for the memories. Now it waits longer."
+  wrong="The clock has to fit the slowest stage. Is the ALU the slowest?"
+/>
+
+[^ibex]: Ibex documentation, "Pipeline Details". https://github.com/lowRISC/ibex/blob/master/doc/03_reference/pipeline_details.rst
+[^cva6]: CVA6 README. https://github.com/openhwgroup/cva6
+[^vex]: VexRiscv README. https://github.com/SpinalHDL/VexRiscv

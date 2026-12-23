@@ -1,0 +1,50 @@
+---
+// Five stages, one clock: it has to fit the slowest stage and the register behind it.
+import './xp.css';
+const id = `sb-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-stagebudget>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Five stages, one clock</p>
+    <p class="caps quiet">example delays, in <span class="nocase">ns</span></p>
+  </figcaption>
+  <p class="xp-prompt">Which delay do you have to shorten to get a faster clock?</p>
+  <div class="xp-fig"><svg viewBox="0 0 700 246" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl"><label for={`${id}-m`}>Each memory</label><input id={`${id}-m`} type="range" min="0.5" max="5" step="0.1" value="2" data-mem /><output data-mem-o></output></div>
+    <div class="xp-ctrl"><label for={`${id}-a`}>ALU</label><input id={`${id}-a`} type="range" min="0.3" max="3" step="0.1" value="1" data-alu /><output data-alu-o></output></div>
+    <div class="xp-ctrl"><label for={`${id}-r`}>Each register</label><input id={`${id}-r`} type="range" min="0" max="1" step="0.1" value="0.2" data-reg /><output data-reg-o></output></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el } from '../../lib/explorables/kit.js';
+  import { cut } from '../../lib/riscv/budget.js';
+  document.querySelectorAll<HTMLElement>('[data-stagebudget]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const mem = $<HTMLInputElement>('[data-mem]'), alu = $<HTMLInputElement>('[data-alu]'), reg = $<HTMLInputElement>('[data-reg]'), svg = $<SVGSVGElement>('[data-svg]');
+    const paint = () => {
+      const c = cut({ mem: +mem.value, alu: +alu.value, reg: +reg.value });
+      for (const [k, i] of [['mem', mem], ['alu', alu], ['reg', reg]] as const) $(`[data-${k}-o]`).textContent = `${(+i.value).toFixed(1)} ns`;
+      svg.replaceChildren();
+      const X0 = 96, k = 500 / Math.max(c.period, 3);
+      const t = (x: number, y: number, s: string, o = {}) => { el('text', { x, y, ...o }, svg).textContent = s; };
+      c.stages.forEach(([name, ns], i) => {
+        const y = 34 + i * 38, slow = ns === c.slowest;
+        t(0, y + 5, name, { class: 'lbl' });
+        const x = X0 + ns * k, end = X0 + c.period * k, r = +reg.value * k;
+        el('path', { d: `M${X0} ${y}H${x}`, stroke: slow ? 'var(--link)' : 'var(--text3)', 'stroke-width': 12 }, svg);
+        if (r > 1) el('path', { d: `M${x + 2} ${y}H${x + r}`, stroke: 'var(--purple)', 'stroke-width': 12 }, svg);
+        if (end - x - r > 3) el('path', { d: `M${x + r + 3} ${y}H${end - 3}`, class: 'wire', 'stroke-dasharray': '3 5' }, svg);
+        if (end - x - r > 74) t((x + r + end) / 2, y - 8, `waits ${(c.period - ns - +reg.value).toFixed(1)}`, { 'text-anchor': 'middle' });
+      });
+      const xe = X0 + c.period * k;
+      el('path', { d: `M${xe} 16V204`, class: 'edge', style: 'opacity: 1' }, svg);
+      t(xe, 226, `clock edge, ${c.period.toFixed(1)} ns`, { 'text-anchor': 'end', class: 'warn' });
+      $('[data-say]').innerHTML = `<b>${Math.round(c.mhz)} MHz.</b> In one piece the same parts manage ${Math.round(c.before)} MHz, so cutting them in five makes the clock ${(c.mhz / c.before).toFixed(1)} times faster. One load, from start to finish, went from ${(1000 / c.before).toFixed(1)} ns to ${(5 * c.period).toFixed(1)}.`;
+    };
+    for (const i of [mem, alu, reg]) i.addEventListener('input', paint);
+    paint();
+  });
+</script>

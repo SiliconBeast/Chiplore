@@ -1,6 +1,6 @@
 # The computer architecture course
 
-Learners build a small RISC-V core in stages and step real programs through it. Unit 1 is written. Units 2 to 6 are a plan, on the course page as "coming" items, and wait for a review of unit 1.
+Learners build a small RISC-V core in stages and step real programs through it. Units 1 and 2 are written. Units 3 to 6 are a plan, on the course page as "coming" items.
 
 ## Unit 1: a CPU in one clock
 
@@ -34,6 +34,46 @@ A program stops by jumping to itself. The bench sees the pc stay put and ends th
 
 The bench is the closed loop: `computer.js` gives the CPU real memories and runs a program until it stops. It runs the model beside it, and if the learner's CPU differs, it stops at that clock, draws the wrong values in red and says what they mean.
 
+## Unit 2: five instructions at once
+
+| step | where | what the learner gets |
+|---|---|---|
+| Cutting the path in five | lesson | five stages, a clock set by the slowest one, and what a register costs |
+| A register you can stop | capstone stage 1 | `pipe_reg`, with hold and flush |
+| Cut it in five | capstone stage 2 | their unit 1 parts between four walls. It runs, and gets most programs wrong |
+| Using an answer that isn't written yet | lesson | why forwarding works, and what it costs |
+| Forwarding | capstone stage 3 | one block that picks the newest value |
+| The load you have to wait for | lesson | the one hazard forwarding can't hide, and reordering |
+| Wait, or throw it away | capstone stage 4 | `hazard`: hold, flush_d, flush_x |
+| The pipelined CPU | capstone stage 5 | the same programs, right again, then on a board |
+| Guessing which way a branch goes | lesson | the CPI formula, and four predictors on the branches of our own programs |
+
+The build is its own capstone, `riscv-pipeline`, which borrows the five parts of unit 1 with `uses:`.
+
+### The design
+
+F, D, E, M, W. The memories still answer in the same clock. Branches and jumps are worked out in Execute, so one that goes throws away two instructions. A load followed by an instruction that reads its register waits one clock. Forwarding goes from Memory and Write back into Execute, and a third check in Decode covers a register that's being written during that clock, so unit 1's register file stays as it was. A bubble is a wall full of zeros, which `control` answers with everything off.
+
+The ports are unit 1's plus `done` and `done_pc`, which say what's in Write back. The judge compares every port on every clock, so the learner's CPU has to wait exactly as long as ours, not only get the right answers. The debrief says that real cores are checked by what finishes instead.
+
+`runPipe()` in `pipeline.js` is the model. It has three modes: `forward` is the finished CPU, `wait` has no forwarding and holds instead (the lesson's switch), and `none` is stage 2. The model says who is in which stage, what was forwarded, held and thrown away, and that's what the drawing shows. The learner's design only has to agree at the ports.
+
+### Is it faster?
+
+Measured on 2026-12-23 with a 100 MHz target, so the tools try hard. The boards themselves run the CPU at 460,800 Hz, where none of this matters.
+
+| Tang Nano 9K | single-cycle | pipelined |
+|---|---|---|
+| logic cells | 2,744 | 2,504 |
+| flattened, as the site builds it | 29.6 MHz | 28.2 MHz |
+| with the CPU kept apart from its memories (`keep_hierarchy`) | 24.8 MHz | 37.4 MHz |
+
+When everything is flattened, Yosys moves the pc register through the small program ROM, which puts the ROM behind the branch comparison and undoes the cut. Take the better build of each and the clock is a quarter faster, while the sort needs half as many clocks again, so it's slower overall. The memories in our examples are tiny and quick, so the cut doesn't remove much, and Execute holds forwarding, the comparison and the way to the pc. The stage 5 debrief says this to the learner.
+
+On the iCEBreaker the pipelined CPU takes 1,902 of 5,280 cells against 4,242, because a registered read lets the register file move into block RAM. It reached 14.7 MHz against 12.7. As the site builds them, the sizes are 1,902 cells there and 2,534 of 8,640 on the Tang Nano 9K, and both meet timing at 460,800 Hz.
+
+One trap: working out `jump` as `x_next != x_plus4` is shorter to write and puts a second 32-bit comparison behind the first. The reference asks the branch's question directly.
+
 ## The parts
 
 | file | what |
@@ -46,23 +86,26 @@ The bench is the closed loop: `computer.js` gives the CPU real memories and runs
 | `src/lib/riscv/budget.js` | delays for the clock lesson. They're example numbers, and the page says so |
 | `src/scripts/cpu-datapath.js` | the drawing: which wires are used, and the values on them |
 | `src/scripts/cpu-bench.js` | the bench around it: program menu, editor, step, play, registers, memory, console |
+| `src/lib/riscv/pipeline.js` | the pipeline model, and the first clock where a design differs from it |
+| `src/lib/riscv/narrate-pipe.js` | one clock of the pipeline in words |
+| `src/lib/riscv/predict.js` | the four branch predictors, and the branches a program runs |
+| `src/scripts/cpu-shell.js` | what both benches share: menu, editor, clock controls, listing, registers |
+| `src/scripts/pipe-view.js`, `pipe-bench.js` | instructions against clocks, and the bench around it |
 | `src/scripts/cpu-bits.js` | the instruction-bits figure |
-| `src/scripts/payoffs/cpu.js` | the six stage benches |
+| `src/scripts/payoffs/cpu.js` | the stage benches of both capstones |
 | `src/pages/riscv/cpu.json.js` | the reference CPU, elaborated when the site is built, so the lesson doesn't have to load Yosys |
 
-`tests/riscv/` checks the assembler against words made by GNU `as`, the model against the reference CPU (all four programs and random code), and every hex word in the stage files against the instruction written beside it. `tests/capstones/mistakes.test.js` has the classic mistakes, and `e2e/cpu.spec.js` drives the pages.
+`tests/riscv/` checks the assembler against words made by GNU `as`, the model against the reference CPU (all four programs and random code), and every hex word in the stage files against the instruction written beside it. `pipeline.test.js` holds the pipeline model to the reference on every clock, checks that it ends programs the way the single-cycle model does, and pins every clock count the lessons quote. `tests/capstones/mistakes.test.js` has the classic mistakes, and `e2e/cpu.spec.js` drives the pages.
 
 ### Changing the board program
 
-`board.s` is what the CPU runs on a real board. Edit it, then run `node scripts/riscv-board-rom.mjs`, which assembles it into the ROM tables in `board.v`. A test fails if you forget.
+`board.s` is what the CPU runs on a real board. Edit it, then run `node scripts/riscv-board-rom.mjs`, which assembles it into the ROM tables of both `board.v` files. A test fails if you forget.
 
 It builds to 4,242 of 5,280 cells on the iCEBreaker and 3,149 of 8,640 on the Tang Nano 9K (2026-12-23). The size on the iCEBreaker is mostly the register file: 31 x 32 flip-flops and two wide muxes, because its block RAM can't be read without a clock. Place and route there takes several minutes. It has been simulated, not run on a physical board.
 
 ## The plan
 
 Each unit ends with something running, and each starts from a problem the unit before it left behind.
-
-**Unit 2. Five instructions at once.** The single-cycle clock has to fit the longest path. Cut it into fetch, decode, execute, memory, write back. Then deal with what breaks: an answer that isn't written yet (forwarding), a load that can't be forwarded in time (one stall), and a branch that goes (throw away what was fetched). Build stages: pipeline registers, forwarding unit, stall and flush, and the pipelined CPU. The view gains a second drawing, instructions against clocks, where a bubble and a forwarded value can be seen. The same four programs run again and the clock counts are compared.
 
 **Unit 3. Memory is far away.** Give the pipeline a memory that takes 20 clocks and watch it crawl. Locality, a direct-mapped cache, conflicts, two ways, write-through against write-back. Build stages: tags and valid bits, the refill state machine, the cache in front of the slow memory. The view shows the lines filling, with a hit counter, for a walk along rows against a walk down columns.
 

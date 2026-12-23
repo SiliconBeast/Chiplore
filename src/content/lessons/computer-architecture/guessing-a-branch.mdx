@@ -1,0 +1,85 @@
+---
+title: Guessing which way a branch goes
+course: computer-architecture
+unit: 2
+order: 4
+minutes: 14
+art: arch
+level: Advanced
+skill: Branch prediction
+summary: Your CPU already guesses. It always guesses no, and it's often wrong. Four better and worse ways, tried on the branches of real programs.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import PipeBench from '../../../components/explorables/PipeBench.astro';
+import BranchGuess from '../../../components/explorables/BranchGuess.astro';
+
+A branch finds out whether it goes in Execute. By then the CPU has fetched two more instructions, from the addresses right after it. If the branch doesn't go, they were the right ones and nothing is lost. If it does, they get thrown away.
+
+So your pipeline is already guessing. It guesses "no" every time, and each wrong guess costs two clocks.
+
+<PipeBench program="sort" prompt="Bubble sort. Every ble, and every loop that goes round again, is a gamble. Watch what's thrown away." />
+
+## What it adds up to
+
+Every clock beyond one per instruction has a cause now, so you can count them. The sort runs 202 instructions. Four more clocks go on filling the pipeline, 25 on loads, and 39 of its branches go, at two clocks each:
+
+$$
+202 + 4 + 25 + 2 \times 39 = 309\ \text{clocks}
+$$
+
+That's a CPI of 1.53, and more than two thirds of what's lost is wrong guesses about branches. In general
+
+$$
+\mathrm{CPI} = 1 + f_{load} + 2\,f_{wrong}
+$$
+
+with $f_{load}$ the fraction of instructions that wait for a load, and $f_{wrong}$ the fraction that are wrongly guessed branches. The 2 is the distance from Fetch to Execute. A longer pipeline makes that number bigger, which is why people with long pipelines care so much about guessing.
+
+## Better guesses
+
+Here are four rules. The first is yours.
+
+- **Never.** Carry on to pc + 4.
+- **Backwards goes.** A branch to an earlier address is probably the end of a loop, and loops usually go round again. No memory needed, just the sign of the constant.
+- **Same as last time.** Keep one bit per branch.
+- **Two bits.** Keep a counter from 0 to 3 per branch. Add one when it goes, take one away when it doesn't, and guess yes at 2 or 3. One surprise isn't enough to change its mind.
+
+<BranchGuess />
+
+On the sort, two bits wins: 15 wrong instead of 39. By the formula that takes the program from 309 clocks to 261.
+
+Now pick **Multiply without a multiplier**. There "backwards goes" beats two bits, 3 to 5. The program only has 12 branches, and the counters all start at 0, so they spend most of it learning. A rule that needs no practice is hard to beat on a short program.
+
+Then try **A loop of four inside a loop**. The branch goes three times, then doesn't, over and over. One bit is wrong twice each time round: once at the end, and then again at the start, because the end is what it remembers. Two bits shrugs off the one miss and is only wrong at the end. That's the whole reason for the second bit.
+
+And under **Your own pattern**, type `T-T-T-T-`. See if you can find something that beats all four, and then think about what a predictor would have to remember to get it right.
+
+<Note term="Branch history table">Real hardware can't keep a counter for every address. It has a small table, say 128 counters, and picks one with a few low bits of the pc. Two branches can land on the same counter and confuse each other. Our figure gives every branch its own.</Note>
+
+## A guess needs an address too
+
+Guessing yes isn't enough. To save both clocks, Fetch needs to know **where** the branch goes, in the clock when it's fetching the branch itself. But the target is pc plus a constant inside an instruction that hasn't come out of the memory yet. So fast CPUs remember that as well, in a table of targets looked up by pc. Without one, the best you can do is work the target out in Decode and lose one clock instead of two.
+
+And a guess has to be checked. The branch still goes to Execute, the real answer is compared with the guess, and if they differ you do what you already built: throw away what came after and fetch from the right place. Guessing changes how long a program takes. It must never change what it does.
+
+<InSilicon>
+All four rules are in real cores. Ibex doesn't guess by default, and a branch that goes costs at least two clocks.[^ibex] It has an optional predictor that uses the backwards rule.[^ibexbp] CVA6 has a table of 2-bit counters.[^bht] VexRiscv offers none, static, 2-bit, and 2-bit with a table of targets, and its author calls the last one the most efficient: when it's right, the branch costs nothing. The price is a long path from that table to the pc, all in one clock.[^vex]
+</InSilicon>
+
+<Quiz
+  skill="Branch prediction"
+  question="A branch closes a loop that runs 100 times, and the loop is entered again and again. Once warmed up, how often is a 2-bit counter wrong per 100?"
+  options={['Once, when the loop ends', 'Twice, at the end and at the next start', 'Never', 'About half the time']}
+  answer={0}
+  right="Right. The miss at the end takes it from 3 to 2, and 2 still says yes."
+  wrong="Follow the counter. It's at 3 when the loop ends. What is it after one miss, and what does that guess?"
+/>
+
+That's a real pipelined CPU: five at once, forwarding, waiting and throwing away. The next thing in its way isn't in the CPU at all. Both its memories answer within one clock, and a big memory needs a hundred. Unit 3 is about how to hide that.
+
+[^ibex]: Ibex documentation, "Pipeline Details". https://github.com/lowRISC/ibex/blob/master/doc/03_reference/pipeline_details.rst
+[^ibexbp]: Ibex, `ibex_branch_predict.sv`. https://github.com/lowRISC/ibex/blob/master/rtl/ibex_branch_predict.sv
+[^bht]: CVA6, `bht.sv`. https://github.com/openhwgroup/cva6/blob/master/core/frontend/bht.sv
+[^vex]: VexRiscv README, branch prediction. https://github.com/SpinalHDL/VexRiscv

@@ -1,0 +1,92 @@
+---
+title: Using an answer that isn't written yet
+course: computer-architecture
+unit: 2
+order: 2
+minutes: 12
+art: arch
+level: Advanced
+skill: Forwarding
+summary: The next instruction wants a value that's two clocks away from the register file. It already exists, though, on a wire you can reach.
+next:
+  title: 'Build it: forwarding'
+  href: /capstones/riscv-pipeline/forward/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import PipeBench from '../../../components/explorables/PipeBench.astro';
+
+```asm
+li   x5, 3
+add  x6, x5, x5
+```
+
+Your five stages put 0 in x6, or whatever x5 held before. Nothing is broken. The `add` reads x5 in Decode, on the third clock. The `li` writes x5 in Write back, on the fifth. The `add` was simply there first.
+
+This is called a **data hazard**: an instruction reads a register before an earlier one has written it. It happens all the time, because using what you just worked out is most of what programs do.
+
+## You could wait
+
+The simple cure is to hold the `add` in Decode until x5 is written. It works, and it's slow. The register file takes the value at the end of Write back, so the `add` would be held for three clocks. Turn forwarding off below and count.
+
+<PipeBench program="chain" compare prompt="Every line needs the one above it. Run it, then turn forwarding off and run it again." />
+
+Five instructions take 9 clocks one way and 15 the other. Those 9 are the $n + 4$ from the last lesson, so with forwarding nobody waited at all.
+
+## The answer already exists
+
+Look at when things happen, instead of where they end up:
+
+| clock | `li x5, 3` | `add x6, x5, x5` |
+|---|---|---|
+| 3 | Execute: the ALU makes 3 | Decode: reads an old x5 |
+| 4 | Memory: 3 is in the wall behind the ALU | Execute: **needs x5 now** |
+| 5 | Write back: 3 goes to the register file | Memory |
+
+At clock 4, the value isn't in the register file. But it's sitting in the register at the end of Execute, and all you need is a wire from there back to the input of the ALU. That's **forwarding**. (Books also call it bypassing.)
+
+The instruction two ahead is in Write back by then, so its answer is one wall further on. That needs a second wire. So each input of the ALU gets a mux with three choices:
+
+1. the value in **Memory**, if the instruction there writes the register I want
+2. the value in **Write back**, if that one does
+3. otherwise, what I read from the register file
+
+The order matters. In
+
+```asm
+addi x5, x5, 1
+addi x5, x5, 1
+add  x6, x5, x0
+```
+
+both instructions ahead of the `add` write x5. The program means the second one, which is the nearer one, so Memory gets asked first.
+
+<Note term="x0 again">x0 is always 0, even when an instruction "writes" to it. A forwarding block that forgets this will happily pass on a value that was thrown away.</Note>
+
+There's one distance left. When the writer is **three** ahead, it's in Write back during the very clock that you're reading registers in Decode. The register file hands out the old value until the edge. So Decode needs a look at what's being written too. Some register files do this inside, and yours could, but we'll leave the one you built alone and put the check around it.
+
+## What it costs
+
+Forwarding is 5-bit comparisons and some muxes. It's small. But the muxes sit in front of the ALU, in the stage that was already doing the most logic, so the clock can get slower while the clock count gets better. Multiply the two before you call it a win.
+
+<InSilicon>
+VexRiscv can be generated with or without forwarding, and its README lists both. On the Dhrystone benchmark the small version gets 0.52 DMIPS per MHz without it and 0.82 with it. On an Artix 7 FPGA the clock hardly notices, 240 MHz against 232, so forwarding wins easily:[^vex]
+
+$$
+0.52 \times 240 = 125 \qquad 0.82 \times 232 = 190
+$$
+
+On a little iCE40 the same change takes the clock from 85 to 63 MHz. It's still ahead, 52 against 44, but most of the gain went into the muxes.
+</InSilicon>
+
+<Quiz
+  skill="Forwarding"
+  question="add x5, x1, x2 is followed by sub x5, x3, x4 and then or x6, x5, x5. When the or is in Execute, where does it get x5?"
+  options={['From Memory, where the sub is', 'From Write back, where the add is', 'From the register file', 'It has to wait a clock']}
+  answer={0}
+  right="Right. Both write x5, and the sub is the later one in the program."
+  wrong="When the or is in Execute, the sub is one stage ahead and the add two. Which of their answers does the program mean?"
+/>
+
+[^vex]: VexRiscv README, "Area usage and maximal frequency". https://github.com/SpinalHDL/VexRiscv

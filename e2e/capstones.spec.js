@@ -14,6 +14,7 @@ const STAGES = {
   'packet-sniffer': ['crc', 'frame-check', 'capture'],
   life: ['cell-rule', 'row', 'board', 'on-screen'],
   'riscv-cpu': ['alu', 'registers', 'immediate', 'next-pc', 'control', 'cpu'],
+  'riscv-pipeline': ['pipe-reg', 'five-stages', 'forward', 'hazard', 'pipelined-cpu'],
 };
 
 async function solve(page, path) {

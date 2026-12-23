@@ -82,3 +82,58 @@ test('one clock for everybody: slower memory makes a slower clock', async ({ pag
   await mem.press('ArrowRight');
   await expect(page.getByText('172 MHz, because of lw')).toHaveCount(0);
 });
+
+test('forwarding off: the same chain of adds takes 15 clocks instead of 9', async ({ page }) => {
+  await page.goto('learn/computer-architecture/using-an-answer-early/');
+  const f = page.locator('[data-pipebench]').first();
+  await f.scrollIntoViewIfNeeded();
+  await expect(f.locator('[data-clock]')).toHaveText('clock 1 of 9');
+  await f.locator('[data-at]').fill('4');
+  await expect(f.locator('[data-say]')).toContainText('straight from the add in Memory');
+  await expect(f.locator('.pv-fwd').first()).toBeAttached();
+  await f.locator('[data-fwd]').click();
+  await expect(f.locator('[data-clock]')).toContainText('of 15');
+  await f.locator('[data-at]').fill('14');
+  await expect(f.locator('[data-say]')).toContainText('With forwarding on it takes 9');
+});
+
+test('a load makes the next instruction wait', async ({ page }) => {
+  await page.goto('learn/computer-architecture/the-load-you-wait-for/');
+  const f = page.locator('[data-pipebench]').first();
+  await f.scrollIntoViewIfNeeded();
+  await expect(f.locator('[data-clock]')).toHaveText('clock 1 of 34');
+  await f.locator('[data-at]').fill('33');
+  await expect(f.locator('.pv-tally')).toContainText('4 clocks waiting');
+  await expect(f.locator('[data-regs]')).toContainText('100');
+});
+
+test('your five stages get a sum wrong, and the finished CPU does not', async ({ page }) => {
+  test.setTimeout(150_000);
+  for (const [stage, program, last, says] of [['five-stages', 'chain', null, 'It should be'], ['pipelined-cpu', 'sort', 'clock 1 of 309', '']]) {
+    await page.goto(`capstones/riscv-pipeline/${stage}/`);
+    const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
+    await setCode(page.locator('[data-editor]'), solution);
+    await page.locator('[data-run]').click();
+    await expect(page.locator('[data-verdict]')).toContainText(/pass/i, { timeout: 60_000 });
+    await page.locator('[data-tab="payoff"]').click();
+    const pay = page.locator('[data-pane="payoff"]');
+    await pay.locator('select').selectOption(program);
+    if (last) await expect(pay.locator('[data-clock]')).toHaveText(last);
+    if (says) {
+      await pay.locator('[data-at]').fill(await pay.locator('[data-at]').getAttribute('max'));
+      await expect(pay.locator('[data-say]')).toContainText(says);
+    }
+  }
+});
+
+test('two bits guess the sort better than anyone else', async ({ page }) => {
+  await page.goto('learn/computer-architecture/guessing-a-branch/');
+  const f = page.locator('[data-branchguess]');
+  await f.locator('[data-all]').click();
+  await expect(f.locator('tr.is-on')).toContainText('Two bits');
+  await expect(f.locator('tr.is-on')).toContainText('15 of 55');
+  await f.locator('select').selectOption('own');
+  await f.locator('[data-text]').fill('T-T-T-T-');
+  await f.locator('[data-all]').click();
+  await expect(f.locator('[data-rows] tr').nth(2)).toContainText('8 of 8');
+});

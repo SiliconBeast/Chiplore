@@ -358,6 +358,62 @@ export const cards = {
       why: 'Wires always carry something. Control picks the ALU at the write-back mux and keeps the memory\'s write enable off, so whatever the memory says does no harm.',
     },
   ],
+  'cpu-pipelines': [
+    {
+      q: 'What does a five-stage pipeline do to the time one load takes, from start to finish?',
+      options: ['Makes it a bit longer', 'Divides it by five', 'Leaves it the same', 'Halves it'],
+      answer: 0,
+      why: 'Every stage takes as long as the slowest one, plus a register. Single instructions get slower. They finish closer together, and that is the gain.',
+    },
+    {
+      q: 'Why does the destination register number travel all the way to Write back?',
+      options: ['By then Decode holds a different instruction', 'To save a comparison', 'So a branch can use it', 'The ALU needs it'],
+      answer: 0,
+      why: 'The write happens three clocks after Decode. If you take the number from Decode then, it belongs to somebody else.',
+    },
+  ],
+  forwarding: [
+    {
+      q: 'The instructions in Memory and in Write back both write x5. Which one does Execute take?',
+      options: ['Memory', 'Write back', 'The register file', 'Neither, it waits'],
+      answer: 0,
+      why: 'The one in Memory comes later in the program, so its value is the newer one.',
+    },
+    {
+      q: 'Why must a forwarding unit check for register 0?',
+      options: ['A value "written" to x0 is thrown away, so it must not be passed on', 'x0 is slower to read', 'x0 is only for branches', 'It does not have to'],
+      answer: 0,
+      why: 'nop is addi x0, x0, 0, and jumps often write x0 to say "do not save". Reading x0 has to give 0 whatever is in flight.',
+    },
+  ],
+  stalls: [
+    {
+      q: 'With forwarding, how long does an add wait when it uses what the lw just above it loaded?',
+      options: ['1 clock', 'It does not wait', '2 clocks', '3 clocks'],
+      answer: 0,
+      why: 'The value comes out of memory at the end of the clock in which the add wanted it. One clock later it can be forwarded from Write back.',
+    },
+    {
+      q: 'While Decode is held for a load, what goes into Execute?',
+      options: ['An empty slot, with every enable off', 'The same instruction again', 'The next instruction', 'The load again'],
+      answer: 0,
+      why: 'If the held instruction also moved on, it would run twice. So the wall into Execute is emptied.',
+    },
+  ],
+  'branch-prediction': [
+    {
+      q: 'A branch goes 9 times, then does not, over and over. Once warmed up, how many of each 10 does a 1-bit predictor get wrong?',
+      options: ['2', '1', '0', '5'],
+      answer: 0,
+      why: 'It is wrong at the end, and then wrong again at the start because it remembers the end. Two bits only miss the end.',
+    },
+    {
+      q: 'A predictor guesses wrong. What happens to the program?',
+      options: ['The same result, a few clocks later', 'It crashes', 'A register may be wrong', 'It starts again'],
+      answer: 0,
+      why: 'Every guess is checked when the branch is worked out. Wrongly fetched instructions are thrown away before they write anything.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */

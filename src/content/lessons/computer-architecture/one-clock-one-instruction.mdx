@@ -54,7 +54,7 @@ So a single-cycle CPU is a very good way to learn what a CPU is, and nobody ship
 
 **Overlap.** Look at the data memory in the figure. It does nothing while the fetch is going on, and the fetch hardware does nothing while the ALU works. At any moment most of your CPU is idle. Put registers between the steps and you can start fetching the next instruction while this one is still in the ALU, like a [pipeline](/Chiplore/learn/timing/pipelining/). Five short steps, five instructions in flight, still one finished every clock, and a clock that's several times faster.
 
-It sounds free. But the second instruction might need the first one's answer, which isn't written yet. And after a branch, you've started fetching instructions without knowing if they're the right ones. Sorting that out is unit 2.
+It sounds free. But the second instruction might need the first one's answer, which isn't written yet. And after a branch, you've started fetching instructions without knowing if they're the right ones. Sorting that out is [unit 2](/Chiplore/learn/computer-architecture/cutting-the-path-in-five/).
 
 <InSilicon>
 The numbers bear it out. PicoRV32's authors quote 250 to 450 MHz on Xilinx 7-series FPGAs, at about 4 clocks per instruction.[^pico] Per instruction, that's

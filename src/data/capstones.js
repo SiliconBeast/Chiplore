@@ -181,6 +181,24 @@ export const capstones = [
       about: 'Open a serial terminal at 57600 baud. The program in the ROM greets you and prints the squares of 0 to 15, over and over, and the LEDs show the last number it finished. All of it, the waiting included, is instructions running on your CPU. It fills about 80% of the iCEBreaker\'s FPGA, so expect that build to take several minutes. The Tang Nano 9K has more room.',
     },
   },
+  {
+    slug: 'riscv-pipeline',
+    title: 'Five instructions at once',
+    short: 'A pipelined RISC-V processor',
+    art: 'arch',
+    course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },
+    blurb: 'Cut your single-cycle CPU into five stages, watch it get programs wrong, then add the forwarding, waiting and throwing away that make it right again.',
+    builds: 'A five-stage pipelined RISC-V CPU, made from the parts you built for the single-cycle one. It runs the same programs, with up to five instructions in flight.',
+    payoff: 'The programs from last time, with up to five instructions in flight. See every value that\'s passed forward, every wait and every instruction thrown away.',
+    skills: ['CPU pipelines', 'Forwarding', 'Stalls'],
+    level: 'Advanced',
+    hours: 5,
+    board: {
+      top: 'pipe_board',
+      see: 'The same greeting and the same squares as before, from a CPU with five instructions in flight.',
+      about: 'Open a serial terminal at 57600 baud. It\'s the program from "A CPU, from the ALU up", unchanged, so you can compare. The LEDs show the last number it finished.',
+    },
+  },
 ];
 
 export const capstoneBySlug = Object.fromEntries(capstones.map((c) => [c.slug, c]));

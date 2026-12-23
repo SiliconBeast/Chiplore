@@ -14,8 +14,9 @@ Bigger builds at `/capstones/`. Each capstone is one real design split into stag
 | **What went past on the wire** (`packet-sniffer`) | CRC, frame check, capture | text sent as frames over a noisy line, decoded and marked good or damaged |
 | **Life on the video card** (`life`) | one cell, a row, the board, on the screen | a glider on the monitor, drawn by the learner's own video card |
 | **A CPU, from the ALU up** (`riscv-cpu`) | ALU, registers, immediate, next pc, control, the CPU | the learner's CPU running real programs a clock at a time, with every value on the wires |
+| **Five instructions at once** (`riscv-pipeline`) | pipeline register, five stages, forwarding, hazards, the pipelined CPU | the same programs with five instructions in flight: every forwarded value, wait and thrown-away instruction |
 
-The first nine have nothing to do with a CPU, on purpose: they cover what a CPU doesn't (sync timing, clock-tolerant serial, fixed point, area against time, crossing clocks, checking data on a wire). The tenth is the build half of the computer architecture course. See [cpu-course.md](cpu-course.md).
+The first nine have nothing to do with a CPU, on purpose: they cover what a CPU doesn't (sync timing, clock-tolerant serial, fixed point, area against time, crossing clocks, checking data on a wire). The last two are the build halves of the computer architecture course. See [cpu-course.md](cpu-course.md).
 
 ## Files
 
@@ -113,6 +114,7 @@ Outputs named here leave the cycle-by-cycle compare. Each phase compares the eve
 | `{ kind: packet, show: crc / frame / decoder }` | flip a data bit; flip any bit of a frame; send text over a noisy line |
 | `{ kind: life, show: cell / row / board }` | nine cells; a board stepped by the learner's row; the learner's own board |
 | `{ kind: cpu, show: alu / regs / imm / next / control / cpu }` | ten answers at once; a register file clocked by hand; an instruction's bits; every branch for two values; the datapath lit by their signals; whole programs |
+| `{ kind: cpu, show: conveyor / bare / forward / hazard / pipe }` | four pipeline registers in a row; programs on five stages with no hazard handling; which of three values gets picked; what two neighbouring instructions do to each other; programs on the finished pipeline |
 
 All of them run the learner's design with the Simulator the judge already built (`trace.sim`), through `Live` in `src/lib/capstone/live.js`. Nothing leaves the browser; audio is Web Audio from a generated buffer.
 
@@ -147,8 +149,9 @@ Passing the last stage shows "Run it on a real board", there and on the capstone
 | `stepper` | two buttons, coils on the LEDs and on the header for a ULN2003 driver board |
 | `packet-sniffer` | sends itself numbered frames; a button damages them |
 | `riscv-cpu` | the CPU says hello and prints a table of squares it works out itself |
+| `riscv-pipeline` | the same program on the pipelined CPU |
 
-`tests/capstones/boards.test.js` runs the first nine in the simulator (`tests/riscv/board.test.js` does the CPU) and reads their serial output. `node scripts/build-capstone-boards.mjs` takes them through place and route to a bitstream for both boards (about four minutes for all; name one or two to be quicker). On 2026-12-22 all 18 builds of the first nine fitted and met timing, the largest being Life at 899 of 5,280 cells on the iCEBreaker and 1,101 of 8,640 on the Tang Nano 9K. The CPU, added on 2026-12-23, is much bigger: 4,242 cells and 3,149, both met timing, and the iCEBreaker build takes several minutes by itself. **None of them has been run on a physical board yet.**
+`tests/capstones/boards.test.js` runs the first nine in the simulator (`tests/riscv/board.test.js` and `pipeline.test.js` do the CPUs) and reads their serial output. `node scripts/build-capstone-boards.mjs` takes them through place and route to a bitstream for both boards (about four minutes for all; name one or two to be quicker). On 2026-12-22 all 18 builds of the first nine fitted and met timing, the largest being Life at 899 of 5,280 cells on the iCEBreaker and 1,101 of 8,640 on the Tang Nano 9K. The single-cycle CPU, added on 2026-12-23, is much bigger: 4,242 cells and 3,149. The pipelined one is 1,902 and 2,534, because its registers fit in block RAM on the iCEBreaker. All met timing, and the single-cycle iCEBreaker build takes several minutes by itself. **None of them has been run on a physical board yet.**
 
 ## Adding a capstone
 
