@@ -134,3 +134,33 @@ test('life_video: a mirror image', () =>
 
 test('life_video: stepping every line instead of every frame', () =>
   failsOn('life/04-on-screen', "(x == 6'd0) && (y == 5'd24)", "(x == 6'd0)", 'The first frame'));
+
+test('alu: an arithmetic shift that forgets the sign', () =>
+  failsOn('riscv-cpu/01-alu', '$signed(a) >>> far', 'a >>> far', 'Shifting a negative'));
+
+test('alu: one less-than for both', () =>
+  failsOn('riscv-cpu/01-alu', '$signed(a) < $signed(b)', 'a < b', 'Less than'));
+
+test('regfile: x0 that remembers', () =>
+  failsOn('riscv-cpu/02-registers', "(rs1 == 5'd0) ? 32'd0 : x[rs1]", 'x[rs1]', 'x0'));
+
+test('immediate: a branch read as if it were a store', () =>
+  failsOn('riscv-cpu/03-immediate', "instr[7], instr[30:25], instr[11:8], 1'b0}", 'instr[31], instr[30:25], instr[11:7]}', 'B:'));
+
+test('immediate: no sign on a store', () =>
+  failsOn('riscv-cpu/03-immediate', '{{20{instr[31]}}, instr[31:25]', "{20'd0, instr[31:25]", 'S:'));
+
+test('next_pc: jalr that keeps bit 0', () =>
+  failsOn('riscv-cpu/04-next-pc', "{from_reg[31:1], 1'b0}", 'from_reg', 'jalr'));
+
+test('next_pc: bltu compared as signed', () =>
+  failsOn('riscv-cpu/04-next-pc', 'default: yes = (r1 < r2)', 'default: yes = ($signed(r1) < $signed(r2))', 'bltu'));
+
+test('control: bit 30 of a negative constant turns addi into sub', () =>
+  failsOn('riscv-cpu/05-control', "instr[30] && funct3 == 3'b101", 'instr[30]', 'Register and constant'));
+
+test('cpu: a call that saves its own address instead of the next one', () =>
+  failsOn('riscv-cpu/06-cpu', "2'd2:    rd_data = plus4;", "2'd2:    rd_data = pc;", 'Call a function'));
+
+test('cpu: a store that sends the constant', () =>
+  failsOn('riscv-cpu/06-cpu', 'assign mem_wdata = r2;', 'assign mem_wdata = b_imm ? imm : r2;', 'Store and load'));

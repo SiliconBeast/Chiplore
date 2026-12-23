@@ -76,7 +76,75 @@ export const courses = [
       },
     ],
   },
-  { slug: 'computer-architecture', title: 'Computer architecture', art: 'arch', blurb: "How a CPU really runs your code: pipelines, caches and buses. You'll build a small RISC-V core.", meta: 'After digital logic', status: 'writing' },
+  {
+    slug: 'computer-architecture',
+    title: 'Computer architecture',
+    art: 'arch',
+    blurb: "How a CPU really runs your code. Build a RISC-V core piece by piece, then watch real programs move through it. Pipelines, caches and buses come next.",
+    meta: 'After digital logic',
+    status: 'open',
+    // The plan for every unit, and what each build stage will be: docs/cpu-course.md
+    units: [
+      {
+        title: 'A CPU in one clock',
+        skills: ['The fetch-execute loop', 'RISC-V instructions', 'The ALU', 'The register file', 'Branches and jumps', 'The single-cycle datapath'],
+        items: [
+          { kind: 'lesson', title: 'What a CPU does all day', href: '/learn/computer-architecture/what-a-cpu-does/', minutes: 12 },
+          { kind: 'lesson', title: 'Reading a RISC-V instruction', href: '/learn/computer-architecture/reading-an-instruction/', minutes: 11 },
+          { kind: 'lab', title: 'Build it: the ALU', href: '/capstones/riscv-cpu/alu/', minutes: 30 },
+          { kind: 'lab', title: 'Build it: the registers', href: '/capstones/riscv-cpu/registers/', minutes: 20 },
+          { kind: 'lab', title: 'Build it: the number inside the instruction', href: '/capstones/riscv-cpu/immediate/', minutes: 40 },
+          { kind: 'lab', title: 'Build it: where to next', href: '/capstones/riscv-cpu/next-pc/', minutes: 40 },
+          { kind: 'lab', title: 'Build it: control', href: '/capstones/riscv-cpu/control/', minutes: 45 },
+          { kind: 'lab', title: 'Build it: the whole CPU, running programs', href: '/capstones/riscv-cpu/cpu/', minutes: 60 },
+          { kind: 'lesson', title: 'The clock waits for the slowest', href: '/learn/computer-architecture/one-clock-one-instruction/', minutes: 10 },
+        ],
+      },
+      {
+        title: 'Five instructions at once',
+        skills: ['CPU pipelines', 'Forwarding', 'Stalls', 'Branch prediction'],
+        items: [
+          { kind: 'lesson', title: 'Cutting the path in five', minutes: 12 },
+          { kind: 'lesson', title: "Using an answer that isn't written yet", minutes: 14 },
+          { kind: 'lesson', title: 'The load you have to wait for', minutes: 10 },
+          { kind: 'lesson', title: 'Guessing which way a branch goes', minutes: 14 },
+          { kind: 'lab', title: 'Build it: the pipelined CPU' },
+        ],
+      },
+      {
+        title: 'Memory is far away',
+        skills: ['Locality', 'Direct-mapped caches', 'Associativity', 'Write policies'],
+        items: [
+          { kind: 'lesson', title: 'Why caches work at all', minutes: 12 },
+          { kind: 'lesson', title: 'A direct-mapped cache, bit by bit', minutes: 14 },
+          { kind: 'lesson', title: 'When two addresses fight over one line', minutes: 12 },
+          { kind: 'lab', title: 'Build it: a cache in front of a slow memory' },
+        ],
+      },
+      {
+        title: 'Talking to the rest of the chip',
+        skills: ['Ready and valid', 'Bus protocols', 'Traps and interrupts'],
+        items: [
+          { kind: 'lesson', title: 'Ready, valid, and who goes first', minutes: 12 },
+          { kind: 'lesson', title: 'From APB to AXI', minutes: 14 },
+          { kind: 'lesson', title: 'Interrupts: stopping mid-program and coming back', minutes: 14 },
+        ],
+      },
+      {
+        title: 'Running compiled code',
+        skills: ['Calling convention', 'Bytes and half-words'],
+        items: [
+          { kind: 'lesson', title: 'What a C function turns into', minutes: 14 },
+          { kind: 'lab', title: 'Build it: the rest of RV32I, then run compiled C on a board' },
+        ],
+      },
+      {
+        title: 'More than one per clock',
+        skills: ['Superscalar', 'Out-of-order execution'],
+        items: [{ kind: 'lesson', title: 'Finishing things in the wrong order, safely', minutes: 16 }],
+      },
+    ],
+  },
   {
     slug: 'verification',
     title: 'Verification',

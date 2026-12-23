@@ -13,8 +13,9 @@ Bigger builds at `/capstones/`. Each capstone is one real design split into stag
 | **Make it turn** (`stepper`) | PWM, step sequencer, a move with a ramp | a motor that turns with the coil outputs, and the speed of every step |
 | **What went past on the wire** (`packet-sniffer`) | CRC, frame check, capture | text sent as frames over a noisy line, decoded and marked good or damaged |
 | **Life on the video card** (`life`) | one cell, a row, the board, on the screen | a glider on the monitor, drawn by the learner's own video card |
+| **A CPU, from the ALU up** (`riscv-cpu`) | ALU, registers, immediate, next pc, control, the CPU | the learner's CPU running real programs a clock at a time, with every value on the wires |
 
-Why not a RISC-V CPU: every other course builds one. These each end in something you can see, hear or use, and they cover what a CPU doesn't (sync timing, clock-tolerant serial, fixed point, area against time, crossing clocks, checking data on a wire). A CPU capstone can still be added; see the last section.
+The first nine have nothing to do with a CPU, on purpose: they cover what a CPU doesn't (sync timing, clock-tolerant serial, fixed point, area against time, crossing clocks, checking data on a wire). The tenth is the build half of the computer architecture course. See [cpu-course.md](cpu-course.md).
 
 ## Files
 
@@ -111,6 +112,7 @@ Outputs named here leave the cycle-by-cycle compare. Each phase compares the eve
 | `{ kind: motor, show: pwm / steps / move }` | duty and a lamp; a motor stepped by hand; a whole move with its speed curve |
 | `{ kind: packet, show: crc / frame / decoder }` | flip a data bit; flip any bit of a frame; send text over a noisy line |
 | `{ kind: life, show: cell / row / board }` | nine cells; a board stepped by the learner's row; the learner's own board |
+| `{ kind: cpu, show: alu / regs / imm / next / control / cpu }` | ten answers at once; a register file clocked by hand; an instruction's bits; every branch for two values; the datapath lit by their signals; whole programs |
 
 All of them run the learner's design with the Simulator the judge already built (`trace.sim`), through `Live` in `src/lib/capstone/live.js`. Nothing leaves the browser; audio is Web Audio from a generated buffer.
 
@@ -132,7 +134,7 @@ npx playwright test e2e/capstones.spec.js        # after npm run build
 
 Passing the last stage shows "Run it on a real board", there and on the capstone's own page. It sends the learner's parts, the last stage and a small top module to `/board/` ([fpga-boards.md](fpga-boards.md)), where they get a file tab each.
 
-`board.v` is that top module. It turns what the design needs into what a board has: at most five or six LEDs, two buttons (a third, `slow`, is optional because the Tang Nano 9K only has two), a serial line and four header pins. All nine run from the board page's 460,800 Hz clock, which is 8 ticks per bit at 57600 baud. The wrapper wires ports by name, so use these: `clk`, `rst`, `led`, `tx`, `rx`, `gpio`; any other input gets a button.
+`board.v` is that top module. It turns what the design needs into what a board has: at most five or six LEDs, two buttons (a third, `slow`, is optional because the Tang Nano 9K only has two), a serial line and four header pins. All ten run from the board page's 460,800 Hz clock, which is 8 ticks per bit at 57600 baud. The wrapper wires ports by name, so use these: `clk`, `rst`, `led`, `tx`, `rx`, `gpio`; any other input gets a button.
 
 | capstone | on the board |
 |---|---|
@@ -144,8 +146,9 @@ Passing the last stage shows "Run it on a real board", there and on the capstone
 | `async-fifo` | a writer on a clock seven times slower, a reader feeding the terminal, and an LED that latches on any wrong byte |
 | `stepper` | two buttons, coils on the LEDs and on the header for a ULN2003 driver board |
 | `packet-sniffer` | sends itself numbered frames; a button damages them |
+| `riscv-cpu` | the CPU says hello and prints a table of squares it works out itself |
 
-`tests/capstones/boards.test.js` runs all nine in the simulator and reads their serial output. `node scripts/build-capstone-boards.mjs` takes them through place and route to a bitstream for both boards (about four minutes for all; name one or two to be quicker). On 2026-12-22 all 18 builds fitted and met timing, the largest being Life at 899 of 5,280 cells on the iCEBreaker and 1,101 of 8,640 on the Tang Nano 9K. **None of them has been run on a physical board yet.**
+`tests/capstones/boards.test.js` runs the first nine in the simulator (`tests/riscv/board.test.js` does the CPU) and reads their serial output. `node scripts/build-capstone-boards.mjs` takes them through place and route to a bitstream for both boards (about four minutes for all; name one or two to be quicker). On 2026-12-22 all 18 builds of the first nine fitted and met timing, the largest being Life at 899 of 5,280 cells on the iCEBreaker and 1,101 of 8,640 on the Tang Nano 9K. The CPU, added on 2026-12-23, is much bigger: 4,242 cells and 3,149, both met timing, and the iCEBreaker build takes several minutes by itself. **None of them has been run on a physical board yet.**
 
 ## Adding a capstone
 
@@ -156,4 +159,4 @@ Passing the last stage shows "Run it on a real board", there and on the capstone
 5. Write a `board.v` and the `board` entry in `capstones.js`, and add a test to `tests/capstones/boards.test.js`.
 6. Add the stages to `e2e/capstones.spec.js`.
 
-Good next ones: a direct-mapped cache in front of a slow memory (hit/miss, refill FSM, hit counter), an SPI flash reader, and yes, a small RISC-V core for people who want it.
+Good next ones: a direct-mapped cache in front of a slow memory (hit/miss, refill FSM, hit counter) (planned for unit 3 of the computer architecture course), and an SPI flash reader.

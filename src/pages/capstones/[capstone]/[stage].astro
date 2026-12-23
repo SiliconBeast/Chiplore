@@ -37,7 +37,7 @@ const problem = {
 };
 const checks = d.phases.filter((p) => p.check !== false).length;
 const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var(--link)');
-const payoffLabel = d.payoff ? { raster: 'Monitor', serial: d.payoff.show === 'terminal' ? 'Terminal' : 'Serial line', scope: 'Scope', analyzer: 'Analyzer', synth: 'Speaker', fifo: d.payoff.show === 'bridge' ? 'FIFO' : 'Pointers', motor: 'Motor', packet: 'Decoder', life: 'Cells' }[d.payoff.kind] : null;
+const payoffLabel = d.payoff ? { raster: 'Monitor', serial: d.payoff.show === 'terminal' ? 'Terminal' : 'Serial line', scope: 'Scope', analyzer: 'Analyzer', synth: 'Speaker', fifo: d.payoff.show === 'bridge' ? 'FIFO' : 'Pointers', motor: 'Motor', packet: 'Decoder', life: 'Cells', cpu: ({ alu: 'All ten answers', regs: 'Registers', imm: 'Bits', next: 'Branches', control: 'Datapath' } as Record<string, string>)[d.payoff.show!] ?? 'Run programs' }[d.payoff.kind] : null;
 const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id)}/`);
 ---
 <Base title={`${d.title} · ${cap.title}`} description={d.summary} active="Capstones" footer={false} search={{ kind: 'Problem', group: cap.title }}>
