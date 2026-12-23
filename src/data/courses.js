@@ -80,7 +80,7 @@ export const courses = [
     slug: 'computer-architecture',
     title: 'Computer architecture',
     art: 'arch',
-    blurb: "How a CPU really runs your code. Build a RISC-V core piece by piece, then watch real programs move through it. Pipelines, caches and buses come next.",
+    blurb: "How a CPU really runs your code. Build a RISC-V core piece by piece, then watch real programs move through it. It ends up as a small chip with a cache, a bus and interrupts.",
     meta: 'After digital logic',
     status: 'open',
     // The plan for every unit, and what each build stage will be: docs/cpu-course.md
@@ -134,9 +134,16 @@ export const courses = [
         title: 'Talking to the rest of the chip',
         skills: ['Ready and valid', 'Bus protocols', 'Traps and interrupts'],
         items: [
-          { kind: 'lesson', title: 'Ready, valid, and who goes first', minutes: 12 },
-          { kind: 'lesson', title: 'From APB to AXI', minutes: 14 },
-          { kind: 'lesson', title: 'Interrupts: stopping mid-program and coming back', minutes: 14 },
+          { kind: 'lesson', title: 'Ready, valid, and who goes first', href: '/learn/computer-architecture/ready-and-valid/', minutes: 12 },
+          { kind: 'lab', title: 'Build it: four places in a queue', href: '/capstones/riscv-soc/queue/', minutes: 35 },
+          { kind: 'lesson', title: 'Two clocks for a letter', href: '/learn/computer-architecture/two-clocks-for-a-letter/', minutes: 11 },
+          { kind: 'lab', title: 'Build it: a bridge to the bus', href: '/capstones/riscv-soc/apb-bridge/', minutes: 30 },
+          { kind: 'lab', title: 'Build it: an alarm clock', href: '/capstones/riscv-soc/timer/', minutes: 30 },
+          { kind: 'lesson', title: 'AXI is five handshakes', href: '/learn/computer-architecture/axi-is-five-handshakes/', minutes: 12 },
+          { kind: 'lesson', title: 'Stopping mid-program and coming back', href: '/learn/computer-architecture/stopping-and-coming-back/', minutes: 14 },
+          { kind: 'lab', title: 'Build it: where was I?', href: '/capstones/riscv-soc/trap-regs/', minutes: 45 },
+          { kind: 'lab', title: 'Build it: a CPU that can be interrupted', href: '/capstones/riscv-soc/trap-cpu/', minutes: 60 },
+          { kind: 'lab', title: 'Build it: the whole chip', href: '/capstones/riscv-soc/soc/', minutes: 40 },
         ],
       },
       {

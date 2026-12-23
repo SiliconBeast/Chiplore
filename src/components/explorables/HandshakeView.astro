@@ -1,0 +1,46 @@
+---
+// valid and ready, and what happens when each side waits for the other. Model: src/lib/explorables/bus.js.
+import './xp.css';
+import '../../styles/cpu.css';
+---
+<figure class="xp cpu" data-handshake>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Who goes first?</p>
+    <p class="caps quiet"><span style="color: var(--blue)">sender</span> · <span style="color: var(--link)">receiver</span></p>
+  </figcaption>
+  <p class="xp-prompt">Six letters have to get across. Change how each side behaves, and see how many arrive.</p>
+  <div class="cpu-in">
+    <label>The sender <select data-sender><option value="offers">offers, and keeps offering</option><option value="waits">waits for ready first</option><option value="quits">offers once, then moves on</option></select></label>
+    <label>The receiver <select data-receiver><option value="open">is ready when it’s free</option><option value="asks">waits for valid first</option></select></label>
+    <label>and needs a rest of <select data-rest><option value="0">no clocks</option><option value="1" selected>1 clock</option><option value="3">3 clocks</option></select></label>
+  </div>
+  <div data-wave></div>
+  <p class="pv-tally mono" data-tally></p>
+  <p class="xp-say" aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { handshake } from '../../lib/explorables/bus.js';
+  import { drawWave } from '../../scripts/bus-wave.js';
+  const ROWS = [{ name: 'valid', key: 'valid', side: 'out' }, { name: 'data', key: 'data', side: 'out', word: true }, { name: 'ready', key: 'ready', side: 'back' }];
+  document.querySelectorAll<HTMLElement>('[data-handshake]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const val = (s: string) => $<HTMLSelectElement>(s).value;
+    let at = 1;
+    const paint = () => {
+      const r = handshake({ sender: val('[data-sender]') as any, receiver: val('[data-receiver]') as any, rest: +val('[data-rest]') });
+      drawWave($<HTMLElement>('[data-wave]'), { rows: ROWS as any, log: r.log, at, pick: (c: number) => { at = c; paint(); } });
+      const l = r.log[at], say = $<HTMLElement>('[data-say]');
+      $('[data-tally]').textContent = `arrived: ${r.got || 'nothing'}${r.lost ? `   lost: ${r.lost}` : ''}`;
+      say.textContent = `Clock ${at + 1}. ` + (l.stuck ? 'The sender has a letter and waits for ready. The receiver is free and waits for valid. They’ll stand here forever.'
+        : l.moves ? `Both are 1, so ${l.data} moves on the edge at the end of this clock.`
+          : l.drops ? `${l.data} was offered, nobody took it, and the sender moves on. It’s gone.`
+            : l.valid ? `${l.data} is offered, but the receiver is still busy. The sender keeps everything as it is.`
+              : l.has ? 'The sender has a letter, but it waits for ready before it says so.'
+                : l.ready ? 'The receiver is ready, and there’s nothing to take. That’s fine.' : 'Nothing to send.');
+      say.className = `xp-say${r.stuck || r.lost ? ' bad' : l.moves ? ' good' : ''}`;
+    };
+    for (const s of ['[data-sender]', '[data-receiver]', '[data-rest]']) $(s).addEventListener('change', paint);
+    paint();
+  });
+</script>

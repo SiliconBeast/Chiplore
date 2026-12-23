@@ -224,3 +224,63 @@ test('wait_cpu: one instruction finishes again and again', () =>
 
 test('cached_cpu: a device goes through the cache', () =>
   failsOn('riscv-cache/05-cached-cpu', '.valid(valid && !io)', '.valid(valid)', 'Print a word'));
+
+test('queue: a full queue takes one more', () =>
+  failsOn('riscv-soc/01-queue', 'if (in_valid && in_ready) begin', 'if (in_valid) begin', 'Five into four'));
+
+test('queue: full and empty look the same', () =>
+  failsOn('riscv-soc/01-queue', '{~rd[2], rd[1:0]}', 'rd', ''));
+
+test('queue: forgets which came first when both sides move', () =>
+  failsOn('riscv-soc/01-queue', 'if (out_valid && out_ready) rd <=', 'else if (out_valid && out_ready) rd <=', ''));
+
+test('apb_bridge: no setup clock', () =>
+  failsOn('riscv-soc/02-apb-bridge', 'assign penable = access;', 'assign penable = valid;', ''));
+
+test('apb_bridge: doesn’t wait for pready', () =>
+  failsOn('riscv-soc/02-apb-bridge', 'wire finished = access && pready;', 'wire finished = access;', 'A device that needs three'));
+
+test('apb_bridge: stays in access for the next one', () =>
+  failsOn('riscv-soc/02-apb-bridge', 'access <= valid && !finished;', 'access <= valid;', ''));
+
+test('timer: rings only at the exact clock', () =>
+  failsOn('riscv-soc/03-timer', '(count >= compare)', '(count == compare)', ''));
+
+test('timer: compares as signed numbers', () =>
+  failsOn('riscv-soc/03-timer', '(count >= compare)', '($signed(count) >= $signed(compare))', 'Reset'));
+
+test('timer: acts in the setup clock too', () =>
+  failsOn('riscv-soc/03-timer', 'wire writing = psel && penable && pwrite;', 'wire writing = psel && pwrite;', ''));
+
+test('trap_regs: a pending timer is enough', () =>
+  failsOn('riscv-soc/04-trap-regs', 'irq && mtie && mie', 'irq && mie', 'All three'));
+
+test('trap_regs: interrupts stay on in the handler', () =>
+  failsOn('riscv-soc/04-trap-regs', "      mie    <= 1'b0;\n    end else if (mret)", '    end else if (mret)', 'An interrupt is taken'));
+
+test('trap_regs: mret always switches interrupts on', () =>
+  failsOn('riscv-soc/04-trap-regs', 'mie    <= mpie;', "mie    <= 1'b1;", ''));
+
+test('trap_cpu: comes back to the instruction after', () =>
+  failsOn('riscv-soc/05-trap-cpu', '.pc(x_pc), .mret(', '.pc(x_plus4), .mret(', ''));
+
+test('trap_cpu: the interrupted instruction finishes as well', () =>
+  failsOn('riscv-soc/05-trap-cpu', '.flush(trap && !stall)', ".flush(1'b0)", ''));
+
+test('trap_cpu: takes an interrupt on an empty stage', () =>
+  failsOn('riscv-soc/05-trap-cpu', 'assign trap = want && x_valid;', 'assign trap = want;', ''));
+
+test('trap_cpu: an interrupt in the middle of a stall saves twice', () =>
+  failsOn('riscv-soc/05-trap-cpu', '.trap(trap && !stall)', '.trap(trap)', 'In the middle'));
+
+test('trap_cpu: a csr instruction doesn’t wait for a load', () =>
+  failsOn('riscv-soc/05-trap-cpu', "d_csr && !d_instr[14] ? {d_instr[31:7], 7'b0010011} : d_instr", 'd_instr', ''));
+
+test('soc: a full queue swallows the letter', () =>
+  failsOn('riscv-soc/06-soc', 'pready = room || !pwrite;', "pready = 1'b1;", 'Seven letters'));
+
+test('soc: every device hears every store', () =>
+  failsOn('riscv-soc/06-soc', "wire sel_led    = psel && (paddr[5:4] == 2'd2);", 'wire sel_led    = psel;', ''));
+
+test('soc: a letter goes in twice', () =>
+  failsOn('riscv-soc/06-soc', '.in_valid(sel_serial && penable && pwrite)', '.in_valid(sel_serial && pwrite)', ''));

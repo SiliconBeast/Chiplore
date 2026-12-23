@@ -15,9 +15,10 @@ const cell = (name, title, v, next) => `<div class="${next !== undefined ? 'is-n
  *   compile: (prog: any, ends: string) => Promise<{ last: number, mem?: boolean, con?: boolean }>,
  *   paint: (at: number, last: number, animate: boolean) => void, stop?: () => void }} o
  *   unit: what one step is called.
+ *   traps: allow unit 4's csr instructions in the editor.
  *   extra: markup between the menu and the clock controls. compile: run the program, say how many clocks.
  */
-export function mountShell(root, { programs, program, extra = '', unit = 'clock', compile, paint, stop = () => {} }) {
+export function mountShell(root, { programs, program, extra = '', unit = 'clock', traps = false, compile, paint, stop = () => {} }) {
   root.classList.add('cpu');
   root.innerHTML = `
     <div class="cpu-top">
@@ -60,7 +61,7 @@ export function mountShell(root, { programs, program, extra = '', unit = 'clock'
   async function load(src, ends = '') {
     pause();
     let prog;
-    try { prog = assemble(src); if (!prog.words.length) throw new AsmError('There are no instructions in it.', 1); } catch (e) {
+    try { prog = assemble(src, { traps }); if (!prog.words.length) throw new AsmError('There are no instructions in it.', 1); } catch (e) {
       if (!(e instanceof AsmError)) throw e;
       $('[data-err]').textContent = `Line ${e.line}: ${e.message}`;
       return;

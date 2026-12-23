@@ -21,6 +21,21 @@ export const TABLE = {
   lui: { fmt: 'U', op: OP.LUI }, auipc: { fmt: 'U', op: OP.AUIPC },
 };
 
+// The few extra instructions of unit 4, for the registers that remember an interrupted program.
+// They're kept out of TABLE, because the CPUs of units 1 to 3 don't have them.
+export const SYSTEM = 0x73;
+export const CSR_OPS = { csrrw: 1, csrrs: 2, csrrc: 3, csrrwi: 5, csrrsi: 6, csrrci: 7 };
+export const CSR_NAMES = { 0x300: 'mstatus', 0x304: 'mie', 0x305: 'mtvec', 0x341: 'mepc', 0x342: 'mcause', 0x344: 'mip' };
+export const CSRS = Object.fromEntries(Object.entries(CSR_NAMES).map(([a, n]) => [n, Number(a)]));
+export const MRET = 0x30200073;
+export const encodeCsr = (name, { rd, src, csr }) => ((csr << 20) | (src << 15) | (CSR_OPS[name] << 12) | (rd << 7) | SYSTEM) >>> 0;
+/** { name, rd, src, csr, f3 } for a csr instruction, { name: 'mret' } for that one, or null. src is a register, or the constant if f3 > 3. */
+export function decodeCsr(w) {
+  if (w >>> 0 === MRET) return { name: 'mret' };
+  const f3 = (w >>> 12) & 7, name = Object.keys(CSR_OPS).find((n) => CSR_OPS[n] === f3);
+  return (w & 0x7f) === SYSTEM && name ? { name, rd: (w >>> 7) & 31, src: (w >>> 15) & 31, csr: w >>> 20, f3 } : null;
+}
+
 export const ABI = ['zero', 'ra', 'sp', 'gp', 'tp', 't0', 't1', 't2', 's0', 's1', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7',
   's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 't3', 't4', 't5', 't6'];
 
@@ -68,7 +83,8 @@ export function decode(w) {
 
 /** One instruction as text: 'addi x5, x0, 10'. With a pc, branch targets print as addresses. */
 export function disasm(w, pc) {
-  const d = decode(w);
+  const d = decode(w), s = d.name ? null : decodeCsr(w);
+  if (s) return s.name === 'mret' ? 'mret' : `${s.name} x${s.rd}, ${CSR_NAMES[s.csr] ?? `0x${s.csr.toString(16)}`}, ${s.f3 > 3 ? '' : 'x'}${s.src}`;
   if (!d.name) return `.word 0x${u32(w).toString(16).padStart(8, '0')}`;
   const x = (n) => `x${n}`, imm = s32(d.imm);
   const to = pc === undefined ? (imm < 0 ? `${imm}` : `+${imm}`) : `0x${u32(pc + imm).toString(16)}`;

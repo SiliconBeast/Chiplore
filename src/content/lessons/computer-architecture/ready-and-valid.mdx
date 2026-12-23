@@ -1,0 +1,100 @@
+---
+title: Ready, valid, and who goes first
+course: computer-architecture
+unit: 4
+order: 1
+minutes: 12
+art: arch
+level: Advanced
+skill: Ready and valid
+summary: Two blocks that know nothing about each other can still pass data without losing any. It takes two wires and one rule about who may wait for whom.
+next:
+  title: Two clocks for a letter
+  href: /learn/computer-architecture/two-clocks-for-a-letter/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import HandshakeView from '../../../components/explorables/HandshakeView.astro';
+
+Your CPU can store a letter every clock. The serial line on your board needs about 80 clocks to send one. If the CPU simply puts letters on the wires and hopes, 79 of every 80 are gone.
+
+You could count to 80 between stores. Then someone changes the clock speed, or the line, and your count is wrong. It's better if the two of them talk.
+
+## Two wires
+
+The sender drives `valid`. It means: there's something on the data wires, and you can have it.
+
+The receiver drives `ready`. It means: if you have something, I'll take it.
+
+When both are 1 at a clock edge, the data moves. At any other edge, nothing does. That's the whole protocol, and both sides see the same two wires, so they always agree on what happened.
+
+<HandshakeView />
+
+Try it as it stands first. The receiver needs a clock of rest after every letter, so B and C have to wait their turn. Now give it three clocks. It gets slower, and all six letters still arrive in order.
+
+## Keep offering
+
+Set the sender to **offers once, then moves on**. B and E are gone.
+
+A sender that has raised `valid` has to keep it up, with the same data, until it sees `ready`. It can't know on which clock the receiver will look. In Verilog that usually means the data register only changes when it's empty or has just been emptied:
+
+<Verilog file="sender.v" code={`module sender (
+    input  wire       clk, rst,
+    input  wire       in_valid,
+    input  wire [7:0] in_data,
+    output reg        out_valid,
+    output reg  [7:0] out_data,
+    input  wire       out_ready
+  );
+    always @(posedge clk)
+      if (rst)
+        out_valid <= 1'b0;
+      else if (!out_valid || out_ready) begin
+        out_valid <= in_valid;
+        out_data  <= in_data;
+      end
+  endmodule`} sim={{ inputs: { rst: [1, 0], in_valid: [0, 1, 0, 0, 0, 1, 0], in_data: [0, 7, 0, 0, 0, 9, 0], out_ready: [0, 0, 0, 0, 1, 0, 1, 0] } }} radix={{ in_data: 'dec', out_data: 'dec' }} label="A register that holds its offer" />
+
+Look at the 7 in the waves. It's offered for three clocks before anyone takes it, and it doesn't move.
+
+`!out_valid || out_ready` says that this register is free, or it's about to be. You'll write that condition many times in your life.
+
+## Who may wait
+
+Now set the sender to wait for `ready`, and the receiver to wait for `valid`. Each one is being polite. Nothing ever moves.
+
+It's a **deadlock**, and neither block has a bug that you could find by looking at it alone. Two people built two blocks that both work in their own tests. So the rule has to be fixed before anyone starts:
+
+- The sender may **not** wait for `ready` before it raises `valid`.
+- The receiver may wait for `valid` before it raises `ready`. It may also raise it early.
+
+One side is allowed to wait, so the other can't be.
+
+<Note term="Backpressure">When a receiver drops ready, the block before it fills up and drops its own ready, and so on up the chain. The stop travels backwards through the design until it reaches someone who can wait. For your CPU, that's the stall wire from unit 3.</Note>
+
+## Somewhere to wait
+
+A handshake makes a fast sender safe. It doesn't make a slow receiver fast. If letters come in bursts, put a **queue** in between. It takes them at the speed of the CPU and gives them out at the speed of the line, with a handshake on each side.
+
+That's your next build. Four places are enough for four stores in a row without any waiting. The fifth has to wait for the line, because a queue helps with bursts and not with a sender that's faster all the time.
+
+<InSilicon>
+The rule about waiting is in the AXI specification, which most of the industry builds to: a source must not wait for READY before it asserts VALID, and once VALID is up it stays up until the handshake.[^axi] PicoRV32 talks to memory the same way. Its `mem_valid` "stays high until the peer asserts `mem_ready`", and its outputs don't change in the meantime.[^pico] Ibex uses the names `data_req_o` and `data_gnt_i` for the same pair.[^ibex]
+</InSilicon>
+
+<Quiz
+  skill="Ready and valid"
+  question="A receiver keeps ready at 1 all day. A sender raises valid for exactly three clocks in a row. How many items moved?"
+  options={['Three', 'One', 'None, valid has to fall in between', 'It depends on whether the data changed']}
+  answer={0}
+  right="Right. Every edge with both at 1 is a transfer. Three edges, three items, even if all three are the same number."
+  wrong="Look at each clock edge by itself. What does it take for data to move at an edge?"
+/>
+
+Handshakes come up in interviews all the time. When your queue works, try the [pipeline stage](/Chiplore/practice/arbiters/pipeline-stage/) and the [skid buffer](/Chiplore/practice/arbiters/skid-buffer/) in the problem bank. The second one is harder than it looks.
+
+[^axi]: Arm, AMBA AXI and ACE Protocol Specification, IHI 0022, the section on the handshake process. https://developer.arm.com/documentation/ihi0022/latest/
+[^pico]: PicoRV32 README, "PicoRV32 Native Memory Interface". https://github.com/YosysHQ/picorv32
+[^ibex]: Ibex documentation, Load-Store Unit. https://github.com/lowRISC/ibex/blob/master/doc/03_reference/load_store_unit.rst
