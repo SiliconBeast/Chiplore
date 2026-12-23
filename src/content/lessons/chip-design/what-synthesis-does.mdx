@@ -30,15 +30,15 @@ This block picks one of two inputs and stores it in a register on each clock edg
   mode="synth"
   view="schematic"
   code={`module pick (
-  input  wire       clk,
-  input  wire       sel,
-  input  wire [1:0] a,
-  input  wire [1:0] b,
-  output reg  [1:0] y
-);
-  always @(posedge clk)
-    y <= sel ? b : a;
-endmodule`}
+    input  wire       clk,
+    input  wire       sel,
+    input  wire [1:0] a,
+    input  wire [1:0] b,
+    output reg  [1:0] y
+  );
+    always @(posedge clk)
+      y <= sel ? b : a;
+  endmodule`}
   sim={{ inputs: { sel: [0, 1, 1, 0, 1], a: [1, 1, 2, 2, 3], b: [2, 3, 3, 0, 0] }, cycles: 6 }}
   order={['clk', 'sel', 'a', 'b', 'y']}
 />

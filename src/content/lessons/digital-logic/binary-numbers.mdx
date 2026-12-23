@@ -1,0 +1,142 @@
+---
+title: Binary numbers
+course: digital-logic
+unit: 1
+order: 2
+minutes: 12
+art: gate
+skill: Binary and bits
+summary: A wire can only say 0 or 1. Put a few side by side, give each one a value, and they can hold any number you like, including negative ones.
+next:
+  title: Truth tables and Boolean algebra
+  href: /learn/digital-logic/truth-tables/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import ByteReader from '../../../components/explorables/ByteReader.astro';
+
+A temperature sensor on your desk reads 23 °C. Outside it's −5. The chip behind it has wires, and a wire knows two words: 0 and 1. How do you say 23 with that? And how do you say *minus* anything, when there's no wire for a minus sign?
+
+## Give each wire a value
+
+You already do this in decimal. In 352 the 3 isn't worth three. It's worth three hundreds, because of where it stands. Each place is worth ten times the one to its right, because there are ten digits to choose from.
+
+A wire has two digits to choose from, so each place is worth **two** times the one to its right: 1, 2, 4, 8, 16 and so on. To read a binary number, add up the places that hold a 1.
+
+$$
+1101_2 = 8 + 4 + 0 + 1 = 13
+$$
+
+The small 2 says "this is binary", since 1101 is also a perfectly good decimal number. In general, for bits $b_{n-1} \ldots b_1 b_0$:
+
+$$
+N = \sum_{i=0}^{n-1} b_i \cdot 2^i
+$$
+
+$b_i$ is the bit in place $i$, and places are counted from 0 on the right. That's why the rightmost bit is called bit 0. It has a value of $2^0 = 1$.
+
+<Note term="MSB and LSB">The most significant bit is the leftmost one, worth the most. The least significant bit is bit 0, on the right, worth 1.</Note>
+
+## How far can you count?
+
+Each extra wire doubles the number of patterns. With $n$ bits there are $2^n$ of them, and one is used for zero, so you can count from 0 to $2^n - 1$.
+
+| Bits | Patterns | Biggest number |
+| --- | --- | --- |
+| 4 | 16 | 15 |
+| 8 | 256 | 255 |
+| 10 | 1,024 | 1,023 |
+| 16 | 65,536 | 65,535 |
+| 32 | 4,294,967,296 | 4,294,967,295 |
+
+It's worth remembering that ten bits is about a thousand. Then twenty is about a million and thirty about a billion, and you can size most things in your head.
+
+## Going the other way
+
+To write 23 in binary, keep taking the biggest place that still fits.
+
+1. 16 fits in 23. That leaves 7.
+2. 8 doesn't fit in 7.
+3. 4 fits. That leaves 3.
+4. 2 fits. That leaves 1.
+5. 1 fits. Nothing left.
+
+So the places 16, 4, 2 and 1 are on and 8 is off: $23 = 10111_2$. Five bits. A sensor that only ever reads 0 to 31 could stop there, and every wire you leave out is one less to route, store and power.
+
+## Hex: binary you can read aloud
+
+Thirty-two ones and zeros in a row are hard to copy without a slip. So engineers write them in **hexadecimal**, base 16. Four bits have sixteen patterns, so four bits are always exactly one hex digit. The digits run 0 to 9 and then A to F for 10 to 15.
+
+$$
+\underbrace{1010}_{\text{A}}\ \underbrace{1000}_{8} = \text{A8}_{16} = 10 \times 16 + 8 = 168
+$$
+
+You don't do arithmetic to convert. You split the bits into fours, from the right, and swap each group for its digit. When you get to Verilog you'll write the size first, then the base: `8'b1010_1000`, `8'hA8` and `8'd168` are three spellings of the same eight wires. The underscore is only there for your eyes.[^literals]
+
+## Below zero
+
+Here's the trick that makes negative numbers work. Keep every place as it is, but make the **top** one negative. In eight bits the places become
+
+$$
+-128,\ 64,\ 32,\ 16,\ 8,\ 4,\ 2,\ 1
+$$
+
+If the top bit is 1 you start at −128 and the other bits climb back up. −5 is $-128 + 123$, and 123 is $64 + 32 + 16 + 8 + 2 + 1$, so −5 is `1111 1011`. This is called **two's complement**, and with $n$ bits it covers
+
+$$
+-2^{n-1} \ \text{ to } \ 2^{n-1} - 1
+$$
+
+For eight bits that's −128 to 127. Still 256 patterns. They've been shared out differently.
+
+<ByteReader />
+
+There's a quick way to turn a number into its opposite, and the figure shows it: **flip every bit, then add 1**. It works because a number and its flipped copy have a 1 in every place between them. All ones is −1. So $x + \bar{x} = -1$, and moving things around gives $-x = \bar{x} + 1$.
+
+### Why not just use a minus-sign bit?
+
+You could spend the top bit on a sign and leave the rest alone. People tried it. You get two zeros, +0 and −0, and the circuit that adds has to look at the signs before it knows whether to add or subtract.
+
+Two's complement needs none of that. Add the bits as if they were ordinary positive numbers and drop the carry that falls off the end. Here's $5 + (-3)$ in four bits:
+
+$$
+0101 + 1101 = 1\,0010 \ \rightarrow\ 0010 = 2
+$$
+
+The adder never found out that one of them was negative. One circuit does signed and unsigned, and with the flip and the extra 1 it also does subtraction. Almost every processor you can buy works this way.
+
+There's a catch. Since the bits don't say which reading you meant, you have to keep track. `1111 1011` is 251 or −5, and "is it smaller than 10?" has a different answer for each. Adding is the same circuit either way. Comparing isn't.
+
+<InSilicon title="In real aircraft">
+In 2015 the US aviation regulator told airlines flying the Boeing 787 to switch each plane's electrical power off and on again at least once every 120 days. A counter inside the generator control units overflowed after 248 days of continuous power. If all four main units had been switched on together, they would all shut down together, and the plane would lose its AC power.[^faa]
+
+The order doesn't say how wide the counter was. But try a signed 32-bit counter ticking a hundred times a second. It runs out after $2^{31}$ ticks:
+
+$$
+\frac{2^{31}}{100 \times 86{,}400} \approx 248.6 \ \text{days}
+$$
+
+That's our guess, not the FAA's finding, but the match is hard to ignore. Read as unsigned, the same 32 wires would have lasted 497 days. Whenever you choose a width, work out when it wraps and decide what happens then.
+</InSilicon>
+
+<Quiz
+  skill="Binary and bits"
+  question="A counter has to go from 0 to 1000. What's the smallest number of bits that will do?"
+  options={['8', '9', '10', '1000']}
+  answer={2}
+  right="Right. Nine bits stop at 511. Ten go up to 1023."
+  wrong="n bits count up to 2ⁿ − 1. What's the first power of two past 1000?"
+/>
+
+<Quiz
+  skill="Binary and bits"
+  question="Read 1111 1110 as an 8-bit signed number. What is it?"
+  options={['254', '−2', '−126', '−1']}
+  answer={1}
+  right="Right. −128 + 126 = −2. Or flip it and add 1: 0000 0010, which is 2."
+  wrong="The top bit is worth −128 and the rest add up as usual. What do 64 + 32 + 16 + 8 + 4 + 2 come to?"
+/>
+
+[^literals]: Sized number literals in Verilog and SystemVerilog, including underscores: IEEE Std 1800-2023, clause 5.7. Free through the IEEE GET program. https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^faa]: Federal Aviation Administration, Airworthiness Directive 2015-09-07, The Boeing Company Airplanes, 80 FR 24789, 1 May 2015. https://www.federalregister.gov/documents/2015/05/01/2015-10066/airworthiness-directives-the-boeing-company-airplanes

@@ -41,25 +41,25 @@ Chain $n$ full adders, each one's $c_{out}$ feeding the next one's $c_{in}$, and
   file="add4.v"
   top="add4"
   code={`module full_adder (input a, b, cin, output s, cout);
-  assign s    = a ^ b ^ cin;
-  assign cout = (a & b) | (cin & (a ^ b));
-endmodule
+    assign s    = a ^ b ^ cin;
+    assign cout = (a & b) | (cin & (a ^ b));
+  endmodule
 
-module add4 (
-  input  wire [3:0] a,
-  input  wire [3:0] b,
-  output wire [4:0] sum
-);
-  wire [4:0] c;
-  assign c[0] = 1'b0;
-  genvar i;
-  generate
-    for (i = 0; i < 4; i = i + 1) begin : col
-      full_adder fa (.a(a[i]), .b(b[i]), .cin(c[i]), .s(sum[i]), .cout(c[i+1]));
-    end
-  endgenerate
-  assign sum[4] = c[4];
-endmodule`}
+  module add4 (
+    input  wire [3:0] a,
+    input  wire [3:0] b,
+    output wire [4:0] sum
+  );
+    wire [4:0] c;
+    assign c[0] = 1'b0;
+    genvar i;
+    generate
+      for (i = 0; i < 4; i = i + 1) begin : col
+        full_adder fa (.a(a[i]), .b(b[i]), .cin(c[i]), .s(sum[i]), .cout(c[i+1]));
+      end
+    endgenerate
+    assign sum[4] = c[4];
+  endmodule`}
   sim={{ clock: null, inputs: { a: [3, 7, 15, 9, 15], b: [1, 1, 1, 6, 15] } }}
   order={['a', 'b', 'c', 'sum']}
   view="schematic"

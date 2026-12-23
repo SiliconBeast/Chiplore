@@ -1,0 +1,146 @@
+---
+// Eight bits you can flip, read as unsigned or signed. Each 1 is a jump along the
+// number line; switching the reading moves the answer without touching a bit.
+import './xp.css';
+const id = `br-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-bytereader>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · One byte, two readings</p>
+    <p class="caps quiet">click a bit to flip it</p>
+  </figcaption>
+  <p class="xp-prompt">Make 100. Then switch to signed and make −100. Two buttons will get you there.</p>
+  <div class="xp-btns" style="justify-content: space-between">
+    <div class="xp-seg" role="group" aria-label="How to read the bits">
+      <button type="button" data-read="unsigned" aria-pressed="true">Unsigned</button>
+      <button type="button" data-read="signed" aria-pressed="false">Signed</button>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px">
+      <button type="button" class="btn sm" data-flip>Flip every bit</button>
+      <button type="button" class="btn sm" data-add>Add 1</button>
+    </div>
+  </div>
+  <div class="xp-fig"><svg viewBox="0 0 640 286" role="group" aria-label="Eight bits, and the number line they add up on" data-svg></svg></div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Value</span><span class="xp-v" data-val></span></div>
+    <div class="xp-stat"><span class="xp-k">Binary</span><span class="xp-v" data-bin></span></div>
+    <div class="xp-stat"><span class="xp-k">Hex</span><span class="xp-v" data-hex></span></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+<style is:global>
+  .xp .br-bit { cursor: pointer; }
+  .xp .br-bit rect { fill: transparent; stroke: var(--line2); }
+  .xp .br-bit:hover rect { stroke: var(--line3); }
+  .xp .br-bit text { font-family: var(--dots); font-weight: 900; font-size: 32px; fill: var(--line3); pointer-events: none; }
+  .xp .br-bit.one text { fill: var(--link); }
+  .xp text.br-hex { font-family: var(--dots); font-weight: 900; font-size: 20px; fill: var(--text); }
+  .xp .br-hops text { paint-order: stroke; stroke: var(--bg); stroke-width: 6px; }
+  .xp .br-hop { fill: none; stroke: var(--link); stroke-width: 1.8; }
+</style>
+
+<script>
+  import { el, tween, MS } from '../../lib/explorables/kit.js';
+  import { addOne, bit, flipAll, hexDigits, hops, range, toBinary, value, weight } from '../../lib/explorables/binary.js';
+
+  const W = 64, X0 = 64, TOP = 26, H = 50;          // the row of bits
+  const LINE = 240;                                  // the number line
+  const nx = (v: number) => 40 + ((v + 128) / 383) * 560; // -128..255 across the figure
+  const n = (v: number) => (v < 0 ? `−${-v}` : String(v));
+  const sum = (byte: number, signed: boolean) => hops(byte, signed).map((h: any, k: number) => (k ? `+ ${h.w}` : n(h.w))).join(' ');
+
+  document.querySelectorAll<HTMLElement>('[data-bytereader]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    let byte = 0b00101101, signed = false, did = '', was = byte;
+    let shown = value(byte, signed), stop = () => {};
+
+    const bits = Array.from({ length: 8 }, (_, k) => {
+      const i = 7 - k, x = X0 + k * W;
+      const w = el('text', { x: x + W / 2, y: TOP - 10, 'text-anchor': 'middle', class: 'lbl' }, svg);
+      const g = el('g', { class: 'br-bit', role: 'button', tabindex: 0, 'data-bit': i }, svg);
+      el('rect', { x, y: TOP, width: W, height: H }, g);
+      const t = el('text', { x: x + W / 2, y: TOP + 36, 'text-anchor': 'middle' }, g);
+      const flip = () => { was = byte; byte ^= 1 << i; did = 'bit'; update(); };
+      g.addEventListener('click', flip);
+      g.addEventListener('keydown', (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+      return { i, w, g, t };
+    });
+    // Four bits make one hex digit.
+    const hex = [0, 1].map((k) => {
+      const a = X0 + k * 4 * W + 6, b = a + 4 * W - 12, y = TOP + H + 8;
+      el('path', { d: `M${a} ${y}v7H${b}v-7`, class: 'wire' }, svg);
+      return el('text', { x: (a + b) / 2, y: y + 28, 'text-anchor': 'middle', class: 'br-hex' }, svg);
+    });
+
+    el('path', { d: `M${nx(-128)} ${LINE}H${nx(255)}`, class: 'wire' }, svg);
+    const reach = el('path', { stroke: 'var(--text2)', 'stroke-width': 2.5, fill: 'none' }, svg);
+    const ticks = [-128, 0, 127, 255].map((v) => {
+      el('path', { d: `M${nx(v)} ${LINE - 5}v10`, class: 'wire' }, svg);
+      const t = el('text', { x: nx(v), y: LINE + 24, 'text-anchor': 'middle' }, svg);
+      t.textContent = n(v);
+      return { v, t };
+    });
+    const arcs = el('g', { class: 'br-hops' }, svg);
+    const dot = el('circle', { cy: LINE, r: 6, style: 'fill: var(--link); stroke: var(--bg); stroke-width: 2' }, svg);
+
+    function drawHops() {
+      arcs.replaceChildren();
+      for (const h of hops(byte, signed) as any[]) {
+        const a = nx(h.from), b = nx(h.to), up = 8 + Math.abs(b - a) * 0.3;
+        el('path', { class: 'br-hop', d: `M${a} ${LINE - 3}Q${(a + b) / 2} ${LINE - 3 - up * 1.5} ${b} ${LINE - 3}` }, arcs);
+        if (Math.abs(h.w) >= 16) el('text', { x: (a + b) / 2, y: LINE - 10 - up * 0.75, 'text-anchor': 'middle', class: 'lbl' }, arcs).textContent = `${h.w < 0 ? '−' : '+'}${Math.abs(h.w)}`;
+      }
+    }
+
+    function update() {
+      const v = value(byte, signed), [lo, hi] = range(signed), h = hexDigits(byte);
+      bits.forEach(({ i, w, g, t }) => {
+        const on = bit(byte, i);
+        w.textContent = n(weight(i, signed));
+        t.textContent = String(on);
+        g.setAttribute('class', `br-bit ${on ? 'one' : ''}`);
+        g.setAttribute('aria-pressed', String(!!on));
+        g.setAttribute('aria-label', `Bit ${i}, worth ${weight(i, signed)}`);
+      });
+      hex.forEach((t, k) => { t.textContent = h[k]; });
+      reach.setAttribute('d', `M${nx(lo)} ${LINE}H${nx(hi)}`);
+      ticks.forEach(({ v: at, t }) => t.setAttribute('class', at >= lo && at <= hi ? 'lbl' : ''));
+      root.querySelectorAll<HTMLButtonElement>('[data-read]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.read === 'signed') === signed)));
+      $('[data-val]').textContent = n(v); $('[data-bin]').textContent = toBinary(byte); $('[data-hex]').textContent = h;
+      const s = story(v);
+      $('[data-say]').innerHTML = s.text; $('[data-say]').className = `xp-say ${s.tone}`;
+
+      // The dot walks from the old answer to the new one, so a wrap or a change of reading is a visible jump.
+      stop();
+      const from = shown;
+      drawHops();
+      stop = tween(MS.slow, (k: number) => { shown = from + (v - from) * k; dot.setAttribute('cx', String(nx(shown))); });
+    }
+
+    function story(v: number) {
+      const before = value(was, signed), top = bit(byte, 7);
+      if (did === 'add' && v < before) return { tone: 'bad', text: signed
+        ? `<b>127 + 1 gave −128.</b> The carry ran into the top bit, and the top bit is worth −128. The adder did nothing wrong. Eight signed bits have no way to write 128.`
+        : `<b>255 + 1 gave 0.</b> Every bit was 1, so the carry ran the whole way and fell off the end. 256 needs a ninth bit.` };
+      if (did === 'flip') return { tone: 'good', text: signed
+        ? `Flipping every bit took ${n(before)} to ${n(v)}. The two always add up to −1, which is why one more <b>Add 1</b> lands on ${before === -128 ? '−128 again. It is the one number with no opposite here' : `<b>${n(-before)}</b>`}.`
+        : `Flipping every bit took ${before} to ${v}. The two always add up to 255, because between them they have every bit set once.` };
+      if (did === 'read' && top) return { tone: 'good', text: `Not one bit changed. The top bit went from being worth ${signed ? '128 to −128' : '−128 to 128'}, so the answer moved by 256: <b>${n(value(byte, !signed))} became ${n(v)}</b>.` };
+      if (did === 'read') return { tone: 'good', text: `Still ${v}. The top bit is 0, so it doesn't matter what it's worth. Set it and switch again.` };
+      if (!byte) return { tone: '', text: 'No bits set, so nothing to add. Zero is zero in both readings.' };
+      if (!signed && byte === 100) return { tone: 'good', text: `<b>64 + 32 + 4 = 100.</b> Now switch to signed, flip every bit and add 1.` };
+      if (signed && v === -100) return { tone: 'good', text: `<b>${sum(byte, true)} = −100.</b> Read the same bits as unsigned and they say 156, which is 256 − 100.` };
+      const many = hops(byte, signed).length > 1;
+      return { tone: '', text: `${many ? `${sum(byte, signed)} = ` : 'One bit set: '}<b>${n(v)}</b>.${signed && top ? ' The top bit takes you down to −128 and every other 1 climbs back up.' : ''}` };
+    }
+
+    $('[data-add]').addEventListener('click', () => { was = byte; byte = addOne(byte); did = 'add'; update(); });
+    $('[data-flip]').addEventListener('click', () => { was = byte; byte = flipAll(byte); did = 'flip'; update(); });
+    root.querySelectorAll<HTMLButtonElement>('[data-read]').forEach((b) => b.addEventListener('click', () => {
+      const s = b.dataset.read === 'signed';
+      if (s !== signed) { signed = s; did = 'read'; update(); }
+    }));
+    update();
+  });
+</script>
