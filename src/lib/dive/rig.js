@@ -23,8 +23,10 @@ export const LEVELS = [
 ];
 export const LAST = LEVELS.length - 1;
 
+// The functions below take a list of levels, so another dive can have its own. The home page's is the default.
+
 /** Size of level i inside level i - 1. */
-export const ratio = (i) => LEVELS[i].mm / LEVELS[i - 1].mm;
+export const ratio = (i, levels = LEVELS) => levels[i].mm / levels[i - 1].mm;
 
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const smooth = (x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
@@ -33,12 +35,12 @@ export const ramp = (x, a, b) => smooth((x - a) / (b - a));
 const mix = (a, b, f) => a + (b - a) * f;
 
 /** The camera at zoom z (0 = board .. 4 = transistor), in the units of level `base`. */
-export function poseAt(z) {
-  const zz = clamp(z, 0, LAST);
-  const base = Math.min(LAST - 1, Math.floor(zz));
+export function poseAt(z, levels = LEVELS) {
+  const last = levels.length - 1, zz = clamp(z, 0, last);
+  const base = Math.min(last - 1, Math.floor(zz));
   const f = zz - base;
-  const a = LEVELS[base].pose, b = LEVELS[base + 1].pose;
-  const s = ratio(base + 1), p = LEVELS[base + 1].slot;
+  const a = levels[base].pose, b = levels[base + 1].pose;
+  const s = ratio(base + 1, levels), p = levels[base + 1].slot;
   const d1 = b.d * s;
   // Equal steps of z multiply the magnification equally, so the dive never seems to speed up.
   const d = Math.exp(mix(Math.log(a.d), Math.log(d1), f));
@@ -46,29 +48,29 @@ export function poseAt(z) {
   const w = (d - d1) / (a.d - d1);
   const t = [0, 1, 2].map((k) => { const end = p[k] + s * b.t[k]; return end + (a.t[k] - end) * w; });
   const e = smooth(f);
-  const light = [0, 1].map((k) => mix(LEVELS[base].light[k], LEVELS[base + 1].light[k], e));
+  const light = [0, 1].map((k) => mix(levels[base].light[k], levels[base + 1].light[k], e));
   return { base, t, d, light, az: mix(a.az, b.az, e), pol: mix(a.pol, b.pol, e) };
 }
 
 /** Where each level goes in the rescaled world: [{ s, x, y, z }], same order as LEVELS. */
-export function placeLevels(pose) {
-  const out = new Array(LEVELS.length);
+export function placeLevels(pose, levels = LEVELS) {
+  const out = new Array(levels.length);
   const s = VIEW / pose.d;
   out[pose.base] = { s, x: -pose.t[0] * s, y: -pose.t[1] * s, z: -pose.t[2] * s };
-  for (let i = pose.base + 1; i < LEVELS.length; i++) {
-    const up = out[i - 1], [px, py, pz] = LEVELS[i].slot;
-    out[i] = { s: up.s * ratio(i), x: up.x + px * up.s, y: up.y + py * up.s, z: up.z + pz * up.s };
+  for (let i = pose.base + 1; i < levels.length; i++) {
+    const up = out[i - 1], [px, py, pz] = levels[i].slot;
+    out[i] = { s: up.s * ratio(i, levels), x: up.x + px * up.s, y: up.y + py * up.s, z: up.z + pz * up.s };
   }
   for (let i = pose.base - 1; i >= 0; i--) {
-    const down = out[i + 1], [px, py, pz] = LEVELS[i + 1].slot;
-    const k = down.s / ratio(i + 1);
+    const down = out[i + 1], [px, py, pz] = levels[i + 1].slot;
+    const k = down.s / ratio(i + 1, levels);
     out[i] = { s: k, x: down.x - px * k, y: down.y - py * k, z: down.z - pz * k };
   }
   return out;
 }
 
 /** Millimetres across the picture at the target, for a view `width` world units wide there. */
-export const fieldOfView = (pose, width) => width * (pose.d / VIEW) * LEVELS[pose.base].mm;
+export const fieldOfView = (pose, width, levels = LEVELS) => width * (pose.d / VIEW) * levels[pose.base].mm;
 
 /** 96 -> "96 mm", 0.0301 -> "30 µm". */
 export function formatSize(mm) {
@@ -77,15 +79,15 @@ export function formatSize(mm) {
 }
 
 /** Scroll progress (0..1 over the whole track) to zoom. Each level gets a slow patch to look around in. */
-export function zoomAt(progress) {
-  const x = clamp(progress) * LAST, i = Math.min(LAST - 1, Math.floor(x));
+export function zoomAt(progress, last = LAST) {
+  const x = clamp(progress) * last, i = Math.min(last - 1, Math.floor(x));
   return i + smooth((x - i - 0.12) / 0.76);
 }
 /** The inverse, for the slider and the level buttons. */
-export function progressAt(zoom) {
-  const z = clamp(zoom, 0, LAST);
-  if (z === Math.round(z)) return z / LAST;
+export function progressAt(zoom, last = LAST) {
+  const z = clamp(zoom, 0, last);
+  if (z === Math.round(z)) return z / last;
   let lo = 0, hi = 1;
-  for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (zoomAt(m) < z) lo = m; else hi = m; }
+  for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (zoomAt(m, last) < z) lo = m; else hi = m; }
   return (lo + hi) / 2;
 }

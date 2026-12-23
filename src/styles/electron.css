@@ -1,0 +1,130 @@
+/* Follow the electron: one tall band, a stage that sticks to it. Scrolling through the band is the way down. */
+.el-band { position: relative; overflow: clip; height: calc(100svh - var(--head, 77px) + 5 * 85svh); }
+html.el-flat .el-band, html.el-still .el-band { height: auto; }
+.el-stage { position: sticky; top: var(--head, 77px); height: calc(100svh - var(--head, 77px)); min-height: 460px; overflow: hidden; }
+.el-view { position: absolute; inset: 0; }
+.el-view canvas, .el-still-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity var(--slow) linear; }
+.el-view.ready canvas { opacity: 1; }
+.el-still-img { display: none; }
+html.el-flat .el-view canvas, html.el-flat .el-load { display: none; }
+html.el-flat .el-still-img { display: block; opacity: 1; left: auto; right: 90px; width: min(100% - 90px, 1100px); object-fit: contain; object-position: right center; }
+.el-load { position: absolute; left: 62%; top: 46%; transform: translateX(-50%); margin: 0; font-size: 15px; color: var(--text3); transition: opacity var(--base) linear; }
+.el-view.ready .el-load { opacity: 0; }
+/* The words sit on the picture's dark side. */
+.el-view::before, .el-view::after { content: ''; position: absolute; z-index: 1; pointer-events: none; }
+.el-view::before { left: 0; top: 0; bottom: 0; width: calc(max(0px, (100vw - 1240px) / 2) + 560px); background: linear-gradient(90deg, var(--bg) 62%, transparent); opacity: .9; }
+.el-view::after { left: 0; right: 0; bottom: 0; height: 130px; background: linear-gradient(transparent, var(--bg) 70%); }
+
+.el-tags { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.el-tag { position: absolute; left: 0; top: 0; margin-top: -40px; padding: 0 0 26px 7px; font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; color: var(--text); text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg), 0 0 2px var(--bg); opacity: 0; transition: opacity var(--base) var(--ease); }
+.el-tag.on { opacity: 1; }
+.el-tag::before { content: ''; position: absolute; left: 0; bottom: 0; width: 1px; height: 26px; background: var(--text2); }
+.el-tag.below { margin-top: 0; padding: 26px 0 0 7px; }
+.el-tag.below::before { bottom: auto; top: 0; }
+.el-tag.flat, .el-tag.left { margin-top: -6px; padding: 0; }
+.el-tag.flat::before, .el-tag.left::before { display: none; }
+.el-tag.flat { color: var(--text2); transition: opacity var(--base) var(--ease), color var(--base) var(--ease); }
+.el-tag.flat.mine { color: var(--link); font-weight: 600; }
+.el-tag.left { font-family: var(--mono); font-size: 14px; }
+
+.el-main { position: relative; z-index: 3; height: 100%; display: flex; align-items: center; padding-bottom: 90px; pointer-events: none; }
+.el-words { width: 380px; max-width: 100%; }
+.el-words section { pointer-events: auto; }
+.el-words section:not([hidden]) { animation: elIn var(--morph) var(--ease) both; }
+@keyframes elIn { from { opacity: 0; } }
+.el-title { margin: 0; font-size: 34px; font-weight: 600; line-height: 1.12; letter-spacing: -.025em; text-wrap: balance; }
+h1.el-title { font-size: 42px; letter-spacing: -.035em; }
+.el-body { margin: 14px 0 0; font-size: 17px; line-height: 1.6; color: var(--body); }
+.el-note { margin: 16px 0 0; font-size: 14px; line-height: 1.6; color: var(--text2); }
+.el-note.bad { color: var(--red); }
+.el-code { display: grid; gap: 2px; margin: 22px 0 0; padding-left: 16px; border-left: 2px solid var(--line3); font-size: 18px; line-height: 36px; }
+.el-code input { width: 5.6ch; height: 32px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line3); background: none; color: var(--amber); font: inherit; appearance: textfield; -moz-appearance: textfield; }
+.el-code input::-webkit-inner-spin-button { display: none; }
+.el-code input:hover, .el-code input:focus { border-color: var(--accent); }
+.el-code input:invalid { color: var(--red); border-color: var(--red); }
+.el-go { display: flex; gap: 10px; margin-top: 22px; }
+.el-link { margin-top: 12px; padding: 0; min-height: 32px; border: 0; background: none; color: var(--link); font-size: 15px; font-weight: 500; cursor: pointer; }
+.el-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.el-link[disabled] { color: var(--text3); cursor: default; text-decoration: none; }
+.el-num { display: flex; align-items: baseline; gap: 12px; margin: 20px 0 0; font-size: 15px; line-height: 1.4; color: var(--text2); }
+.el-num b { flex: none; font-size: 36px; line-height: 1; color: var(--link); }
+.el-verilog, .el-sum { margin: 18px 0 0; font-size: 14px; line-height: 24px; color: var(--text2); overflow-x: auto; }
+.el-verilog mark { background: none; color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.el-sum { font-size: 13px; line-height: 20px; color: var(--text3); }
+.el-sum .hot { color: var(--text); background: var(--line2); }
+.el-sum .one { color: var(--link); }
+.el-sum .ans { border-top: 1px solid var(--line3); display: inline-block; }
+.el-bit { display: grid; grid-template-columns: auto 2.4ch 1fr; align-items: center; gap: 10px; margin-top: 18px; font-size: 15px; }
+.el-bit output { font-size: 20px; }
+.el-eq { margin: 18px 0 0; font-size: 25px; line-height: 1.25; }
+.el-truth { margin-top: 20px; border-collapse: collapse; font-size: 15px; }
+.el-truth th { padding: 4px 26px 6px 12px; text-align: left; font-weight: 500; color: var(--text3); border-bottom: 1px solid var(--line2); }
+.el-truth td { padding: 5px 26px 5px 12px; color: var(--text3); }
+.el-truth tr.on td { color: var(--text); background: var(--raised); }
+.el-truth tr.on td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.el-ends { display: grid; gap: 8px; margin: 18px 0 0; font-size: 15px; font-weight: 500; }
+
+/* How deep: a plumb line down the right-hand side. */
+.el-depth { position: absolute; z-index: 3; right: max(20px, calc((100vw - 1240px) / 2 + 8px)); top: calc(50% - 45px); transform: translateY(-50%); display: grid; }
+.el-depth button { position: relative; min-height: 44px; padding: 0 22px 0 8px; border: 0; background: none; color: var(--text2); font-size: 14px; text-align: right; cursor: pointer; text-shadow: 0 0 6px var(--bg), 0 0 3px var(--bg); }
+.el-depth button::before { content: ''; position: absolute; right: 4px; top: 0; bottom: 0; width: 1px; background: var(--line3); }
+.el-depth button:first-child::before { top: 50%; } .el-depth button:last-child::before { bottom: 50%; }
+.el-depth button::after { content: ''; position: absolute; right: 0; top: calc(50% - 4.5px); width: 9px; height: 9px; background: var(--bg); border: 1px solid var(--text3); }
+.el-depth button:hover { color: var(--text); }
+.el-depth button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.el-depth button[aria-pressed="true"]::after { background: var(--accent); border-color: var(--accent); }
+
+@media (min-width: 961px) { .el-depth::before { content: ''; position: absolute; z-index: -1; inset: -120px calc(-1 * max(20px, (100vw - 1240px) / 2 + 8px)) -120px -90px; background: linear-gradient(90deg, transparent, var(--bg) 55%); opacity: .8; -webkit-mask: linear-gradient(transparent, #000 25% 75%, transparent); mask: linear-gradient(transparent, #000 25% 75%, transparent); pointer-events: none; } }
+
+/* When: the stretch of time this level plays. The ticks are clocks from far away and gate steps up close. */
+.el-bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 18px; }
+.el-bar .wrap { display: grid; grid-template-columns: 40px 210px 1fr 92px; gap: 20px; align-items: center; }
+.el-when, .el-size { margin: 0; font-size: 20px; line-height: 1.1; white-space: nowrap; }
+.el-size { text-align: right; color: var(--text2); }
+.el-play { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; }
+.el-play:hover { border-color: var(--line3); }
+.el-play[aria-pressed="true"] .is-play, .el-play[aria-pressed="false"] .is-pause { display: none; }
+.el-time, .el-bit input { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; background: none; cursor: pointer; }
+.el-time { --at: 0%; --tick: 12.5%; background: repeating-linear-gradient(90deg, var(--line3) 0 1px, transparent 1px var(--tick)) var(--shift, 0) 0 / 100% 9px no-repeat; }
+.el-time::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--accent) var(--at), var(--line3) var(--at)); }
+.el-time::-moz-range-track { height: 2px; background: linear-gradient(90deg, var(--accent) var(--at), var(--line3) var(--at)); }
+.el-bit input::-webkit-slider-runnable-track { height: 2px; background: var(--line3); }
+.el-bit input::-moz-range-track { height: 2px; background: var(--line3); }
+.el-time::-webkit-slider-thumb, .el-bit input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 3px; background: var(--accent); }
+.el-time::-moz-range-thumb, .el-bit input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 3px; background: var(--accent); }
+html.el-flat .el-view::before { width: calc(100vw - 90px - 620px); background: linear-gradient(90deg, var(--bg) 78%, transparent); opacity: 1; }
+html.el-flat .el-bar, html.el-flat .el-go, html.el-flat [data-mine] { display: none; }
+
+.el-about { padding-top: 72px; }
+.el-about p { margin: 16px 0 0; font-size: 17px; line-height: 1.7; color: var(--body); }
+
+/* Narrow: the picture takes the top, the words sit under it. */
+@media (max-width: 960px) {
+  .el-view { bottom: 84px; }
+  .el-view::before { width: 100%; top: auto; height: calc(var(--words, 280px) + 70px); background: linear-gradient(transparent, var(--bg) 56px); opacity: 1; }
+  .el-main { align-items: flex-end; padding-bottom: 82px; }
+  .el-words { width: 100%; max-width: 560px; }
+  h1.el-title, .el-title { font-size: 25px; }
+  .el-body { margin-top: 8px; font-size: 15px; line-height: 1.5; }
+  .el-note { margin-top: 10px; font-size: 13px; line-height: 1.5; }
+  .el-words section:not([data-level="0"]) .el-note { display: none; }
+  .el-code { margin-top: 10px; font-size: 16px; line-height: 28px; } .el-code input { height: 27px; font-size: 16px; }
+  .el-go, .el-num, .el-bit { margin-top: 12px; }
+  .el-verilog { display: none; }
+  .el-sum { margin-top: 10px; }
+  .el-eq { margin-top: 8px; font-size: 20px; }
+  .el-truth { margin-top: 10px; } .el-truth td, .el-truth th { padding-top: 1px; padding-bottom: 1px; }
+  .el-depth { right: 12px; top: calc((100% - 84px - var(--words, 280px)) / 2 + 6px); }
+  .el-depth button { min-height: 36px; font-size: 13px; }
+  .el-depth button:not([aria-pressed="true"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .el-bar { bottom: 12px; }
+  .el-bar .wrap { grid-template-columns: 40px 1fr auto; gap: 0 14px; }
+  .el-when { font-size: 16px; } .el-size { font-size: 16px; }
+  .el-time { grid-row: 1; grid-column: 2 / -1; } .el-play { grid-row: 1 / 3; } .el-when { grid-row: 2; grid-column: 2; } .el-size { grid-row: 2; grid-column: 3; }
+  html.el-flat .el-stage { height: auto; min-height: 0; position: static; }
+  html.el-flat .el-view { position: relative; inset: auto; height: 62vw; }
+  html.el-flat .el-still-img { right: 0; width: 100%; }
+  html.el-flat .el-view::before, html.el-flat .el-view::after { display: none; }
+  html.el-flat .el-main { padding-bottom: 32px; }
+  html.el-flat .el-depth { top: 31vw; }
+}
