@@ -215,7 +215,7 @@ In the browser the learner presses a button in stage 4 and all 40 run on their o
 
 ### The board
 
-`mandel` compiled with `-O2`, printing 64 by 24 characters and counting rows on the LEDs. It takes 18 seconds at 460,800 Hz, starts again after about a second, and builds to 2,294 of 5,280 cells on the iCEBreaker and 3,380 of 8,640 on the Tang Nano 9K (2026-12-23). It meets timing on both. The data memory is block RAM read on the falling edge, which is how it answers in the same clock. It has been simulated, not run on a physical board.
+`mandel` compiled with `-O2`, printing 64 by 24 characters and counting rows on the LEDs. It takes 18 seconds at 460,800 Hz, starts again after about a second, and builds to 2,308 of 5,280 cells on the iCEBreaker and 3,485 of 8,640 on the Tang Nano 9K (2026-12-23). It meets timing on both. The data memory is block RAM read on the falling edge, which is how it answers in the same clock. It has been simulated, not run on a physical board.
 
 ## The parts
 
