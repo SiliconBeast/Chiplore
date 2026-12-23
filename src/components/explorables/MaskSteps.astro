@@ -1,0 +1,80 @@
+---
+// An inverter, printed one mask at a time: the flat drawing gains a layer per step, and with a GPU each layer
+// lands on a solid cell you can turn (lib/figures3d/cell.js).
+import './xp.css';
+import Stage3D from '../Stage3D.astro';
+import InverterDrawing from '../figures/InverterDrawing.astro';
+import { LAYERS } from '../../data/inverter-cell.js';
+const TELL: Record<string, string> = {
+  nwell: 'Plain silicon goes in. The first mask leaves a window over the top half, and atoms are fired in through it to change how that silicon conducts. This is where the PMOS will live.',
+  diff: 'The next mask marks where transistors will sit. The silicon around them is etched into shallow trenches and filled with glass, so neighbours can\'t leak into each other.',
+  poly: 'A very thin layer of oxide is grown, then polysilicon goes on top and everything but this shape is etched away. Now the source and drain are doped, and the gate shades the strip under it. That\'s how the two sides end up lined up with the gate exactly.',
+  contact: 'Glass covers the lot. Holes are etched down to the silicon and the poly, then filled with metal. Without them nothing above could reach the transistors.',
+  li: 'The first wires. One joins the two drains and becomes the output. Two more run from the sources towards the supply and ground.',
+  met1: 'More glass, more plugs, and then the wide power rails. The inverter works now. A real chip carries on up, with several more layers of wiring to join cells together.',
+};
+const id = `ms-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp masks" data-masks>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · One mask at a time</p>
+    <p class="caps quiet">heights stretched, not to scale</p>
+  </figcaption>
+  <p class="xp-prompt">Build an inverter the way a factory does, from bare silicon up.</p>
+  <div class="ms-grid">
+    <div class="ms-view">
+      <Stage3D label="An inverter being built up layer by layer." hint="Drag to turn it"><InverterDrawing /></Stage3D>
+    </div>
+    <div>
+      <ol class="ms-steps">
+        {LAYERS.map((l, i) => <li><button type="button" data-step={i + 1} aria-pressed="false"><span class="mono">{i + 1}</span>{l.name}</button></li>)}
+      </ol>
+      <div class="ms-go">
+        <button type="button" class="btn sm" data-back>Take one off</button>
+        <button type="button" class="btn sm go" data-next>Print the next layer</button>
+      </div>
+    </div>
+  </div>
+  <p class="xp-say" id={id} aria-live="polite" data-say></p>
+  <script type="application/json" data-tell set:html={JSON.stringify(LAYERS.map((l) => ({ id: l.id, name: l.name, tell: TELL[l.id] })))}></script>
+</figure>
+<style>
+  .ms-grid { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 32px; align-items: center; margin-top: 16px; }
+  .masks .ms-grid .ms-steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .masks .ms-steps li { margin: 0; }
+  .ms-steps button { display: flex; gap: 14px; width: 100%; min-height: 40px; align-items: center; padding: 0 0 0 12px; border: 0; border-bottom: 1px solid var(--line); background: none; font-size: 15px; font-weight: 600; color: var(--text3); text-align: left; cursor: pointer; }
+  .ms-steps button:hover { color: var(--text); }
+  .ms-steps button:global(.done) { color: var(--text2); }
+  .ms-steps button[aria-pressed="true"] { color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+  .ms-steps .mono { font-size: 12px; font-weight: 400; color: var(--text3); }
+  .ms-go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  @media (max-width: 720px) { .ms-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<script>
+  import { mount3d } from '../../lib/figures3d/mount.js';
+
+  document.querySelectorAll<HTMLElement>('[data-masks]').forEach((root) => {
+    const steps = JSON.parse(root.querySelector('[data-tell]')!.textContent!) as { id: string; name: string; tell: string }[];
+    const back = root.querySelector<HTMLButtonElement>('[data-back]')!, next = root.querySelector<HTMLButtonElement>('[data-next]')!;
+    let n = 0, solid: any = null;
+    function go(to: number) {
+      n = Math.min(steps.length, Math.max(0, to));
+      steps.forEach((s, i) => {
+        root.querySelectorAll(`[data-l="${s.id}"]`).forEach((l) => l.classList.toggle('off', i >= n));
+        solid?.show(s.id, i < n);
+        const b = root.querySelector(`[data-step="${i + 1}"]`)!;
+        b.classList.toggle('done', i < n); b.setAttribute('aria-pressed', String(i === n - 1));
+      });
+      back.disabled = n === 0;
+      next.textContent = n === steps.length ? 'Start again' : 'Print the next layer';
+      const say = root.querySelector('[data-say]')!;
+      say.innerHTML = n ? `<b>${steps[n - 1].name}.</b> ${steps[n - 1].tell}` : '<b>Bare silicon.</b> A polished slice of a single crystal. Six masks from now it will be an inverter.';
+      say.className = `xp-say ${n === steps.length ? 'good' : ''}`;
+    }
+    back.addEventListener('click', () => go(n - 1));
+    next.addEventListener('click', () => go(n === steps.length ? 0 : n + 1));
+    root.querySelectorAll<HTMLElement>('[data-step]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.step))));
+    go(0);
+    mount3d(root.querySelector('[data-s3]')!, () => import('../../lib/figures3d/cell.js'), { onReady(m: any) { solid = m; go(n); } });
+  });
+</script>
