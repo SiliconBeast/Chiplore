@@ -1,6 +1,6 @@
 # The computer architecture course
 
-Learners build a small RISC-V core in stages and step real programs through it. Units 1 to 4 are written. Units 5 and 6 are a plan, on the course page as "coming" items.
+Learners build a small RISC-V core in stages and step real programs through it. Units 1 to 5 are written. Unit 6 is a plan, on the course page as a "coming" item.
 
 ## Unit 1: a CPU in one clock
 
@@ -16,7 +16,7 @@ The build half is a capstone, `riscv-cpu`, because the capstone engine already c
 
 ### What the CPU can and can't do
 
-RV32I without `lb`, `lh`, `lbu`, `lhu`, `sb`, `sh`, `fence`, `ecall` and `ebreak`: 31 of the 40 instructions. Byte and half-word access needs shifting and masking around the memory, which hides the shape of the datapath, so it moves to unit 5, where compiled C needs it.
+RV32I without `lb`, `lh`, `lbu`, `lhu`, `sb`, `sh`, `fence`, `ecall` and `ebreak`: 31 of the 40 instructions. Byte and half-word access needs shifting and masking around the memory, which hides the shape of the datapath, so it waits for unit 5, where compiled C needs it.
 
 The memories answer in the same clock, which lets one instruction finish per clock. The third lesson says plainly that large memories don't do that.
 
@@ -159,6 +159,64 @@ The hazard unit from unit 2 has never heard of csr instructions. The stage hands
 
 The board program looks for primes below 1,000 and prints them. The timer interrupts it every half second and counts on the LEDs. It works in registers only, so there's no data RAM. It builds to 2,500 of 5,280 cells on the iCEBreaker and 3,472 of 8,640 on the Tang Nano 9K (2026-12-23), and meets timing on both. It has been simulated, not run on a physical board.
 
+## Unit 5: running compiled code
+
+| step | where | what the learner gets |
+|---|---|---|
+| What a C function turns into | lesson | C beside what gcc made of it, a step at a time, with and without optimization |
+| One byte at a time | lesson | byte lanes, `lb` against `lbu`, and why a byte store needs four write enables |
+| One byte, please | capstone stage 1 | `load_bytes` |
+| Change one, keep three | capstone stage 2 | `store_bytes` |
+| Who saves what | lesson | the calling convention, the stack growing with each call, `ecall` |
+| Stopping on purpose | capstone stage 3 | `cause_regs`: unit 4's trap registers, plus `ecall`, `ebreak` and `mcause` |
+| All of RV32I | capstone stage 4 | `rv32i_cpu`: the finished core, C programs, the 40 official tests, then a board |
+| From main to your CPU | lesson | what runs before `main`, where things live, and 8 million clocks of software multiplication |
+
+The build is the capstone `riscv-c`. It borrows from units 1, 2 and 4.
+
+### The design
+
+| addresses | what |
+|---|---|
+| `0x0000` to `0x0fff` | the program |
+| `0x1000` to `0x1fff` | devices, as in unit 4 |
+| `0x2000` to `0x2fff` | data. The stack starts at `0x3000` and grows down |
+
+The program memory can't be read as data, so `crt0.S` doesn't copy anything. The data is in RAM when the chip starts. `mem_wstrb` has one bit for each byte. Devices ignore it.
+
+`cause_regs` works out `trap` by itself. A waiting timer wins over an `ecall` in the same clock. An `ecall` doesn't finish, and `mepc` points at it, so the handler adds 4. `fence` does nothing, because everything already happens in order.
+
+Three things aren't modelled, and the pages say so: misaligned half-words and words, illegal instructions, and `mtval`. No check uses them.
+
+`decode`, `disasm` and `assemble` take `{ full: true }` for the new instructions, so earlier units still refuse them.
+
+### The C programs
+
+Everything that gets compiled is in `riscv-c/`. `scripts/riscv-c-programs.mjs` compiles it with `riscv64-unknown-elf-gcc` (13.2.0 for what's checked in) into `src/lib/riscv/compiled.json` and `official.json`. Both are checked in, so the site, the tests and CI need no compiler. Each holds a fingerprint of its sources, and a test fails if somebody edits the C and forgets to compile. After a change:
+
+```
+node scripts/riscv-c-programs.mjs
+node scripts/riscv-board-rom.mjs
+```
+
+| program | what it shows | measured |
+|---|---|---|
+| `total` | a loop over a list | 176 clocks with `-O0`, 58 with `-O2` |
+| `number` | recursion, a stack frame per digit | 4 frames, 80 bytes |
+| `shout` | byte loads and stores | |
+| `ask` | `ecall` and a handler written in C | |
+| `mandel` | software multiplication, and the board program | 8,095,371 clocks, 42,231 multiplications, 94% of the time in `__mulsi3` |
+
+### The official tests
+
+The open question in the plan was how to use the official tests without shipping a toolchain. They're compiled ahead of time too. `riscv-c/official/` has the RV32I tests from [riscv-tests](https://github.com/riscv-software-src/riscv-tests) (BSD, licence beside them), unchanged, with a small `riscv_test.h` of our own that reports through our memory map. We run 40 of them. `fence_i` is left out because our program memory can't be written, and `ma_data` because it needs misaligned accesses. They're instruction tests, and passing them isn't the same as RISC-V certification.
+
+In the browser the learner presses a button in stage 4 and all 40 run on their own Verilog, in 13,232 clocks.
+
+### The board
+
+`mandel` compiled with `-O2`, printing 64 by 24 characters and counting rows on the LEDs. It takes 18 seconds at 460,800 Hz, starts again after about a second, and builds to 2,294 of 5,280 cells on the iCEBreaker and 3,380 of 8,640 on the Tang Nano 9K (2026-12-23). It meets timing on both. The data memory is block RAM read on the falling edge, which is how it answers in the same clock. It has been simulated, not run on a physical board.
+
 ## The parts
 
 | file | what |
@@ -176,30 +234,32 @@ The board program looks for primes below 1,000 and prints them. The timer interr
 | `src/lib/riscv/cache.js` | the cache model (lines, ways, write policy), programs on it, and the slow memory |
 | `src/lib/riscv/cached-design.js` | runs a learner's cache, stallable CPU or both, and finds the first difference |
 | `src/lib/riscv/soc.js` | the model of unit 4's chip, what runs a learner's CPU or chip, and the first difference |
+| `src/lib/riscv/compiled.js`, `compiled.json`, `official.json` | the compiled C programs and official tests, and which function an address is in |
 | `src/lib/riscv/predict.js` | the four branch predictors, and the branches a program runs |
 | `src/scripts/cpu-shell.js` | what the benches share: menu, editor, clock controls, listing, registers |
 | `src/scripts/pipe-view.js`, `pipe-bench.js` | instructions against clocks, and the bench around it |
 | `src/scripts/cache-bench.js` | the cache, one load or store at a time |
 | `src/scripts/soc-bench.js` | a program on the chip, one instruction or interrupt at a time |
+| `src/scripts/c-bench.js` | C beside its instructions, with registers and the stack |
+| `src/scripts/byte-lanes.js` | the four byte lanes, for the lesson and stages 1 and 2 |
+| `src/scripts/mandel.worker.js` | runs the Mandelbrot program on the model, off the main thread |
 | `src/scripts/bus-wave.js` | signals against clocks, for the bus figures and the bridge's bench |
 | `src/lib/explorables/bus.js` | the models behind the handshake, APB and AXI figures |
 | `src/components/explorables/WalkView.astro` | rows against columns, with the words in the cache underlined |
 | `src/scripts/cpu-bits.js` | the instruction-bits figure |
-| `src/scripts/payoffs/cpu.js` | the stage benches of all four capstones |
+| `src/scripts/payoffs/cpu.js` | the stage benches of all five capstones |
 | `src/pages/riscv/cpu.json.js` | the reference CPU, elaborated when the site is built, so the lesson doesn't have to load Yosys |
 
-`tests/riscv/` checks the assembler against words made by GNU `as`, the model against the reference CPU (all four programs and random code), and every hex word in the stage files against the instruction written beside it. `pipeline.test.js` holds the pipeline model to the reference on every clock, checks that it ends programs the way the single-cycle model does, and pins every clock count the lessons quote. `cache.test.js` does the same for the cache, checks two ways and write-back against a plain list of lines, and runs the board program. `soc.test.js` does it for unit 4's chip, with random programs that are interrupted all the time. `tests/capstones/mistakes.test.js` has the classic mistakes, and `e2e/cpu.spec.js` drives the pages.
+`tests/riscv/` checks the assembler against words made by GNU `as`, the model against the reference CPU (all four programs and random code), and every hex word in the stage files against the instruction written beside it. `pipeline.test.js` holds the pipeline model to the reference on every clock, checks that it ends programs the way the single-cycle model does, and pins every clock count the lessons quote. `cache.test.js` does the same for the cache, checks two ways and write-back against a plain list of lines, and runs the board program. `soc.test.js` does it for unit 4's chip, with random programs that are interrupted all the time. `c.test.js` does it for unit 5, runs the official tests on the model and on the reference, and checks that they notice a wrong CPU. `tests/capstones/mistakes.test.js` has the classic mistakes, and `e2e/cpu.spec.js` drives the pages.
 
 ### Changing the board program
 
-`board.s` is what the CPU runs on a real board. Edit it, then run `node scripts/riscv-board-rom.mjs`, which assembles it into the ROM tables of the first two `board.v` files. The cache has a program of its own, `riscv-cache/board.s`, and so has unit 4's chip. The same script does all of them. A test fails if you forget.
+`board.s` is what the CPU runs on a real board. Edit it, then run `node scripts/riscv-board-rom.mjs`, which assembles it into the ROM tables of the first two `board.v` files. The cache has a program of its own, `riscv-cache/board.s`, and so has unit 4's chip. Unit 5's comes from C. The same script does all of them. A test fails if you forget.
 
 It builds to 4,242 of 5,280 cells on the iCEBreaker and 3,149 of 8,640 on the Tang Nano 9K (2026-12-23). The size on the iCEBreaker is mostly the register file: 31 x 32 flip-flops and two wide muxes, because its block RAM can't be read without a clock. Place and route there takes several minutes. It has been simulated, not run on a physical board.
 
 ## The plan
 
 Each unit ends with something running, and each starts from a problem the unit before it left behind.
-
-**Unit 5. Running compiled code.** The rest of RV32I, the stack and the calling convention. Build stage: bytes and half-words. Then a C program compiled ahead of time runs on the learner's CPU, in the page and on a board. The open question is how to check it against the official RISC-V architecture tests without shipping a toolchain.
 
 **Unit 6. More than one per clock.** Ideas only, no build: two at a time, renaming, finishing out of order and retiring in order.

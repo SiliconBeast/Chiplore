@@ -21,6 +21,25 @@ export const TABLE = {
   lui: { fmt: 'U', op: OP.LUI }, auipc: { fmt: 'U', op: OP.AUIPC },
 };
 
+// What unit 5 adds: the rest of RV32I. Kept out of TABLE for the same reason as unit 4's.
+export const BYTES = {
+  lb: { fmt: 'I', op: OP.LOAD, f3: 0 }, lh: { fmt: 'I', op: OP.LOAD, f3: 1 }, lbu: { fmt: 'I', op: OP.LOAD, f3: 4 }, lhu: { fmt: 'I', op: OP.LOAD, f3: 5 },
+  sb: { fmt: 'S', op: OP.STORE, f3: 0 }, sh: { fmt: 'S', op: OP.STORE, f3: 1 },
+};
+const FULL = { ...TABLE, ...BYTES };
+export const PLAIN = { fence: 0x0ff0000f, ecall: 0x00000073, ebreak: 0x00100073 };
+/** What a load puts in the register, given the whole word around it. */
+export function loadBytes(word, addr, f3) {
+  const down = word >>> (8 * (addr & 3)), s = f3 & 4;
+  return (f3 & 3) === 0 ? u32(s ? down & 0xff : (down << 24) >> 24) : (f3 & 3) === 1 ? u32(s ? down & 0xffff : (down << 16) >> 16) : u32(word);
+}
+/** What a store puts on the four byte lanes, and which of them write: { wdata, wstrb }. */
+export function storeBytes(value, addr, size) {
+  if (size === 0) return { wdata: Math.imul(value & 0xff, 0x01010101) >>> 0, wstrb: 1 << (addr & 3) };
+  if (size === 1) return { wdata: Math.imul(value & 0xffff, 0x00010001) >>> 0, wstrb: addr & 2 ? 12 : 3 };
+  return { wdata: u32(value), wstrb: 15 };
+}
+
 // The few extra instructions of unit 4, for the registers that remember an interrupted program.
 // They're kept out of TABLE, because the CPUs of units 1 to 3 don't have them.
 export const SYSTEM = 0x73;
@@ -45,7 +64,7 @@ export const s32 = (n) => n | 0;
 
 /** Build an instruction word. `imm` is the byte offset for branches and jumps, and the top-20 value for U. */
 export function encode(name, { rd = 0, rs1 = 0, rs2 = 0, imm = 0 }) {
-  const t = TABLE[name];
+  const t = FULL[name];
   if (!t) throw new Error(`There's no instruction called "${name}".`);
   const f3 = (t.f3 ?? 0) << 12;
   const x = t.op | (['S', 'B'].includes(t.fmt) ? 0 : rd << 7);
@@ -72,25 +91,27 @@ export function immOf(w) {
   }
 }
 
-/** Take a word apart. `name` is null for anything outside the subset. */
-export function decode(w) {
+/** Take a word apart. `name` is null for anything outside the subset. full: with unit 5's bytes and half-words. */
+export function decode(w, full = false) {
   const op = w & 0x7f, f3 = bits(w, 14, 12), f7 = bits(w, 31, 25);
-  const hit = Object.entries(TABLE).find(([, t]) => t.op === op && (t.f3 === undefined || t.f3 === f3)
+  const hit = Object.entries(full ? FULL : TABLE).find(([, t]) => t.op === op && (t.f3 === undefined || t.f3 === f3)
     && (op !== OP.REG && !t.shift ? true : f7 === (t.alt ? 0x20 : 0)));
   const t = hit?.[1];
   return { word: u32(w), name: hit?.[0] ?? null, fmt: t?.fmt ?? null, op, f3, rd: bits(w, 11, 7), rs1: bits(w, 19, 15), rs2: bits(w, 24, 20), imm: immOf(w), shift: !!t?.shift };
 }
 
 /** One instruction as text: 'addi x5, x0, 10'. With a pc, branch targets print as addresses. */
-export function disasm(w, pc) {
-  const d = decode(w), s = d.name ? null : decodeCsr(w);
+export function disasm(w, pc, full = false) {
+  const d = decode(w, full), s = d.name ? null : decodeCsr(w);
+  const plain = full && (d.op === 0x0f ? 'fence' : Object.keys(PLAIN).find((n) => PLAIN[n] === u32(w)));
+  if (plain) return plain;
   if (s) return s.name === 'mret' ? 'mret' : `${s.name} x${s.rd}, ${CSR_NAMES[s.csr] ?? `0x${s.csr.toString(16)}`}, ${s.f3 > 3 ? '' : 'x'}${s.src}`;
   if (!d.name) return `.word 0x${u32(w).toString(16).padStart(8, '0')}`;
   const x = (n) => `x${n}`, imm = s32(d.imm);
   const to = pc === undefined ? (imm < 0 ? `${imm}` : `+${imm}`) : `0x${u32(pc + imm).toString(16)}`;
   switch (d.fmt) {
     case 'R': return `${d.name} ${x(d.rd)}, ${x(d.rs1)}, ${x(d.rs2)}`;
-    case 'S': return `sw ${x(d.rs2)}, ${imm}(${x(d.rs1)})`;
+    case 'S': return `${d.name} ${x(d.rs2)}, ${imm}(${x(d.rs1)})`;
     case 'B': return `${d.name} ${x(d.rs1)}, ${x(d.rs2)}, ${to}`;
     case 'U': return `${d.name} ${x(d.rd)}, 0x${(d.imm >>> 12).toString(16)}`;
     case 'J': return `jal ${x(d.rd)}, ${to}`;
@@ -157,3 +178,6 @@ export function step(pc, w, regs, load) {
   const next = c.jalr ? u32((a + d.imm) & ~1) : taken ? u32(pc + d.imm) : plus4;
   return { pc, d, c, a, b, imm: d.imm, aluA, aluB, y, rdata, plus4, taken, next, wb: [y, rdata, plus4, d.imm][c.wb] };
 }
+
+/** The same text with the names C compilers and people use: x10 is a0. */
+export const abiNames = (text) => text.replace(/\bx(\d+)\b/g, (_, n) => ABI[n] ?? `x${n}`);

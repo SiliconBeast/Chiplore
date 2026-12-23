@@ -498,6 +498,46 @@ export const cards = {
       why: 'Each read still takes as long. But several can be in flight at once, so more arrives per clock.',
     },
   ],
+  'calling-convention': [
+    {
+      q: 'In a RISC-V C program, where does a function find its first argument, and where does it leave its answer?',
+      options: ['Both in a0', 'Both on the stack', 'The argument in a1, the answer in a0', 'The argument in s0, the answer in ra'],
+      answer: 0,
+      why: 'Arguments go in a0 to a7, and the answer comes back in a0.',
+    },
+    {
+      q: 'A function wants to use s1. What does it owe its caller?',
+      options: ['To put the old value back before it returns', 'Nothing, s1 is scratch', 'To pass s1 on as an argument', 'To clear it when it’s done'],
+      answer: 0,
+      why: 's registers survive a call, because whoever uses one saves the old value first and restores it.',
+    },
+    {
+      q: 'Why does a function that calls another function save ra?',
+      options: ['The call writes a new way back into ra', 'ra holds its first argument', 'The hardware clears ra on every jump', 'Because ra is an s register'],
+      answer: 0,
+      why: 'jal ra puts its own return address there. Without a copy on the stack, the function couldn’t find its way back to its caller.',
+    },
+  ],
+  'bytes-and-half-words': [
+    {
+      q: 'The byte in memory is 0xf0. What do lb and lbu put in the register?',
+      options: ['0xfffffff0 and 0x000000f0', '0x000000f0 and 0xfffffff0', '0x000000f0 both times', '0xf0000000 and 0x000000f0'],
+      answer: 0,
+      why: 'lb copies the top bit of the byte upwards, and lbu fills up with zeros.',
+    },
+    {
+      q: 'What are write strobes for?',
+      options: ['Changing some bytes of a word and leaving the others alone', 'Telling the memory when the clock ticks', 'Checking that an address is aligned', 'Making loads faster'],
+      answer: 0,
+      why: 'One write enable for each byte lane. sb turns on one of them, sh two and sw all four.',
+    },
+    {
+      q: 'The word at 0x2000 is 0xaabbccdd, little-endian. Which byte is at 0x2001?',
+      options: ['0xcc', '0xbb', '0xaa', '0xdd'],
+      answer: 0,
+      why: 'The lowest address holds the lowest byte: 0xdd at 0x2000, then 0xcc.',
+    },
+  ],
   'traps-and-interrupts': [
     {
       q: 'What does a RISC-V CPU save by itself when it takes an interrupt?',

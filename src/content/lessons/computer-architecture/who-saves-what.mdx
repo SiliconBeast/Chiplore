@@ -1,0 +1,81 @@
+---
+title: Who saves what
+course: computer-architecture
+unit: 5
+order: 3
+minutes: 13
+art: arch
+level: Advanced
+skill: Calling convention
+summary: There are 31 registers and any number of functions. A stack, and one agreement about manners, is how they share.
+next: { href: /learn/computer-architecture/from-main-to-your-cpu/, title: From main.c to your CPU }
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import CBench from '../../../components/explorables/CBench.astro';
+
+A `jal` writes the way back into `ra`. That works for one call. If the function you called makes a call itself, the second `jal` writes over `ra`, and the way back to you is gone.
+
+So a function that calls another has to put `ra` somewhere safe first. It can't be a fixed place in memory, because a function may call *itself*, and then there are two of them that each need a place.
+
+<CBench program="number" level={2} prompt="This function prints a number by calling itself for everything but the last digit. Press Next line of C a few times and watch the stack grow." />
+
+## A pile that grows down
+
+The answer is a **stack**. It's a stretch of ordinary memory, and one register, `sp`, says how far it's in use. A function that needs room moves `sp` down. When it's done, it moves `sp` back up by the same amount. Whoever was called last is finished first, so nobody's things ever get mixed up.
+
+Look at the first instructions of `number`:
+
+```text
+10: addi sp, sp, -16     # room for me
+14: sw   s0, 8(sp)
+18: sw   ra, 12(sp)
+```
+
+And the last ones undo it. The room a function takes is its **frame**. To print 2026, `number` calls itself three times, so at the deepest point there are four frames of `number` on the stack, one above the other, and each holds its own way back. `main` has one as well. 80 bytes.
+
+Nothing in your CPU knows about any of this. There's no stack in the hardware, and no push or pop. It's `addi`, `sw` and `lw`, and an agreement.
+
+## Two kinds of registers
+
+`number` has to remember `n` while it's off printing the other digits. The registers are shared by every function in the program, so how can it know that `n` will still be there afterwards?
+
+By the second half of the agreement. The registers come in two kinds:
+
+- **Caller-saved**: `t0` to `t6`, `a0` to `a7`, and `ra`. A function may use them without asking. If you make a call and need one of them afterwards, save it yourself.
+- **Callee-saved**: `s0` to `s11`, and `sp`. When a function returns, these hold what they held before. If it wants to use one, it saves the old value first and puts it back at the end.
+
+So `number` keeps `n` in `s0`. It knows that whoever it calls will give `s0` back untouched. And because `number` is itself a function that gets called, it owes the same to its caller, which is why it saves the old `s0` in its frame.
+
+Why not make them all one kind? If every function had to save whatever it touches, a tiny function that needs two registers for a moment would pay for two stores and two loads. If nobody saved anything, every call in the middle of a loop would cost its caller a pile of stores. With some of each, a small function uses the scratch registers and pays nothing, and a long one puts what it needs to keep into an `s` register, and pays once.
+
+## Back to the handler that left a mess
+
+In the last unit a timer handler used `x10` and broke the main program. Now you can say what it did wrong. `x10` is `a0`, a caller-saved register, and the rule says: if you make a call and need it, save it first. But the main program didn't make a call. It was interrupted. It had no chance to save anything.
+
+So a handler can't use the ordinary rules. It has to save everything it touches, scratch registers too. In C you have to tell the compiler:
+
+<CBench program="ask" level={2} prompt="The main program never touches the serial port. It leaves a letter in memory and asks, with an ecall. Watch what the handler saves." />
+
+The word `interrupt` in front of `handler` changes two things. It saves `a4` and `a5`, which no ordinary function would, and it ends in `mret` instead of a `ret`.
+
+This little program is also an operating system, in the smallest possible size. The main program can't, or in a real system mustn't, talk to the device. It asks with an `ecall`, and code that's allowed to do it does it. The handler adds 4 to `mepc` before it goes back. Otherwise it would return to the `ecall` and be asked again.
+
+<Note term="What if the stack is full?">It grows down until it runs into your variables, and starts writing over them. Nothing stops it. That's a stack overflow. Big CPUs put a page of memory below the stack that traps when it's touched. On a small one, you find out by the odd things that happen.</Note>
+
+<InSilicon>
+The rules say that the stack grows downwards and that `sp` is a multiple of 16 whenever a function is called.[^abi] That's why `number` takes 16 bytes and only uses 8. A CPU can speed up what the convention made common. The specification suggests that a jump that writes `ra` is probably a call, and a jump through `ra` is probably a return, so a branch predictor can keep a small stack of its own and guess every return right.[^ras]
+</InSilicon>
+
+<Quiz
+  skill="Calling convention"
+  question="Your function keeps a loop counter in t0 and calls another function inside the loop. What do you have to do?"
+  options={['Save t0 before the call and load it afterwards, or keep the counter in an s register', 'Nothing, the other function will put t0 back', 'Save ra, and t0 is safe with it', 'Move the counter to a0']}
+  answer={0}
+  right="Right. t0 is scratch paper, and the other function may write on it. In s0 it would be safe, as long as you save the old s0 for your own caller."
+  wrong="Who looks after a t register during a call, the one who calls or the one who is called?"
+/>
+
+[^abi]: RISC-V ELF psABI, "Integer Calling Convention". https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc
+[^ras]: The RISC-V Instruction Set Manual, Volume I, RV32I, "Unconditional Jumps". https://github.com/riscv/riscv-isa-manual/blob/main/src/unpriv/rv32.adoc

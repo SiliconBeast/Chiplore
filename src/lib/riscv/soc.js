@@ -1,14 +1,15 @@
 // Unit 4's little chip as a model: the pipelined CPU with a stall and an interrupt, and three
 // devices at the end of an APB bus. tests/riscv/soc.test.js holds it to the reference Verilog,
-// clock by clock.
+// clock by clock. With `full` it's unit 5's CPU instead: bytes, half-words, ecall and ebreak.
 import { DEVICES, MAP } from './asm.js';
-import { alu, branches, controls, decode, decodeCsr, u32 } from './isa.js';
+import { PLAIN, alu, branches, controls, decode, decodeCsr, loadBytes, storeBytes, u32 } from './isa.js';
 import { CLEAR, Memory, num } from './computer.js';
 import { reads } from './pipeline.js';
 
 /** Clocks the serial line is busy with one character: 10 bits of 8 clocks, as on the board. */
 export const CHAR = 80;
 export const ROOM = 4;                    // places in the queue
+export const ECALL = 11, EBREAK = 3;      // why a program can stop itself
 export const CAUSE = 0x80000007;          // an interrupt (top bit), number 7: the machine timer
 const NOP = 0x13;
 
@@ -69,32 +70,39 @@ function writeCsr(c, a, v) {
  * @returns steps: what happened in program order, an instruction or an interrupt at a time, each with
  *   the clock it left Execute. retired: what finishes, on which clock. clocks: how many it took.
  *   waits, irqs, sending: per clock, was the CPU standing still, the timer asking, the line busy?
+ * full: unit 5's CPU. log: false keeps none of those lists, for programs that run for millions of clocks.
+ * onOut(text, clock): characters, as they're sent. tally: an array that counts the clocks spent at each word of the program.
  */
-export function runSoc(prog, { max = 4000 } = {}) {
+export function runSoc(prog, { max = 4000, full = false, log = true, onOut, tally } = {}) {
   const mem = new Memory(prog), regs = new Array(32).fill(0), dev = new Devices(), csr = freshCsrs();
   const steps = [], retired = [], waits = [], irqs = [], sending = [];
-  let pc = 0, D = null, X = null, M = null, W = null, over = false, inside = false, stopped = false, finished = false, n = 0;
+  const known = new Map();
+  const read = (word) => { let k = known.get(word); if (!k) known.set(word, k = { word, d: decode(word, full), c: controls(word), sys: decodeCsr(word), ask: !full ? 0 : word === PLAIN.ecall ? ECALL : word === PLAIN.ebreak ? EBREAK : 0 }); return k; };
+  let pc = 0, D = null, X = null, M = null, W = null, over = false, where = 0, inside = false, stopped = false, finished = false, n = 0, told = 0;
   for (; n < max && !over; n++) {
     const io = !!M?.c.mem_valid && !!(M.y & 0x1000), bus = dev.answer(io, M?.c.mem_we, M?.y ?? 0);
     const irq = dev.irq;
-    irqs.push(irq);
-    sending.push(dev.line.busy > 0);
-    waits.push(bus.stall);
+    if (tally) { if (X) where = X.pc >>> 2; tally[where]++; }
+    if (log) { irqs.push(irq); sending.push(dev.line.busy > 0); waits.push(bus.stall); }
     if (!bus.stall && W?.last) finished = true;
-    if (!bus.stall && W) retired.push({ clock: n, pc: W.pc, rd: W.we ? W.d.rd : null, value: W.we ? u32(W.w) : null });
-    if (bus.stall) { dev.edge(io, M.c.mem_we, M.y, M.b); continue; }
+    if (log && !bus.stall && W) retired.push({ clock: n, pc: W.pc, rd: W.we ? W.d.rd : null, value: W.we ? u32(W.w) : null });
+    const put = M?.c.mem_we ? (full ? storeBytes(M.b, M.y, M.d.f3 & 3) : { wdata: M.b }) : null;
+    if (bus.stall) { dev.edge(io, M.c.mem_we, M.y, put?.wdata); continue; }
 
-    if (M) M.w = M.c.mem_valid && !M.c.mem_we ? (io ? bus.rdata : mem.load(M.y)) : M.y;
-    if (M?.c.mem_we && !io) mem.store(M.y, M.b);
-    dev.edge(io, M?.c.mem_we, M?.y ?? 0, M?.b);
+    if (M) {
+      M.w = M.y;
+      if (M.c.mem_valid && !M.c.mem_we) { M.w = io ? bus.rdata : mem.load(M.y); if (full) M.w = loadBytes(M.w, M.y, M.d.f3); }
+    }
+    if (put && !io) { if (full) mem.write(M.y, put.wdata, put.wstrb); else mem.store(M.y, M.b); }
+    dev.edge(io, M?.c.mem_we, M?.y ?? 0, put?.wdata);
 
     // Execute
-    const trap = !!X && irq && csr.mtie === 1 && csr.mie === 1;
+    const asked = !!X && irq && csr.mtie === 1 && csr.mie === 1, trap = asked || !!X?.ask;
     let to = null;
     if (trap) {
-      Object.assign(csr, { mepc: X.pc, mcause: CAUSE, mpie: csr.mie, mie: 0 });
+      Object.assign(csr, { mepc: X.pc, mcause: asked ? CAUSE : X.ask, mpie: csr.mie, mie: 0 });
       to = csr.mtvec;
-      steps.push({ kind: 'trap', clock: n, pc: X.pc, csr: { ...csr }, dev: dev.snapshot(), handler: true });
+      if (log) steps.push({ kind: 'trap', clock: n, pc: X.pc, csr: { ...csr }, dev: dev.snapshot(), handler: true });
       inside = true;
     } else if (X) {
       const pick = (rs, v) => (!rs ? v : M?.we && M.d.rd === rs ? M.y : W?.we && W.d.rd === rs ? W.w : v);
@@ -109,27 +117,27 @@ export function runSoc(prog, { max = 4000 } = {}) {
       else if (X.c.jalr) to = u32((a + X.d.imm) & ~1);
       else if (X.c.jal || (X.c.branch && branches(X.d.f3, a, b))) to = u32(X.pc + X.d.imm);
       const last = to === X.pc && !(csr.mie && csr.mtie);
-      if (!stopped) steps.push({ kind: 'inst', clock: n, pc: X.pc, word: X.word, inst: X, csr: { ...csr }, dev: dev.snapshot(), handler: inside });
+      if (log && !stopped) steps.push({ kind: 'inst', clock: n, pc: X.pc, word: X.word, inst: X, csr: { ...csr }, dev: dev.snapshot(), handler: inside });
       if (X.sys?.name === 'mret') inside = false;
       if (last) stopped = X.last = true;
     }
     // Decode
     const need = D ? (D.sys?.f3 ? [D.sys.f3 > 3 ? 0 : D.sys.src, 0] : reads(D.d)) : [0, 0];
     const hold = !!D && to === null && X?.c.wb === 1 && X.we && !!X.d.rd && need.includes(X.d.rd);
-    if (D) { const read = (rs) => (rs && W?.we && W.d.rd === rs ? W.w : regs[rs]); D.a = read(D.d.rs1); D.b = read(D.d.rs2); }
+    if (D) { const reg = (rs) => (rs && W?.we && W.d.rd === rs ? W.w : regs[rs]); D.a = reg(D.d.rs1); D.b = reg(D.d.rs2); }
     if (W?.we && W.d.rd) regs[W.d.rd] = W.w;
     // The edge
-    const word = mem.fetch(pc), sys = decodeCsr(word), c = controls(word);
-    const F = { pc, word, d: decode(word), c, sys, we: !!c.reg_we || !!sys?.f3 };
+    const k = read(mem.fetch(pc)), F = { ...k, pc, we: !!k.c.reg_we || !!k.sys?.f3 };
     W = M; M = trap ? null : X;
     X = hold || to !== null ? null : D;
     if (!hold) D = to !== null ? null : F;
     pc = to ?? (hold ? pc : u32(pc + 4));
+    if (onOut && dev.out.length > told) { onOut(dev.out.slice(told), n); told = dev.out.length; }
     over = finished && dev.queue.length === 0;
   }
   // What each step left behind in the registers.
-  for (const s of steps) if (s.kind === 'inst') { s.rd = s.inst.we && s.inst.d.rd ? s.inst.d.rd : null; s.value = s.rd ? u32(s.inst.w ?? s.inst.y) : null; s.store = s.inst.c.mem_we ? { addr: s.inst.y, value: u32(s.inst.b) } : null; s.load = s.inst.c.mem_valid && !s.inst.c.mem_we ? s.inst.y : null; delete s.inst; }
-  return { steps, retired, waits, irqs, sending, clocks: n, regs, ram: mem.ram, out: dev.out, led: dev.led, csr, done: stopped };
+  for (const s of steps) if (s.kind === 'inst') { s.rd = s.inst.we && s.inst.d.rd ? s.inst.d.rd : null; s.value = s.rd ? u32(s.inst.w ?? s.inst.y) : null; s.store = s.inst.c.mem_we ? { addr: s.inst.y, value: u32(s.inst.b), size: s.inst.d.f3 & 3 } : null; s.load = s.inst.c.mem_valid && !s.inst.c.mem_we ? s.inst.y : null; delete s.inst; }
+  return { steps, retired, waits, irqs, sending, clocks: n, regs, ram: mem.ram, ramAt: mem.at, out: dev.out, led: dev.led, csr, done: stopped };
 }
 
 const get = (sim) => (n) => num(sim.get(n));
@@ -147,7 +155,7 @@ function start(put, idle) {
 }
 
 /** The program on a `trap_cpu`, with the bus and the devices played by the model. */
-export function runTrapDesign(sim, prog, cycles) {
+export function runTrapDesign(sim, prog, cycles, { full = false, stop = () => false } = {}) {
   const mem = new Memory(prog), dev = new Devices(), retired = [], g = get(sim), put = putter(sim);
   const edge = start(put, { stall: 0, irq: 0, mem_rdata: 0 });
   for (let i = 0; i < cycles; i++) {
@@ -156,12 +164,25 @@ export function runTrapDesign(sim, prog, cycles) {
     const bus = dev.answer(io, we, addr);
     put({ stall: bus.stall ? 1 : 0, mem_rdata: valid && !we ? u32(io ? bus.rdata : mem.load(addr)) : 0 });
     const value = g('mem_wdata');
-    if (valid && we && !io && !bus.stall) mem.store(addr, value);
+    if (valid && we && !io && !bus.stall) { if (full) mem.write(addr, value, g('mem_wstrb')); else mem.store(addr, value); }
     if (g('done') !== 0) retired.push({ clock: i, pc: g('done_pc'), rd: g('rd_we') ? g('rd') : null, value: g('rd_we') ? g('rd_data') : null });
     dev.edge(io, we, addr, value);
     edge();
+    if (stop(retired)) break;
   }
   return { retired, ram: mem.ram, out: dev.out, led: dev.led };
+}
+
+/**
+ * One of the official tests on an `rv32i_cpu`. The program judges itself: it ends in a jump to
+ * itself, with 0 in a0 if all is well and otherwise the number of the check that failed.
+ * @returns {{ pass: boolean, failed: number | null, clocks: number }} failed: null if it never got to an end.
+ */
+export function runOfficial(sim, test, max = 2000) {
+  const stop = (l) => l.length > 1 && l.at(-1).pc !== null && l.at(-1).pc === l.at(-2).pc;
+  const { retired } = runTrapDesign(sim, test, max, { full: true, stop });
+  const a0 = stop(retired) ? retired.findLast((x) => x.rd === 10)?.value ?? null : null;
+  return { pass: a0 === 0, failed: a0, clocks: (retired.at(-1)?.clock ?? max - 1) + 1 };
 }
 
 /** The program on a whole `soc`, with a data memory and a serial line outside. */
@@ -188,7 +209,7 @@ export function firstSocDifference(model, design) {
     for (const port of ['pc', 'rd', 'value', 'clock']) if (m[port] !== d[port]) return { at: i, port, want: m[port], got: d[port] };
   }
   const at = model.retired.length - 1, word = model.ram.findIndex((v, i) => v !== design.ram[i]);
-  if (word >= 0) return { at, port: 'ram', addr: MAP.DATA + 4 * word, want: model.ram[word], got: design.ram[word] };
+  if (word >= 0) return { at, port: 'ram', addr: (model.ramAt ?? MAP.DATA) + 4 * word, want: model.ram[word], got: design.ram[word] };
   if (model.out !== design.out) return { at, port: 'out', want: model.out, got: design.out };
   return model.led === design.led ? null : { at, port: 'led', want: model.led, got: design.led };
 }

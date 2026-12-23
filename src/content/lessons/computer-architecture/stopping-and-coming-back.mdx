@@ -8,6 +8,7 @@ art: arch
 level: Advanced
 skill: Traps and interrupts
 summary: An interrupt stops a program between two instructions, runs another one, and goes back. If it's done right, the first program never knows.
+next: { href: /learn/computer-architecture/what-a-c-function-turns-into/, title: What a C function turns into }
 ---
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
@@ -56,7 +57,7 @@ The good handlers here do it by loading the old time and adding 200. They don't 
 
 <Note term="Why switch them off?">On the way in, interrupts go off by themselves. If they didn't, the timer's wire would interrupt the handler's first instruction, mepc would be overwritten, and there'd be no way back to the main program. A handler that wants to be interruptible has to save mepc and mstatus first, and then switch them on again.</Note>
 
-The same road serves for things a program does to itself. An instruction that doesn't exist, or one that asks the operating system for help, also saves its address, notes a cause and jumps to `mtvec`. Those are called **exceptions**, and the word for both kinds is **traps**. We only built the interrupt half.
+The same road serves for things a program does to itself. An instruction that doesn't exist, or one that asks the operating system for help, also saves its address, notes a cause and jumps to `mtvec`. Those are called **exceptions**, and the word for both kinds is **traps**. We only built the interrupt half so far. The other half is in the next project.
 
 ## What it's for
 
@@ -79,7 +80,7 @@ The RISC-V specification asks for a 64-bit `mtime` that never stops, and an inte
   wrong="Look at the list of what the CPU does when it takes an interrupt. Is saving x5 on it?"
 />
 
-You've now built a whole small computer: a CPU, a bus, a timer and a way to talk. What it can't do yet is run a program that a C compiler made. That's unit 5.
+You've now built a whole small computer: a CPU, a bus, a timer and a way to talk. What it can't do yet is run a program that a C compiler made. [That's next](/Chiplore/learn/computer-architecture/what-a-c-function-turns-into/).
 
 [^priv]: The RISC-V Instruction Set Manual, Volume II: Privileged Architecture, "Machine Timer (mtime and mtimecmp) Registers". https://github.com/riscv/riscv-isa-manual/blob/main/src/priv/machine.adoc
 [^ibex]: Ibex documentation, Exceptions and Interrupts. https://github.com/lowRISC/ibex/blob/master/doc/03_reference/exception_interrupts.rst

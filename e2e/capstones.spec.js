@@ -17,6 +17,7 @@ const STAGES = {
   'riscv-pipeline': ['pipe-reg', 'five-stages', 'forward', 'hazard', 'pipelined-cpu'],
   'riscv-cache': ['tag-store', 'refill', 'cache', 'wait-cpu', 'cached-cpu'],
   'riscv-soc': ['queue', 'apb-bridge', 'timer', 'trap-regs', 'trap-cpu', 'soc'],
+  'riscv-c': ['load-bytes', 'store-bytes', 'cause-regs', 'rv32i-cpu'],
 };
 
 async function solve(page, path) {
@@ -42,7 +43,7 @@ for (const [cap, stages] of Object.entries(STAGES)) {
       // Passing opens the payoff tab, and it shows something other than the placeholder.
       const pay = page.locator('[data-pane="payoff"]');
       await expect(pay).toBeVisible();
-      await expect(pay.locator('canvas, svg, form, pre, table, .cells, .cpu-pickregs').first()).toBeVisible();
+      await expect(pay.locator('canvas, svg, form, pre, table, .cells, .cpu-pickregs, .cpu-code').first()).toBeVisible();
       await expect(page.locator(`[data-stage-mark="${id}"]`)).toHaveClass(/is-done/);
       expect(await page.evaluate(() => localStorage.getItem('chiplore:capstones:v1'))).toContain(id);
     });

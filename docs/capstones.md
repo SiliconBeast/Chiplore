@@ -17,8 +17,9 @@ Bigger builds at `/capstones/`. Each capstone is one real design split into stag
 | **Five instructions at once** (`riscv-pipeline`) | pipeline register, five stages, forwarding, hazards, the pipelined CPU | the same programs with five instructions in flight: every forwarded value, wait and thrown-away instruction |
 | **A cache for your CPU** (`riscv-cache`) | tags, refill, the cache, a CPU that can wait, the two together | every load and store of a program: which line it looks in, whether it hits, and what the miss costs |
 | **A chip around your CPU** (`riscv-soc`) | queue, APB bridge, timer, trap registers, an interruptible CPU, the chip | programs with a handler: who is running, what the timer is waiting for, and the letters on their way out |
+| **Run C on your CPU** (`riscv-c`) | byte loads, byte stores, trap causes, all of RV32I | C programs beside the instructions gcc made of them, on the learner's CPU, and the 40 official tests |
 
-The first nine have nothing to do with a CPU, on purpose: they cover what a CPU doesn't (sync timing, clock-tolerant serial, fixed point, area against time, crossing clocks, checking data on a wire). The last two are the build halves of the computer architecture course. See [cpu-course.md](cpu-course.md).
+The first nine have nothing to do with a CPU, on purpose: they cover what a CPU doesn't (sync timing, clock-tolerant serial, fixed point, area against time, crossing clocks, checking data on a wire). The last five are the build halves of the computer architecture course. See [cpu-course.md](cpu-course.md).
 
 ## Files
 
@@ -119,6 +120,7 @@ Outputs named here leave the cycle-by-cycle compare. Each phase compares the eve
 | `{ kind: cpu, show: conveyor / bare / forward / hazard / pipe }` | four pipeline registers in a row; programs on five stages with no hazard handling; which of three values gets picked; what two neighbouring instructions do to each other; programs on the finished pipeline |
 | `{ kind: cpu, show: tags / refill / cache / wait / cached }` | look an address up or fill its line; one miss clock by clock; a program's loads and stores on the cache alone; a CPU stopped more and more often; programs on the CPU and cache together |
 | `{ kind: cpu, show: queue / bridge / timer / csr / trap / soc }` | push and take letters; two bus transfers signal by signal; set an alarm; an interrupt and the way back by hand; programs on the interruptible CPU; programs on the whole chip |
+| `{ kind: cpu, show: loadb / storeb / cause / rv32i }` | a byte on its way out of a word; four lanes and which of them write; an `ecall`, an `ebreak` or the timer by hand; compiled C and the official tests |
 
 All of them run the learner's design with the Simulator the judge already built (`trace.sim`), through `Live` in `src/lib/capstone/live.js`. Nothing leaves the browser; audio is Web Audio from a generated buffer.
 
@@ -156,8 +158,9 @@ Passing the last stage shows "Run it on a real board", there and on the capstone
 | `riscv-pipeline` | the same program on the pipelined CPU |
 | `riscv-cache` | the CPU adds up a table along the rows and down the columns, and prints how many clocks each took |
 | `riscv-soc` | the CPU looks for primes and prints them, while a timer interrupt counts half seconds on the LEDs |
+| `riscv-c` | a compiled C program draws a Mandelbrot set in the terminal and counts rows on the LEDs |
 
-`tests/capstones/boards.test.js` runs the first nine in the simulator (`board.test.js`, `pipeline.test.js`, `cache.test.js` and `soc.test.js` in `tests/riscv/` do the CPUs) and reads their serial output. `node scripts/build-capstone-boards.mjs` takes them through place and route to a bitstream for both boards (about four minutes for all; name one or two to be quicker). On 2026-12-22 all 18 builds of the first nine fitted and met timing, the largest being Life at 899 of 5,280 cells on the iCEBreaker and 1,101 of 8,640 on the Tang Nano 9K. The single-cycle CPU, added on 2026-12-23, is much bigger: 4,242 cells and 3,149. The pipelined one is 1,902 and 2,534, because its registers fit in block RAM on the iCEBreaker. With the cache it's 4,731 and 3,235. The chip with interrupts is 2,500 and 3,472. All met timing, and the single-cycle iCEBreaker build takes several minutes by itself. **None of them has been run on a physical board yet.**
+`tests/capstones/boards.test.js` runs the first nine in the simulator (`board.test.js`, `pipeline.test.js`, `cache.test.js`, `soc.test.js` and `c.test.js` in `tests/riscv/` do the CPUs) and reads their serial output. `node scripts/build-capstone-boards.mjs` takes them through place and route to a bitstream for both boards (about four minutes for all; name one or two to be quicker). On 2026-12-22 all 18 builds of the first nine fitted and met timing, the largest being Life at 899 of 5,280 cells on the iCEBreaker and 1,101 of 8,640 on the Tang Nano 9K. The single-cycle CPU, added on 2026-12-23, is much bigger: 4,242 cells and 3,149. The pipelined one is 1,902 and 2,534, because its registers fit in block RAM on the iCEBreaker. With the cache it's 4,731 and 3,235. The chip with interrupts is 2,500 and 3,472. The full RV32I core with its C program is 2,294 and 3,380. All met timing, and the single-cycle iCEBreaker build takes several minutes by itself. **None of them has been run on a physical board yet.**
 
 ## Adding a capstone
 
