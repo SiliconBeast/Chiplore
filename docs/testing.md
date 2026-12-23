@@ -30,6 +30,7 @@ npm run test:all     #    all of the above, in order
 | `tests/sv/designs.test.js` | every SV lab design's JS model matches its Verilog (Yosys + netlist sim) over 400 random cycles |
 | `tests/explorables/digital.test.js` | the models behind the digital-logic figures: CMOS switch networks, exact Karnaugh minimisation, latches, shift and count, the mux, reading a byte |
 | `tests/lesson-code.test.js` | Verilog inside lessons keeps its indentation (MDX strips two spaces) |
+| `tests/figures3d/routes.test.js` | the roadmaps board: a via per stage, a lamp per unit, traces that never touch |
 | `tests/riscv/` | the RISC-V assembler against GNU `as`, the model against the reference CPU, the pipeline model against the pipelined one, the cache model against the cache, the chip with interrupts against its model, the clock counts in the lessons, the hex words in the stage files, and the board programs |
 | `tests/dive/rig.test.js` | the home page dive: every level at true scale inside its parent, no jump when passing a level, scroll and zoom convert both ways, edges on wires |
 | `tests/electron/electron.test.js` | Follow the electron: the gate-level CPU matches the pipeline model on every program, the adder is right, no gates overlap, every wire reaches its pins, time runs both ways |
