@@ -33,8 +33,9 @@ interface Props {
   manual?: boolean;
   /** 'lab' fills the column and keeps the editor tall. */
   variant?: 'lesson' | 'lab';
+  class?: string;
 }
-const { code, file = 'design.v', top, mode = 'rtl', sim = {}, order, labels, colors, radix, cursor, view = 'waves', label, extraTab, manual = false, variant = 'lesson' } = Astro.props;
+const { code, file = 'design.v', top, mode = 'rtl', sim = {}, order, labels, colors, radix, cursor, view = 'waves', label, extraTab, manual = false, variant = 'lesson', class: extra } = Astro.props;
 const first = extraTab ? extraTab.id : view;
 const pre = await elaborate({ files: { [file]: code }, top, mode });
 if (!pre.ok) {
@@ -42,7 +43,7 @@ if (!pre.ok) {
 }
 const cfg = { code, file, top: pre.top, mode, sim, order, labels, colors, radix, cursor };
 ---
-<section class={`vbench ${variant}`} data-verilog data-manual={manual ? '' : undefined} aria-label={label ?? `Runnable Verilog: ${file}`}>
+<section class:list={['vbench', variant, extra]} data-verilog data-manual={manual ? '' : undefined} aria-label={label ?? `Runnable Verilog: ${file}`}>
   <div class="bar">
     <span class="mono fname">{file}</span>
     <span class="quiet hint">editable · runs real Yosys in your browser</span>
@@ -54,11 +55,7 @@ const cfg = { code, file, top: pre.top, mode, sim, order, labels, colors, radix,
     <slot name="actions" />
   </div>
   <div class="editor" data-editor>
-    <pre data-gutter aria-hidden="true"></pre>
-    <div class="ed">
-      <pre data-hl aria-hidden="true"></pre>
-      <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Verilog code, ${file}`}>{code}</textarea>
-    </div>
+    <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Verilog code, ${file}`}>{code}</textarea>
   </div>
   <div class="diags" data-diags role="list" aria-label="Messages from Yosys"></div>
   <div class="out">
@@ -98,11 +95,6 @@ const cfg = { code, file, top: pre.top, mode, sim, order, labels, colors, radix,
   .vbench .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .vbench .fname { font-size: 13px; color: var(--body); }
   .vbench .hint { font-size: 12px; }
-  .vbench .ed { position: relative; }
-  .vbench .ed-marks { position: absolute; inset: 0; pointer-events: none; }
-  .vbench .ed-marks span { position: absolute; left: -60px; right: 0; height: 24px; background: rgba(63, 191, 134, .09); box-shadow: inset 2px 0 0 var(--accent); transition: top var(--fast) var(--ease); }
-  .vbench .g-err { color: var(--red); }
-  .vbench .g-warn { color: var(--amber); }
   .vbench .diags:empty { display: none; }
   .vbench .diags { border-top: 1px solid var(--line); }
   .vbench .diag { display: flex; gap: 14px; width: 100%; padding: 10px 0 10px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; font-size: 14px; line-height: 1.5; color: var(--body); box-shadow: inset 2px 0 0 var(--red); }
@@ -168,12 +160,13 @@ const cfg = { code, file, top: pre.top, mode, sim, order, labels, colors, radix,
 
 <script>
   import { mountBench } from '../../sim/ui/bench.js';
-  document.querySelectorAll<HTMLElement>('[data-verilog]').forEach((root) => {
+  import { lessonDraft } from '../../scripts/practice-store.js';
+  document.querySelectorAll<HTMLElement>('[data-verilog]').forEach((root, n) => {
     if (root.dataset.mounted || root.dataset.manual !== undefined) return;
     root.dataset.mounted = '1';
     const cfg = JSON.parse(root.querySelector('[data-cfg]')!.textContent!);
     const netlist = JSON.parse(root.querySelector('[data-netlist]')!.textContent!);
-    const bench = mountBench(root, cfg, netlist);
+    const bench = mountBench(root, cfg, netlist, { draft: lessonDraft(`${cfg.file}-${n}`, cfg.code) });
     (root as any).bench = bench;
     root.dispatchEvent(new CustomEvent('sim:ready', { detail: bench }));
   });

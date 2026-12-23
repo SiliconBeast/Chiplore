@@ -18,3 +18,17 @@ export function markSolved(id) {
 export const loadDraft = (id) => read(DRAFT(id), null);
 export const saveDraft = (id, code) => write(DRAFT(id), code);
 export const clearDraft = (id) => { try { localStorage.removeItem(DRAFT(id)); } catch {} };
+
+/**
+ * Drafts for code inside a lesson. The starting code is kept beside the draft, so when a
+ * lesson's code changes, an old draft doesn't come back to a lesson it no longer fits.
+ */
+export const lessonDraft = (key, start) => {
+  const id = `lesson:${location.pathname}#${key}`;
+  const d = loadDraft(id);
+  return {
+    value: d?.start === start && d.code !== start ? d.code : null,
+    save: (code) => (code === start ? clearDraft(id) : saveDraft(id, { start, code })),
+    clear: () => clearDraft(id),
+  };
+};

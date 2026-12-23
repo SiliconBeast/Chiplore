@@ -20,7 +20,7 @@ test('/ opens search, Enter goes to the top lesson', async ({ page }) => {
 
 test('Cmd/Ctrl-K opens it from inside a code editor, arrows move, Esc closes', async ({ page }) => {
   await page.goto('learn/digital-logic/d-flip-flop/');
-  const editor = page.locator('textarea').first();
+  const editor = page.locator('.cm-content').first();
   await editor.focus();
   await page.keyboard.press('/'); // typing a slash in code must not open search
   await expect(dialog(page)).toBeHidden();

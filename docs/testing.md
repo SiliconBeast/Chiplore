@@ -22,6 +22,7 @@ npm run test:all     #    all of the above, in order
 | `tests/judge/truth.test.js` | the interview set's references against independent JavaScript models: queues, division, an SPI peripheral, bytes across two clocks |
 | `tests/judge/mistakes.test.js` | common wrong answers get the right diagnosis ("one clock late", ...) |
 | `tests/judge/units.test.js` | stimulus, compare, friendly Yosys messages |
+| `tests/editor/indent.test.js` | the code editor's indentation on Verilog, SystemVerilog and Python, against our own reference designs, and matching `begin` with `end` |
 | `tests/gym/fix.test.js` | debugging gym, find the bug: the broken version builds and fails, the working one passes, the first wrong value can be found in the watched signals |
 | `tests/gym/hunt.test.js` | debugging gym, write the test: our testbench is quiet on the working design and catches every broken copy on several seeds, the starter doesn't, Verilator accepts both |
 | `tests/daily/` | the daily bug: every bug shows, both wrong fixes fail, the broken line is where things first go wrong; the calendar; days, streaks and the shared text |
@@ -57,6 +58,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `pages.spec.js` | opens every page in `dist/`, scrolls through it; the 404 page; course counts come from the data |
 | `mobile.spec.js` | every page at 390 px wide: nothing scrolls sideways (wide code, waves and tables scroll in their own box) |
 | `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; fails and then solves the Lab; negates a byte, flips a NAND, a Karnaugh map, a mux, a pair of latches and four flip-flops |
+| `editor.spec.js` | types Verilog and lets the editor indent it, gets an error under its line, undoes a reset, comes back to saved code, resizes the results, leaves with the keyboard |
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
 | `gym.spec.js` | traces a wrong value to its source, fixes it and sees it marked solved; a two-clock and a serial problem; a fix that doesn't build; a testbench that is too weak, too loud, broken, then right; no answers in the search index |
 | `daily.spec.js` | the daily bug: a win, a loss, sharing, older days, midnight, keyboard only, a phone, the 3D reel |

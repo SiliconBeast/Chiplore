@@ -84,8 +84,8 @@ test('renamed module is caught before Yosys runs', async () => {
 test('missing semicolon gets a plain-language error', async () => {
   const r = await judge(P['two-way-switch'], P['two-way-switch'].solution.replace('sel ? b : a;', 'sel ? b : a'), sim);
   assert.equal(r.status, 'compile-error');
-  assert.match(titles(r), /unfinished right before endmodule/);
-  assert.ok(r.notes[0].line >= 1);
+  assert.match(titles(r), /needs a semicolon/);
+  assert.ok(!P['two-way-switch'].solution.split('\n')[r.notes[0].line - 1].includes('endmodule'), 'points at the statement, not at endmodule');
 });
 
 test('latch warning is explained, and the wrong answer fails', async () => {

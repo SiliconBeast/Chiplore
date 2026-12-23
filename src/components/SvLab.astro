@@ -4,7 +4,7 @@
 // src/data/sv-labs.js; see docs/sv-course.md.
 import { svLabs } from '../data/sv-labs.js';
 import { svDesigns } from '../lib/sv/designs.js';
-import { highlightSv } from '../scripts/editor.js';
+import { highlightSv } from '../scripts/highlight.js';
 import { skillId } from '../data/courses.js';
 import { flowFigure } from '../lib/sv/flow.js';
 
@@ -31,11 +31,7 @@ const NAMES: Record<string, string> = { log: 'Log', values: 'Values', coverage: 
 
   <div data-pane="tb">
     <div class="editor" data-editor>
-      <pre data-gutter aria-hidden="true"></pre>
-      <div class="ed">
-        <pre data-hl aria-hidden="true"></pre>
-        <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`SystemVerilog testbench ${L.file}`}>{L.code}</textarea>
-      </div>
+      <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`SystemVerilog testbench ${L.file}`}>{L.code}</textarea>
     </div>
   </div>
   {D && (
@@ -203,7 +199,9 @@ const NAMES: Record<string, string> = { log: 'Log', values: 'Values', coverage: 
 
 <script>
   import { mountEditor } from '../scripts/editor.js';
+  import { lessonDraft } from '../scripts/practice-store.js';
   import { drawWaves } from '../lib/coco/waves.js';
+  import { explainVerilator } from '../lib/judge/explain.js';
   import { run, warm } from '../lib/sv/client.js';
   import { coverageHTML, assertionsHTML, valuesSVG, logHTML, replayCoverage } from '../lib/sv/view.js';
   import { playFlow } from '../lib/sv/flow.js';
@@ -243,10 +241,11 @@ const NAMES: Record<string, string> = { log: 'Log', values: 'Values', coverage: 
     return { pass: ok, lines, focus: 0 };
   }
 
-  document.querySelectorAll<HTMLElement>('[data-svlab]').forEach((root) => {
+  document.querySelectorAll<HTMLElement>('[data-svlab]').forEach((root, n) => {
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
-    const ed = mountEditor($('[data-editor]'), undefined, 'sv');
     const start = root.dataset.start!;
+    const draft = lessonDraft(`sv-${n}`, start);
+    const ed = mountEditor($('[data-editor]'), { lang: 'sv', value: draft.value, onChange: draft.save, onRun: () => btn.click() });
     const designs: string[] = JSON.parse(root.dataset.designs!);
     const goal = JSON.parse(root.dataset.goal!);
     const plot = JSON.parse(root.dataset.plot!);
@@ -304,10 +303,10 @@ const NAMES: Record<string, string> = { log: 'Log', values: 'Values', coverage: 
         problem.hidden = false;
         const line = e.line ? (ed.value.split('\n')[e.line - 1] ?? '').trim() : '';
         problem.innerHTML = `<span class="who">${r.ok ? 'While running' : e.unsupported ? 'Not supported in the browser yet' : 'Chiplore simulator'}</span>${esc(e.message)}${e.line ? `<span class="src"><b>line ${e.line}</b>  ${esc(line)}</span>` : ''}`;
-        if (e.line) ed.markLine(e.line);
+        if (e.line) ed.markLine(e.line, e.message);
       } else {
         const firstErr = r.log.find((l: any) => (l.level === 'error' || l.level === 'fatal') && l.line);
-        if (firstErr) ed.markLine(firstErr.line);
+        if (firstErr) ed.markLine(firstErr.line, `Reported at ${firstErr.t} ns.`, firstErr.msg);
       }
       if (!r.ok) return;
       const v = panel('values'); if (v) v.innerHTML = valuesSVG(r.randomized, plot) || '<p class="quiet">Nothing was randomized.</p>';
@@ -332,11 +331,10 @@ const NAMES: Record<string, string> = { log: 'Log', values: 'Values', coverage: 
       if (!res.check.ok) {
         summary.className = 'summary mono err';
         summary.textContent = 'Verilator found a problem before anything ran.';
-        const d = res.check.diagnostics.filter((x: any) => !x.file || x.file === root.dataset.file);
-        const first = d[0] ?? res.check.diagnostics[0];
+        const d = explainVerilator(res.check.diagnostics.filter((x: any) => !x.file || x.file === root.dataset.file), ed.value);
         problem.hidden = false;
         problem.innerHTML = `<span class="who">Verilator says</span>${d.map((x: any) => `${esc(x.message)}${x.line ? `<span class="src"><b>line ${x.line}</b>  ${esc((ed.value.split('\n')[x.line - 1] ?? '').trim())}</span>` : ''}`).join('<br>')}`;
-        if (first?.line && first.file === root.dataset.file) ed.markLine(first.line);
+        ed.setNotes(d.map((x: any) => ({ line: x.line, severity: 'error', title: x.message })));
         return;
       }
       last = res;
@@ -389,7 +387,7 @@ const NAMES: Record<string, string> = { log: 'Log', values: 'Values', coverage: 
         btn.disabled = false;
       }
     });
-    $('[data-reset]').addEventListener('click', () => { ed.value = start; out.hidden = true; abort?.abort(); });
+    $('[data-reset]').addEventListener('click', () => { ed.reset(start); draft.clear(); out.hidden = true; abort?.abort(); });
 
     let rw = 0;
     new ResizeObserver(() => { cancelAnimationFrame(rw); rw = requestAnimationFrame(() => { if (last && !panel('waves')?.hidden) drawRunWaves(); }); }).observe(root);

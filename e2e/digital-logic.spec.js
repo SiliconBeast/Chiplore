@@ -1,5 +1,5 @@
 // Digital logic: edit and run real Verilog in a lesson, draw a waveform, solve the Lab.
-import { test, expect, setCode } from './helpers.js';
+import { test, expect, setCode, getCode } from './helpers.js';
 
 test('a lesson rebuilds edited Verilog with Yosys and shows errors on the right line', async ({ page }) => {
   await page.goto('learn/digital-logic/d-flip-flop/');
@@ -14,7 +14,7 @@ test('a lesson rebuilds edited Verilog with Yosys and shows errors on the right 
   await setCode(bench, 'module dff (input wire clk, input wire d, output reg q);\n  always @(posedge clk) q <= d\nendmodule');
   await bench.locator('[data-run]').click();
   await expect(bench.locator('[data-status]')).toHaveText(/1 error/);
-  await expect(bench.locator('[data-diags]')).toContainText('line 3');
+  await expect(bench.locator('[data-diags]')).toContainText('Line 2 needs a semicolon');
 });
 
 test('draw the waveform: a wrong drawing is marked, the right one locks the skill', async ({ page }) => {
@@ -73,7 +73,7 @@ test('one byte, two readings: flip and add 1 negates, and adding past the top wr
 
 test('lesson Verilog keeps its indentation', async ({ page }) => {
   await page.goto('learn/digital-logic/first-state-machine/');
-  const code = await page.locator('[data-verilog] textarea').first().inputValue();
+  const code = await getCode(page.locator('[data-verilog]').first());
   expect(code).toContain('\n  input  wire clk,');
   expect(code).toContain('\n    case (state)\n      IDLE:');
   expect(code).toMatch(/\nendmodule$/);

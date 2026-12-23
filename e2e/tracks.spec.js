@@ -1,5 +1,5 @@
 // The other tracks: each one's hands-on part runs in the browser.
-import { test, expect, setCode } from './helpers.js';
+import { test, expect, setCode, getCode } from './helpers.js';
 
 test('verification: cocotb runs in Pyodide, passes, then reports a failing test', async ({ page }) => {
   test.setTimeout(180_000);
@@ -8,7 +8,7 @@ test('verification: cocotb runs in Pyodide, passes, then reports a failing test'
   await lab.locator('[data-run]').click();
   await expect(lab.locator('[data-summary]')).toHaveText(/^\d+ passed · \d+ ms$/, { timeout: 150_000 });
 
-  const code = await lab.locator('textarea').inputValue();
+  const code = await getCode(lab);
   await setCode(lab, `${code}\n\n@cocotb.test()\nasync def always_fails(dut):\n    assert 1 == 2\n`);
   await lab.locator('[data-run]').click();
   await expect(lab.locator('[data-summary]')).toContainText('1 failed');

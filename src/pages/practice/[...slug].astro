@@ -29,7 +29,7 @@ const checks = d.phases.filter((p) => p.check !== false).length;
 const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var(--link)');
 ---
 <Base title={d.title} description={d.summary} active="Practice" footer={false} search={{ kind: 'Problem', group: track.title }}>
-  <div class="lab" data-problem={entry.id}>
+  <div class="lab bench-page" data-problem={entry.id}>
     <script type="application/json" data-problem-json set:html={JSON.stringify(problem).replace(/</g, '\\u003c')}></script>
     <section class="problem" aria-labelledby="problem-title">
       <a class="quiet back" href={u('/practice/')} data-pagefind-ignore>← All problems</a>
@@ -77,7 +77,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
       <p class="quiet" style="margin: 12px 0 0; font-size: 13px"><a class="quiet" href={`${REPO}/edit/main/src/content/problems/${entry.id}.md`}>Suggest an edit on GitHub</a></p>
     </section>
 
-    <section class="work" aria-label="Editor and results" data-pagefind-ignore>
+    <section class="work split-col" aria-label="Editor and results" data-pagefind-ignore>
       <div class="files">
         <span class="mono active-file">{d.top}.v</span>
         <span class="mono quiet" style="font-size: 13px">{checks} checks</span>
@@ -86,11 +86,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
         <button type="button" class="btn go sm" data-run title="Ctrl + Enter">Run checks</button>
       </div>
       <div class="editor" data-editor>
-        <pre data-gutter aria-hidden="true"></pre>
-        <div class="ed">
-          <pre data-hl aria-hidden="true"></pre>
-          <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Verilog code">{d.starter}</textarea>
-        </div>
+        <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Verilog code">{d.starter}</textarea>
       </div>
 
       <div class="results">
@@ -115,7 +111,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
         <div data-pane="notes" role="tabpanel" hidden><ul class="notes" data-notes><li class="quiet">No messages yet.</li></ul></div>
         <div data-pane="log" role="tabpanel" hidden><pre class="console" data-log>Nothing has run yet.</pre></div>
       </div>
-      <div class="status mono"><span data-engine>VERILOG ENGINE · LOADS ON FIRST RUN</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span></div>
+      <div class="status mono"><span data-engine>VERILOG ENGINE · LOADS ON FIRST RUN</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span><span data-keys></span></div>
     </section>
   </div>
   {next && (
@@ -189,16 +185,17 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   .wv :global(svg) { width: 100%; height: auto; overflow: visible; }
   .wv :global(text) { font-family: var(--mono); font-size: 11px; }
   .wv :global(.wnote) { margin: 12px 0 0; font-size: 14px; }
-  .status { display: flex; gap: 24px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
+  .status { display: flex; gap: 2px 20px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
   .next-bar { border-top: 1px solid var(--line); }
   .next-bar .row-link { min-height: 64px; border-bottom: 0; }
   .next-bar .grow { flex: 1 1 auto; display: flex; flex-direction: column; }
-  .editor.flash { box-shadow: inset 2px 0 0 var(--red); }
   @media (max-width: 1000px) { .lab { grid-template-columns: 1fr; } .problem { border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 
 <script>
   import { mountEditor } from '../../scripts/editor.js';
+  import { verilogCheck } from '../../scripts/live-check.js';
+  import { mountSplit, showKeys } from '../../scripts/workbench.js';
   import { isSolved, markSolved, loadDraft, saveDraft, clearDraft } from '../../scripts/practice-store.js';
   import { judge } from '../../lib/judge/index.js';
   import { record } from '../../scripts/progress.js';
@@ -212,9 +209,11 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   const id: string = P.slug;
   const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-  const ed = mountEditor($('[data-editor]'), (v: string) => saveDraft(id, v));
-  const draft = loadDraft(id);
-  if (draft) ed.value = draft;
+  const ed = mountEditor($('[data-editor]'), {
+    value: loadDraft(id), ports: P.ports, onChange: (v: string) => saveDraft(id, v), onRun: () => run(), check: verilogCheck({ top: P.top }),
+  });
+  const split = mountSplit($('.work'), $('.results'));
+  showKeys($('[data-keys]'));
 
   const ICON = {
     pass: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3FBF86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Passed"><path d="M4 12.5l5 5L20 6.5"/></svg>',
@@ -259,7 +258,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   }
   // Start the big download early once someone starts typing or scrolls to the editor.
   const warm = () => loadSim().then((s) => s.preloadYosys?.()).catch(() => {});
-  ed && root.querySelector('textarea')!.addEventListener('focus', warm, { once: true });
+  ed.onFocus(warm);
 
   // ---- running
   let last: any = null;
@@ -267,6 +266,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   const runBtn = $<HTMLButtonElement>('[data-run]');
 
   async function run() {
+    if (runBtn.disabled) return;
     runBtn.disabled = true;
     runBtn.textContent = 'Running…';
     const list = $('[data-checks]');
@@ -288,10 +288,8 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
         verdict(`All ${r.total} checks pass. ${first ? 'Solved. The debrief is open on the left, along with our reference.' : 'Still solved.'}`, 'var(--link)');
       }
       showTab(r.status === 'compile-error' || r.status === 'port-error' ? 'notes' : 'checks');
-      if (r.status === 'compile-error' || r.status === 'port-error') {
-        const firstErr = r.notes.find((n: any) => n.severity === 'error');
-        if (firstErr?.line) ed.markLine(firstErr.line);
-      }
+      ed.setNotes(r.notes);
+      split.reveal();
     } catch (err: any) {
       verdict(`Something broke on our side: ${err?.message ?? err}. The log tab may say more.`, 'var(--red)');
       $('[data-log]').textContent = String(err?.stack ?? err);
@@ -345,17 +343,9 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
     $('[data-notes-label]').textContent = notes.length ? `Messages ${errs ? errs + ' error' + (errs > 1 ? 's' : '') : warns ? warns + ' warning' + (warns > 1 ? 's' : '') : notes.length}` : 'Messages';
     if (!notes.length) { ul.innerHTML = '<li class="quiet">Nothing to report. Clean build.</li>'; return; }
     ul.innerHTML = notes.map((n) => `<li>${n.severity === 'error' ? ICON.fail : n.severity === 'warning' ? ICON.warn : ICON.info}<span>${esc(n.title)}${n.line ? `<a class="ln" href="#" data-line="${n.line}">line ${n.line}</a>` : ''}<span class="ndetail">${esc(n.detail ?? '')}</span>${n.raw && n.raw !== n.detail ? `<details><summary>What Yosys said</summary><pre>${esc(n.raw)}</pre></details>` : ''}</span></li>`).join('');
-    ul.querySelectorAll<HTMLElement>('[data-line]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); goToLine(+a.dataset.line!); }));
+    ul.querySelectorAll<HTMLElement>('[data-line]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); ed.goTo(+a.dataset.line!); }));
   }
 
-  function goToLine(n: number) {
-    const ta = root.querySelector('textarea')!;
-    const lines = ta.value.split('\n');
-    const pos = lines.slice(0, n - 1).reduce((a, l) => a + l.length + 1, 0);
-    ta.focus();
-    ta.setSelectionRange(pos, pos + (lines[n - 1]?.length ?? 0));
-    ed.markLine(n);
-  }
 
   // ---- waves: a window of cycles around the first failure (or the start)
   function drawWaves() {
@@ -399,6 +389,6 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   addEventListener('resize', () => { if (!$('[data-pane="waves"]').hidden) drawWaves(); });
 
   runBtn.addEventListener('click', run);
-  root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
-  $('[data-reset]').addEventListener('click', () => { ed.value = P.starter; clearDraft(id); });
+  root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.defaultPrevented) { e.preventDefault(); run(); } });
+  $('[data-reset]').addEventListener('click', () => { ed.reset(P.starter); clearDraft(id); });
 </script>

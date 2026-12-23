@@ -199,15 +199,90 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
   .w { animation: none !important; }
 }
 
-/* Editor: highlighted <pre> under a transparent textarea */
-.editor { display: flex; font-family: var(--mono); font-size: 14px; line-height: 24px; padding: 14px 0; }
-.editor [data-gutter] { margin: 0; padding: 0 14px 0 16px; min-width: 44px; color: #4A5668; text-align: right; user-select: none; font: inherit; }
-.editor .ed { position: relative; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
-.editor [data-hl], .editor textarea { margin: 0; padding: 0 16px 0 0; font: inherit; line-height: 24px; white-space: pre; tab-size: 2; letter-spacing: 0; }
-.editor [data-hl] { color: var(--text); pointer-events: none; padding-bottom: 4px; } /* as tall as the textarea, so the code can't scroll away from its line numbers */
-.editor textarea { position: absolute; inset: 0; width: 100%; color: transparent; caret-color: var(--text); background: transparent; border: 0; outline: none; resize: none; overflow: hidden; }
-.editor textarea::selection { background: rgba(63,191,134,.28); color: transparent; }
-.editor:focus-within { box-shadow: inset 2px 0 0 var(--accent); }
+/* Editor: CodeMirror (src/scripts/editor.js). Until it mounts, a <textarea> holds the same space. */
+.editor { position: relative; font-family: var(--mono); font-size: 14px; line-height: 24px; padding: 14px 0; min-width: 0; }
+.editor .ed { display: flex; }
+.editor textarea { flex: 1 1 auto; margin: 0; padding: 0 16px 0 58px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; line-height: 24px; white-space: pre; tab-size: 2; letter-spacing: 0; resize: none; overflow: hidden; field-sizing: content; }
+.editor:focus-within::before { content: ''; position: absolute; inset: 0 auto 0 0; z-index: 210; width: 2px; background: var(--accent); pointer-events: none; }
+.editor .cm-editor { color: var(--text); background: transparent; outline: none; }
+.editor .cm-scroller { font-family: inherit; line-height: inherit; overflow: auto; }
+.editor .cm-content { padding: 0 0 4px; caret-color: var(--text); }
+.editor .cm-line { padding: 0 16px 0 2px; }
+.editor .cm-gutters { background: var(--bg); color: #4A5668; border: 0; }
+.editor .cm-lineNumbers .cm-gutterElement { min-width: 44px; padding: 0 12px 0 16px; }
+.editor .cm-activeLine { background: transparent; }
+.editor .cm-activeLineGutter { background: transparent; }
+.editor .cm-focused .cm-activeLineGutter { color: var(--text2); }
+.editor .cm-cursor { border-left: 2px solid var(--link); }
+.editor .cm-selectionBackground, .editor .cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground { background: rgba(63, 191, 134, .24); }
+.editor .cm-focused .cm-matchingBracket { background: none; color: var(--link); box-shadow: inset 0 -1px 0 var(--link); }
+.editor .cm-focused .cm-nonmatchingBracket { background: none; color: var(--red); box-shadow: inset 0 -1px 0 var(--red); }
+.editor .ed-band { background: rgba(63, 191, 134, .09); box-shadow: inset 2px 0 0 var(--accent); }
+/* Errors: the line number, a wavy line, and the words underneath */
+.editor .cm-lineNumbers .ed-at-error { color: var(--red); box-shadow: inset 2px 0 0 var(--red); }
+.editor .cm-lineNumbers .ed-at-warning { color: var(--amber); box-shadow: inset 2px 0 0 var(--amber); }
+.ed-under { text-decoration: underline wavy 1px; text-underline-offset: 4px; }
+.ed-under.error { text-decoration-color: var(--red); }
+.ed-under.warning { text-decoration-color: var(--amber); }
+.ed-note { padding: 2px 16px 2px 12px; border-left: 2px solid var(--red); font-family: var(--sans); font-size: 14px; line-height: 1.55; color: var(--text2); white-space: normal; max-width: 640px; }
+.ed-note.warning { border-color: var(--amber); }
+.ed-note b { color: var(--text); font-weight: 600; }
+.cm-content .ed-notes { padding: 6px 0 10px 2px; position: sticky; left: 60px; width: fit-content; max-width: min(640px, 100%); }
+.editor .cm-tooltip { background: var(--raised); border: 1px solid var(--line2); border-radius: 6px; color: var(--body); overflow: hidden; }
+.cm-tooltip .ed-notes { padding: 8px 0; max-width: min(460px, 90vw); }
+.editor .cm-tooltip.cm-tooltip-autocomplete > ul { font-family: var(--mono); font-size: 13px; max-height: 220px; }
+.editor .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding: 4px 12px; line-height: 20px; }
+.editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--line2); color: var(--text); }
+.editor .cm-completionMatchedText { text-decoration: none; color: var(--link); }
+.editor .cm-completionDetail { font-style: normal; color: var(--text3); margin-left: 14px; }
+.editor .cm-completionInfo { padding: 8px 12px; font-family: var(--sans); font-size: 13px; line-height: 1.5; }
+.editor .cm-snippetField { background: rgba(157, 184, 255, .14); }
+.editor .cm-panels { background: var(--bg); color: var(--text2); border: 0; }
+.editor .cm-panels-top { border-bottom: 1px solid var(--line); }
+.editor .cm-search { padding: 0 34px 12px 16px; font-family: var(--sans); font-size: 13px; }
+.editor .cm-search label { font-size: 13px; }
+.editor .cm-search input:not([type="checkbox"]) { min-height: 32px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--bg); color: var(--text); font: 13px var(--mono); }
+.editor .cm-search button.cm-button { min-height: 32px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 6px; background: none; color: var(--text2); font: 13px var(--sans); cursor: pointer; }
+.editor .cm-search button.cm-button:hover { color: var(--text); border-color: var(--line3); }
+.editor .cm-search button[name="close"] { color: var(--text2); font-size: 20px; right: 10px; cursor: pointer; }
+.editor .cm-searchMatch { background: rgba(242, 179, 90, .22); }
+.editor .cm-searchMatch-selected { background: rgba(242, 179, 90, .5); }
+.ed-toast { position: absolute; right: 16px; bottom: 10px; z-index: 5; margin: 0; padding: 6px 14px; border-left: 2px solid var(--accent); background: var(--raised); font-family: var(--sans); font-size: 14px; color: var(--text2); }
+.ed-toast button { margin-left: 8px; padding: 4px 0; border: 0; background: none; color: var(--link); font: inherit; cursor: pointer; }
+.ed-keys { display: none; }
+@media (pointer: coarse) {
+  .editor { font-size: 16px; } /* below 16px, iPhones zoom the page when you tap in */
+  .editor:focus-within .ed-keys { position: sticky; top: 86px; z-index: 6; display: flex; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .ed-keys button { flex: none; min-width: 44px; height: 44px; padding: 0 12px; border: 0; background: none; color: var(--body); font: 16px var(--mono); }
+}
+
+@media (max-width: 480px) { .bench-page .files > .active-file + .quiet, .vbench .bar > .hint { display: none; } } /* room for Run on the first row */
+
+/* Problem pages: statement on the left, editor over results on the right, all of it on screen. */
+.split { display: none; }
+.split-out { scroll-margin-top: 100px; } /* clear of the sticky header */
+@media (min-width: 1001px) and (min-height: 560px) {
+  .bench-page { --below: 0px; height: calc(100vh - 77px - var(--below)); min-height: 0 !important; grid-template-rows: minmax(0, 1fr); }
+  .bench-page:has(+ .next-bar) { --below: 49px; }
+  .bench-page + .next-bar .row-link { min-height: 48px !important; }
+  .bench-page + .next-bar .grow { flex-direction: row !important; gap: 12px; align-items: baseline; }
+  .bench-page > .problem { overflow-y: auto; overscroll-behavior: contain; }
+  .bench-page > .work, .bench-page > .work > *, .bench-page .split-col { min-height: 0 !important; }
+  .bench-page .split-col { flex: 1 1 0; }
+  .bench-page .split-col > * { flex-shrink: 0; }
+  .bench-page .split-col > .editor { flex: 1 1 0 !important; min-height: 72px !important; padding: 0 !important; overflow: hidden; }
+  .bench-page .split-col > .editor.is-live:not([hidden]) { display: flex; flex-direction: column; }
+  .bench-page .editor .ed-keys { top: 0 !important; }
+  .bench-page .split-col > .editor .cm-editor { flex: 1 1 0; min-height: 0; }
+  .bench-page .split-col > .editor .cm-content { padding: 14px 0; }
+  .split { display: block; position: relative; height: 1px; background: var(--line); cursor: row-resize; touch-action: none; }
+  .split::before { content: ''; position: absolute; inset: -6px 0; z-index: 4; }
+  .split::after { content: ''; position: absolute; left: 50%; top: -1px; width: 40px; height: 3px; margin-left: -20px; background: var(--line3); }
+  .split:hover::after, .split:focus-visible::after { background: var(--accent); }
+  .split:focus-visible { outline: none; background: var(--accent); }
+  .bench-page .split-out { flex: 0 0 var(--out, 38%); min-height: 0 !important; overflow-y: auto; border-top: 0 !important; overscroll-behavior: contain; }
+  .bench-page .split-out > .tabs, .bench-page .split-out > .out-bar { position: sticky; top: 0; z-index: 3; background: var(--bg); }
+}
 
 /* Footer watermark sits flush at the bottom */
 .site-footer .wrap:last-child { padding-top: 8px; padding-bottom: 0; overflow: hidden; display: block; }

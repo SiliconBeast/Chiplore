@@ -3,7 +3,7 @@
 // (Pyodide); the design is a small model from src/lib/coco/models.js.
 import { labs } from '../data/coco-labs.js';
 import { designs } from '../lib/coco/models.js';
-import { highlight } from '../scripts/editor.js';
+import { highlight } from '../scripts/highlight.js';
 
 interface Props { lab: keyof typeof labs }
 const { lab } = Astro.props;
@@ -25,11 +25,7 @@ const D = designs[L.design as keyof typeof designs];
 
   <div data-pane="test">
     <div class="editor" data-editor>
-      <pre data-gutter aria-hidden="true"></pre>
-      <div class="ed">
-        <pre data-hl aria-hidden="true"></pre>
-        <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Python test file ${L.file}`}>{L.code}</textarea>
-      </div>
+      <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Python test file ${L.file}`}>{L.code}</textarea>
     </div>
   </div>
   <div data-pane="design" hidden>
@@ -113,6 +109,7 @@ const D = designs[L.design as keyof typeof designs];
 
 <script>
   import { mountEditor } from '../scripts/editor.js';
+  import { lessonDraft } from '../scripts/practice-store.js';
   import { designs } from '../lib/coco/models.js';
   import { drawWaves } from '../lib/coco/waves.js';
   import { run, warm } from '../lib/coco/client.js';
@@ -132,9 +129,10 @@ const D = designs[L.design as keyof typeof designs];
     return h + '</div>';
   }
 
-  document.querySelectorAll<HTMLElement>('[data-coco]').forEach((root) => {
+  document.querySelectorAll<HTMLElement>('[data-coco]').forEach((root, n) => {
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
-    const ed = mountEditor($('[data-editor]'), undefined, 'python');
+    const draft = lessonDraft(`coco-${n}`, root.dataset.start!);
+    const ed = mountEditor($('[data-editor]'), { lang: 'python', value: draft.value, onChange: draft.save, onRun: () => btn.click() });
     const design = root.dataset.design!;
     const signals = designs[design as keyof typeof designs].make().signals();
     const out = $('[data-out]');
@@ -184,7 +182,7 @@ const D = designs[L.design as keyof typeof designs];
         summary.className = 'summary mono err';
         summary.textContent = res.error.kind === 'SyntaxError' ? "Python couldn't read the file." : 'No tests ran.';
         list.innerHTML = `<li>${explain(res.error)}</li>`;
-        if (res.error.line) ed.markLine(res.error.line);
+        if (res.error.line) ed.markLine(res.error.line, res.error.kind, res.error.message);
         return;
       }
       last = res;
@@ -196,7 +194,7 @@ const D = designs[L.design as keyof typeof designs];
       list.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => show(+b.dataset.i!, true)));
       const firstFail = res.tests.findIndex((t: any) => t.status === 'fail');
       const f = res.tests[firstFail]?.failure;
-      if (f?.line) ed.markLine(f.line);
+      if (f?.line) ed.markLine(f.line, f.kind === 'AssertionError' ? 'This check failed.' : f.kind, f.detail || (f.message === 'The assertion failed.' ? '' : f.message));
       show(firstFail >= 0 ? firstFail : res.tests.length - 1, true);
     }
 
@@ -219,7 +217,7 @@ const D = designs[L.design as keyof typeof designs];
         btn.disabled = false;
       }
     });
-    $('[data-reset]').addEventListener('click', () => { ed.value = root.dataset.start!; out.hidden = true; });
+    $('[data-reset]').addEventListener('click', () => { ed.reset(root.dataset.start!); draft.clear(); out.hidden = true; });
 
     let rw = 0;
     new ResizeObserver(() => { cancelAnimationFrame(rw); rw = requestAnimationFrame(() => last && shown >= 0 && show(shown)); }).observe(wavesEl);

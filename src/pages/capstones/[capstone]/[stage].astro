@@ -42,7 +42,7 @@ const payoffLabel = d.payoff ? { raster: 'Monitor', serial: d.payoff.show === 't
 const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id)}/`);
 ---
 <Base title={`${d.title} · ${cap.title}`} description={d.summary} active="Capstones" footer={false} search={{ kind: 'Problem', group: cap.title }}>
-  <div class="lab" data-problem={entry.id} data-capstone={d.capstone}>
+  <div class="lab bench-page" data-problem={entry.id} data-capstone={d.capstone}>
     <script type="application/json" data-problem-json set:html={JSON.stringify(problem).replace(/</g, '\\u003c')}></script>
     <section class="problem" aria-labelledby="problem-title">
       <a class="quiet back" href={u(`/capstones/${d.capstone}/`)} data-pagefind-ignore>← {cap.title}</a>
@@ -102,7 +102,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
       <p class="quiet" style="margin: 28px 0 0; font-size: 13px" data-pagefind-ignore><a class="quiet" href={`${REPO}/edit/main/src/content/capstones/${entry.id}.md`}>Suggest an edit on GitHub</a></p>
     </section>
 
-    <section class="work" aria-label="Editor and results" data-pagefind-ignore>
+    <section class="work split-col" aria-label="Editor and results" data-pagefind-ignore>
       <div class="files">
         <span class="mono active-file">{d.top}.v</span>
         <span class="mono quiet" style="font-size: 13px">{checks} checks</span>
@@ -111,11 +111,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
         <button type="button" class="btn go sm" data-run title="Ctrl + Enter">Run checks</button>
       </div>
       <div class="editor" data-editor>
-        <pre data-gutter aria-hidden="true"></pre>
-        <div class="ed">
-          <pre data-hl aria-hidden="true"></pre>
-          <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Verilog code">{d.starter}</textarea>
-        </div>
+        <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Verilog code">{d.starter}</textarea>
       </div>
 
       <div class="results">
@@ -142,7 +138,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
         <div data-pane="notes" role="tabpanel" hidden><ul class="notes" data-notes><li class="quiet">No messages yet.</li></ul></div>
         <div data-pane="log" role="tabpanel" hidden><pre class="console" data-log>Nothing has run yet.</pre></div>
       </div>
-      <div class="status mono"><span data-engine>VERILOG ENGINE · LOADS ON FIRST RUN</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span></div>
+      <div class="status mono"><span data-engine>VERILOG ENGINE · LOADS ON FIRST RUN</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span><span data-keys></span></div>
     </section>
   </div>
   <div class="next-bar">
@@ -215,11 +211,10 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
   .wv :global(svg) { width: 100%; height: auto; overflow: visible; }
   .wv :global(text) { font-family: var(--mono); font-size: 11px; }
   .wv :global(.wnote) { margin: 12px 0 0; font-size: 14px; }
-  .status { display: flex; gap: 24px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
+  .status { display: flex; gap: 2px 20px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
   .next-bar { border-top: 1px solid var(--line); }
   .next-bar .row-link { min-height: 64px; border-bottom: 0; }
   .next-bar .grow { flex: 1 1 auto; display: flex; flex-direction: column; }
-  .editor.flash { box-shadow: inset 2px 0 0 var(--red); }
   .pbody :global(pre) { max-width: 100%; overflow-x: auto; font-size: 13px; line-height: 1.5; margin: 0 0 14px; }
   .pbody :global(table) { display: block; max-width: 100%; overflow-x: auto; }
   .problem { min-width: 0; }

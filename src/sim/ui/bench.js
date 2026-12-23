@@ -13,6 +13,8 @@ import { Link } from './link.js';
 import { WaveView } from './waves.js';
 import { SchematicView } from './schematic.js';
 import { mountEditor } from '../../scripts/editor.js';
+import { verilogCheck } from '../../scripts/live-check.js';
+import { explain, lint } from '../../lib/judge/explain.js';
 
 const MB = (n) => (n / 1e6).toFixed(0);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -27,20 +29,29 @@ function hasSurfer() {
   return surferAvailable;
 }
 
+/** The input and output ports of a compiled design, for suggestions while typing. */
+function netlistPorts(netlist, top) {
+  return Object.entries(netlist?.modules?.[top]?.ports ?? {}).map(([name, p]) => ({ name, dir: p.direction === 'input' ? 'in' : 'out', width: p.bits.length }));
+}
+
+/** Yosys' messages in the problem bank's words, unless the page brings its own. */
+function plain(list, code) {
+  const own = lint(code).filter((n) => n.severity === 'warning');
+  return [...own, ...explain(list, code)].map((n) => ({ severity: n.severity, line: n.line, message: n.raw && n.title.startsWith('Yosys ') ? n.raw : `${n.title}. ${n.detail}` }));
+}
+
 export function mountBench(root, cfg, initialNetlist, hooks = {}) {
   const $ = (s) => root.querySelector(s);
   const link = new Link();
-  const ed = mountEditor($('[data-editor]'));
+  const ed = mountEditor($('[data-editor]'), {
+    value: hooks.draft?.value, ports: netlistPorts(initialNetlist, cfg.top), onRun: () => run(),
+    onChange: (code) => { hooks.draft?.save(code); edited(); }, check: verilogCheck({ top: cfg.top, file: cfg.file }),
+  });
   const status = $('[data-status]');
   const waves = new WaveView($('[data-waves]'), link);
   const schem = new SchematicView($('[data-schematic]'), link);
   const diags = $('[data-diags]');
   const logEl = $('[data-log]');
-  const marks = document.createElement('div');
-  marks.className = 'ed-marks';
-  marks.setAttribute('aria-hidden', 'true');
-  $('[data-editor] .ed').prepend(marks);
-  const gutter = $('[data-gutter]');
 
   let current = null; // { netlist, trace }
   let schemDirty = true;
@@ -55,28 +66,21 @@ export function mountBench(root, cfg, initialNetlist, hooks = {}) {
 
   // ---- Code side of the link: bands behind lines, rules in the gutter ----
   const paintLines = () => {
-    const lines = new Set([...link.selected.lines, ...link.hovered.lines]);
-    marks.innerHTML = [...lines].map((l) => `<span style="top:${(l - 1) * 24}px"></span>`).join('');
-    gutter.querySelectorAll('.lk').forEach((n) => n.classList.remove('lk'));
+    // Bands belong to the code that ran: once it's edited, line numbers stop meaning anything.
+    ed.setBands(current ? [...link.selected.lines, ...link.hovered.lines] : []);
   };
   link.on('select', paintLines);
   link.on('hover', paintLines);
-  const ta = $('[data-editor] textarea');
-  let hoverLine = 0;
-  ta.addEventListener('pointermove', (e) => {
+  ed.onHoverLine((line) => { if (!line) link.hover(null); else if (current) link.hover({ line, source: 'code' }); });
+  ed.onFocus(() => preloadYosys());
+  function edited() {
     if (!current) return;
-    const r = ta.getBoundingClientRect();
-    const line = Math.floor((e.clientY - r.top) / 24) + 1;
-    if (line === hoverLine) return;
-    hoverLine = line;
-    link.hover({ line, source: 'code' });
-  });
-  ta.addEventListener('pointerleave', () => { hoverLine = 0; link.hover(null); });
-  ta.addEventListener('focus', () => preloadYosys(), { once: true });
-  ta.addEventListener('input', () => {
-    if (current) { current = null; root.dataset.stale = ''; setStatus('<span>Edited · press Run (or Ctrl+Enter)</span>'); }
-  });
-  ta.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); } });
+    current = null;
+    root.dataset.stale = '';
+    ed.setBands([]);
+    diags.innerHTML = '';
+    setStatus('<span>Edited · press Run (or Ctrl+Enter)</span>');
+  }
 
   // ---- Time cursor drives the schematic colours ----
   link.on('time', (t) => {
@@ -139,7 +143,7 @@ export function mountBench(root, cfg, initialNetlist, hooks = {}) {
   }
 
   function showDiagnostics(list) {
-    list = hooks.diagnostics?.(list, ed.value) ?? list;
+    list = (hooks.diagnostics ?? plain)(list, ed.value);
     diags.innerHTML = '';
     const errs = list.filter((d) => d.severity === 'error');
     const warns = list.filter((d) => d.severity === 'warning');
@@ -149,24 +153,13 @@ export function mountBench(root, cfg, initialNetlist, hooks = {}) {
       row.className = `diag ${d.severity}`;
       row.innerHTML = `<span class="where">${d.line ? `line ${d.line}` : d.severity}</span><span class="msg"></span>`;
       row.querySelector('.msg').textContent = d.message;
-      if (d.line) row.addEventListener('click', () => jumpTo(d.line));
+      if (d.line) row.addEventListener('click', () => ed.goTo(d.line));
       diags.appendChild(row);
     }
-    // Red dots in the gutter for error lines, amber for warnings.
-    const lines = ed.value.split('\n').length;
-    gutter.innerHTML = Array.from({ length: lines }, (_, i) => {
-      const n = i + 1;
-      const e = errs.some((d) => d.line === n), w = !e && warns.some((d) => d.line === n);
-      return e ? `<span class="g-err">●</span>` : w ? `<span class="g-warn">●</span>` : String(n);
-    }).join('\n');
+    // The words are in the list just below, so the lines only get underlined.
+    ed.setNotes([...errs, ...warns].map((d) => ({ line: d.line, severity: d.severity, title: d.message, open: false })));
   }
 
-  function jumpTo(line) {
-    const lines = ed.value.split('\n');
-    const pos = lines.slice(0, line - 1).reduce((a, l) => a + l.length + 1, 0);
-    ta.focus();
-    ta.setSelectionRange(pos, pos + (lines[line - 1]?.length ?? 0));
-  }
 
   function render(netlist, code, diagnostics, animate) {
     let trace;
@@ -226,7 +219,8 @@ export function mountBench(root, cfg, initialNetlist, hooks = {}) {
 
   $('[data-run]').addEventListener('click', run);
   $('[data-reset]')?.addEventListener('click', () => {
-    ed.value = cfg.code;
+    ed.reset(cfg.code);
+    hooks.draft?.clear();
     if (initialNetlist) render(initialNetlist, cfg.code, [], true);
   });
   $('[data-download]')?.addEventListener('click', () => {
@@ -241,5 +235,7 @@ export function mountBench(root, cfg, initialNetlist, hooks = {}) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.contains(document.activeElement)) link.select(null); });
 
   if (initialNetlist) render(initialNetlist, cfg.code, [], false);
+  // A saved draft opens over the waves of the original, so say which is which.
+  if (ed.value !== cfg.code) { edited(); setStatus('<span>Your code from last time · press Run</span>'); }
   return { run, show, link, waves, schem, editor: ed, get current() { return current; } };
 }
