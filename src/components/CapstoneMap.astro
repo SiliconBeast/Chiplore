@@ -1,303 +1,327 @@
 ---
-// The block diagram of a capstone: one box per stage, wired the way the final design is.
-// Dots travel along the wires in the direction data flows (things move along wires).
-// A box lights up once you've passed its stage; capstone-map.js does that from localStorage.
-interface Props { capstone: string; stages: { id: string; stage: number; top: string; href: string }[] }
-const { capstone, stages } = Astro.props;
+// "How the parts fit" on a capstone's page. The finished design with its lid off: parts
+// sit inside the module they end up in, joined by the signals that really join them.
+// You can point at a part to see what goes in and out, or follow one thing through.
+// Content: src/data/capstone-fit.js. Layout: src/lib/capstone/fit.js.
+import { getCollection } from 'astro:content';
+import { FIT } from '../data/capstone-fit.js';
+import { capstones, stageSlug } from '../data/capstones.js';
+import { layout, flatten, hops } from '../lib/capstone/fit.js';
+import { u } from '../lib/url.js';
 
-type Box = { stage: number; x: number; y: number; w: number; label?: string; note: string };
-type Wire = { d: string; label?: string; lx?: number; ly?: number; dur?: number };
-const LAYOUTS: Record<string, { w: number; h: number; boxes: Box[]; wires: Wire[]; pins: { x: number; y: number; t: string; anchor?: string }[] }> = {
-  video: {
-    w: 740, h: 230,
-    boxes: [
-      { stage: 1, x: 40, y: 30, w: 170, note: 'x, y, syncs' },
-      { stage: 2, x: 270, y: 30, w: 170, note: 'background' },
-      { stage: 3, x: 270, y: 140, w: 170, note: 'sprite on top' },
-      { stage: 4, x: 500, y: 85, w: 170, label: 'output registers', note: 'bounce, line up' },
-    ],
-    wires: [
-      { d: 'M210 58 H270', label: 'x, y', lx: 252, ly: 50 },
-      { d: 'M180 86 V168 H270', dur: 1.6 },
-      { d: 'M355 86 V140', label: 'bg', lx: 364, ly: 118 },
-      { d: 'M440 168 H470 V128 H500', label: 'rgb', lx: 452, ly: 160 },
-      { d: 'M210 44 H230 V14 H480 V100 H500', label: 'hsync, vsync, de', lx: 300, ly: 9, dur: 2 },
-      { d: 'M670 113 H710', dur: 0.8 },
-    ],
-    pins: [{ x: 712, y: 117, t: 'VGA', anchor: 'end' }],
-  },
-  'serial-console': {
-    w: 740, h: 230,
-    boxes: [
-      { stage: 2, x: 40, y: 30, w: 150, note: 'bits to bytes' },
-      { stage: 3, x: 250, y: 30, w: 170, note: 'bytes to commands' },
-      { stage: 4, x: 480, y: 30, w: 200, label: 'registers + replies', note: 'four registers, a queue' },
-      { stage: 1, x: 480, y: 140, w: 200, note: 'bytes to bits' },
-    ],
-    wires: [
-      { d: 'M8 58 H40', dur: 0.8 },
-      { d: 'M190 58 H250', label: 'byte', lx: 220, ly: 50 },
-      { d: 'M420 58 H480', label: 'wr / rd', lx: 450, ly: 50 },
-      { d: 'M580 86 V140', label: 'reply', lx: 590, ly: 118 },
-      { d: 'M480 168 H8', dur: 2.2 },
-      { d: 'M680 58 H712', dur: 0.8 },
-    ],
-    pins: [{ x: 6, y: 50, t: 'rx' }, { x: 6, y: 160, t: 'tx' }, { x: 712, y: 50, t: 'LEDs', anchor: 'end' }],
-  },
-  'audio-filter': {
-    w: 740, h: 230,
-    boxes: [
-      { stage: 2, x: 60, y: 30, w: 180, note: 'four taps, all 1/4' },
-      { stage: 3, x: 300, y: 30, w: 180, note: 'eight weights, parallel' },
-      { stage: 4, x: 300, y: 140, w: 180, note: 'one multiplier, shared' },
-      { stage: 1, x: 540, y: 85, w: 150, note: 'back to 8 bits' },
-    ],
-    wires: [
-      { d: 'M8 58 H60', dur: 0.8 },
-      { d: 'M240 58 H300', label: 'smoother', lx: 270, ly: 50 },
-      { d: 'M240 72 H270 V168 H300', dur: 1.4 },
-      { d: 'M480 58 H510 V100 H540', label: 'sum', lx: 488, ly: 92 },
-      { d: 'M480 168 H510 V126 H540' },
-      { d: 'M690 113 H712', dur: 0.8 },
-    ],
-    pins: [{ x: 6, y: 50, t: 'x' }, { x: 712, y: 105, t: 'y', anchor: 'end' }],
-  },
-  'logic-analyzer': {
-    w: 740, h: 230,
-    boxes: [
-      { stage: 1, x: 60, y: 85, w: 160, note: 'does it match?' },
-      { stage: 3, x: 285, y: 85, w: 160, label: 'skip counter', note: 'not that one, the nth' },
-      { stage: 2, x: 510, y: 85, w: 160, note: '16 samples, in a ring' },
-    ],
-    wires: [
-      { d: 'M8 113 H60', dur: 0.8 },
-      { d: 'M220 113 H285', label: 'fire', lx: 252, ly: 105 },
-      { d: 'M445 113 H510', label: 'enough', lx: 477, ly: 105 },
-      { d: 'M30 113 V30 H590 V85', label: 'every sample, matched or not', lx: 310, ly: 22, dur: 2.2 },
-      { d: 'M670 113 H712', dur: 0.8 },
-    ],
-    pins: [{ x: 6, y: 134, t: 'probe' }, { x: 712, y: 134, t: 'rdata', anchor: 'end' }],
-  },
-  'tiny-synth': {
-    w: 720, h: 150,
-    boxes: [
-      { stage: 3, x: 40, y: 45, w: 190, label: 'tune ROM + timer', note: 'which note, how long' },
-      { stage: 1, x: 300, y: 45, w: 150, note: 'a saw at any pitch' },
-      { stage: 2, x: 520, y: 45, w: 150, note: 'swell and fade' },
-    ],
-    wires: [
-      { d: 'M230 73 H300', label: 'step', lx: 265, ly: 65 },
-      { d: 'M450 73 H520', label: 'saw', lx: 485, ly: 65 },
-      { d: 'M135 101 V128 H595 V101', label: 'gate: is the key down', lx: 365, ly: 143, dur: 2 },
-      { d: 'M670 73 H712', dur: 0.8 },
-    ],
-    pins: [{ x: 712, y: 65, t: 'out', anchor: 'end' }],
-  },
-  'async-fifo': {
-    w: 720, h: 250,
-    boxes: [
-      { stage: 1, x: 70, y: 30, w: 170, note: 'one per side' },
-      { stage: 3, x: 290, y: 30, w: 150, note: 'two flops, both ways' },
-      { stage: 2, x: 470, y: 30, w: 150, note: 'may I go?' },
-      { stage: 4, x: 290, y: 150, w: 150, label: 'the memory', note: '16 bytes, two clocks' },
-    ],
-    wires: [
-      { d: 'M240 58 H290', label: 'gray', lx: 265, ly: 50 },
-      { d: 'M440 58 H470', dur: 0.8 },
-      { d: 'M155 86 V178 H290', label: 'address', lx: 200, ly: 170, dur: 1.6 },
-      { d: 'M8 200 H290', dur: 1.8 },
-      { d: 'M440 178 H712', dur: 1.8 },
-      { d: 'M620 58 H712', dur: 0.9 },
-    ],
-    pins: [{ x: 6, y: 192, t: 'wdata' }, { x: 712, y: 170, t: 'rdata', anchor: 'end' }, { x: 712, y: 50, t: 'full, empty', anchor: 'end' }],
-  },
-  stepper: {
-    w: 720, h: 170,
-    boxes: [
-      { stage: 3, x: 60, y: 30, w: 180, label: 'ramp + count', note: 'when to step' },
-      { stage: 2, x: 310, y: 30, w: 170, note: 'which coils' },
-      { stage: 1, x: 310, y: 108, w: 170, note: 'how hard they pull' },
-    ],
-    wires: [
-      { d: 'M8 58 H60', dur: 0.8 },
-      { d: 'M240 58 H310', label: 'step', lx: 275, ly: 50 },
-      { d: 'M150 86 V136 H310', label: 'duty', lx: 230, ly: 128, dur: 1.6 },
-      { d: 'M480 58 H712', dur: 1.4 },
-      { d: 'M480 136 H560 V58', dur: 1 },
-    ],
-    pins: [{ x: 6, y: 50, t: 'go' }, { x: 712, y: 50, t: 'coils A B C D', anchor: 'end' }],
-  },
-  'packet-sniffer': {
-    w: 720, h: 200,
-    boxes: [
-      { stage: 2, x: 70, y: 30, w: 170, note: 'finds the start' },
-      { stage: 1, x: 70, y: 130, w: 170, note: 'one bit at a time' },
-      { stage: 3, x: 420, y: 80, w: 190, label: 'capture + counters', note: 'what it said' },
-    ],
-    wires: [
-      { d: 'M8 58 H70', dur: 0.8 },
-      { d: 'M130 86 V130', label: 'bits', lx: 108, ly: 112 },
-      { d: 'M180 130 V86', label: 'crc', lx: 202, ly: 112 },
-      { d: 'M240 58 H330 V100 H420', label: 'good, bad', lx: 284, ly: 50, dur: 1.4 },
-      { d: 'M30 58 V194 H380 V120 H420', dur: 2.4 },
-      { d: 'M610 108 H712', dur: 1 },
-    ],
-    pins: [{ x: 6, y: 50, t: 'din' }, { x: 712, y: 100, t: 'data, ok', anchor: 'end' }],
-  },
-  life: {
-    w: 720, h: 150,
-    boxes: [
-      { stage: 1, x: 10, y: 45, w: 140, note: 'live or die' },
-      { stage: 2, x: 200, y: 45, w: 140, note: 'eight at once' },
-      { stage: 3, x: 390, y: 45, w: 140, note: 'eight rows, kept' },
-      { stage: 4, x: 580, y: 45, w: 130, note: 'on your card' },
-    ],
-    wires: [
-      { d: 'M150 73 H200', dur: 0.9 },
-      { d: 'M340 65 H390', label: 'next', lx: 365, ly: 57 },
-      { d: 'M430 101 V128 H270 V101', label: 'the row, above and below', lx: 350, ly: 143, dur: 1.6 },
-      { d: 'M530 73 H580', dur: 0.9 },
-      { d: 'M645 45 V16 H712', dur: 1 },
-    ],
-    pins: [{ x: 712, y: 10, t: 'VGA', anchor: 'end' }],
-  },
-  'riscv-cpu': {
-    w: 720, h: 240,
-    boxes: [
-      { stage: 6, x: 20, y: 90, w: 150, label: 'pc + wiring', note: 'runs programs' },
-      { stage: 4, x: 230, y: 10, w: 150, note: 'which one next?' },
-      { stage: 2, x: 230, y: 90, w: 150, note: 'x0 to x31' },
-      { stage: 3, x: 230, y: 170, w: 150, note: 'the constant' },
-      { stage: 1, x: 490, y: 90, w: 150, note: 'ten operations' },
-      { stage: 5, x: 490, y: 170, w: 150, note: 'what does it want?' },
-    ],
-    wires: [
-      { d: 'M170 118 H230', label: 'instr', lx: 200, ly: 110 },
-      { d: 'M200 118 V198 H230' },
-      { d: 'M380 118 H490', label: 'r1, r2', lx: 435, ly: 110 },
-      { d: 'M380 198 H440 V134 H490', label: 'imm', lx: 410, ly: 190 },
-      { d: 'M565 170 V146', label: 'op', lx: 582, ly: 162, dur: 0.6 },
-      { d: 'M640 118 H680 V76 H305 V90', label: 'the answer, back to a register', lx: 520, ly: 68, dur: 2 },
-      { d: 'M230 38 H105 V90', label: 'next pc', lx: 165, ly: 30, dur: 1.4 },
-      { d: 'M640 128 H712', dur: 0.8 },
-    ],
-    pins: [{ x: 712, y: 148, t: 'memory', anchor: 'end' }],
-  },
-  'riscv-pipeline': {
-    w: 740, h: 230,
-    boxes: [
-      { stage: 1, x: 20, y: 87, w: 150, note: 'hold it, or empty it' },
-      { stage: 2, x: 230, y: 87, w: 170, note: 'your CPU, cut in five' },
-      { stage: 3, x: 230, y: 7, w: 170, note: 'take it early' },
-      { stage: 4, x: 230, y: 167, w: 170, note: 'wait, or throw away' },
-      { stage: 5, x: 490, y: 87, w: 170, note: 'and now it works' },
-    ],
-    wires: [
-      { d: 'M170 115H230', label: 'x 4', lx: 200, ly: 107 },
-      { d: 'M400 115H490', label: 'five stages', lx: 445, ly: 107 },
-      { d: 'M400 35H575V87', label: 'x 2', lx: 480, ly: 27, dur: 1.4 },
-      { d: 'M400 195H575V143', label: 'x 1', lx: 480, ly: 212, dur: 1.4 },
-      { d: 'M660 115H736', dur: 0.8 },
-    ],
-    pins: [{ x: 736, y: 106, t: 'programs', anchor: 'end' }],
-  },
-  'riscv-cache': {
-    w: 780, h: 190,
-    boxes: [
-      { stage: 1, x: 20, y: 7, w: 160, note: 'is it here?' },
-      { stage: 2, x: 20, y: 87, w: 160, note: 'go and get it' },
-      { stage: 3, x: 250, y: 47, w: 160, note: 'eight lines of four' },
-      { stage: 4, x: 250, y: 127, w: 160, note: 'your CPU, able to wait' },
-      { stage: 5, x: 490, y: 87, w: 170, note: 'the two together' },
-    ],
-    wires: [
-      { d: 'M180 35H215V65H250', label: 'hit', lx: 200, ly: 27 },
-      { d: 'M180 115H215V85H250', label: 'word', lx: 200, ly: 107 },
-      { d: 'M410 75H450V105H490', label: 'stall', lx: 440, ly: 67 },
-      { d: 'M410 155H450V125H490', label: 'loads', lx: 440, ly: 171 },
-      { d: 'M660 115H776', dur: 0.8 },
-    ],
-    pins: [{ x: 776, y: 106, t: 'slow memory', anchor: 'end' }],
-  },
-  'riscv-soc': {
-    w: 780, h: 270,
-    boxes: [
-      { stage: 4, x: 20, y: 87, w: 150, note: 'where was I?' },
-      { stage: 5, x: 220, y: 87, w: 160, note: 'your CPU, interruptible' },
-      { stage: 2, x: 430, y: 87, w: 160, note: 'two clocks to say it' },
-      { stage: 3, x: 430, y: 7, w: 160, note: 'an alarm clock' },
-      { stage: 1, x: 430, y: 167, w: 160, note: 'four places' },
-      { stage: 6, x: 220, y: 207, w: 160, note: 'all of it, wired up' },
-    ],
-    wires: [
-      { d: 'M170 115H220' },
-      { d: 'M380 115H430', label: 'bus', lx: 405, ly: 107 },
-      { d: 'M510 87V63' },
-      { d: 'M430 35H300V87', label: 'irq', lx: 365, ly: 27 },
-      { d: 'M510 143V167' },
-      { d: 'M590 195H776', dur: 0.8 },
-    ],
-    pins: [{ x: 776, y: 186, t: 'serial line', anchor: 'end' }],
-  },
-  'riscv-c': {
-    w: 780, h: 230,
-    boxes: [
-      { stage: 3, x: 20, y: 87, w: 160, note: 'who asked, and why' },
-      { stage: 4, x: 240, y: 87, w: 170, note: 'your CPU, complete' },
-      { stage: 1, x: 480, y: 27, w: 160, note: 'pick a byte out' },
-      { stage: 2, x: 480, y: 147, w: 160, note: 'four lanes, four switches' },
-    ],
-    wires: [
-      { d: 'M180 115H240' },
-      { d: 'M410 129H445V175H480' },
-      { d: 'M640 175H700V55H640', label: 'memory', lx: 736, ly: 119, dur: 1.6 },
-      { d: 'M480 55H445V101H410' },
-    ],
-    pins: [],
-  },
+interface Props { capstone: string }
+const { capstone } = Astro.props;
+const fit = (FIT as any)[capstone];
+const all = await getCollection('capstones');
+const mine = all.filter((s) => s.data.capstone === capstone);
+const stageOf = (p: any) => (p.stage ? mine.find((s) => s.data.stage === p.stage) : all.find((s) => s.id === p.from));
+const title = (p: any): string => p.group ?? p.glue ?? p.name ?? stageOf(p)!.data.top;
+const href = (id: string) => u(`/capstones/${id.split('/')[0]}/${stageSlug(id)}/`);
+const pad = (n: number) => String(n).padStart(2, '0');
+const code = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/`([^`]+)`/g, '<code>$1</code>');
+
+const parts = flatten(fit.chip);
+const byId = Object.fromEntries(parts.map((p: any) => [p.id, p]));
+const label = (id: string) => (byId[id] ? title(byId[id]) : fit.outside[id]);
+const links = hops(fit.wires);
+
+// What the panel says about a part: where it goes, and every signal in and out of it.
+const info = Object.fromEntries(parts.map((p: any) => {
+  const s = stageOf(p);
+  const home = p.parent && !byId[p.parent].group ? byId[p.parent] : p.parent && byId[byId[p.parent].parent];
+  const ports = s && !p.insts ? Object.fromEntries(s.data.ports.map((q: any) => [q.name, q])) : {};
+  const rows: any[] = [];
+  const lit = new Set<string>();
+  const add = (out: boolean, wire: string, name: string, mine: any, other: any) => {
+    // A pin on a frame has two sides. The panel shows the outside one.
+    if (p.of && byId[other.node] && isInside(other.node, p.id)) return;
+    lit.add(wire);
+    const who = ends(wire, other, out).map(label);
+    const names = mine.ports.length ? mine.ports : [null];
+    for (const n of names) {
+      const q = n && ports[n];
+      const same = rows.find((r) => r.out === out && r.port === (n ?? name));
+      if (same) { same.other = [...new Set([...same.other, ...who])]; continue; }
+      rows.push({ out, wire, port: n ?? name, bits: q?.width ?? (q ? 1 : null), about: q?.about ?? '', other: [...new Set(who)] });
+    }
+  };
+  for (const h of links) {
+    if (h.to.node === p.id) add(false, h.wire, h.name, h.to, h.from);
+    if (h.from.node === p.id) add(true, h.wire, h.name, h.from, h.to);
+  }
+  rows.sort((a, b) => +a.out - +b.out);
+  const inside = home ? ` It goes inside <code>${title(home)}</code>${p.times ? `, ${p.times} times` : ''}.` : '';
+  const twice = p.stage && parts.filter((q: any) => q.stage === p.stage).length;
+  const what = p.group ? 'Not a module. Everything in here runs on the same clock.'
+    : p.glue ? `No stage of its own. You write this yourself inside <code>${title(home)}</code>, in stage ${home.stage}.`
+    : p.from ? `You built this in ${capstones.find((c) => c.slug === p.from.split('/')[0])!.title}.${inside} If you haven't passed it, ours is used.`
+    : `Stage ${p.stage}.${inside || ' This is the finished design.'}${twice > 1 ? ` It's in here ${twice === 2 ? 'twice' : `${twice} times`}.` : ''}`;
+  const link = p.stage ? { href: href(s!.id), text: `Open stage ${p.stage}` } : p.from ? { href: p.from.includes('/') ? href(p.from) : u(`/capstones/${p.from}/`), text: 'Open it' } : null;
+  return [p.id, { name: title(p), code: !p.glue && !p.group && !p.name, what, link, rows, wires: [...lit] }];
+}));
+/** Who is really at the other end: a pin on a frame passes the question on. */
+function ends(wire: string, end: any, out: boolean): string[] {
+  if (!byId[end.node]?.of) return [end.node];
+  const on = links.filter((h: any) => h.wire === wire && (out ? h.from : h.to).pin === end.pin).map((h: any) => (out ? h.to : h.from));
+  return on.length ? on.flatMap((e: any) => ends(wire, e, out)) : [end.node];
+}
+function isInside(id: string, frame: string): boolean {
+  for (let p = byId[id]; p; p = byId[p.parent]) if (p.parent === frame) return true;
+  return false;
+}
+const data = {
+  info,
+  wires: Object.fromEntries(Object.entries(fit.wires).map(([id, w]: any) => [id, w[0]])),
+  steps: fit.steps.map((s: any) => ({ ...s, say: code(s.say) })),
 };
-const L = LAYOUTS[capstone];
-const byStage = Object.fromEntries(stages.map((s) => [s.stage, s]));
-const BH = 56;
+const widthOf = (h: any) => {
+  const end = h.from.ports.length ? h.from : h.to;
+  const p = byId[end.node];
+  if (!p || p.insts || !stageOf(p)) return 1;
+  return Math.max(...end.ports.map((n: string) => stageOf(p)!.data.ports.find((q: any) => q.name === n)?.width ?? 1));
+};
+const views = await Promise.all([false, true].map((tall) => layout(fit, title, tall)));
 ---
-{L && (
-  <svg class="cmap" viewBox={`0 0 ${L.w} ${L.h}`} role="img" aria-label="How the stages fit together" data-cmap>
-    {L.wires.map((w, i) => (
-      <g>
-        <path id={`w-${capstone}-${i}`} d={w.d} fill="none" stroke="#273242" stroke-width="2" />
-        <circle r="3" fill="#62D6A2" class="cmap-dot">
-          <animateMotion dur={`${w.dur ?? 1.2}s`} repeatCount="indefinite" begin={`-${((i * 0.37) % 1.2).toFixed(2)}s`}>
-            <mpath href={`#w-${capstone}-${i}`} />
-          </animateMotion>
-        </circle>
-        {w.label && <text x={w.lx} y={w.ly} text-anchor="middle" class="cmap-wl">{w.label}</text>}
-      </g>
-    ))}
-    {L.boxes.map((b) => {
-      const s = byStage[b.stage];
-      return (
-        <a href={s?.href} data-cmap-stage={s?.id}>
-          <rect x={b.x} y={b.y} width={b.w} height={BH} rx="4" class="cmap-box" />
-          <text x={b.x + 12} y={b.y + 22} class="cmap-n">{String(b.stage).padStart(2, '0')}</text>
-          <text x={b.x + 40} y={b.y + 22} class="cmap-t">{b.label ?? s?.top}</text>
-          <text x={b.x + 12} y={b.y + 42} class="cmap-note">{b.note}</text>
-        </a>
-      );
-    })}
-    {L.pins.map((p) => <text x={p.x} y={p.y} text-anchor={p.anchor ?? 'start'} class="cmap-pin">{p.t}</text>)}
-  </svg>
-)}
+<figure class="fit" data-fit>
+  {views.map((v, k) => (
+    <div class={`fit-scroll ${k ? 'tall' : 'wide'}`}>
+      <svg viewBox={`0 0 ${v.w} ${v.h}`} style={`max-width:${v.w}px; min-width:${Math.round(v.w * 0.7)}px`} role="group" aria-label={`The finished design and its parts. ${fit.follow}, or pick a part to see what goes in and out of it.`}>
+        <defs>
+          <marker id={`fit-a${k}`} viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 .5L8 4L0 7.5Z" fill="#6B7F99"></path></marker>
+          <marker id={`fit-b${k}`} viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 .5L8 4L0 7.5Z" fill="#3FBF86"></path></marker>
+        </defs>
+        {v.boxes.filter((b) => b.part?.of).map((b) => (
+          <g class:list={['fr', b.part.group && 'region']} data-part={b.id} data-cmap-stage={b.part.stage && stageOf(b.part)!.id} role="button" tabindex="0" aria-pressed="false" aria-label={`${title(b.part)}${b.part.stage ? `, stage ${b.part.stage}` : ''}`}>
+            {b.part.times && <path class="behind" d={`M${b.x + 6} ${b.y - 5}H${b.x + b.w + 5}V${b.y + b.h - 6}`}></path>}
+            <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="6"></rect>
+            {b.part.stage && <text class="n" x={b.x + 16} y={b.y + 25}>{pad(b.part.stage)}</text>}
+            <text class="t" x={b.x + (b.part.stage ? 44 : 16)} y={b.y + 25}>{title(b.part)}{b.part.times && <tspan class="times"> × {b.part.times}</tspan>}</text>
+          </g>
+        ))}
+        {v.wires.map((w) => (
+          <g class:list={['wi', !byId[w.to.node]?.of && 'ends']} data-wire={w.wire} data-from={w.from.node} data-to={w.to.node}>
+            <path class="hit" d={w.d}></path>
+            <path class:list={['wr', widthOf(w) > 1 && 'bus']} d={w.d}></path>
+          </g>
+        ))}
+        {v.boxes.filter((b) => b.part && !b.part.of).map((b) => (
+          <g class:list={['part', b.part.glue && 'glue', b.part.from && 'old']} data-part={b.id} data-cmap-stage={stageOf(b.part)?.id} role="button" tabindex="0" aria-pressed="false" aria-label={`${title(b.part)}${b.part.stage ? `, stage ${b.part.stage}` : ''}: ${b.part.note}`}>
+            {b.part.times && <path class="behind" d={`M${b.x + 6} ${b.y - 5}H${b.x + b.w + 5}V${b.y + b.h - 6}`}></path>}
+            <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="4"></rect>
+            {b.part.stage && <text class="n" x={b.x + 12} y={b.y + 22}>{pad(b.part.stage)}</text>}
+            <text class="t" x={b.x + (b.part.stage ? 40 : 12)} y={b.y + 22}>{title(b.part)}{b.part.times && <tspan class="times"> × {b.part.times}</tspan>}</text>
+            <text class="note" x={b.x + 12} y={b.y + 41}>{b.part.note}</text>
+          </g>
+        ))}
+        {v.boxes.filter((b) => b.name).map((b) => <text class="out" x={b.x + b.w / 2} y={b.y + 18} text-anchor="middle">{b.name}</text>)}
+        <g aria-hidden="true">
+          {v.dots.filter((d) => byId[d.node]).map((d) => <rect class:list={['pin', byId[d.node].parent === null && 'edge']} x={d.x - 2.5} y={d.y - 2.5} width="5" height="5"></rect>)}
+          {v.wires.filter((w) => w.label).map((w) => (
+            <g data-label={w.wire}>
+              <text class="val" x={w.label.x} y={w.label.y + (w.label.under ? 13 : -13)} text-anchor="middle"></text>
+              <text class="wl" x={w.label.x} y={w.label.y} text-anchor="middle">{w.label.text}</text>
+            </g>
+          ))}
+          <g data-layer></g>
+        </g>
+      </svg>
+    </div>
+  ))}
+  <figcaption>
+    <div class="ctl">
+      <button type="button" class="btn go sm" data-go>{fit.follow}</button>
+      <button type="button" class="btn sm" data-back hidden>Back</button>
+      <button type="button" class="btn sm" data-stop hidden>Stop</button>
+      <span class="count" data-count hidden></span>
+    </div>
+    <div class="say" data-say aria-live="polite"><p>Or press a part to see what goes in and out of it.{fit.aside && <Fragment set:html={` ${code(fit.aside)}`} />}</p></div>
+  </figcaption>
+  <script type="application/json" data-fit-json set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+</figure>
 
 <style>
-  .cmap { width: 100%; height: auto; max-width: 760px; overflow: visible; }
-  .cmap-box { fill: #141C27; stroke: #273242; stroke-width: 1.5; transition: stroke var(--base) var(--ease), fill var(--base) var(--ease); }
-  .cmap a:hover .cmap-box, .cmap a:focus-visible .cmap-box { stroke: #3A4A5E; }
-  .cmap a.is-done .cmap-box { stroke: var(--accent); fill: #10241C; }
-  .cmap-n { font-family: var(--dots); font-weight: 900; font-size: 15px; fill: #8A94A6; }
-  .cmap a.is-done .cmap-n { fill: var(--link); }
-  .cmap-t { font-family: var(--mono); font-size: 13px; fill: #E7EAF0; }
-  .cmap-note { font-family: var(--sans); font-size: 12px; fill: #8A94A6; }
-  .cmap-wl { font-family: var(--mono); font-size: 11px; fill: #8A94A6; }
-  .cmap-pin { font-family: var(--mono); font-size: 12px; fill: #F2B35A; }
-  @media (prefers-reduced-motion: reduce) { .cmap-dot { display: none; } }
+  .fit { margin: 0; }
+  .fit-scroll { overflow-x: auto; }
+  /* The bigger designs may use the whole window, not only the text column. */
+  .fit-scroll.wide { width: calc(100vw - 80px); max-width: 1800px; margin-left: 50%; transform: translateX(-50%); }
+  .fit-scroll.tall { display: none; }
+  .fit svg { width: 100%; height: auto; margin: 0 auto; font-family: var(--mono); font-size: 13px; }
+  .fr, .part { cursor: pointer; outline: none; }
+  .fr rect, .part rect { stroke-width: 1.5; transition: stroke var(--base) var(--ease), fill var(--base) var(--ease); }
+  .fr rect { fill: #0F1620; stroke: var(--line3); }
+  .fr .fr rect { fill: #121A25; }
+  .region rect { fill: none; stroke: var(--line2); }
+  .part rect { fill: #18222F; stroke: var(--line3); }
+  .glue rect { fill: var(--bg); stroke-dasharray: 4 4; }
+  .behind { fill: none; stroke: var(--line3); stroke-width: 1.5; }
+  .n { font-family: var(--dots); font-weight: 900; font-size: 15px; fill: var(--text3); }
+  .t { fill: var(--text); }
+  .glue .t, .region .t { fill: var(--text2); }
+  .times { fill: var(--text3); }
+  .note { font-family: var(--sans); font-size: 12px; fill: var(--text3); }
+  .out { fill: var(--amber); }
+  .is-done > rect { stroke: #2C9A66; }
+  .is-done .n { fill: var(--link); }
+  .wr { fill: none; stroke: #4A5C74; stroke-width: 1.25; }
+  .wr.bus { stroke-width: 2.5; }
+  .ends .wr { marker-end: url(#fit-a0); }
+  .tall .ends .wr { marker-end: url(#fit-a1); }
+  .ends.on .wr { marker-end: url(#fit-b0); }
+  .tall .ends.on .wr { marker-end: url(#fit-b1); }
+  .hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
+  .pin { fill: #4A5C74; pointer-events: none; }
+  .pin.edge { fill: var(--gold); }
+  .wl, .val { font-size: 11px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+  .wl { fill: var(--text3); }
+  .val { fill: var(--link); font-weight: 600; }
+  .fr:hover > rect, .part:hover > rect { stroke: var(--text3); }
+  .fr:focus-visible > rect, .part:focus-visible > rect { stroke: var(--link); stroke-width: 2.5; }
+  .fr.on > rect, .part.on > rect { stroke: var(--accent); }
+  .wi.on .wr { stroke: var(--accent); }
+  [data-label].on .wl { fill: var(--text); }
+  /* While something is selected, the rest steps back. */
+  .busy .wi:not(.on) .wr { stroke: #2A3647; }
+  .busy [data-label]:not(.on) .wl { fill: #66717F; }
+
+  figcaption { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .ctl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .count { font-family: var(--mono); font-size: 13px; color: var(--text3); }
+  .say { min-height: 7.2em; margin-top: 14px; font-size: 16px; line-height: 1.6; color: var(--body); }
+  .say :global(p) { margin: 0; max-width: 680px; }
+  .say :global(code) { font-size: 14px; color: var(--text); }
+  .say :global(h3) { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--text); }
+  .say :global(h3 code) { font-size: 15px; }
+  .say :global(table) { width: 100%; max-width: 900px; margin-top: 14px; border-collapse: collapse; font-size: 14px; }
+  .say :global(td) { padding: 7px 16px 7px 0; border-top: 1px solid var(--line); vertical-align: top; color: var(--text2); }
+  .say :global(td:first-child) { width: 34px; color: var(--text3); }
+  .say :global(td.p) { white-space: nowrap; font-family: var(--mono); font-size: 13px; color: var(--text); }
+  .say :global(td.b) { white-space: nowrap; color: var(--text3); }
+  @media (max-width: 860px) {
+    .fit-scroll.wide { display: none; }
+    .fit-scroll.tall { display: block; }
+    /* The words stay in view while you scroll down the drawing. */
+    .fit.following figcaption { position: sticky; bottom: 0; padding-bottom: 14px; background: var(--bg); }
+    .say { min-height: 9.6em; font-size: 15px; }
+    .say :global(td.b) { display: none; }
+  }
 </style>
+
+<script>
+  import { travel, still } from '../scripts/wires.js';
+
+  document.querySelectorAll<HTMLElement>('[data-fit]').forEach((root) => {
+    const D = JSON.parse(root.querySelector('[data-fit-json]')!.textContent!);
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const each = (s: string, f: (e: Element) => void) => root.querySelectorAll(s).forEach(f);
+    const say = $('[data-say]'), go = $('[data-go]') as HTMLButtonElement, back = $('[data-back]'), stop = $('[data-stop]'), count = $('[data-count]');
+    const hello = say.innerHTML, follow = go.textContent!;
+    let step = -1, run = 0, picked: string | null = null;
+
+    // The drawing that's on screen: wide or tall.
+    const live = () => [...root.querySelectorAll<HTMLElement>('.fit-scroll')].find((e) => e.offsetParent !== null)!;
+    const light = (attr: string, id: string) => each(`[data-${attr}="${id}"]`, (e) => e.classList.add('on'));
+
+    function clear() {
+      run++;
+      each('.on', (e) => e.classList.remove('on'));
+      each('.val', (e) => { e.textContent = ''; });
+      each('[data-layer]', (e) => e.replaceChildren());
+      each('[aria-pressed="true"]', (e) => e.setAttribute('aria-pressed', 'false'));
+      root.classList.remove('busy');
+      picked = null;
+    }
+    const lightWire = (id: string) => { light('wire', id); light('label', id); root.classList.add('busy'); };
+
+    /** Send a value down every branch of a wire, one hop after another. */
+    async function send(id: string, value: string, mine: number) {
+      lightWire(id);
+      each(`[data-label="${id}"] .val`, (e) => { e.textContent = value; });
+      const view = live(), layer = view.querySelector('[data-layer]')!;
+      const left = [...view.querySelectorAll<SVGGElement>(`[data-wire="${id}"]`)];
+      const there = new Set(left.map((h) => h.dataset.to));
+      let from = new Set(left.map((h) => h.dataset.from).filter((n) => !there.has(n)));
+      while (left.length && mine === run) {
+        const now = left.filter((h) => from.has(h.dataset.from));
+        if (!now.length) break;
+        await Promise.all(now.map((h) => {
+          left.splice(left.indexOf(h), 1);
+          const path = h.querySelector<SVGPathElement>('.wr')!;
+          return travel(layer, path, { ms: Math.min(1100, 260 + path.getTotalLength() * 2) });
+        }));
+        if (mine === run) now.forEach((h) => light('part', h.dataset.to!));
+        from = new Set(now.map((h) => h.dataset.to));
+      }
+    }
+
+    /** On a phone the drawing is taller than the screen, so go where things happen. */
+    function bring(s: any) {
+      const view = live();
+      const first = s.on?.[0] ? view.querySelector(`[data-part="${s.on[0]}"]`) : view.querySelector(`[data-label="${Object.keys(s.run[0])[0]}"]`);
+      if (!first) return;
+      const r = first.getBoundingClientRect(), low = $('figcaption').getBoundingClientRect().top;
+      if (r.top < 90 || r.bottom > Math.min(innerHeight, low)) window.scrollBy({ top: r.top - Math.min(innerHeight, low) * 0.4, behavior: still() ? 'auto' : 'smooth' });
+      const v = view.getBoundingClientRect();
+      if (r.left < v.left || r.right > v.right) view.scrollBy({ left: r.left - v.left - v.width / 3, behavior: still() ? 'auto' : 'smooth' });
+    }
+
+    async function show(i: number) {
+      clear();
+      step = i;
+      const mine = run, s = D.steps[i];
+      root.classList.add('following', 'busy');
+      say.innerHTML = `<p>${s.say}</p>`;
+      count.textContent = `${i + 1} of ${D.steps.length}`;
+      go.textContent = i + 1 < D.steps.length ? 'Next' : 'Start over';
+      back.hidden = i === 0; stop.hidden = count.hidden = false;
+      s.on?.forEach((id: string) => light('part', id));
+      bring(s);
+      for (const moment of s.run ?? []) {
+        if (mine !== run) return;
+        await Promise.all(Object.entries(moment).map(([w, v]) => send(w, v as string, mine)));
+      }
+    }
+    function leave() {
+      clear();
+      step = -1;
+      root.classList.remove('following');
+      go.textContent = follow;
+      back.hidden = stop.hidden = count.hidden = true;
+      say.innerHTML = hello;
+    }
+    go.addEventListener('click', () => show((step + 1) % D.steps.length));
+    back.addEventListener('click', () => show(step - 1));
+    stop.addEventListener('click', () => { leave(); go.focus(); });
+
+    function pick(id: string) {
+      if (picked === id) { leave(); return; }
+      leave();
+      picked = id;
+      const p = D.info[id];
+      light('part', id);
+      each(`[data-part="${id}"]`, (e) => e.setAttribute('aria-pressed', 'true'));
+      p.wires.forEach(lightWire);
+      const name = p.code ? `<code>${p.name}</code>` : p.name[0].toUpperCase() + p.name.slice(1);
+      const rows = p.rows.map((r: any) => `<tr><td>${r.out ? 'out' : 'in'}</td><td class="p">${r.port}</td><td class="b">${r.bits ? `${r.bits} bit${r.bits > 1 ? 's' : ''}` : ''}</td><td>${[r.about.replace(/</g, '&lt;'), `${r.out ? 'to' : 'from'} ${r.other.join(' and ')}`].filter(Boolean).join('. ').replace('.. ', '. ').replace(/\. (to|from) /, (_: string, w: string) => `. ${w === 'to' ? 'To' : 'From'} `)}</td></tr>`).join('');
+      say.innerHTML = `<h3>${name}</h3><p>${p.what}${p.link ? ` <a href="${p.link.href}">${p.link.text}</a>` : ''}</p>${rows ? `<table>${rows}</table>` : ''}`;
+    }
+    each('[data-part]', (e) => {
+      e.addEventListener('click', () => pick((e as SVGElement).dataset.part!));
+      e.addEventListener('keydown', (ev) => {
+        const k = (ev as KeyboardEvent).key;
+        if (k === 'Enter' || k === ' ') { ev.preventDefault(); pick((e as SVGElement).dataset.part!); }
+      });
+    });
+    // A wire says where it runs.
+    each('[data-wire]', (e) => e.addEventListener('click', () => {
+      const id = (e as SVGElement).dataset.wire!;
+      leave();
+      lightWire(id);
+      const hopsOf = [...live().querySelectorAll<SVGElement>(`[data-wire="${id}"]`)];
+      const ends = new Set(hopsOf.flatMap((h) => [h.dataset.from!, h.dataset.to!]));
+      ends.forEach((n) => light('part', n));
+      const rows = [...ends].flatMap((n) => (D.info[n]?.rows ?? []).filter((r: any) => r.wire === id && r.about).map((r: any) => ({ ...r, on: D.info[n].name })));
+      say.innerHTML = `<h3>${D.wires[id]}</h3>${rows.length ? `<table>${rows.map((r: any) => `<tr><td>${r.out ? 'out' : 'in'}</td><td class="p">${r.on}.${r.port}</td><td class="b">${r.bits} bit${r.bits > 1 ? 's' : ''}</td><td>${r.about.replace(/</g, '&lt;')}</td></tr>`).join('')}</table>` : '<p>This one stays inside the code you write to join the parts.</p>'}`;
+    }));
+    root.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && (picked || step >= 0)) leave(); });
+  });
+</script>
