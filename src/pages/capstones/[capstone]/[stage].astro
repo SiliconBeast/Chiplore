@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../../../layouts/Base.astro';
+import ChipNote from '../../../components/ChipNote.astro';
 import { capstoneBySlug, refLibrary, stageSlug } from '../../../data/capstones.js';
 import { boardFor } from '../../../data/capstone-boards.js';
 import { md, inline } from '../../../lib/judge/md.js';
@@ -132,6 +133,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
             ))}
           </ul>
           <p class="verdict" data-verdict role="status" aria-live="polite"></p>
+          <ChipNote id={entry.id} />
         </div>
         {payoffLabel && <div data-pane="payoff" role="tabpanel" hidden><div class="payoff" data-payoff></div></div>}
         <div data-pane="waves" role="tabpanel" hidden>

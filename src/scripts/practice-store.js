@@ -12,6 +12,7 @@ export function markSolved(id) {
   const first = !s[id];
   s[id] = { at: Date.now(), tries: (s[id]?.tries ?? 0) + 1 };
   write(SOLVED, s);
+  try { window.dispatchEvent(new CustomEvent('chiplore:passed', { detail: { id } })); } catch { /* not in a browser */ }
   return first;
 }
 export const loadDraft = (id) => read(DRAFT(id), null);

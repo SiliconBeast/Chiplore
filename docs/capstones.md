@@ -164,7 +164,7 @@ Passing the last stage shows "Run it on a real board", there and on the capstone
 
 ## Adding a capstone
 
-1. Add it to `src/data/capstones.js`.
+1. Add it to `src/data/capstones.js`, and give it a place on [Your chip](your-chip.md): its slug in `TREE` in `src/lib/chip/plan.js`, then `npm run chip:gates`.
 2. Write its stages in `src/content/capstones/<slug>/`.
 3. Add a layout to `CapstoneMap.astro` (boxes per stage, wires in the direction data flows).
 4. If none of the payoffs fit, add one under `src/scripts/payoffs/` and to `PAYOFFS` in `capstone-stage.js`.

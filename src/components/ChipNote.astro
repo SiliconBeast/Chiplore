@@ -1,0 +1,21 @@
+---
+// Shown when a design has been passed: it's on your chip now (docs/your-chip.md). Hidden until then.
+import { u } from '../lib/url.js';
+interface Props { id: string }
+---
+<p class="chip-note" data-chip-note={Astro.props.id} role="status" hidden data-pagefind-ignore><a href={u('/chip/')}>See it land on your chip</a></p>
+<style>
+  .chip-note { margin: 14px 0 0; font-size: 15px; }
+</style>
+<script>
+  // The stores say when something is passed. Anything passed before gets the same link in other words.
+  import { placedIds, seenIds } from '../scripts/chip-store.js';
+  const show = () => document.querySelectorAll<HTMLElement>('[data-chip-note]').forEach((p) => {
+    const id = p.dataset.chipNote!;
+    if (!placedIds().has(id)) return;
+    if (seenIds().has(id)) p.querySelector('a')!.textContent = 'See it on your chip';
+    p.hidden = false;
+  });
+  show();
+  addEventListener('chiplore:passed', show);
+</script>

@@ -30,10 +30,12 @@ npm run test:all     #    all of the above, in order
 | `tests/sv/designs.test.js` | every SV lab design's JS model matches its Verilog (Yosys + netlist sim) over 400 random cycles |
 | `tests/explorables/digital.test.js` | the models behind the digital-logic figures: CMOS switch networks, exact Karnaugh minimisation, latches, shift and count, the mux, reading a byte |
 | `tests/lesson-code.test.js` | Verilog inside lessons keeps its indentation (MDX strips two spaces) |
+| `tests/figures3d/routes.test.js` | the roadmaps board: a via per stage, a lamp per unit, traces that never touch |
 | `tests/riscv/` | the RISC-V assembler against GNU `as`, the model against the reference CPU, the pipeline model against the pipelined one, the cache model against the cache, the chip with interrupts against its model, compiled C and the official RISC-V tests, the clock counts in the lessons, the hex words in the stage files, and the board programs |
 | `tests/dive/rig.test.js` | the home page dive: every level at true scale inside its parent, no jump when passing a level, scroll and zoom convert both ways, edges on wires |
 | `tests/electron/electron.test.js` | Follow the electron: the gate-level CPU matches the pipeline model on every program, the adder is right, no gates overlap, every wire reaches its pins, time runs both ways |
 | `tests/figures3d/` | the math under the 3D lesson figures: the Karnaugh map's edges meet when it rolls up, transistor thresholds, the inverter's rectangles |
+| `tests/chip/` | "Your chip": every design has a place that overlaps nothing, every region reaches a pin, shared links survive a round trip and hostile names |
 | `tests/art.test.js` | every course icon is drawn at the right size, and courses only use icons that exist |
 | `tests/placement.test.js` | starting quiz: placement rules, and every route unit has a lesson and two well-formed questions |
 | `tests/capstones/` | every capstone stage builds on the earlier references, classic mistakes are caught, references match their statements, the benches report what the design did, and every board version works in the simulator |
@@ -58,6 +60,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `gym.spec.js` | traces a wrong value to its source, fixes it and sees it marked solved; a two-clock and a serial problem; a fix that doesn't build; a testbench that is too weak, too loud, broken, then right; no answers in the search index |
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `capstones.spec.js` | every capstone stage: starter fails, reference passes, payoff opens; the monitor plays live, the sprite moves, the receiver slider, the terminal answers, synthesis counts cells; each newer bench gets driven once, and a finished capstone goes to the board page |
+| `chip.spec.js` | "Your chip": bare silicon points at a first problem; solving it puts a block on the die; a full region says so; the poster downloads with the name on it; a shared link opens as somebody else's chip; all of it in 3D |
 | `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |
 | `sv.spec.js` | each SV lab: starter says "Not yet", solution passes, Verilator checked it; a syntax error comes from Verilator; the constraint and assertion explorables respond |
 | `cpu.spec.js` | the CPU bench steps, plays, takes the learner's own program and stops a wrong CPU at the right clock; the instruction and clock figures respond; forwarding on and off, a load that waits, the learner's five stages and finished pipeline, the branch guesses, rows against columns, two ways, write-back, and the learner's cache; the handshake and bus figures, a handler that leaves a mess, and the learner's interruptible CPU and chip; compiled C, the stack, byte lanes, the Mandelbrot run, and the official tests on the learner's CPU |

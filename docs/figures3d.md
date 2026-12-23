@@ -10,6 +10,8 @@ Some ideas have a third dimension that a flat drawing has to leave out. Those fi
 | `Transistor.astro` | From transistor to gate | the channel forming under the gate as its voltage passes the threshold |
 | `KMap.astro` | Karnaugh maps | the map rolled into a ring, so opposite edges touch and a loop round the corners is one patch |
 
+The roadmaps page has one too: `RoadBoard.astro` draws all six roles as traces on one board (`roads.js`, with the geometry in `routes.js`). It reads your progress from the list below it. A lamp takes the colour of what you've earned in that unit, and the copper turns green up to each stage you've finished. New roles and stages in `src/data/courses.js` lay themselves out. On a phone the board stands on end, and only appears if it can be 3D, because the flat strip would be too small to read.
+
 Use 3D only where depth is part of the idea. If the flat drawing already says it, leave it flat.
 
 ## How it fits together
