@@ -24,6 +24,11 @@
 //   csr      stage 4: an interrupt and the way back, by hand
 //   trap     stage 5: programs on the CPU, with the devices played by the model
 //   soc      stage 6: programs on the whole chip
+// And to run C on it:
+//   loadb    stage 1: a word, an address, and the learner's picker
+//   storeb   stage 2: a register, four lanes, and who writes
+//   cause    stage 3: the timer, an ecall or an ebreak, and what mcause says
+//   rv32i    stage 4: compiled C programs, and the official tests
 import '../../styles/cpu.css';
 import { Live } from '../../lib/capstone/live.js';
 import { ALU_NAMES, CSR_NAMES, controls, step, u32 } from '../../lib/riscv/isa.js';
@@ -35,8 +40,11 @@ import { mountDatapath } from '../cpu-datapath.js';
 import { mountPipeBench } from '../pipe-bench.js';
 import { mountCacheBench } from '../cache-bench.js';
 import { mountSocBench } from '../soc-bench.js';
+import { mountCBench } from '../c-bench.js';
+import { mountLanes } from '../byte-lanes.js';
 import { drawWave } from '../bus-wave.js';
-import { runSocDesign, runTrapDesign } from '../../lib/riscv/soc.js';
+import { runOfficial, runSocDesign, runTrapDesign } from '../../lib/riscv/soc.js';
+import { officialTests } from '../../lib/riscv/compiled.js';
 import { runStalled } from '../../lib/riscv/cached-design.js';
 import { runModel } from '../../lib/riscv/computer.js';
 import { runPipe } from '../../lib/riscv/pipeline.js';
@@ -450,11 +458,73 @@ function csr(box, r) {
   paint();
 }
 
+function cause(box, r) {
+  const EXEC = [['add', 'an add', 0x14], ['ecall', 'an ecall', 0x18], ['ebreak', 'an ebreak', 0x1c], ['bubble', 'nothing, a bubble', 0]];
+  const ACTS = [['go', 'Next clock', {}], ['on', 'Turn interrupts on', { en: 1, op: 2, addr: 0x300, wdata: 8 }], ['off', 'Turn them off', { en: 1, op: 3, addr: 0x300, wdata: 8 }], ['mret', 'mret', { mret: 1 }]];
+  const WHY = { 0: 'nothing yet', 3: 'an ebreak', 11: 'an ecall', 0x80000007: 'the timer' };
+  box.innerHTML = `
+    <p class="quiet pay-lead">Put something in Execute, let the timer ask or not, and give it a clock. The handler is at 0x40.</p>
+    <div class="cpu-in"><label>in Execute <select data-x>${EXEC.map(([id, t, pc]) => `<option value="${id}">${t}${pc ? `, at ${hex(pc)}` : ''}</option>`).join('')}</select></label><label><input type="checkbox" data-irq /> the timer is asking</label></div>
+    <div class="cpu-in">${ACTS.map(([id, t]) => `<button type="button" class="btn sm${id === 'go' ? ' go' : ''}" data-act="${id}">${t}</button>`).join('')}</div>
+    <table class="cpu-t"><thead><tr><th></th><th>yours</th></tr></thead><tbody data-rows></tbody></table>
+    <p class="mon-note" data-note role="status"></p>`;
+  const both = bothOf(r, 'clk', ['trap', 'rdata', 'mtvec', 'mepc']), idle = { rst: 0, en: 0, op: 1, addr: 0x300, wdata: 0, irq: 0, valid: 0, ecall: 0, ebreak: 0, pc: 0, mret: 0 };
+  both.forEach((l) => { l.cycle({ ...idle, rst: 1 }); l.cycle({ rst: 1 }); for (const [addr, wdata] of [[0x305, 0x40], [0x304, 0x80]]) l.cycle({ ...idle, en: 1, addr, wdata }); });
+  const inputsNow = () => { const [id, , pc] = EXEC.find(([i]) => i === box.querySelector('[data-x]').value); return { ...idle, irq: box.querySelector('[data-irq]').checked ? 1 : 0, valid: id === 'bubble' ? 0 : 1, ecall: id === 'ecall' ? 1 : 0, ebreak: id === 'ebreak' ? 1 : 0, pc }; };
+  const paint = (told = '') => {
+    const [y, w] = both.map((l) => ({ trap: l.eval(inputsNow()).trap, ...Object.fromEntries([0x342, 0x341, 0x300].map((addr) => [CSR_NAMES[addr], l.eval({ ...idle, en: 1, op: 2, addr }).rdata])) }));
+    const f = (k, v) => { const n = num(v); return n === null ? 'x' : k === 'trap' ? `${n}${n ? ': go to the handler' : ''}` : k === 'mcause' ? `${hex(n)}: ${WHY[n] ?? 'no such reason'}` : k === 'mstatus' ? `${hex(n)}: interrupts ${n & 8 ? 'on' : 'off'}, before that ${n & 128 ? 'on' : 'off'}` : hex(n); };
+    const bad = Object.keys(w).filter((k) => y[k] !== w[k]);
+    box.querySelector('[data-rows]').innerHTML = Object.keys(w).map((k) => `<tr class="${k === 'trap' && w.trap === '1' ? 'is-on' : ''}"><td>${k}</td><td class="${bad.includes(k) ? 'wrong' : ''}">${f(k, y[k])}${bad.includes(k) ? `, should be ${f(k, w[k])}` : ''}</td></tr>`).join('');
+    const now = w.trap === '1' ? 'On the next clock, the handler gets called.' : 'The next clock is an ordinary one.';
+    note(box.querySelector('[data-note]'), bad.length ? `${told} ${bad.join(' and ')} ${bad.length === 1 ? 'is' : 'are'} wrong.`.trim() : `${told} ${now}`.trim(), bad.length ? 'bad' : 'good');
+  };
+  box.querySelectorAll('select, input').forEach((e) => e.addEventListener('change', () => paint()));
+  box.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
+    const [id, , act] = ACTS.find(([i]) => i === b.dataset.act), now = inputsNow(), went = both[1].eval(now).trap === '1' && id === 'go';
+    both.forEach((l) => l.cycle(id === 'go' ? now : { ...idle, irq: now.irq, ...act }));
+    if (went) box.querySelector('[data-x]').value = 'bubble';
+    paint({ go: went ? `Off to the handler. mepc says ${hex(now.pc)}.` : 'Nothing special happened.', on: 'Interrupts are on.', off: 'Interrupts are off.', mret: 'Back to where mepc says.' }[id]);
+  }));
+  paint();
+}
+
+/** The official RISC-V tests on the learner's CPU, one after the other. Returns a function that stops them. */
+function official(box, newSim) {
+  let on = false;
+  box.innerHTML = `
+    <p class="caps" style="margin-top: 34px">The official tests</p>
+    <p class="quiet pay-lead">40 programs from the people who look after RISC-V, one for almost every instruction. Each one checks itself.</p>
+    <div class="cpu-ctl"><button type="button" class="btn sm" data-tests>Run the official tests</button></div>
+    <div class="cpu-tests" data-list hidden></div><p class="mon-note" data-tests-note role="status"></p>`;
+  const go = box.querySelector('[data-tests]'), list = box.querySelector('[data-list]'), told = box.querySelector('[data-tests-note]');
+  go.addEventListener('click', async () => {
+    on = true; go.disabled = true; note(told, 'Fetching them.');
+    const { tests } = await officialTests();
+    list.hidden = false;
+    list.innerHTML = tests.map((t) => `<span data-t="${t.id}">${t.id}<b>·</b></span>`).join('');
+    let ok = 0, clocks = 0; const bad = [];
+    for (const [i, t] of tests.entries()) {
+      note(told, `Running ${t.id}, ${i + 1} of ${tests.length}.`);
+      await new Promise((f) => setTimeout(f, 0));
+      if (!on || !box.isConnected) return;
+      const v = runOfficial(newSim(), t), el = list.querySelector(`[data-t="${t.id}"]`);
+      clocks += v.clocks;
+      el.className = v.pass ? 'ok' : 'no';
+      el.querySelector('b').textContent = v.pass ? 'pass' : v.failed ? `no. ${v.failed}` : 'lost';
+      if (v.pass) ok++; else bad.push([t.id, v.failed]);
+    }
+    go.disabled = false; on = false;
+    note(told, bad.length ? `${ok} of ${tests.length} pass. ${bad[0][1] ? `The first one that doesn’t is ${bad[0][0]}, at its check number ${bad[0][1]}.` : `${bad[0][0]} never got to its end.`}` : `All ${tests.length} pass, in ${clocks.toLocaleString('en')} clocks. Your CPU runs RV32I.`, bad.length ? 'bad' : 'good');
+  });
+  return () => { on = false; };
+}
+
 export function mount(box, { P }) {
   const kind = P.payoff.show;
   let running = null;
   return bench(box, {
-    before: ['cpu', 'bare', 'pipe', 'cache', 'cached', 'trap', 'soc'].includes(kind) ? 'Run the checks, then run a program.' : 'Run the checks, then try your own numbers.',
+    before: ['cpu', 'bare', 'pipe', 'cache', 'cached', 'trap', 'soc', 'rv32i'].includes(kind) ? 'Run the checks, then run a program.' : 'Run the checks, then try your own numbers.',
     stop: () => { running?.stop?.(); running = null; },
     draw: (r) => {
       if (kind === 'alu') return alu(box, r);
@@ -471,6 +541,21 @@ export function mount(box, { P }) {
       if (kind === 'bridge') return bridge(box, r);
       if (kind === 'timer') return timer(box, r);
       if (kind === 'csr') return csr(box, r);
+      if (kind === 'cause') return cause(box, r);
+      if (kind === 'loadb' || kind === 'storeb') {
+        const isLoad = kind === 'loadb', l = new Live(r.traces.user.sim, { clock: null, outputs: isLoad ? ['value'] : ['wdata', 'wstrb'] });
+        box.innerHTML = `<p class="quiet pay-lead">${isLoad ? 'Your picker, between a word of memory and a register. Try a byte with its top bit set, signed and unsigned.' : 'Your block, between a register and four byte lanes. The ones that are lit write.'}</p><div data-bench></div>`;
+        return mountLanes(box.querySelector('[data-bench]'), isLoad
+          ? { ops: ['lb', 'lbu', 'lh', 'lhu', 'lw'], own: true, load: (word, addr, funct3) => num(l.eval({ word, addr, funct3 }).value) }
+          : { ops: ['sb', 'sh', 'sw'], own: true, store: (value, addr, size) => { const o = l.eval({ value, addr, size }); return { wdata: num(o.wdata), wstrb: num(o.wstrb) }; } });
+      }
+      if (kind === 'rv32i') {
+        box.innerHTML = '<p class="quiet pay-lead">Your CPU, running programs a compiler made. Step through them, or click a line of C to see what became of it.</p><div data-bench></div><div data-official></div>';
+        const fresh = () => another(r.traces.user.sim), c = mountCBench(box.querySelector('[data-bench]'), { run: (prog, clocks) => runTrapDesign(fresh(), prog, clocks, { full: true }), program: 'shout' });
+        const quit = official(box.querySelector('[data-official]'), fresh);
+        running = { stop: () => { c.stop(); quit(); } };
+        return;
+      }
       if (kind === 'trap' || kind === 'soc') {
         const fn = kind === 'trap' ? runTrapDesign : runSocDesign;
         box.innerHTML = `<p class="quiet pay-lead">${kind === 'trap' ? 'Your CPU, with our timer, serial port and LEDs around it.' : 'Your chip, with a program in it and a serial line on the outside.'} Each step is one instruction, or one interrupt.</p><div data-bench></div>`;

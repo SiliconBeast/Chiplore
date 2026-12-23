@@ -28,6 +28,26 @@ export function owners(r) {
   return who;
 }
 
+/** Where a design parted from the model, in words. here: the instruction that's on show. names: turn x10 into a0? */
+export function whatWentWrong(diff, r, prog, here, { full = false, names = (t) => t } = {}) {
+  if (diff.port === 'out') return `Everything finished, but the serial line sent "${diff.got}". It should be "${diff.want}".`;
+  if (diff.port === 'led') return `Everything finished, but the LEDs show ${diff.got ?? 'x'}. They should show ${diff.want}.`;
+  if (diff.port === 'ram') return `Everything finished, but memory at ${hex(diff.addr)} holds ${diff.got === null ? 'x' : show(diff.got)}. It should be ${show(diff.want)}.`;
+  const at = r.retired[diff.at], text = names(disasm(prog.words[at.pc >>> 2] ?? 0x13, at.pc, full)), where = here?.pc === at.pc ? 'It goes wrong here' : 'It goes wrong around here';
+  if (diff.port === 'clock') return `${where}: the ${text} at ${hex(at.pc)} should finish on clock ${diff.want + 1}, and ${diff.got === null ? 'it never did' : `yours finished on clock ${diff.got + 1}`}.`;
+  if (diff.port === 'pc') return `${where}: the next instruction to finish should be the ${text} at ${hex(at.pc)}. Yours finished ${diff.got === null ? 'an unknown one' : `the one at ${hex(diff.got)}`}.`;
+  if (diff.port === 'rd') return `${where}: the ${text} at ${hex(at.pc)} should write ${diff.want === null ? 'no register' : names(`x${diff.want}`)}, and yours writes ${diff.got === null ? 'none' : names(`x${diff.got}`)}.`;
+  return `${where}: the ${text} at ${hex(at.pc)} gives ${diff.got === null ? 'x' : show(diff.got)}, and it should be ${show(diff.want)}.`;
+}
+/** The step to stop at: the one that goes wrong, or the last. */
+export function lastStep(diff, r) {
+  if (!diff || ['ram', 'out', 'led'].includes(diff.port)) return r.steps.length - 1;
+  // The nth instruction to finish is the nth step that isn't a trap.
+  let n = -1;
+  const at = r.steps.findIndex((s) => s.kind === 'inst' && ++n === diff.at);
+  return at >= 0 ? at : r.steps.length - 1;
+}
+
 const count = (n, what) => `${n.toLocaleString('en')} ${what}${n === 1 ? '' : 's'}`;
 
 /**
@@ -51,24 +71,11 @@ export function mountSocBench(root, { run, program = 'ticks' } = {}) {
     prog = next; ends = msg;
     r = runSoc(prog);
     diff = run ? firstSocDifference(r, run(prog, r.clocks)) : null;
-    let last = r.steps.length - 1;
-    // The nth instruction to finish is the nth step that isn't an interrupt.
-    if (diff && !['ram', 'out', 'led'].includes(diff.port)) { let n = -1; const at = r.steps.findIndex((s) => s.kind === 'inst' && ++n === diff.at); if (at >= 0) last = at; }
+    const last = lastStep(diff, r);
     const who = owners(r), lists = { main: who.map((h) => !h), handler: who, still: r.waits, ask: r.irqs, line: r.sending };
     shell.$('[data-lanes]').innerHTML = LANES.map(([id, name]) => `<span>${name}</span><svg class="${id}" viewBox="0 0 ${r.clocks} 10" preserveAspectRatio="none" aria-hidden="true">${spans(lists[id]).map(([a, b]) => `<rect x="${a}" y="2" width="${b - a}" height="6" />`).join('')}</svg>`).join('') + '<i data-now></i>';
     shell.$('[data-lanes]').setAttribute('aria-label', `${en(r.clocks)} clocks. The handler ran ${r.steps.filter((s) => s.kind === 'trap').length} times, and the CPU stood still for ${en(r.waits.filter(Boolean).length)} clocks.`);
     return { last, mem: false, con: r.out.length > 0 };
-  }
-
-  function wrong(s) {
-    if (diff.port === 'out') return `Everything finished, but the serial line sent "${diff.got}". It should be "${diff.want}".`;
-    if (diff.port === 'led') return `Everything finished, but the LEDs show ${diff.got ?? 'x'}. They should show ${diff.want}.`;
-    if (diff.port === 'ram') return `Everything finished, but memory at ${hex(diff.addr)} holds ${diff.got === null ? 'x' : show(diff.got)}. It should be ${show(diff.want)}.`;
-    const at = r.retired[diff.at], text = disasm(prog.words[at.pc >>> 2] ?? 0x13, at.pc), here = s?.pc === at.pc ? 'It goes wrong here' : 'It goes wrong around here';
-    if (diff.port === 'clock') return `${here}: the ${text} at ${hex(at.pc)} should finish on clock ${diff.want + 1}, and ${diff.got === null ? 'it never did' : `yours finished on clock ${diff.got + 1}`}.`;
-    if (diff.port === 'pc') return `${here}: the next instruction to finish should be the ${text} at ${hex(at.pc)}. Yours finished ${diff.got === null ? 'an unknown one' : `the one at ${hex(diff.got)}`}.`;
-    if (diff.port === 'rd') return `${here}: the ${text} at ${hex(at.pc)} should write ${diff.want === null ? 'no register' : `x${diff.want}`}, and yours writes ${diff.got === null ? 'none' : `x${diff.got}`}.`;
-    return `${here}: the ${text} at ${hex(at.pc)} gives ${diff.got === null ? 'x' : show(diff.got)}, and it should be ${show(diff.want)}.`;
   }
 
   function tell(s, i) {
@@ -114,7 +121,7 @@ export function mountSocBench(root, { run, program = 'ticks' } = {}) {
       ['serial line', d.sending ? 'sending' : 'free'],
       ['LEDs', `<span class="sb-led" role="img" aria-label="${d.led}">${[4, 3, 2, 1, 0].map((b) => `<i class="${(d.led >> b) & 1 ? 'on' : ''}"></i>`).join('')}</span>`],
     ]);
-    if (diff && at === last) shell.say(wrong(s), 'bad');
+    if (diff && at === last) shell.say(whatWentWrong(diff, r, prog, s), 'bad');
     else {
       const total = !over ? '' : r.done ? ` ${ends ? `${ends} ` : ''}${en(r.clocks)} clocks in all.` : ` After ${en(r.clocks)} clocks it’s still going, so we stopped it.`;
       shell.say(tell(s, at) + total, over && r.done ? 'good' : '');

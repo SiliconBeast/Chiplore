@@ -272,3 +272,64 @@ test('the whole chip prints while it works', async ({ page }) => {
   await expect(pay).toContainText('HELLO CHIP');
   await expect(pay).toContainText('10 interrupts');
 });
+
+test('the compiler turns 176 clocks into 58', async ({ page }) => {
+  await page.goto('learn/computer-architecture/what-a-c-function-turns-into/');
+  const f = page.locator('[data-cbench]');
+  await f.scrollIntoViewIfNeeded();
+  const end = async () => { const at = f.locator('[data-at]'); await at.fill(await at.getAttribute('max')); };
+  await end();
+  await expect(f.locator('[data-clock]')).toHaveText('clock 58');
+  await f.locator('[data-level]').selectOption('0');
+  await end();
+  await expect(f.locator('[data-clock]')).toHaveText('clock 176');
+  await f.locator('[data-back]').click();
+  await expect(f.locator('[data-step]')).toBeEnabled();
+});
+
+test('the stack grows a frame for every digit', async ({ page }) => {
+  await page.goto('learn/computer-architecture/who-saves-what/');
+  const f = page.locator('[data-cbench][data-program="number"]');
+  await f.scrollIntoViewIfNeeded();
+  await expect(f.locator('[data-depth]')).toHaveText('empty');
+  const max = Number(await f.locator('[data-at]').getAttribute('max'));
+  let deepest = 0;
+  for (let i = 0; i <= max; i += 3) {
+    await f.locator('[data-at]').fill(String(i));
+    deepest = Math.max(deepest, parseInt(await f.locator('[data-depth]').textContent(), 10) || 0);
+  }
+  expect(deepest).toBe(80);
+});
+
+test('lb copies the top bit of the byte, and lbu does not', async ({ page }) => {
+  await page.goto('learn/computer-architecture/one-byte-at-a-time/');
+  const f = page.locator('[data-lanes-fig]');
+  await f.scrollIntoViewIfNeeded();
+  await f.locator('[data-a="1"]').click();
+  await expect(f).toContainText('0xffffffe2');
+  await f.locator('[data-op]').selectOption('lbu');
+  await expect(f).toContainText('0x000000e2');
+  await f.locator('[data-op]').selectOption('lw');
+  await expect(f.locator('[data-a="1"]')).toBeDisabled();
+});
+
+test('the Mandelbrot picture spends its time multiplying', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('learn/computer-architecture/from-main-to-your-cpu/');
+  const f = page.locator('[data-mandel]');
+  await f.locator('[data-go]').click();
+  await expect(f.locator('[data-say]')).toContainText('8,095,371 clocks. 94%', { timeout: 100_000 });
+});
+
+test('your CPU runs compiled C and passes the official tests', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('capstones/riscv-c/rv32i-cpu/');
+  const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
+  await setCode(page.locator('[data-editor]'), solution);
+  await page.locator('[data-run]').click();
+  await expect(page.locator('[data-verdict]')).toContainText('checks pass', { timeout: 60_000 });
+  await page.locator('[data-tab="payoff"]').click();
+  const pay = page.locator('[data-pane="payoff"]');
+  await pay.locator('[data-tests]').click();
+  await expect(pay).toContainText('All 40 pass', { timeout: 120_000 });
+});

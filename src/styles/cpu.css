@@ -155,3 +155,31 @@
 .bw .moves { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
 .bw thead button { width: 100%; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .bw thead button[aria-pressed="true"] { color: var(--text); }
+
+/* Unit 5: bytes, and compiled C. */
+.bl-at { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.bl-at button { font-family: var(--mono); font-size: 13px; }
+.bl-at button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+.bits-svg.bl text.dim { fill: var(--text3); opacity: .6; }
+.bits-svg.bl path.f-none { stroke: none; }
+.cpu .cb-c li { padding: 0; }
+.cpu .cb-c li > * { display: block; width: 100%; padding: 3px 8px 3px 10px; font: inherit; color: inherit; text-align: left; }
+.cpu .cb-c button { border: 0; background: none; cursor: pointer; }
+.cpu .cb-c button:hover { color: var(--text); }
+.cpu .cbench .cpu-code ol, .cbench .cpu-code ol { max-height: 340px; }
+.cpu .cpu-code li.is-line { color: var(--text); box-shadow: inset 2px 0 0 var(--line3); }
+.cpu .cb-asm li.cb-f { padding-top: 10px; color: var(--amber); }
+.cpu-regs div.wide { grid-column: 1 / -1; }
+.cb-stack { margin-top: 8px; max-height: 340px; overflow: auto; border-top: 1px solid var(--line); font-size: 13px; }
+.cb-stack div { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); color: var(--text3); }
+.cb-stack p { margin: 0; padding: 5px 0; color: var(--text3); }
+.cb-stack b { font-weight: 400; color: var(--text); }
+.cb-stack em { font-style: normal; color: var(--amber); }
+.cb-stack .is-new b { color: var(--link); }
+.cb-stack .is-x b { color: var(--text3); }
+.cpu-tests { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0 18px; margin-top: 14px; border-top: 1px solid var(--line); font: 13px var(--mono); color: var(--text3); }
+.cpu-tests span { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.cpu-tests .ok b { color: var(--link); font-weight: 400; }
+.cpu-tests .no b { color: var(--red); font-weight: 400; }
+.cpu-pic { margin: 16px 0 0; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow-x: auto; background: none; color: var(--link); font: 13px/1.15 var(--mono); }
+@media (max-width: 640px) { .cpu-pic { font-size: min(13px, calc((100vw - 40px) / 39.5)); } .bits-svg.bl { min-width: 0; } }

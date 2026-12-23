@@ -8,17 +8,25 @@ const NOP = 0x13;
 export const num = (s) => (/x/i.test(s) ? null : parseInt(s, 2));
 
 export class Memory {
-  constructor({ words, data }) {
+  /** ram: where the data memory is and how big, in bytes. Compiled programs have more of it (unit 5). */
+  constructor({ words, data, ram = { at: MAP.DATA, size: MAP.END - MAP.DATA } }) {
     this.words = words;
-    this.ram = Array.from({ length: (MAP.END - MAP.DATA) / 4 }, (_, i) => data[i] ?? 0);
+    this.at = ram.at;
+    this.ram = Array.from({ length: ram.size / 4 }, (_, i) => data[i] ?? 0);
     this.out = '';
   }
   fetch(pc) { return pc == null ? NOP : this.words[pc >>> 2] ?? NOP; }
-  load(a) { return this.#at(a) ?? 0; }
-  #at(a) { return a >= MAP.DATA && a < MAP.END ? this.ram[(a - MAP.DATA) >>> 2] : undefined; }
+  load(a) { return this.#has(a) ? this.ram[(a - this.at) >>> 2] ?? 0 : 0; }
+  #has(a) { return a >= this.at && a < this.at + 4 * this.ram.length; }
+  /** Only the byte lanes that are on in `strb` change. A null in the design's data spoils the word. */
+  write(a, v, strb) {
+    if (!this.#has(a)) return;
+    const i = (a - this.at) >>> 2, mask = [0, 1, 2, 3].reduce((m, b) => (strb >> b & 1 ? m | (0xff << (8 * b)) : m), 0);
+    this.ram[i] = v == null || strb == null || this.ram[i] == null ? null : ((this.ram[i] & ~mask) | (v & mask)) >>> 0;
+  }
   store(a, v) {
     if (a === MAP.CONSOLE) this.out += v == null ? '?' : String.fromCharCode(v & 0xff);
-    else if (this.#at(a) !== undefined) this.ram[(a - MAP.DATA) >>> 2] = v;
+    else if (this.#has(a)) this.ram[(a - this.at) >>> 2] = v;
   }
 }
 

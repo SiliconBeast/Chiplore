@@ -94,9 +94,12 @@ test('capstone stages are searchable, without their hints or solutions', async (
 });
 
 test('nothing found says so', async ({ page }) => {
-  await page.goto('?q=zzqxv');
-  await expect(dialog(page).getByText(/Nothing matches/)).toBeVisible();
-  await expect(hits(page)).toHaveCount(0);
+  // Both start with a letter that some page uses as a word, which Pagefind would settle for.
+  for (const q of ['zzqxv', 'qqqqq']) {
+    await page.goto(`?q=${q}`);
+    await expect(dialog(page).getByText(/Nothing matches/)).toBeVisible();
+    await expect(hits(page)).toHaveCount(0);
+  }
 });
 
 test('search is loaded only when asked for', async ({ page }) => {

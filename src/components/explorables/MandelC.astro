@@ -1,0 +1,56 @@
+---
+// A Mandelbrot set, printed by a compiled C program on the model of unit 5's CPU.
+import './xp.css';
+import '../../styles/cpu.css';
+import { cProgram, compiler } from '../../lib/riscv/compiled.js';
+interface Props { prompt: string }
+const { prompt } = Astro.props;
+const source = cProgram('mandel').source.trimEnd();
+---
+<figure class="xp cpu" data-mandel>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Eight million clocks</p>
+    <p class="caps quiet">compiled with {compiler}</p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div class="cpu-in">
+    <label>compiler <select data-level><option value="2">-O2, tidied up</option><option value="0">-O0, as written</option></select></label>
+    <button type="button" class="btn sm go" data-go>Run it</button>
+  </div>
+  <pre class="cpu-pic" data-pic role="img" aria-label="The console, empty until the program runs.">{'\n'.repeat(23) + ' '}</pre>
+  <p class="cpu-say" data-say aria-live="polite">Press the button. Your browser plays the CPU, clock by clock, so it takes a few seconds.</p>
+  <details><summary>The C program</summary><pre class="mandel-src"><code>{source}</code></pre></details>
+</figure>
+
+<style>
+  details { margin-top: 14px; font-size: 14px; }
+  summary { cursor: pointer; color: var(--text2); }
+  .mandel-src { margin: 10px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--line2); background: none; font: 13px/1.6 var(--mono); overflow-x: auto; }
+</style>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-mandel]').forEach((root) => {
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const en = (n: number) => n.toLocaleString('en');
+    let worker: Worker | null = null;
+    $('[data-go]').addEventListener('click', () => {
+      worker?.terminate();
+      worker = new Worker(new URL('../../scripts/mandel.worker.js', import.meta.url), { type: 'module' });
+      let text = '';
+      $('[data-pic]').textContent = '\n'.repeat(23) + ' ';
+      $('[data-say]').className = 'cpu-say';
+      $('[data-say]').textContent = 'Starting.';
+      worker.onerror = () => { $('[data-say]').textContent = 'The browser couldn’t start it.'; };
+      worker.onmessage = ({ data: d }) => {
+        text += d.text;
+        const rows = text.replace(/\r/g, '').split('\n');
+        $('[data-pic]').textContent = rows.concat(Array(Math.max(0, 24 - rows.length)).fill('')).slice(0, 24).join('\n') || ' ';
+        if (!d.done) { $('[data-say]').textContent = `${en(d.clock)} clocks so far.`; return; }
+        $('[data-pic]').setAttribute('aria-label', 'A Mandelbrot set drawn in characters, 64 wide and 24 high.');
+        $('[data-say]').className = 'cpu-say good';
+        $('[data-say]').textContent = `${en(d.clock)} clocks. ${Math.round((100 * d.multiply) / d.clock)}% of them went into ${en(d.calls)} multiplications, about ${Math.round(d.multiply / d.calls)} clocks each. On the small board, at 460,800 clocks a second, this picture takes ${(d.clock / 460800).toFixed(0)} seconds.`;
+        worker?.terminate(); worker = null;
+      };
+      worker.postMessage(Number($<HTMLSelectElement>('[data-level]').value));
+    });
+  });
+</script>

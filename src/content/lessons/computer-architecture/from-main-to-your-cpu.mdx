@@ -1,0 +1,85 @@
+---
+title: From main.c to your CPU
+course: computer-architecture
+unit: 5
+order: 4
+minutes: 13
+art: arch
+level: Advanced
+skill: Calling convention
+summary: Something has to run before main, something has to do the multiplying, and somebody has to check that your CPU is right.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import MandelC from '../../../components/explorables/MandelC.astro';
+
+A C program starts at `main`. Your CPU starts at address 0. Those aren't the same place, and `main` expects a stack to be there already. So something else has to go first.
+
+## Three instructions before main
+
+It's called the startup code, and ours is as short as they get:
+
+```text
+_start:
+    la   sp, _stack      # the top of the memory
+    call main
+end:
+    j    end             # main is done, and there's nowhere to go
+```
+
+That's all. A bigger one would also clear the variables that should start at zero, and copy the ones that start with a value out of flash memory. On a PC it's an operating system that does this, and then calls your `main`.
+
+## Who decides where things go?
+
+The compiler works on one file at a time, and doesn't know where in memory any of it will end up. That's for the **linker**. It gets the compiled files and a map of the memory, lays everything out, and fills in the addresses that were left open.
+
+| from | to | what's there |
+|---|---|---|
+| 0x0000 | 0x0fff | the program |
+| 0x1000 | 0x1fff | the devices |
+| 0x2000 | 0x2fff | variables from the bottom up, the stack from the top down |
+
+What comes out is a list of bytes and the addresses they belong at. Loading a program means putting them there and letting go of reset.
+
+## Multiplying without a multiplier
+
+RV32I can add, subtract, shift and compare. It has no instruction to multiply. So what does the compiler do with `x * x`?
+
+It calls a function that you didn't write. `__mulsi3` comes with the compiler, and multiplies the way you learned at school, in binary: look at each bit of one number, and if it's 1, add the other number, shifted along. It's nine instructions long, and it goes round up to 32 times.
+
+<MandelC prompt="A picture that needs about 42,000 multiplications. Run it and see where the time goes." />
+
+94% of the clocks go into multiplying. Each one takes about 180 clocks, and a hardware multiplier needs between 1 and 4. RISC-V keeps it in an extension of its own, called M, so that a tiny core can leave it out. This picture is what leaving it out costs.
+
+Try `-O0` as well. The program you'd expect to be three times slower is only 8% slower. The compiler can only improve the code it compiles, and here nearly all the time goes to a function that somebody already wrote carefully. Before you make something faster, find out where the time goes.
+
+<Note term="Where are the decimals?">There's no floating point either. The program counts in steps of 1/1024: the number 1.5 is stored as 1536. After a multiplication the result is 1024 times too big, so it divides once. That's fixed point, and it's how things were done on small machines long before they had hardware for decimals.</Note>
+
+## How do you know it's right?
+
+You've written a CPU that passes all our checks. They compare yours with ours, clock by clock. If we had misread the manual, we'd both be wrong in the same way, and every check would be green.
+
+You need an opinion from somebody else. The people behind RISC-V publish a set of small programs, one for almost every instruction. Each tries its instruction with awkward numbers, in awkward places right after a load or a branch, and ends by saying which check failed, or that none did. They know nothing about your design. They only need a CPU that runs.
+
+In the last stage of the project you run 40 of them, exactly as they were written, on your own Verilog. If there's a mistake left that they know how to look for, they'll tell you its number.
+
+Passing them doesn't prove that a CPU is right. Those tests know nothing about interrupts that arrive at a bad moment, or stalls, which is why ours throw thousands of random clocks at your design as well. Each kind of test finds things the other can't.
+
+<InSilicon>
+Ibex is tested by running it side by side with a second CPU written in software, the simulator Spike. Every instruction that finishes and every memory access is compared with what Spike says should have happened.[^cosim] That's the same idea as our checks, with an independent reference. For the multiplier, Ibex lets you choose: one that takes 1 clock and suits FPGAs, one that takes 3 for ordinary chips, and a slow one that saves space.[^mul]
+</InSilicon>
+
+<Quiz
+  skill="Calling convention"
+  question="You add a hardware multiplier that needs 4 clocks. Multiplying takes 94% of the time today, at 180 clocks each. About how much faster does the picture get?"
+  options={['About 12 times', 'About 45 times', 'About twice', 'About 94 times']}
+  answer={0}
+  right="Right. The 94% shrinks to about 2%, but the other 6% stays. 100 divided by 8 is about 12."
+  wrong="The multiplying gets 45 times faster. But what happens to the other 6% of the time?"
+/>
+
+That's the whole way down. A line of C becomes instructions, an instruction becomes control signals, and a signal is a wire in something you wrote yourself. [Build the last pieces](/Chiplore/capstones/riscv-c/load-bytes/), and then run C on it.
+
+[^cosim]: Ibex documentation, Co-simulation System. https://github.com/lowRISC/ibex/blob/master/doc/03_reference/cosim.rst
+[^mul]: Ibex documentation, Instruction Decode and Execute, "Multiplier/Divider Block". https://github.com/lowRISC/ibex/blob/master/doc/03_reference/instruction_decode_execute.rst

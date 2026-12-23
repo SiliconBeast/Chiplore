@@ -173,7 +173,7 @@ export function mountWorkbench(root) {
           ? `cycle ${f.cycle} (${f.t} ns): ${esc(f.message)}`
           : `cycle ${f.cycle} (${f.t} ns): ${esc(f.port)} should be ${esc(showValue(f.want))}, yours is <b>${esc(showValue(f.got))}</b>`;
         // An input marked `as: riscv` is an instruction, and reads better as one.
-        const asm = P.ports.filter((p) => p.as === 'riscv').map((p) => disasm(parseInt(r.traces.ref.cycles[f.cycle].values[p.name], 2))).join('');
+        const asm = P.ports.filter((p) => p.as === 'riscv').map((p) => disasm(parseInt(r.traces.ref.cycles[f.cycle].values[p.name], 2), undefined, true)).join('');
         li.innerHTML = `${ICON.fail}<span style="flex: 1 1 auto">${esc(ph.name)}
           <span class="detail">${what}${asm ? `<br>instruction: ${esc(asm)}` : ''}<br>inputs: ${esc(f.inputs || 'none')}</span>
           ${ph.pattern ? `<span class="rule amber why-wrong" style="display:block">${esc(ph.pattern.text)}</span>` : ''}</span>
