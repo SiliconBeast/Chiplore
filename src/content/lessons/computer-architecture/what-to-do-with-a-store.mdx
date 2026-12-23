@@ -1,0 +1,71 @@
+---
+title: What to do with a store
+course: computer-architecture
+unit: 3
+order: 4
+minutes: 12
+art: arch
+level: Advanced
+skill: Write policies
+summary: A load leaves memory as it was. A store makes the cache and the memory disagree, and you get to choose for how long.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import CacheBench from '../../../components/explorables/CacheBench.astro';
+
+Your cached CPU sorts six numbers in 737 clocks. Without a cache it was 1,639, so that's a good day's work. But look at where the time goes. Of its 50 loads, 48 hit. The other two cost 48 clocks between them. The rest of the waiting, 380 clocks, is stores.
+
+Every one of them hits, and every one waits for the slow memory anyway.
+
+## Send it straight on
+
+That's **write-through**, which is what you built. A store changes the copy in the cache, if there is one, and always goes to memory too. The memory is never out of date. You can throw any line away without a thought, which is what keeps your refill so simple.
+
+The price is a trip to memory per store, 20 clocks here, however often you store to the same place.
+
+## Or keep it to yourself
+
+With **write-back** a store only changes the cache. The line is now newer than memory, so it gets a mark, the **dirty** bit. Nothing else happens until the line has to make room for another one. Then, if it's dirty, it's saved first.
+
+A store that misses fetches its line and then changes it, so that the rest of the line is right.
+
+<CacheBench program="sort" policy prompt="Six numbers being sorted. Go to the end, then switch to write-back and compare the clocks and the words moved." />
+
+737 clocks become 357, and 28 words moved become 8. The sort shuffles the same six numbers over and over, and memory doesn't hear about any of it. In fact it still hasn't. When the program ends, the sorted list is only in the cache.
+
+## When it backfires
+
+Pick **Write one word in every line**. It stores to 16 different lines, one word each, and never comes back.
+
+Write-through does 16 trips: 390 clocks, 16 words. Write-back fetches a whole line to change one word of it, and later has to save the whole line. 654 clocks, and 96 words moved to store 16.
+
+So there's no winner for every program. Write-back pays when you store to the same line again and again, which is what most programs do most of the time.
+
+<Note term="Write buffer">You can also hide most of the wait of write-through. Drop the store into a small queue and let the CPU carry on while the queue empties by itself. The CPU only stops when the queue is full. Then a load has to check the queue as well, in case the word it wants is still in there.</Note>
+
+## Some things must never be cached
+
+Your last build stage sent addresses with bit 12 set around the cache. Devices need that, and stores show another reason. Print the letters H and I with two stores to 0x1000. In a write-back cache they'd both land in the same word of the same line. The console would see nothing at all until the line was thrown out, and then only the I.
+
+A cache is allowed to merge, delay and repeat accesses, because for memory it makes no difference. For a device, the access *is* the point.
+
+The same trouble turns up with two CPUs. If each has its own cache, one can change a word that the other still holds an old copy of. Making them agree is called **coherence**, and it's one of the hardest parts of a chip with many cores.
+
+<InSilicon>
+CVA6 lets you choose. Its default 64-bit data cache is write-through, with a write buffer of 8 entries to take the sting out of it. The same settings list which addresses may be cached: one gigabyte starting at 0x80000000, and nothing else.[^cva6] VexRiscv's data cache is write-through too, so it never writes a burst to memory, only single words.[^vex] Its settings include a function that says which addresses belong to devices.
+</InSilicon>
+
+<Quiz
+  skill="Write policies"
+  question="A loop adds 1 to the same counter in memory a thousand times. The memory takes 20 clocks. About how many clocks do the stores spend waiting with write-back, and with write-through?"
+  options={['Hardly any, and about 19,000', 'About 19,000 both ways', 'Hardly any both ways', 'About 19,000, and hardly any']}
+  answer={0}
+  right="Right. With write-back only the first access goes to memory. With write-through, every store does."
+  wrong="After the first time round, the counter's line is in the cache. Which of the two still goes to memory?"
+/>
+
+That's the last of the big waits. Your computer now has a CPU, a cache and a memory, and every one of them was wired straight to the next. A real chip has dozens of blocks made by different people, and they need an agreement about who speaks when. That's unit 4.
+
+[^cva6]: CVA6 default 64-bit configuration, `cv64a6_imafdc_sv39_config_pkg.sv`. https://github.com/openhwgroup/cva6/blob/master/core/include/cv64a6_imafdc_sv39_config_pkg.sv
+[^vex]: VexRiscv README, the data cache (`DBusCachedPlugin`). https://github.com/SpinalHDL/VexRiscv

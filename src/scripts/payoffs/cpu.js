@@ -11,6 +11,12 @@
 //   forward  stage 3: one operand, three places it could come from
 //   hazard   stage 4: two instructions, and what the learner's block does about them
 //   pipe     stage 5: programs again, five at once
+// And for the cache after that:
+//   tags     stage 1: look an address up, or fill its line
+//   refill   stage 2: one miss, clock by clock
+//   cache    stage 3: the loads and stores of a program, on their cache alone
+//   wait     stage 4: programs on a CPU that keeps getting stopped
+//   cached   stage 5: programs on the CPU and the cache together
 import '../../styles/cpu.css';
 import { Live } from '../../lib/capstone/live.js';
 import { ALU_NAMES, controls, step, u32 } from '../../lib/riscv/isa.js';
@@ -20,6 +26,11 @@ import { mountCpuBench } from '../cpu-bench.js';
 import { mountBits } from '../cpu-bits.js';
 import { mountDatapath } from '../cpu-datapath.js';
 import { mountPipeBench } from '../pipe-bench.js';
+import { mountCacheBench } from '../cache-bench.js';
+import { runStalled } from '../../lib/riscv/cached-design.js';
+import { runModel } from '../../lib/riscv/computer.js';
+import { runPipe } from '../../lib/riscv/pipeline.js';
+import { programs } from '../../lib/riscv/programs.js';
 import { Simulator } from '../../sim/index.js';
 import { bench, note, num } from './util.js';
 
@@ -234,11 +245,86 @@ function hazard(box, r) {
   paint();
 }
 
+function tags(box, r) {
+  box.innerHTML = `
+    <p class="quiet pay-lead">Type an address and look it up, or fill its line. The table is what your block should be remembering.</p>
+    <div class="cpu-in">${field('addr', 'address', '0x204')}<button type="button" class="btn sm" data-look>Look</button><button type="button" class="btn sm go" data-fill>Fill it</button></div>
+    <table class="cpu-t"><thead><tr><th>line</th><th>filled from</th><th>also wanted by</th></tr></thead><tbody data-rows></tbody></table>
+    <p class="mon-note" data-note role="status"></p>`;
+  const both = bothOf(r, 'clk', ['hit']), input = box.querySelector('input'), held = Array(8).fill(null);
+  both.forEach((l) => { l.cycle({ rst: 1, fill: 0, addr: 0 }); l.cycle({ rst: 1 }); });
+  const go = (fill) => {
+    const a = Number(input.value.trim());
+    if (!input.value.trim() || !Number.isInteger(a) || a < 0 || a > 0xffffffff) { input.setAttribute('aria-invalid', 'true'); return note(box.querySelector('[data-note]'), 'Type an address like 0x204.', 'bad'); }
+    input.removeAttribute('aria-invalid');
+    const line = (a >>> 4) & 7, base = (a & ~15) >>> 0;
+    const [y, w] = both.map((l) => l.eval({ clk: 0, rst: 0, fill: 0, addr: a }).hit);
+    if (fill) { both.forEach((l) => l.cycle({ rst: 0, fill: 1, addr: a })); held[line] = base; }
+    box.querySelector('[data-rows]').innerHTML = held.map((h, i) => `<tr class="${i === line ? 'is-on' : ''}"><td>${i.toString(2).padStart(3, '0')}</td><td>${h === null ? 'empty' : hex(h)}</td><td>${[0x200, 0x280, 0x300, 0x380].map((q) => q + 16 * i).filter((q) => q !== h).slice(0, 3).map((q) => hex(q)).join(', ')}</td></tr>`).join('');
+    if (y !== w) return note(box.querySelector('[data-note]'), `hit is ${y}, and it should be ${w}.`, 'bad');
+    note(box.querySelector('[data-note]'), `${hex(a)} looks in line ${line}: ${w === '1' ? 'hit' : 'miss'}.${fill ? ` After the clock edge that line holds the four words from ${hex(base)}.` : ''}`, 'good');
+  };
+  box.querySelector('[data-look]').addEventListener('click', () => go(false));
+  box.querySelector('[data-fill]').addEventListener('click', () => go(true));
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(false); });
+  go(false);
+}
+
+function refill(box, r) {
+  box.innerHTML = `
+    <p class="quiet pay-lead">One miss from start to finish. Each row is a clock. Pick how long the memory thinks before its first word.</p>
+    <div class="cpu-in"><label>First word after <select data-lat>${[2, 4, 8].map((n) => `<option value="${n}">${n} clocks</option>`).join('')}</select></label><label><input type="checkbox" data-gap /> it pauses between words</label></div>
+    <table class="cpu-t"><thead><tr><th>clock</th><th>start</th><th>mem_ack</th><th>busy</th><th>take</th><th>word</th><th>last</th></tr></thead><tbody data-rows></tbody></table>
+    <p class="mon-note" data-note role="status"></p>`;
+  const outs = ['busy', 'take', 'word', 'last'];
+  const paint = () => {
+    const lat = +box.querySelector('[data-lat]').value, gap = box.querySelector('[data-gap]').checked ? 2 : 1;
+    const both = bothOf(r, 'clk', outs), rows = [];
+    both.forEach((l) => { l.cycle({ rst: 1, start: 0, mem_ack: 0 }); l.cycle({ rst: 1 }); });
+    let bad = 0, taken = 0, over = false;
+    for (let c = 0; c < lat + 4 * gap + 1; c++) {
+      const beat = c - lat, ack = beat >= 0 && beat % gap === 0 && beat / gap < 4 ? 1 : 0;
+      const [y, w] = both.map((l) => l.cycle({ rst: 0, start: over ? 0 : 1, mem_ack: ack }));
+      const wrong = outs.map((n) => y[n] !== w[n] && !(n === 'word' && w.busy === '0'));
+      bad += wrong.filter(Boolean).length;
+      rows.push(`<tr class="${w.take === '1' ? 'is-on' : ''}"><td>${c + 1}</td><td>${over ? 0 : 1}</td><td>${ack}</td>${outs.map((n, i) => { const v = (o) => (n === 'word' ? o.busy === '1' ? num(o[n]) ?? 'x' : '·' : o[n]); return `<td class="${wrong[i] ? 'wrong' : ''}">${v(y)}${wrong[i] ? `, should be ${v(w)}` : ''}</td>`; }).join('')}</tr>`);
+      if (w.take === '1') taken++;
+      if (w.last === '1') over = true;
+    }
+    box.querySelector('[data-rows]').innerHTML = rows.join('');
+    note(box.querySelector('[data-note]'), bad ? `${bad} of these ${bad === 1 ? 'is' : 'are'} wrong.` : `Four words taken, and the CPU can look again on clock ${rows.length}.`, bad ? 'bad' : 'good');
+  };
+  for (const s of ['[data-lat]', '[data-gap]']) box.querySelector(s).addEventListener('change', paint);
+  paint();
+}
+
+const STOPS = [['never', () => false], ['one clock in four', (i) => i % 4 === 3], ['every other clock', (i) => i % 2 === 1], ['nine clocks in ten', (i) => i % 10 !== 9]];
+function wait(box, r) {
+  box.innerHTML = `
+    <p class="quiet pay-lead">The same program on your CPU four times, stopped more and more often. It should take longer and end the same.</p>
+    <div class="cpu"><div class="cpu-in"><label>Program <select data-pick>${programs.map((p) => `<option value="${p.id}">${p.title}</option>`).join('')}</select></label></div></div>
+    <table class="cpu-t"><thead><tr><th>stopped</th><th>clocks</th><th>of those, standing still</th><th>ends</th></tr></thead><tbody data-rows></tbody></table>
+    <p class="mon-note" data-note role="status"></p>`;
+  const paint = () => {
+    const prog = assemble(programs.find((p) => p.id === box.querySelector('[data-pick]').value).src), want = runModel(prog), base = runPipe(prog).clocks.length;
+    let bad = 0;
+    box.querySelector('[data-rows]').innerHTML = STOPS.map(([name, f]) => {
+      const y = runStalled(another(r.traces.user.sim), prog, f), off = want.regs.findIndex((v, i) => v !== y.regs[i]);
+      const ends = !y.done ? 'never' : off > 0 ? `wrong: x${off} is ${show(y.regs[off])}, not ${show(want.regs[off])}` : y.out !== want.out || y.ram.some((v, i) => v !== want.ram[i]) ? 'wrong in memory' : y.clocks - y.waited !== base ? `right, but ${y.clocks - y.waited} clocks of moving, not ${base}` : 'right';
+      if (ends !== 'right') bad++;
+      return `<tr><td>${name}</td><td>${y.clocks.toLocaleString('en')}</td><td>${y.waited.toLocaleString('en')}</td><td class="${ends === 'right' ? '' : 'wrong'}">${ends}</td></tr>`;
+    }).join('');
+    note(box.querySelector('[data-note]'), bad ? 'Something moves while it should be standing still, or stands still when it shouldn’t.' : `Take away the standing still and it’s ${base} clocks every time.`, bad ? 'bad' : 'good');
+  };
+  box.querySelector('[data-pick]').addEventListener('change', paint);
+  paint();
+}
+
 export function mount(box, { P }) {
   const kind = P.payoff.show;
   let running = null;
   return bench(box, {
-    before: ['cpu', 'bare', 'pipe'].includes(kind) ? 'Run the checks, then run a program.' : 'Run the checks, then try your own numbers.',
+    before: ['cpu', 'bare', 'pipe', 'cache', 'cached'].includes(kind) ? 'Run the checks, then run a program.' : 'Run the checks, then try your own numbers.',
     stop: () => { running?.stop?.(); running = null; },
     draw: (r) => {
       if (kind === 'alu') return alu(box, r);
@@ -248,6 +334,15 @@ export function mount(box, { P }) {
       if (kind === 'conveyor') return conveyor(box, r);
       if (kind === 'forward') return forward(box, r);
       if (kind === 'hazard') return hazard(box, r);
+      if (kind === 'tags') return tags(box, r);
+      if (kind === 'refill') return refill(box, r);
+      if (kind === 'wait') return wait(box, r);
+      if (kind === 'cache' || kind === 'cached') {
+        const unit = kind === 'cache';
+        box.innerHTML = `<p class="quiet pay-lead">${unit ? 'Your cache, given the loads and stores of a program one after another.' : 'Your CPU and your cache, running programs. The memory takes 20 clocks to answer.'} Each step is one load or store.</p><div data-bench></div>`;
+        running = mountCacheBench(box.querySelector('[data-bench]'), { sim: () => (unit ? another(r.traces.user.sim) : r.traces.user.sim), unit, program: unit ? 'list' : 'rows' });
+        return;
+      }
       if (kind === 'bare' || kind === 'pipe') {
         box.innerHTML = `<p class="quiet pay-lead">${kind === 'bare' ? 'Your five stages, running programs. Start with the one full of nops, then try the chain.' : 'Your pipelined CPU, running programs. Each clock adds a column.'} F fetch, D decode, E execute, M memory, W write back.</p><div data-bench></div>`;
         running = mountPipeBench(box.querySelector('[data-bench]'), { sim: () => r.traces.user.sim, mode: kind === 'bare' ? 'none' : 'forward', program: kind === 'pipe' ? 'list' : undefined });

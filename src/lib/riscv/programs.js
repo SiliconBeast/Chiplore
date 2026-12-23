@@ -151,3 +151,67 @@ end:  j    end`,
   },
   ...pipePrograms.slice(0, 2), ...pick('sum'),
 ];
+
+const matrix = (id, title, ends, setup, step) => ({
+  id, title, ends,
+  src: `# An 8 by 8 table, stored a row at a time. Add it all up.
+      la   x7, table
+      li   x5, 0          # the sum
+      li   x8, 8          # ${setup}
+outer: mv  x9, x7
+      li   x11, 8
+inner: lw  x10, 0(x9)
+      add  x5, x5, x10
+      ${step[0]}
+      addi x11, x11, -1
+      bnez x11, inner
+      ${step[1]}
+      addi x8, x8, -1
+      bnez x8, outer
+end:  j    end
+
+      .data
+table:
+${Array.from({ length: 8 }, (_, r) => `      .word ${Array.from({ length: 8 }, (_, c) => 8 * r + c + 1).join(', ')}`).join('\n')}`,
+});
+
+/** For the cache bench. All of them spend their time in data memory. */
+export const cachePrograms = [
+  matrix('rows', 'Add up a table, along the rows', 'x5 ends at 2080.', 'rows left', ['addi x9, x9, 4     # one to the right', 'addi x7, x7, 32    # down a row']),
+  matrix('cols', 'The same table, down the columns', 'x5 ends at 2080, the same as along the rows.', 'columns left', ['addi x9, x9, 32    # one down', 'addi x7, x7, 4     # right a column']),
+  {
+    id: 'pair', title: 'Two lists, side by side', ends: 'x5 ends at 396.',
+    src: `# Add up a[i] + b[i]. The lists start 128 bytes apart.
+      la   x7, a
+      la   x8, b
+      li   x9, 8
+      li   x5, 0
+loop: lw   x10, 0(x7)
+      lw   x11, 0(x8)
+      add  x5, x5, x10
+      add  x5, x5, x11
+      addi x7, x7, 4
+      addi x8, x8, 4
+      addi x9, x9, -1
+      bnez x9, loop
+end:  j    end
+
+      .data
+a:    .word 1, 2, 3, 4, 5, 6, 7, 8
+      .word 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+      .word 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+b:    .word 10, 20, 30, 40, 50, 60, 70, 80`,
+  },
+  ...pick('sort', 'hello'),
+  {
+    id: 'mark', title: 'Write one word in every line', ends: 'Sixteen words written, each in a line of its own.',
+    src: `# One store to each line of 16 bytes, all the way through memory
+      li   x7, 0x200
+      li   x8, 0x300
+      li   x5, 1
+loop: sw   x5, 0(x7)
+      addi x7, x7, 16
+      bne  x7, x8, loop
+end:  j    end`,
+  },
+];

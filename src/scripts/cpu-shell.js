@@ -11,12 +11,13 @@ const cell = (name, title, v, next) => `<div class="${next !== undefined ? 'is-n
 /**
  * @param {HTMLElement} root
  * @param {{
- *   programs: { id: string, title: string, src: string, ends?: string }[], program: string, extra?: string,
+ *   programs: { id: string, title: string, src: string, ends?: string }[], program: string, extra?: string, unit?: string,
  *   compile: (prog: any, ends: string) => Promise<{ last: number, mem?: boolean, con?: boolean }>,
  *   paint: (at: number, last: number, animate: boolean) => void, stop?: () => void }} o
+ *   unit: what one step is called.
  *   extra: markup between the menu and the clock controls. compile: run the program, say how many clocks.
  */
-export function mountShell(root, { programs, program, extra = '', compile, paint, stop = () => {} }) {
+export function mountShell(root, { programs, program, extra = '', unit = 'clock', compile, paint, stop = () => {} }) {
   root.classList.add('cpu');
   root.innerHTML = `
     <div class="cpu-top">
@@ -32,7 +33,7 @@ export function mountShell(root, { programs, program, extra = '', compile, paint
       <button type="button" class="btn sm" data-back>Back</button>
       <button type="button" class="btn sm go" data-step>Step</button>
       <button type="button" class="btn sm" data-play>Play</button>
-      <input type="range" data-at min="0" max="0" value="0" aria-label="Clock" />
+      <input type="range" data-at min="0" max="0" value="0" aria-label="${unit[0].toUpperCase()}${unit.slice(1)}" />
       <span class="mono cpu-clock" data-clock></span>
     </div>
     <div class="cpu-fig" data-fig></div>
@@ -50,7 +51,7 @@ export function mountShell(root, { programs, program, extra = '', compile, paint
 
   function render(animate) {
     $('[data-at]').value = String(at);
-    $('[data-clock]').textContent = `clock ${at + 1} of ${last + 1}`;
+    $('[data-clock]').textContent = `${unit} ${at + 1} of ${last + 1}`;
     $('[data-back]').disabled = at === 0;
     $('[data-step]').disabled = at === last;
     $('[data-play]').disabled = last === 0;

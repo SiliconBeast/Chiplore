@@ -1,0 +1,73 @@
+---
+title: When two addresses fight over one line
+course: computer-architecture
+unit: 3
+order: 3
+minutes: 12
+art: arch
+level: Advanced
+skill: Associativity
+summary: A cache can miss on every single access while most of it sits empty. Give each address two places to go and the fight is over.
+next:
+  title: What to do with a store
+  href: /learn/computer-architecture/what-to-do-with-a-store/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import CacheBench from '../../../components/explorables/CacheBench.astro';
+
+This loop adds up two lists of eight numbers. That's 16 words, and your cache holds 32. After the first few misses it should be nothing but hits.
+
+It misses 16 times out of 16.
+
+<CacheBench program="pair" ways prompt="Step a few times and watch the top two lines. Then switch to two ways and go again." />
+
+The lists start 128 bytes apart, and our cache is 128 bytes. So `a[0]` and `b[0]` have the same index. Loading `b[0]` throws out the line that `a[1]` is about to want, and `a[1]` throws out `b[1]`'s. Six lines stay empty the whole time. Without a cache this program takes 391 clocks. With one, 471.
+
+A miss like that is called a **conflict miss**. There was room. It just wasn't room this address was allowed to use.
+
+## Two places instead of one
+
+Put the eight lines in four pairs. The index now picks a pair, called a **set**, and an address may sit in either half. That's a **two-way set-associative** cache.
+
+To look something up you read both lines of the set and compare both tags at once. Two comparators, and a mux to pick the one that matched. With four sets the index is one bit shorter, so the tag gets one longer.
+
+With two ways, `a` lives in one half and `b` in the other. 4 misses, 12 hits, and 183 clocks instead of 471.
+
+In general, $S$ sets of $W$ ways with $B$ bytes in a line hold
+
+$$
+S \times W \times B\ \text{bytes}
+$$
+
+$W = 1$ is direct-mapped. $S = 1$ is **fully associative**, where anything can go anywhere and every tag is compared on every look.
+
+## Who has to leave?
+
+A direct-mapped cache never has to decide what to throw out. With two ways there's a choice, and the usual one is whichever was used longest ago: **least recently used**, or LRU. For two ways that's a single bit per set, pointing at the other one from the last hit.
+
+For four ways it's already awkward. There are $4! = 24$ orders they could have been used in, so 5 bits per set, updated on every hit. You can build that in [a practice problem](/Chiplore/practice/memory/lru-four-way/). Big caches use something cheaper that's nearly as good.
+
+## It isn't a cure for everything
+
+Pick **The same table, down the columns** and try both. Two ways changes nothing: 64 misses either way. That walk touches eight different lines before it comes back to the first, and they all belong to the same few sets. This cache would need eight ways, or twice the size, to hold them. The better fix is in the program. Walk along the rows.
+
+<Note term="Three kinds of miss">People sort misses into three. **Compulsory**: the first time anyone asks for that line. **Capacity**: the program uses more than the cache can hold. **Conflict**: it would have fitted, but the index put too much in one place. Only the last kind is helped by more ways.</Note>
+
+<InSilicon>
+CVA6's default data cache has 8 ways and its instruction cache has 4.[^cva6] The number of ways is not only about conflicts. In 32 KB with 8 ways, each way is 4 KB, so the index and the place in the line together need 12 bits. That's exactly the part of an address that stays the same when an operating system moves a program's 4 KB pages around, so the cache can start looking before it knows where the page really is.
+
+More ways cost time, though. Every one adds a comparator and an input to the mux on the path back to the CPU, and that's often the path that sets the clock.
+</InSilicon>
+
+<Quiz
+  skill="Associativity"
+  question="A program uses three lists in turn, all starting on the same index. Which cache of the same size stops them throwing each other out?"
+  options={['Four ways', 'Two ways', 'Direct-mapped with longer lines', 'Direct-mapped with write-back']}
+  answer={0}
+  right="Right. Three lines need to be in the same set at once, so two ways isn't enough. With LRU, two would miss every time."
+  wrong="How many lines have to sit in the same set at the same time?"
+/>
+
+[^cva6]: CVA6 default 64-bit configuration, `cv64a6_imafdc_sv39_config_pkg.sv`. https://github.com/openhwgroup/cva6/blob/master/core/include/cv64a6_imafdc_sv39_config_pkg.sv

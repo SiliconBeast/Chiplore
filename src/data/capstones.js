@@ -199,6 +199,24 @@ export const capstones = [
       about: 'Open a serial terminal at 57600 baud. It\'s the program from "A CPU, from the ALU up", unchanged, so you can compare. The LEDs show the last number it finished.',
     },
   },
+  {
+    slug: 'riscv-cache',
+    title: 'A cache for your CPU',
+    short: 'A data cache in front of a slow memory',
+    art: 'arch',
+    course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },
+    blurb: 'Tags that know what is here, a state machine that fetches what isn\'t, and a pipeline that learns to wait. Then watch the lines fill up.',
+    builds: 'A direct-mapped, write-through data cache with eight lines, sitting between your pipelined RISC-V CPU and a memory that takes 20 clocks.',
+    payoff: 'Programs on your CPU with your cache, one load or store at a time: which line it looks in, whether it hits, and what a miss costs.',
+    skills: ['Direct-mapped caches', 'Write policies', 'Stalls'],
+    level: 'Advanced',
+    hours: 5,
+    board: {
+      top: 'cache_board',
+      see: 'Your CPU adds up a table along the rows, then down the columns, and prints how many clocks each took.',
+      about: 'Open a serial terminal at 57600 baud. The CPU times itself with a counter on the board. The answer is the same both ways. The clocks aren\'t.',
+    },
+  },
 ];
 
 export const capstoneBySlug = Object.fromEntries(capstones.map((c) => [c.slug, c]));

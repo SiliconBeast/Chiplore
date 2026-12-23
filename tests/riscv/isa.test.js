@@ -153,7 +153,7 @@ test('the clock budget matches the numbers worked out in the lesson', () => {
 
 test('in the stage files, every hex word is the instruction written beside it', () => {
   let n = 0;
-  for (const c of ['riscv-cpu', 'riscv-pipeline']) for (const f of readdirSync(new URL(`../../src/content/capstones/${c}/`, import.meta.url)).filter((x) => x.endsWith('.md'))) {
+  for (const c of ['riscv-cpu', 'riscv-pipeline', 'riscv-cache']) for (const f of readdirSync(new URL(`../../src/content/capstones/${c}/`, import.meta.url)).filter((x) => x.endsWith('.md'))) {
     const dir = new URL(`../../src/content/capstones/${c}/`, import.meta.url);
     for (const [, hex, text] of readFileSync(new URL(f, dir), 'utf8').matchAll(/^\s+0x([0-9a-f]{8}),?\s+# (.+)$/gm)) {
       if (/^\.word|not an/i.test(text)) continue;

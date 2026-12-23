@@ -191,3 +191,36 @@ test('pipe_cpu: a store sends the value it read, not the forwarded one', () =>
 
 test('pipe_cpu: a branch decides on old values', () =>
   failsOn('riscv-pipeline/05-pipelined-cpu', 'yes = (a == b)', 'yes = (x_a == x_b)', ''));
+
+test('tag_store: no valid bit, so whatever is left over can match', () =>
+  failsOn('riscv-cache/01-tag-store', 'valid[index] && (tags[index] == tag)', '(tags[index] == tag)', 'After a reset'));
+
+test('tag_store: a tag that is missing its top bits', () =>
+  failsOn('riscv-cache/01-tag-store', '(tags[index] == tag)', '(tags[index][7:0] == tag[7:0])', 'The same line, a different'));
+
+test('refill: counts clocks instead of words', () =>
+  failsOn('riscv-cache/02-refill', 'end else if (mem_ack) begin', 'end else if (mem_ack || word != 2\'d0) begin', 'A memory that hesitates'));
+
+test('refill: takes an ack it never asked for', () =>
+  failsOn('riscv-cache/02-refill', 'assign take = busy && mem_ack;', 'assign take = mem_ack;', 'Idle'));
+
+test('cache: a store that hits only goes to memory', () =>
+  failsOn('riscv-cache/03-cache', 'else if (store && hit && mem_ack) data[addr[6:2]]         <= wdata;', '', 'A store to a line that is here'));
+
+test('cache: a store that misses writes over somebody else', () =>
+  failsOn('riscv-cache/03-cache', 'store && hit && mem_ack', 'store && mem_ack', 'A store to one that is not'));
+
+test('cache: a refill that starts at the word asked for, not at the line', () =>
+  failsOn('riscv-cache/03-cache', "{addr[31:4], 4'd0}", 'addr', ''));
+
+test('wait_cpu: a stall that empties a wall', () =>
+  failsOn('riscv-cache/04-wait-cpu', '.flush(flush_x && !stall)', '.flush(flush_x)', ''));
+
+test('wait_cpu: the pc walks on during a stall', () =>
+  failsOn('riscv-cache/04-wait-cpu', 'else if (stall) pc <= pc;', '', ''));
+
+test('wait_cpu: one instruction finishes again and again', () =>
+  failsOn('riscv-cache/04-wait-cpu', 'assign done  = w_valid && !stall;', 'assign done  = w_valid;', ''));
+
+test('cached_cpu: a device goes through the cache', () =>
+  failsOn('riscv-cache/05-cached-cpu', '.valid(valid && !io)', '.valid(valid)', 'Print a word'));

@@ -39,7 +39,7 @@ export function runModel(prog, max = 4000) {
 
 const OUTS = ['pc', 'mem_valid', 'mem_we', 'mem_addr', 'mem_wdata', 'rd_we', 'rd', 'rd_data'];
 // Sets every register to 0, then drains a pipeline. An FPGA powers up that way; the simulator starts with x.
-const CLEAR = [...Array.from({ length: 31 }, (_, i) => 0x13 | ((i + 1) << 7)), ...Array(5).fill(NOP)];
+export const CLEAR = [...Array.from({ length: 31 }, (_, i) => 0x13 | ((i + 1) << 7)), ...Array(5).fill(NOP)];
 
 /**
  * Run on a design. Within one clock the program memory answers `pc`, then the data memory

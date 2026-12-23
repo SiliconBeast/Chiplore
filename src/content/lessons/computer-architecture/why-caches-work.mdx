@@ -1,0 +1,86 @@
+---
+title: Why caches work at all
+course: computer-architecture
+unit: 3
+order: 1
+minutes: 12
+art: arch
+level: Advanced
+skill: Locality
+summary: A big memory is slow and a quick memory is small. Programs have a habit that lets you pretend you've got one that's both.
+next:
+  title: A direct-mapped cache, bit by bit
+  href: /learn/computer-architecture/a-cache-bit-by-bit/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import WalkView from '../../../components/explorables/WalkView.astro';
+
+Your pipelined CPU sorts six numbers in 309 clocks. That's with a data memory that answers in the same clock. Now give it a big memory instead, one that takes 20 clocks to find anything, and do nothing else about it. The same sort takes **1,639**.
+
+You could spend the rest of the course making the ALU quicker and it wouldn't help. The CPU spends four fifths of its time standing still, waiting for one word.
+
+## Why not just build a quick one?
+
+Because size itself is slow. In a memory of 128 words the one you want is close by, and a few levels of muxes find it. In a memory of a hundred million, the request has to travel to the right corner of a chip, or to another chip altogether, and the answer has to travel back. Tricks shorten that, but distance doesn't go away.
+
+So you can have small and quick, or big and slow. What you'd like is a big memory where the words you want next happen to be the quick ones.
+
+## The habit
+
+It turns out that programs are very predictable about where they go next.
+
+- What they've just used, they'll use again soon. A loop counter, a running total, the instructions of the loop itself. That's **locality in time**.
+- What's next to it, they'll probably want too. The next item in a list, the next letter of a text. That's **locality in space**.
+
+A **cache** is a small quick memory that bets on both. When the CPU asks for a word that isn't there, the cache fetches it, keeps it (time), and fetches its neighbours as well (space). The next few requests are likely to be for something it already has.
+
+A request that finds its word is a **hit**. One that doesn't is a **miss**, and has to wait for the slow memory.
+
+<Note term="Line">The piece that's fetched in one go. Ours is four words, 16 bytes. The first word costs 20 clocks and the other three one clock each, because finding the place is the slow part.</Note>
+
+## Try it both ways
+
+Here's a table of 64 numbers, stored a row at a time, so the numbers next to each other in a row are neighbours in memory. Somebody wants the total. It doesn't matter for the answer which way they add it up.
+
+<WalkView />
+
+Along the rows, every miss brings in three words that are about to be used. Three out of four accesses hit. Fetch eight at a time and it's seven out of eight.
+
+Down the columns, the neighbours it brings in are for the *next* column. By the time the walk comes back for them, seven other rows have been through and thrown them out. It never hits once. And the bigger the line, the worse it gets, because it's paying for words it never uses.
+
+## What a miss costs you
+
+If a hit takes $t_{hit}$ clocks, a fraction $m$ of accesses miss, and a miss costs $t_{miss}$ on top, the average access takes
+
+$$
+t_{avg} = t_{hit} + m \times t_{miss}
+$$
+
+With our memory and four-word lines, $t_{miss}$ is 24 clocks: one to notice, 20 for the first word, three for the rest. Along the rows $m$ is 1/4:
+
+$$
+1 + \tfrac{1}{4} \times 24 = 7\ \text{clocks}
+$$
+
+Down the columns it's $1 + 24 = 25$. That's worse than going to the memory for a single word each time, which would be 20. A cache that never hits is a tax.
+
+Look at how much the small number matters. Going from 95% hits to 99% sounds like polish. With $t_{miss} = 24$ it takes the average from 2.2 clocks to 1.24, nearly twice as quick.
+
+<InSilicon>
+Real CPUs do this more than once. CVA6, an open 64-bit RISC-V core that runs Linux, has two caches right beside the pipeline in its default configuration: 16 KB for instructions and 32 KB for data, both fetching 16 bytes at a time, the same as ours.[^cva6] Two of them, so that fetching an instruction and loading a word don't have to take turns.
+
+They're tiny next to the memory behind them. CVA6's settings mark one gigabyte of addresses as worth caching. The data cache holds a 32,768th of that.
+</InSilicon>
+
+<Quiz
+  skill="Locality"
+  question="A program reads every 16th word of a long list, once. Lines are 4 words. How many of its reads hit?"
+  options={['None', 'Three in four', 'One in four', 'All after the first']}
+  answer={0}
+  right="Right. Each read lands in a new line, and nobody comes back for the neighbours."
+  wrong="How far apart are two reads, counted in lines? Is the next one ever in a line that has been fetched?"
+/>
+
+[^cva6]: CVA6 default 64-bit configuration, `cv64a6_imafdc_sv39_config_pkg.sv`. https://github.com/openhwgroup/cva6/blob/master/core/include/cv64a6_imafdc_sv39_config_pkg.sv

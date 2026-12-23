@@ -201,6 +201,24 @@ const LAYOUTS: Record<string, { w: number; h: number; boxes: Box[]; wires: Wire[
     ],
     pins: [{ x: 736, y: 106, t: 'programs', anchor: 'end' }],
   },
+  'riscv-cache': {
+    w: 780, h: 190,
+    boxes: [
+      { stage: 1, x: 20, y: 7, w: 160, note: 'is it here?' },
+      { stage: 2, x: 20, y: 87, w: 160, note: 'go and get it' },
+      { stage: 3, x: 250, y: 47, w: 160, note: 'eight lines of four' },
+      { stage: 4, x: 250, y: 127, w: 160, note: 'your CPU, able to wait' },
+      { stage: 5, x: 490, y: 87, w: 170, note: 'the two together' },
+    ],
+    wires: [
+      { d: 'M180 35H215V65H250', label: 'hit', lx: 200, ly: 27 },
+      { d: 'M180 115H215V85H250', label: 'word', lx: 200, ly: 107 },
+      { d: 'M410 75H450V105H490', label: 'stall', lx: 440, ly: 67 },
+      { d: 'M410 155H450V125H490', label: 'loads', lx: 440, ly: 171 },
+      { d: 'M660 115H776', dur: 0.8 },
+    ],
+    pins: [{ x: 776, y: 106, t: 'slow memory', anchor: 'end' }],
+  },
 };
 const L = LAYOUTS[capstone];
 const byStage = Object.fromEntries(stages.map((s) => [s.stage, s]));
