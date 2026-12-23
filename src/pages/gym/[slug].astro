@@ -3,6 +3,7 @@
 // is GymFix (broken design, waves, trace it back) or GymTest (testbench against copies).
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import ChipNote from '../../components/ChipNote.astro';
 import GymFix from '../../components/gym/GymFix.astro';
 import GymTest from '../../components/gym/GymTest.astro';
 import { difficulties } from '../../data/tracks.js';
@@ -63,6 +64,7 @@ const near = diff.filter((l, i) => l.kind !== 'same' || diff.slice(Math.max(0, i
       <div class="debrief" data-debrief hidden data-pagefind-ignore>
         <p class="caps" style="color: var(--link)">{d.kind === 'fix' ? 'What happened' : 'What made it work'}</p>
         <div class="rule green" set:html={md(d.debrief ?? '')}></div>
+        <ChipNote id={`gym/${entry.id}`} />
         <button type="button" class="disclose" aria-expanded="false" data-ref-btn>{d.kind === 'fix' ? 'Our fix' : 'Our testbench'}<span class="quiet">Show</span></button>
         {d.kind === 'fix'
           ? <pre class="refsol diff" data-ref hidden>{near.map((l) => <span class={l.kind}>{`${l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '} ${l.text}\n`}</span>)}</pre>

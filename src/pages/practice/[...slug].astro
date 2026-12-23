@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import ChipNote from '../../components/ChipNote.astro';
 import { tracks, difficulties } from '../../data/tracks.js';
 import { md, inline } from '../../lib/judge/md.js';
 import { u, REPO } from '../../lib/url.js';
@@ -106,6 +107,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
             ))}
           </ul>
           <p class="verdict" data-verdict role="status" aria-live="polite"></p>
+          <ChipNote id={entry.id} />
         </div>
         <div data-pane="waves" role="tabpanel" hidden>
           <div class="wv" data-waves><p class="quiet" style="margin: 18px 0 0; font-size: 14px">Run the checks to see your outputs next to the expected ones.</p></div>

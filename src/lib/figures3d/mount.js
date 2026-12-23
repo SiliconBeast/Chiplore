@@ -35,7 +35,7 @@ export function mount3d(host, load, { onReady = () => {}, now = false } = {}) {
       try {
         const [{ createStage }, { build }] = await Promise.all([import('./stage.js'), load()]);
         stage = createStage({
-          canvas: host.querySelector('canvas'), labels: host.querySelector('[data-s3-tags]'),
+          canvas: host.querySelector('.s3-view canvas'), labels: host.querySelector('[data-s3-tags]'),
           still: matchMedia('(prefers-reduced-motion: reduce)').matches, onLost: flat,
         });
         const model = await build(stage);
