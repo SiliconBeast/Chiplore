@@ -44,6 +44,7 @@ src/
   components/                             Verilog, Quiz, GatePlay, CocoLab, AvrBench, LineBench...
   sim/                                    real Verilog: Yosys WASM + Chiplore's simulator
   lib/judge/                              problem bank judge
+  content/gym/<slug>.md                   debugging gym problems (docs/debugging-gym.md)
   lib/eye.js                              mastery glyphs
   lib/mastery.js                          signal lock rules: levels, drift, review schedule
   scripts/progress.js                     record() API + localStorage (see docs/mastery.md)

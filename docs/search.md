@@ -22,7 +22,7 @@ A page is in the index only if it passes `search` to `Base`:
 
 Inside an indexed page, mark anything that should not be searchable with `data-pagefind-ignore`. Today that is:
 
-- **spoilers:** problem, capstone and Lab hints, the "after you've solved it" debrief and the reference solution;
+- **spoilers:** problem, gym, capstone and Lab hints, the "after you've solved it" debrief and the reference solution;
 - **chrome:** the lesson sidebar, kickers, the level / minutes line, "Suggest an edit", the editor and results pane;
 - globally (in `scripts/search-index.mjs`): `svg`, `button`, `textarea` (starter code), `script`, `style` and KaTeX math, which reads as garbage in an excerpt.
 

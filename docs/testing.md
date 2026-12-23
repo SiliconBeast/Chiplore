@@ -3,7 +3,7 @@
 Three layers, cheapest first. CI runs all three on every pull request (`.github/workflows/ci.yml`); the deploy to GitHub Pages (`.github/workflows/deploy.yml`) runs the first two before it publishes.
 
 ```bash
-npm test             # 1. unit tests, Node only, ~6 s
+npm test             # 1. unit tests, Node only, under a minute
 npm run build        #    (the build itself is a test: every lesson's Verilog must compile)
 npm run test:links   # 2. every internal link, asset and #fragment in dist/ exists
 npm run test:e2e     # 3. Playwright walks the built site in Chromium, ~1-2 min
@@ -22,6 +22,8 @@ npm run test:all     #    all of the above, in order
 | `tests/judge/truth.test.js` | the interview set's references against independent JavaScript models: queues, division, an SPI peripheral, bytes across two clocks |
 | `tests/judge/mistakes.test.js` | common wrong answers get the right diagnosis ("one clock late", ...) |
 | `tests/judge/units.test.js` | stimulus, compare, friendly Yosys messages |
+| `tests/gym/fix.test.js` | debugging gym, find the bug: the broken version builds and fails, the working one passes, the first wrong value can be found in the watched signals |
+| `tests/gym/hunt.test.js` | debugging gym, write the test: our testbench is quiet on the working design and catches every broken copy on several seeds, the starter doesn't, Verilator accepts both |
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
 | `tests/sv/semantics.test.js` | the SV teaching simulator: pre-edge reads, virtual dispatch, mailboxes, fork, uniform randomize and solve-before odds, SVA attempts, coverage bins |
 | `tests/sv/labs.test.js` | every SV lab: starter misses its goal, solution meets it on several seeds, Verilator (WASM) accepts both |
@@ -48,6 +50,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `mobile.spec.js` | every page at 390 px wide: nothing scrolls sideways (wide code, waves and tables scroll in their own box) |
 | `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; fails and then solves the Lab; negates a byte, flips a NAND, a Karnaugh map, a mux, a pair of latches and four flip-flops |
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
+| `gym.spec.js` | traces a wrong value to its source, fixes it and sees it marked solved; a two-clock and a serial problem; a fix that doesn't build; a testbench that is too weak, too loud, broken, then right; no answers in the search index |
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `capstones.spec.js` | every capstone stage: starter fails, reference passes, payoff opens; the monitor plays live, the sprite moves, the receiver slider, the terminal answers, synthesis counts cells; each newer bench gets driven once, and a finished capstone goes to the board page |
 | `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |

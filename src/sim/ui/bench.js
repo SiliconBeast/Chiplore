@@ -139,6 +139,7 @@ export function mountBench(root, cfg, initialNetlist, hooks = {}) {
   }
 
   function showDiagnostics(list) {
+    list = hooks.diagnostics?.(list, ed.value) ?? list;
     diags.innerHTML = '';
     const errs = list.filter((d) => d.severity === 'error');
     const warns = list.filter((d) => d.severity === 'warning');
@@ -183,7 +184,7 @@ export function mountBench(root, cfg, initialNetlist, hooks = {}) {
     link.setNetlist(netlist, cfg.file);
     // A page can add rows (an "expected" line) or red mismatch brackets before drawing.
     const extra = hooks.decorate?.(trace, netlist) ?? {};
-    waves.setTrace(extra.trace ?? trace, { order: extra.order ?? cfg.order, labels: { ...cfg.labels, ...extra.labels }, colors: { ...cfg.colors, ...extra.colors }, marks: extra.marks, animate, cursor: link.t ?? cfg.cursor ?? null });
+    waves.setTrace(extra.trace ?? trace, { order: extra.order ?? cfg.order, labels: { ...cfg.labels, ...extra.labels }, colors: { ...cfg.colors, ...extra.colors }, marks: extra.marks, from: extra.from, to: extra.to, radix: cfg.radix, pickRows: cfg.pickRows, animate, cursor: link.t ?? cfg.cursor ?? null });
     schemDirty = true;
     lastSnap = null;
     if (!$('[data-pane="schematic"]').hidden) drawSchematic();

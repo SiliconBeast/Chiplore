@@ -1,0 +1,243 @@
+---
+// "Write the test": the learner's SystemVerilog testbench against the working design
+// and every broken copy. Designs are built by Yosys at build time and ship as netlists;
+// the testbench runs in the SystemVerilog worker (src/lib/sv/), checked by Verilator first.
+import { elaborate } from '../../sim/index.js';
+import { applyPatch } from '../../lib/gym/patch.js';
+import { highlightSv } from '../../scripts/editor.js';
+import { inline } from '../../lib/judge/md.js';
+import { skillId } from '../../data/courses.js';
+
+interface Props { problem: any; id: string }
+const { problem: d, id } = Astro.props;
+const duts = [];
+for (const [dut, src] of [['good', d.design], ...d.bugs.map((b: any) => [b.id, applyPatch(d.design, b.edit)])]) {
+  const r = await elaborate({ files: { [`${d.top}.v`]: src }, top: d.top });
+  if (!r.ok) throw new Error(`${id}: ${dut} doesn't build`);
+  duts.push({ id: dut, top: d.top, clock: d.clock, netlist: r.netlist });
+}
+const data = { id, starter: d.starter, verilog: d.design, duts, skills: d.skills.map(skillId), bugs: d.bugs.map((b: any) => ({ id: b.id, title: inline(b.title), nudge: inline(b.nudge) })) };
+---
+<div class="gymtest" data-gymtest>
+  <script type="application/json" data-gym-json set:html={JSON.stringify(data).replace(/</g, '\\u003c')}></script>
+  <div class="files">
+    <div role="tablist" aria-label="Files" class="ftabs">
+      <button type="button" class="tab" role="tab" aria-selected="true" data-file-tab="tb">tb.sv</button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-file-tab="design">{d.top}.v</button>
+    </div>
+    <div style="flex: 1 1 auto"></div>
+    <button type="button" class="btn sm" data-reset>Reset</button>
+    <button type="button" class="btn go sm" data-run title="Ctrl + Enter">Run the test</button>
+  </div>
+  <div class="editor" data-editor data-file-pane="tb">
+    <pre data-gutter aria-hidden="true"></pre>
+    <div class="ed">
+      <pre data-hl aria-hidden="true"></pre>
+      <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SystemVerilog testbench">{d.starter}</textarea>
+    </div>
+  </div>
+  <div data-file-pane="design" hidden>
+    <pre class="vsrc" set:html={highlightSv(d.design)}></pre>
+    <p class="caps vnote">Read only · this is the working design. The broken copies differ from it by a line or two.</p>
+  </div>
+
+  <div class="results">
+    <div class="tabs" role="tablist" aria-label="Results">
+      <button type="button" role="tab" class="tab" aria-selected="true" data-tab="bugs"><span data-bugs-label>Bugs</span></button>
+      <button type="button" role="tab" class="tab" aria-selected="false" data-tab="log">Log</button>
+      <button type="button" role="tab" class="tab" aria-selected="false" data-tab="waves">Waves</button>
+    </div>
+    <div class="trouble" data-trouble hidden></div>
+    <div data-pane="bugs" role="tabpanel">
+      <ul class="duts" data-duts>
+        <li><span class="who"><span>The working design</span><span class="quiet sub">Your test has to stay quiet here.</span></span></li>
+        {d.bugs.map((_: any, i: number) => <li><span class="who"><span>Broken copy {i + 1}</span><span class="quiet sub">Not run yet.</span></span></li>)}
+      </ul>
+      <p class="verdict" data-verdict role="status" aria-live="polite"></p>
+    </div>
+    <div data-pane="log" role="tabpanel" hidden><p class="caps which" data-which></p><pre class="console" data-log>Nothing has run yet.</pre></div>
+    <div data-pane="waves" role="tabpanel" hidden><p class="caps which" data-which></p><div class="cw" data-waves><p class="quiet" style="margin: 0; font-size: 14px">Run the test to see its waves.</p></div></div>
+  </div>
+</div>
+
+<style>
+  .gymtest { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+  .files { display: flex; align-items: center; gap: 14px; padding: 0 20px; min-height: 52px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .ftabs { display: flex; gap: 22px; }
+  .ftabs .tab { height: 52px; font-family: var(--mono); font-size: 13px; font-weight: 500; }
+  .editor { flex: 1 1 auto; min-height: 320px; padding-top: 18px; }
+  .vsrc { margin: 0; padding: 18px 20px; font-size: 14px; line-height: 24px; color: var(--text); overflow-x: auto; }
+  .vnote { padding: 0 20px 14px; font-size: 11px; }
+  .results { border-top: 1px solid var(--line); padding: 0 20px 22px; min-height: 300px; }
+  .results .tab { height: 44px; font-size: 14px; }
+  .trouble { margin: 14px 0 0; padding-left: 14px; border-left: 2px solid var(--red); font-size: 15px; line-height: 1.6; color: var(--body); }
+  .trouble :global(.src) { display: block; margin-top: 4px; font-family: var(--mono); font-size: 13px; color: var(--text2); white-space: pre-wrap; }
+  .trouble :global(.src b) { color: var(--red); font-weight: 500; }
+  .duts { list-style: none; margin: 6px 0 0; padding: 0; }
+  .duts :global(li) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 200px) auto; gap: 6px 18px; align-items: center; min-height: 60px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .duts :global(.who) { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  .duts :global(.sub) { font-size: 14px; color: var(--text3); }
+  .duts :global(.sub code) { font-size: .92em; color: var(--text2); }
+  .duts :global(.strip) { width: 100%; height: 20px; overflow: visible; }
+  /* Grows by scaling: a dash would be measured in screen pixels here and stop short on wide lines. */
+  .duts :global(.strip .run) { transform-origin: 0 0; animation: gymRun 1.2s var(--ease) both; }
+  .duts :global(.strip .hit) { animation: gymHit var(--base) var(--ease) .9s both; transform-box: fill-box; transform-origin: center; }
+  .duts :global(.look) { border: 0; background: none; padding: 8px 0; color: var(--link); cursor: pointer; font-size: 14px; }
+  .duts :global(.nudge) { grid-column: 1 / -1; margin: 0; font-size: 14px; }
+  @keyframes -global-gymRun { from { transform: scaleX(0); } }
+  @keyframes -global-gymHit { from { opacity: 0; transform: scale(.3); } }
+  .verdict { margin: 16px 0 0; font-size: 16px; min-height: 1.5em; }
+  .which { margin: 14px 0 8px; }
+  .console { margin: 0; font-size: 12px; line-height: 1.7; color: var(--body); white-space: pre-wrap; max-height: 360px; overflow: auto; }
+  .console :global(.lv-warning) { color: var(--amber); }
+  .console :global(.lv-error), .console :global(.lv-fatal) { color: var(--red); }
+  .cw { position: relative; touch-action: pan-y; overflow-x: auto; }
+  .cw :global(.cw-grid) { display: grid; grid-template-columns: 96px var(--cw-w, 1fr); row-gap: 6px; align-items: center; }
+  .cw :global(.sig) { font-family: var(--mono); font-size: 12px; color: var(--text3); display: flex; flex-direction: column; line-height: 1.15; overflow: hidden; }
+  .cw :global(.sig b) { font-weight: 500; font-size: 11px; color: var(--amber); min-height: 1em; }
+  .cw :global(svg) { display: block; overflow: visible; font-family: var(--mono); font-size: 12px; }
+  .cw :global(.cw-axis) { position: relative; height: 18px; font-family: var(--mono); font-size: 11px; color: var(--text3); }
+  .cw :global(.cw-axis span) { position: absolute; top: 2px; transform: translateX(-50%); }
+  .cw :global(.cw-axis span:first-child) { transform: none; }
+  .cw :global(.cw-axis em) { display: none; }
+  .cw :global(.cw-cursor) { position: absolute; top: 0; bottom: 18px; width: 1px; background: var(--amber); pointer-events: none; }
+  .cw :global(.cw-cursor::after) { content: attr(data-t); position: absolute; bottom: -18px; left: 4px; font-family: var(--mono); font-size: 11px; color: var(--amber); white-space: nowrap; background: var(--bg); }
+  @media (max-width: 560px) { .duts :global(li) { grid-template-columns: minmax(0, 1fr) auto; } .duts :global(.strip) { grid-row: 2; grid-column: 1 / -1; } }
+</style>
+
+<script>
+  import { mountEditor } from '../../scripts/editor.js';
+  import { loadDraft, saveDraft, clearDraft } from '../../scripts/practice-store.js';
+  import { run, warm } from '../../lib/sv/client.js';
+  import { scoreHunt } from '../../lib/gym/hunt.js';
+  import { logHTML } from '../../lib/sv/view.js';
+  import { drawWaves } from '../../lib/coco/waves.js';
+
+  const root = document.querySelector<HTMLElement>('[data-gymtest]');
+  if (root) {
+    const $ = (s: string) => root.querySelector(s) as HTMLElement;
+    const esc = (s: unknown) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const P = JSON.parse($('[data-gym-json]').textContent!);
+    const ed = mountEditor($('[data-editor]'), (v: string) => saveDraft(P.id, v), 'sv');
+    const draft = loadDraft(P.id);
+    if (draft) ed.value = draft;
+    const btn = $('[data-run]') as HTMLButtonElement;
+    const pristine = $('[data-duts]').innerHTML;
+    let last: any = null;
+    let score: any = null;
+    let shown = 0;
+    root.querySelector('textarea')!.addEventListener('focus', () => warm(), { once: true });
+
+    const tabs = (attr: string, pane: string) => (id: string) => {
+      root.querySelectorAll<HTMLElement>(`[data-${attr}]`).forEach((b) => b.setAttribute('aria-selected', String(b.getAttribute(`data-${attr}`) === id)));
+      root.querySelectorAll<HTMLElement>(`[data-${pane}]`).forEach((p) => (p.hidden = p.getAttribute(`data-${pane}`) !== id));
+    };
+    const showFile = tabs('file-tab', 'file-pane'), showPane = tabs('tab', 'pane');
+    const openTab = (id: string) => { showPane(id); if (id === 'waves') draw(); };
+    root.querySelectorAll<HTMLElement>('[data-file-tab]').forEach((b) => b.addEventListener('click', () => showFile(b.dataset.fileTab!)));
+    root.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab!)));
+
+    const nameOf = (i: number) => (i === 0 ? 'the working design' : `broken copy ${i}`);
+    function draw() {
+      const r = last?.runs[shown]?.result;
+      if (!r?.ok) return;
+      // Up to a little after the first complaint, or the first 60 clocks.
+      const at = r.log.find((l: any) => l.level === 'error' || l.level === 'fatal')?.t;
+      const end = Math.min(r.time, at != null && at < 1600 ? Math.max(at + 40, 200) : 600) * 1000;
+      const keep = r.signals.filter((s: any) => !s.name.includes('.') && r.trace[s.name]);
+      const trace = Object.fromEntries(keep.map((s: any) => [s.name, r.trace[s.name].filter(([t]: [number]) => t <= end)]));
+      drawWaves($('[data-waves]'), { trace, widths: r.widths, time: end }, keep);
+    }
+    function look(i: number, tab?: string) {
+      shown = i;
+      root!.querySelectorAll('[data-which]').forEach((e) => (e.textContent = `Your test on ${nameOf(i)}`));
+      const r = last.runs[i].result;
+      $('[data-log]').innerHTML = r.ok ? logHTML(r.log) : esc(r.error.message);
+      if (tab) openTab(tab);
+    }
+
+    /** A run as a line: from 0 to the moment your test complained, or all the way. */
+    function strip(r: any, at: number | null, color: string) {
+      const end = Math.max(r.time, 1);
+      const x = at == null ? 200 : Math.max(8, Math.min(192, (200 * at) / end));
+      return `<svg class="strip" viewBox="0 0 200 20" preserveAspectRatio="none" role="img" aria-label="${at == null ? `ran ${r.time} ns without a complaint` : `first complaint at ${at} ns of ${r.time}`}"><path d="M0 10H200" stroke="#273242" vector-effect="non-scaling-stroke"/><path class="run" d="M0 10H${x}" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>${at == null ? '' : `<path class="hit" d="M${x} 3V17" stroke="${color}" stroke-width="3" vector-effect="non-scaling-stroke"/>`}</svg>`;
+    }
+
+    function trouble(html: string, line?: number) {
+      const el = $('[data-trouble]');
+      el.hidden = !html;
+      el.innerHTML = html;
+      if (line) ed.markLine(line);
+    }
+    const srcLine = (n?: number) => (n ? `<span class="src"><b>line ${n}</b>  ${esc((ed.value.split('\n')[n - 1] ?? '').trim())}</span>` : '');
+    const verdict = (text: string, color = 'var(--text2)') => { const v = $('[data-verdict]'); v.textContent = text; v.style.color = color; };
+
+    function render(res: any) {
+      const blank = () => { last = null; $('[data-duts]').innerHTML = pristine; $('[data-bugs-label]').textContent = 'Bugs'; verdict(''); openTab('bugs'); };
+      if (res.hung) { blank(); trouble('Stopped after 15 seconds. Usually a loop never waits, or the test never reaches <span class="mono">$finish</span>.'); return; }
+      if (!res.check.ok) {
+        blank();
+        const d = res.check.diagnostics.filter((x: any) => !x.file || x.file === 'tb.sv');
+        const list = d.length ? d : res.check.diagnostics;
+        trouble(`<span class="caps">Verilator says</span>${list.slice(0, 4).map((x: any) => `${esc(x.message)}${srcLine(x.line)}`).join('')}`, list[0]?.line);
+        return;
+      }
+      const stop = res.runs.map((x: any) => x.result).find((r: any) => !r.ok || r.runtimeError);
+      if (stop) {
+        const e = stop.ok ? stop.runtimeError : stop.error;
+        blank();
+        trouble(`<span class="caps">${stop.ok ? 'While running' : e.unsupported ? 'Not supported in the browser yet' : 'Chiplore simulator'}</span>${esc(e.message)}${srcLine(e.line)}`, e.line);
+        return;
+      }
+      last = res;
+      score = scoreHunt(res.runs);
+      const good = score.good;
+      const rows: string[] = [];
+      const row = (i: number, title: string, sub: string, bar: string, extra = '') => `<li><span class="who"><span>${title}</span><span class="sub">${sub}</span></span>${bar}<button type="button" class="look" data-look="${i}" aria-label="Log of ${nameOf(i)}">Log</button>${extra}</li>`;
+      const firstErr = good.log.find((l: any) => l.level === 'error' || l.level === 'fatal');
+      if (score.clean) rows.push(row(0, 'The working design', 'Quiet, as it should be.', strip(good, null, '#3FBF86')));
+      else if (firstErr) rows.push(row(0, 'The working design', `<span style="color: var(--red)">Your test complains about a design that's right.</span> ${firstErr.t} ns: ${esc(firstErr.msg)}`, strip(good, firstErr.t, '#F0697F')));
+      else rows.push(row(0, 'The working design', '<span style="color: var(--red)">The test never reached $finish.</span>', strip(good, null, '#F0697F')));
+      score.bugs.forEach((b: any, k: number) => {
+        const i = k + 1, r = res.runs[i].result, info = P.bugs[k];
+        if (!score.clean) rows.push(row(i, `Broken copy ${i}`, 'Doesn\'t count until your test is quiet on the working design.', strip(r, null, '#3A4A5E')));
+        else if (b.caught) rows.push(row(i, info.title, b.hung ? 'Caught: the test never finished. A timeout is a failure too.' : `Caught at ${b.at} ns: ${esc(b.msg)}`, strip(r, b.hung ? null : b.at, '#3FBF86')));
+        else rows.push(row(i, `Broken copy ${i}`, 'Got through without a complaint.', strip(r, null, '#8A94A6'), `<p class="rule amber nudge">${info.nudge}</p>`));
+      });
+      $('[data-duts]').innerHTML = rows.join('');
+      root!.querySelectorAll<HTMLElement>('[data-look]').forEach((b) => b.addEventListener('click', () => look(+b.dataset.look!, 'log')));
+      $('[data-bugs-label]').textContent = `Bugs ${score.caught}/${score.total}`;
+      if (score.pass) {
+        verdict(`All ${score.total} caught, and not a word about the working one. That's a good test.`, 'var(--link)');
+        root!.dispatchEvent(new CustomEvent('gym:solved', { bubbles: true, detail: { skills: P.skills } }));
+      } else if (!score.clean) {
+        verdict('Fix the false alarm first. A test that cries wolf gets switched off.', 'var(--red)');
+        if (firstErr?.line) ed.markLine(firstErr.line);
+      } else verdict(`${score.total - score.caught} of ${score.total} got through.`, 'var(--text)');
+      const missed = score.bugs.findIndex((b: any) => !b.caught);
+      look(score.clean && missed >= 0 ? missed + 1 : score.clean ? 1 : 0);
+      openTab('bugs');
+    }
+
+    async function go() {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      trouble('');
+      ed.clearMarks();
+      verdict('Starting…');
+      openTab('bugs');
+      try {
+        render(await run({ code: ed.value, file: 'tb.sv', duts: P.duts, verilog: P.verilog, seed: 1 }, (s: string) => {
+          verdict(s === 'loading' ? 'Loading Verilator, about 7 MB. Only the first time.' : s === 'checking' ? 'Verilator is checking the code…' : `Running it on ${P.duts.length} designs…`);
+        }));
+      } catch (err: any) {
+        verdict(`Couldn't run: ${err.message}`, 'var(--red)');
+      } finally { btn.disabled = false; }
+    }
+    btn.addEventListener('click', go);
+    root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
+    $('[data-reset]').addEventListener('click', () => { ed.value = P.starter; clearDraft(P.id); trouble(''); });
+    let raf = 0;
+    new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (last && !$('[data-pane="waves"]').hidden) draw(); }); }).observe(root);
+  }
+</script>

@@ -133,6 +133,8 @@ Write like a senior engineer explaining it at a whiteboard, not like a textbook 
 - Hints go from a nudge to nearly the answer. The last hint should still leave one step for the learner.
 - Don't claim "asked at Company X" unless you have a public source.
 
+Problems where the learner fixes a broken design, or writes the testbench, live in the debugging gym: see [debugging-gym.md](debugging-gym.md).
+
 ## Where new problems can come from
 
 Write originals. These are good places to find *ideas* and check behaviour, not text to copy:
@@ -146,7 +148,5 @@ Write originals. These are good places to find *ideas* and check behaviour, not 
 
 ## Next
 
-- Problems that need two clocks (async FIFO, real pulse synchronizer): the judge can run a second clock now (see `{ clock: ns }` in capstones.md), so these only need writing.
 - Swap `waves.js` for the shared `WaveView` (src/sim/ui) with marks on failing cycles.
 - More problems per skill, so every Registers, FSM and CDC skill has graded practice.
-- Testbench-writing problems: the learner writes stimulus, we run it against seeded buggy designs.

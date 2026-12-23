@@ -88,6 +88,36 @@ const problems = defineCollection({
   }),
 });
 
+// Debugging gym: src/content/gym/<slug>.md. Two kinds: 'fix' (find the bug in a broken
+// design) and 'test' (write a testbench that catches broken copies). Guide: docs/debugging-gym.md
+const { starter: _s, solution: _r, summary, ports, top, clock, hints, debrief, authors, ...judged } = graded;
+const gymBase = { title: z.string(), order: z.number(), difficulty: z.enum(['warmup', 'easy', 'medium', 'hard']), tags: z.array(z.string()).default([]), summary, ports, top, clock, hints, debrief, authors, design: z.string(), learn: z.object({ title: z.string(), href: z.string() }).optional() };
+const edits = z.array(z.object({ from: z.string(), to: z.string() })).min(1);
+const gym = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/gym' }),
+  schema: z.discriminatedUnion('kind', [
+    z.object({
+      ...gymBase, ...judged,
+      kind: z.literal('fix'),
+      report: z.string(),                                   // the bug report, in the reporter's words
+      bug: edits,                                           // turns `design` into the broken version
+      watch: z.array(z.string()).min(1),                    // wave rows, insides included
+      radix: z.record(z.string(), z.enum(['bin', 'dec', 'hex'])).default({}),
+      span: z.number().int().min(8).default(20),            // cycles shown at once
+      skills: z.array(z.string()).default(['Reading a failure']),
+    }),
+    z.object({
+      ...gymBase,
+      kind: z.literal('test'),
+      clock: z.string(),
+      starter: z.string(),                                  // testbenches, in SystemVerilog
+      solution: z.string(),
+      bugs: z.array(z.object({ id: z.string(), title: z.string(), nudge: z.string(), edit: edits })).min(1),
+      skills: z.array(z.string()).default(['Self-checking tests']),
+    }),
+  ]),
+});
+
 // One Markdown file per capstone stage: src/content/capstones/<capstone>/<NN>-<stage>.md
 // Capstones themselves are listed in src/data/capstones.js. Guide: docs/capstones.md
 const capstones = defineCollection({
@@ -114,4 +144,4 @@ const capstones = defineCollection({
   }),
 });
 
-export const collections = { lessons, problems, capstones };
+export const collections = { lessons, problems, capstones, gym };
