@@ -25,11 +25,11 @@ async function art(svg, viewBox, invert) {
   const hole = (x, y, r) => { g.beginPath(); g.arc(x * PX, y * PX, r * PX, 0, 7); g.fill(); };
   VIAS.forEach(([x, y]) => hole(x, y, 0.2)); PINS.forEach(([x, y]) => hole(x, y, 0.5));
   // Black in the art means "bare": take it out too.
-  const t = new CanvasTexture(cv); t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
+  const t = new CanvasTexture(cv); t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
 /** Give a cut-out picture some thickness by stacking copies of it. */
-const thick = (mat, h, n) => solid(join(Array.from({ length: n }, (_, i) => new PlaneGeometry(BW, BH).rotateX(-Math.PI / 2).translate(0, (h * i) / (n - 1), 0))), mat);
+const thick = (mat, h, n) => solid(join(Array.from({ length: n }, (_, i) => new PlaneGeometry(BW, BH).rotateX(-Math.PI / 2).translate(0, n > 1 ? (h * i) / (n - 1) : h, 0))), mat);
 
 function core() {
   const s = new Shape(), w = BW / 2, h = BH / 2, r = 2;
@@ -66,11 +66,12 @@ export async function build(stage) {
   const mask = (l) => matte('#14704A', { map: pic[l], alphaTest: 0.3, side: 2, transparent: true, opacity: 0.74, roughness: 0.28 });
   const populated = parts();
   const make = {
-    'B.Mask': thick(mask('B.Mask'), 0.05, 2), 'B.Cu': thick(copper('B.Cu'), 0.13, 5),
+    'B.Mask': thick(mask('B.Mask'), 0.05, 1), 'B.Cu': thick(copper('B.Cu'), 0.13, 3),
     Core: solid(core(), matte('#77774F', { roughness: 0.7 })),
-    'F.Cu': thick(copper('F.Cu'), 0.13, 5), 'F.Mask': thick(mask('F.Mask'), 0.05, 2),
-    'F.Silkscreen': thick(matte('#F2F5F8', { map: pic['F.Silkscreen'], ...cut }), 0.03, 2), parts: populated.group,
+    'F.Cu': thick(copper('F.Cu'), 0.13, 3), 'F.Mask': thick(mask('F.Mask'), 0.05, 1),
+    'F.Silkscreen': thick(matte('#F2F5F8', { map: pic['F.Silkscreen'], ...cut }), 0.03, 1), parts: populated.group,
   };
+  make['F.Silkscreen'].castShadow = false;
   const group = new Group(), layers = {};
   group.scale.setScalar(S);
   for (const [id, m] of Object.entries(make)) { layers[id] = new Layer(0); layers[id].add(m); group.add(layers[id]); }
@@ -78,7 +79,12 @@ export async function build(stage) {
   const plate = metal('#F0B24A', { metalness: 0.8, roughness: 0.3, side: 2 });
   const tubes = VIAS.map(([x, y]) => { const m = solid(new CylinderGeometry(0.22, 0.22, 1, 20, 1, true), plate); m.position.set(X(x), 0, Z(y)); group.add(m); return m; });
 
-  let apart = 0, goal = 0, picked = null, blink = 0;
+  let apart = 0, goal = 0, picked = null, lit = 0;
+  // Whole again, it does what the board does: it blinks. One frame per change, so an idle board costs nothing.
+  if (!stage.still) setInterval(() => {
+    const on = !lit && apart < 0.03 && !picked ? 1 : 0;
+    if (on !== lit) { lit = on; populated.lamp.emissiveIntensity = lit * 1.6; stage.wake(); }
+  }, 700);
   const yOf = (id) => STACK[id][0] + STACK[id][1] * apart;
   const alone = (id) => !picked || picked === id;
   const tag = (id, text, x, y, lift = 0) => ({ text, at: () => (id === 'parts' ? !picked : alone(id)) && apart > 0.3 && [X(x) * S, (yOf(id) + lift) * S, Z(y) * S] });
@@ -91,16 +97,13 @@ export async function build(stage) {
     ],
     explode(v) { goal = v; stage.wake(); },
     pick(id) { picked = id; for (const [k, l] of Object.entries(layers)) l.ghost = alone(k) ? 1 : 0.07; tubes.forEach((t) => { t.visible = !id; }); stage.wake(); },
-    update(dt, time) {
+    update(dt) {
       apart = approach(apart, goal, dt, 14);
       let busy = apart !== goal;
       for (const [id, l] of Object.entries(layers)) { l.rest = yOf(id); l.position.y = l.rest; busy = l.step(dt) || busy; }
       const lo = yOf('B.Cu'), hi = yOf('F.Cu') + 0.14;
       tubes.forEach((t) => { t.scale.y = hi - lo; t.position.y = (hi + lo) / 2; });
-      // Whole again, it does what the board does: it blinks.
-      const lit = !stage.still && apart < 0.03 && !picked && time % 1.4 < 0.7 ? 1 : 0;
-      if (lit !== blink) { blink = lit; populated.lamp.emissiveIntensity = lit * 1.6; }
-      return busy || (apart < 0.03 && !stage.still);
+      return busy;
     },
   };
 }

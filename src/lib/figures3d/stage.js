@@ -33,12 +33,13 @@ export function createStage({ canvas, labels: host, still = false, onLost = () =
 
   const home = { az: 0.6, pol: 0.95 }, now = { ...home }, want = { ...home };
   let model = null, view = null, tags = [], raf = 0, last = 0, time = 0, until = 0, dirty = true, visible = true, running = false, reach = 0;
+  let ratio = Math.min(2, devicePixelRatio || 1), slow = 16;
   const v = new Vector3();
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(w, h, false);
+    renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     wake();
   }
@@ -58,9 +59,12 @@ export function createStage({ canvas, labels: host, still = false, onLost = () =
   }
   function frame(ms) {
     raf = 0; running = true;
-    const dt = Math.min(0.05, (ms - last) / 1000 || 0); last = ms;
+    const gap = ms - last, dt = Math.min(0.05, gap / 1000 || 0); last = ms;
     if (!visible || document.hidden) { running = false; return; } // the observers wake it again
     time += dt;
+    // Too slow for this machine: fewer pixels, then no shadows.
+    if (gap > 0 && gap < 400) slow = slow * 0.9 + gap * 0.1;
+    if (slow > 40) { slow = 16; if (ratio > 0.8) { ratio = Math.max(0.75, ratio * 0.75); resize(); } else key.castShadow = false; }
     for (const k of ['az', 'pol']) now[k] = still ? want[k] : approach(now[k], want[k], dt, 12);
     const size = view.size();
     reach = reach && !still ? reach.map((r, i) => approach(r, size[i], dt, 6)) : size;
