@@ -53,6 +53,32 @@ test('the Lab: wrong ports say why nothing ran, the right answer passes all four
   await expect(page.locator('[data-solved]')).toContainText('Solved');
 });
 
+test('one byte, two readings: flip and add 1 negates, and adding past the top wraps', async ({ page }) => {
+  await page.goto('learn/digital-logic/binary-numbers/');
+  const fig = page.locator('[data-bytereader]'), val = fig.locator('[data-val]'), say = fig.locator('[data-say]');
+  await expect(val).toHaveText('45');
+  for (const i of [6, 3, 0]) await fig.locator(`[data-bit="${i}"]`).click(); // 45 + 64 - 8 - 1
+  await expect(val).toHaveText('100');
+  await fig.locator('[data-read="signed"]').click();
+  await fig.locator('[data-flip]').click();
+  await fig.locator('[data-add]').click();
+  await expect(val).toHaveText('−100');
+  await fig.locator('[data-read="unsigned"]').click();
+  await expect(val).toHaveText('156');
+  await expect(say).toContainText('Not one bit changed');
+  await fig.locator('[data-add]').evaluate((b) => { for (let i = 0; i < 100; i++) b.click(); });
+  await expect(val).toHaveText('0');
+  await expect(say).toContainText('255 + 1 gave 0');
+});
+
+test('lesson Verilog keeps its indentation', async ({ page }) => {
+  await page.goto('learn/digital-logic/first-state-machine/');
+  const code = await page.locator('[data-verilog] textarea').first().inputValue();
+  expect(code).toContain('\n  input  wire clk,');
+  expect(code).toContain('\n    case (state)\n      IDLE:');
+  expect(code).toMatch(/\nendmodule$/);
+});
+
 test('gates from switches: a NAND only outputs 0 when both inputs are 1', async ({ page }) => {
   await page.goto('learn/digital-logic/transistor-to-gate/');
   const fig = page.locator('[data-gateswitches]');

@@ -5,6 +5,7 @@ import { gates, solve } from '../../src/lib/explorables/cmos.js';
 import { cellAt, covers, footprint, literals, minimise, members, primes, runs, term } from '../../src/lib/explorables/kmap.js';
 import { changes, latches, nextBits, toNumber } from '../../src/lib/explorables/seq.js';
 import { muxInside } from '../../src/lib/explorables/mux.js';
+import { addOne, flipAll, hexDigits, hops, value } from '../../src/lib/explorables/binary.js';
 
 const text = (cubes) => cubes.map((c) => term(c).map((l) => l.v + (l.inv ? "'" : '')).join('')).sort();
 
@@ -84,4 +85,18 @@ test('the mux passes the selected input', () => {
     const d = [0, 1, 2, 3].map((i) => (n >> i) & 1);
     assert.equal(muxInside(d, s).y, d[s]);
   }
+});
+
+test('a byte reads the same as the machine\'s own int8 and uint8', () => {
+  for (let b = 0; b < 256; b++) {
+    assert.equal(value(b, false), new Uint8Array([b])[0]);
+    assert.equal(value(b, true), new Int8Array([b])[0]);
+    const path = hops(b, true);
+    path.forEach((h, k) => assert.equal(h.from, k ? path[k - 1].to : 0));
+    // Flip and add 1 negates everything except -128, which has no opposite.
+    assert.equal(value(addOne(flipAll(b)), true), b === 128 ? -128 : 0 - value(b, true));
+    assert.equal(parseInt(hexDigits(b), 16), b);
+  }
+  assert.equal(value(addOne(255), false), 0);
+  assert.equal(value(addOne(127), true), -128);
 });

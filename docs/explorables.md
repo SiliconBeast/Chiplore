@@ -17,6 +17,7 @@ Interactive figures that teach by letting you break things. They live in
 | `LatchSpice.astro` | `<LatchSpice />` | Cross-coupled inverters released µV off balance. log(gap) is a straight line with slope 1/τ; smaller starts run parallel. τ = C/g_m, so load and supply change it. |
 | `RingSpice.astro` | `<RingSpice />` | Driver, bond wire and pin as an RLC. Dashed formula vs ngspice; red circles mark extra rising edges (double clocking). Series R, L and edge rate. |
 | `CrosstalkSpice.astro` | `<CrosstalkSpice />` | Two coupled traces as a ladder in ngspice. Near-end vs far-end crosstalk against spacing, length, edge rate, and outer layer vs between planes. |
+| `ByteReader.astro` | `<ByteReader />` | Eight bits as jumps along a number line. Switch between unsigned and signed and the answer moves by 256 while no bit changes; flip and add 1 negates; adding 1 at the top wraps. Digital logic unit 1. |
 | `GateSwitches.astro` | `<GateSwitches gate="nand" />` | An inverter, NAND and NOR as switches. Which transistors close, which rail the output reaches, and why a NOR rises slowly. Digital logic unit 1. |
 | `KMap.astro` | `<KMap />` | An editable four-variable Karnaugh map with don't-cares. The loops and the expression are the exact minimum; pick a term to see which letters cancel. Digital logic unit 1. |
 | `MuxInside.astro` | `<MuxInside />` | A 4-to-1 mux is a decoder, four ANDs and an OR. Changes on unselected inputs stop at their gate. Digital logic unit 1. |

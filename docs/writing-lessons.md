@@ -13,6 +13,10 @@ How lessons should read, look and cite. CONTRIBUTING.md has the mechanics (front
 6. **Do something.** At least one `<Quiz>`. Add `<Hook kind="problem">` or `<Hook kind="sim">` where a graded problem or real simulation belongs.
 7. **Sources.** Markdown footnotes (`[^1]`) render as a Sources list at the bottom.
 
+### Verilog inside a lesson
+
+MDX strips two spaces from the start of every line inside ``code={`...`}``. Indent every line after the first by two extra spaces, or the code shows up flat on the page. `npm test` checks this.
+
 ## Voice
 
 Write like a senior engineer explaining something at a whiteboard to someone they respect.

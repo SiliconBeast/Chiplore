@@ -24,16 +24,16 @@ Here's a three-stage shift register: each clock, a bit moves one flop further al
 <Verilog
   file="shift_nb.v"
   code={`module shift_nb (
-  input  wire clk,
-  input  wire d,
-  output reg  q1, q2, q3
-);
-  always @(posedge clk) begin
-    q1 <= d;
-    q2 <= q1;
-    q3 <= q2;
-  end
-endmodule`}
+    input  wire clk,
+    input  wire d,
+    output reg  q1, q2, q3
+  );
+    always @(posedge clk) begin
+      q1 <= d;
+      q2 <= q1;
+      q3 <= q2;
+    end
+  endmodule`}
   sim={{ inputs: { d: [1, 0, 0, 0, 1, 1, 0, 0, 0, 0] }, cycles: 10 }}
   order={['clk', 'd', 'q1', 'q2', 'q3']}
 />
@@ -45,16 +45,16 @@ Each bit walks from `q1` to `q2` to `q3`, one edge at a time. Switch to the sche
 <Verilog
   file="shift_b.v"
   code={`module shift_b (
-  input  wire clk,
-  input  wire d,
-  output reg  q1, q2, q3
-);
-  always @(posedge clk) begin
-    q1 = d;
-    q2 = q1;   // q1 already changed!
-    q3 = q2;   // so did q2
-  end
-endmodule`}
+    input  wire clk,
+    input  wire d,
+    output reg  q1, q2, q3
+  );
+    always @(posedge clk) begin
+      q1 = d;
+      q2 = q1;   // q1 already changed!
+      q3 = q2;   // so did q2
+    end
+  endmodule`}
   sim={{ inputs: { d: [1, 0, 0, 0, 1, 1, 0, 0, 0, 0] }, cycles: 10 }}
   order={['clk', 'd', 'q1', 'q2', 'q3']}
 />

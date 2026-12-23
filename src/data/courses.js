@@ -16,6 +16,7 @@ export const courses = [
         skills: ['Binary and bits', 'Logic gates', 'Truth tables', 'CMOS gates', 'Boolean algebra', 'Combinational circuits'],
         items: [
           { kind: 'lesson', title: 'What a logic gate really is', href: '/learn/digital-logic/logic-gates/', minutes: 8 },
+          { kind: 'lesson', title: 'Binary numbers', href: '/learn/digital-logic/binary-numbers/', minutes: 12 },
           { kind: 'lesson', title: 'Truth tables and Boolean algebra', href: '/learn/digital-logic/truth-tables/', minutes: 10 },
           { kind: 'lesson', title: 'From transistor to gate', href: '/learn/digital-logic/transistor-to-gate/', minutes: 12 },
           { kind: 'lesson', title: 'Karnaugh maps', href: '/learn/digital-logic/karnaugh-maps/', minutes: 11 },

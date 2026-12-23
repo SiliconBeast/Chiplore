@@ -6,6 +6,32 @@
 // and a `why` that teaches something even when you got it right. See docs/mastery.md.
 
 export const cards = {
+  'binary-and-bits': [
+    {
+      q: 'How many different values can 6 bits hold?',
+      options: ['64', '63', '12', '36'],
+      answer: 0,
+      why: 'Each bit doubles the count: 2 to the 6th is 64. The biggest number is 63, because one of the 64 patterns is zero.',
+    },
+    {
+      q: 'What is 0011 1100 in hex?',
+      options: ['3C', '60', 'C3', '3A'],
+      answer: 0,
+      why: 'Split into fours and swap each group: 0011 is 3, and 1100 is 8 + 4 = 12, which is C. 60 is the same number in decimal.',
+    },
+    {
+      q: 'How do you negate a two\'s complement number?',
+      options: ['Flip every bit', 'Set the top bit', 'Flip every bit, then add 1', 'Reverse the order of the bits'],
+      answer: 2,
+      why: 'A number plus its flipped copy is all ones, which is -1. One more gets you to 0, so flip and add 1 is the opposite.',
+    },
+    {
+      q: 'An 8-bit signed value is 127 and you add 1. What does it hold now?',
+      options: ['128', '0', '-128', '-127'],
+      answer: 2,
+      why: 'The bits go from 0111 1111 to 1000 0000. The top bit is worth -128, and nothing else is set.',
+    },
+  ],
   'logic-gates': [
     {
       q: 'A NAND gate has inputs A = 1 and B = 1. What comes out?',

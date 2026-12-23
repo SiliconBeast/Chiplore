@@ -66,32 +66,32 @@ The code mirrors the three pieces exactly. Press Run, then step the cursor throu
 <Verilog
   file="detect110.v"
   code={`module detect110 (
-  input  wire clk,
-  input  wire rst,
-  input  wire x,
-  output wire y
-);
-  localparam IDLE = 2'd0, GOT1 = 2'd1, GOT11 = 2'd2, FOUND = 2'd3;
-  reg [1:0] state, next;
+    input  wire clk,
+    input  wire rst,
+    input  wire x,
+    output wire y
+  );
+    localparam IDLE = 2'd0, GOT1 = 2'd1, GOT11 = 2'd2, FOUND = 2'd3;
+    reg [1:0] state, next;
 
-  // next-state logic: one line per circle in the diagram
-  always @(*) begin
-    case (state)
-      IDLE:    next = x ? GOT1  : IDLE;
-      GOT1:    next = x ? GOT11 : IDLE;
-      GOT11:   next = x ? GOT11 : FOUND;
-      default: next = x ? GOT1  : IDLE;   // FOUND
-    endcase
-  end
+    // next-state logic: one line per circle in the diagram
+    always @(*) begin
+      case (state)
+        IDLE:    next = x ? GOT1  : IDLE;
+        GOT1:    next = x ? GOT11 : IDLE;
+        GOT11:   next = x ? GOT11 : FOUND;
+        default: next = x ? GOT1  : IDLE;   // FOUND
+      endcase
+    end
 
-  // state register
-  always @(posedge clk)
-    if (rst) state <= IDLE;
-    else     state <= next;
+    // state register
+    always @(posedge clk)
+      if (rst) state <= IDLE;
+      else     state <= next;
 
-  // output logic (Moore: state only)
-  assign y = (state == FOUND);
-endmodule`}
+    // output logic (Moore: state only)
+    assign y = (state == FOUND);
+  endmodule`}
   sim={{ reset: { name: 'rst', cycles: 1 }, inputs: { x: [0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0] }, cycles: 13 }}
   order={['clk', 'rst', 'x', 'state', 'y']}
 />
