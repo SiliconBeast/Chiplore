@@ -1,0 +1,114 @@
+---
+title: From red test to root cause
+course: verification
+unit: 9
+order: 1
+minutes: 14
+art: verify
+skill: Reading a failure
+summary: A failing test tells you where a mistake was noticed, not where it was made. Learn to walk a wrong value back, one line and one clock at a time, until you reach the bug.
+next:
+  title: The debugging gym
+  href: /gym/
+---
+import TraceBack from '../../../components/explorables/TraceBack.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import { broken, stimulus } from '../../../lib/explorables/traceback.js';
+
+You come in on Monday and 14 of last night's 200 tests are red. You open one. It says `total is 20, expected 32`. You open the file that drives `total`, stare at it, and it looks fine. That's because it is fine. The mistake happened somewhere else, some clocks earlier, and `total` is only where it reached the test.
+
+The tempting move is to start changing things. Don't. There's a way to walk from the red line to the bug that works on a ten-line module and on a whole chip, and it doesn't depend on being clever.
+
+## Pick one failure
+
+Fourteen red tests are rarely fourteen bugs. Before opening any waves, sort them:
+
+1. **Read the first error in each log, not the last.** Once a design has gone wrong, everything it does next is suspect. Error 40 is usually an echo of error 1.
+2. **Group the ones that say the same thing.** Same checker, same kind of message, probably the same bug.
+3. **From the biggest group, take the test that fails soonest.** Failing after 300 ns beats failing after 3 ms. There's less to look through, and every rerun is quicker.
+4. **Make it fail again.** Same code, same test, same random seed. If you can't repeat it, you can't tell whether you fixed it.
+
+Then ask one more thing before you blame the design: **is the test right?** Work out the expected value by hand, from the spec. Testbenches are code too, and they have bugs too.
+
+## Walk it back
+
+Here's one to trace. `packet_sum` adds up the bytes of a packet and shows the total after the last one. A byte counts when `valid` is high, and `last` marks the final byte. There can be gaps between bytes. In a gap `valid` is low, and `data` and `last` can be anything at all.
+
+The first two packets pass. The third doesn't.
+
+<TraceBack />
+
+You only ever asked two questions:
+
+- **When did this value turn wrong?** A register holds on to a mistake, so go back to the first bad clock.
+- **What fed it at that moment, and was any of that wrong already?** If yes, move there and ask again. If everything going in was right and what came out was wrong, stop. That line is the bug.
+
+The second question needs to know which moment to look at. For a wire $y$ and a register $q$, both fed by some inputs $x$, with $n$ counting clocks:
+
+$$
+y[n] = f(x[n]) \qquad\qquad q[n+1] = g(x[n])
+$$
+
+A wire is explained by its inputs in the same clock. A register is explained by its inputs one clock earlier, just before the edge that loaded it. Mix those up and you'll look at the right signal at the wrong time, see a healthy value, and cross out the real suspect.
+
+<Note term="Root cause">The earliest place where right inputs give a wrong output. Fix anything later than that and you've hidden the symptom. The bug will be back with a different one.</Note>
+
+Both questions also need you to know what the *right* value is, for every signal on the way. The test only knows about the output. For the ones inside, that knowledge comes from you: `acc` should be the bytes so far, `first` should be high only between packets. If you can't say what a signal is supposed to be, find that out before you go on.
+
+## Fix it, then prove it
+
+This is the same design with the same three packets. The bug is still in it. Repair the line you found, press **Run**, and look at `total` at the end: 32 instead of 20.
+
+<Verilog file="packet_sum.v" code={broken} sim={stimulus} radix={{ data: 'dec', sum: 'dec', acc: 'dec', total: 'dec' }} order={['clk', 'rst', 'valid', 'last', 'data', 'first', 'sum', 'acc', 'total', 'done']} label="packet_sum, with the bug still in it" />
+
+One green run isn't the end of it. Three things are left:
+
+1. **Rerun the exact test that failed**, with the same seed. It has to go green because of your change. If you can't explain why the change fixes it, it may have only moved the problem.
+2. **Rerun the rest of its group, then everything.** Some of the other 13 will go green too. Whichever stay red are your next bug.
+3. **Leave a check behind, close to the cause.** The scoreboard noticed this bug five clocks late. An assertion on the rule that was broken catches it on the next clock:
+
+```systemverilog
+// first may only change when a byte is accepted
+assert property (@(posedge clk) disable iff (rst) !valid |=> $stable(first));
+```
+
+Next time somebody breaks this, the first error in the log will name `first` and the clock it went wrong, and there'll be nothing to trace. [Properties that watch every cycle](/Chiplore/learn/verification/properties-that-watch-every-cycle/) covers how to write these.
+
+## When it worked last week
+
+Sometimes you don't know the design well enough to say what's right inside it. If the test used to pass, the history can narrow it down for you. Test the commit halfway between the last good one and today. If it fails, the bug came in earlier; if it passes, later. Each run halves what's left, so $n$ commits take about
+
+$$
+\lceil \log_2 n \rceil
+$$
+
+runs. For 200 commits that's 8. If the test takes 15 minutes, you have the guilty commit in two hours. Trying all 200 one by one would take 50.
+
+`git bisect run` does the whole search by itself, as long as your script exits with 0 when the test passes and 1 when it fails. Have it exit with 125 for a commit that doesn't build, and git skips that one.[^1]
+
+A small commit nearly points at the line. A big one at least tells you which files to walk through.
+
+<InSilicon>
+This is a large part of the job. In the 2022 Wilson Research Group study, verification engineers on chip projects spent more of their time debugging than on anything else, and so did the ones on FPGA projects.[^2][^3] It's also why big designs carry assertions deep inside them, well away from the outputs: the closer the check is to the mistake, the shorter the walk back.
+</InSilicon>
+
+<Quiz
+  skill="Reading a failure"
+  question="A register is wrong for the first time at clock 40. You check everything that feeds it at clock 39, and it's all correct. Where's the bug?"
+  options={['Further back, before clock 39', 'In the logic that loads this register', 'In whatever reads this register', 'In the test']}
+  answer={1}
+  right="Right. Good values went in and a bad one came out, so the mistake was made on that edge, in that line."
+  wrong="Everything going in was right, so nothing before it is to blame. What sits between those inputs and the register?"
+/>
+
+Now do it without the hints. The [debugging gym](/Chiplore/gym/) has broken designs with nothing but a complaint and the waves. Start with [the clock that loses time](/Chiplore/gym/slow-tick/).
+
+If you want a whole book on this, Andreas Zeller's *Why Programs Fail* is about software, but the method carries straight over.[^4]
+
+[^1]: Git documentation, git-bisect, "Bisect run". [Link](https://git-scm.com/docs/git-bisect)
+[^2]: H. Foster, "Part 8: The 2022 Wilson Research Group Functional Verification Study", IC/ASIC resource trends, Siemens Verification Horizons. [Link](https://blogs.sw.siemens.com/verificationhorizons/2022/12/12/part-8-the-2022-wilson-research-group-functional-verification-study/)
+[^3]: H. Foster, "Part 4: The 2022 Wilson Research Group Functional Verification Study", FPGA effort trends, Siemens Verification Horizons. [Link](https://blogs.sw.siemens.com/verificationhorizons/2022/11/06/part-4-the-2022-wilson-research-group-functional-verification-study/)
+[^4]: A. Zeller, *Why Programs Fail: A Guide to Systematic Debugging*, 2nd ed., Morgan Kaufmann, 2009. [Link](https://www.st.cs.uni-saarland.de/whyprogramsfail/)

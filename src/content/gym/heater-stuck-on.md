@@ -53,6 +53,7 @@ debrief: |
   Signed or unsigned isn't a property of the bits. It's how an operator reads them. Verilog's rule is strict: if any operand of a comparison is unsigned, the whole comparison is unsigned. One missing `signed` on `err` was enough, even with signed constants next to it.
 
   This is why probing `err` led nowhere. The wire held exactly the right nine bits. When a value is right and the decision made from it is wrong, look at the operator between them. There was a second clue at the left edge of the waves: `cold` and `hot` were both high from the first clock. A room can't be both.
+learn: { title: "From red test to root cause", href: "/learn/verification/red-test-to-root-cause/" }
 ---
 
 A heater controller with a dead band, so the relay doesn't chatter.

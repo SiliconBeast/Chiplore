@@ -58,6 +58,7 @@ debrief: |
   The reset branch forgot `n`. At power-up the FPGA loads the initial value from the declaration, so the first run is perfect. The reset button doesn't reload anything. It only does what's written under `if (rst)`, and if it lands two bytes into a word, `n` stays at 2 and every word after that is off by two.
 
   A chip has no initial values at all, so this one would have failed on the first power-up. To catch it in simulation, reset in the middle of the work, not just at time zero.
+learn: { title: "From red test to root cause", href: "/learn/verification/red-test-to-root-cause/" }
 ---
 
 `packer` collects bytes into 32-bit words.

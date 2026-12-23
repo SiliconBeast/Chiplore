@@ -12,6 +12,7 @@ The course follows the outline in `docs/curriculum.md` (section 4). Live lessons
 | 6 Assertions | Properties that watch every cycle | `<SvaTimeline />`, `<SvLab lab="handshake-assert" />` |
 | 7 UVM | UVM, drawn out | `<UvmMap />` |
 | 7 UVM | Scoreboard a FIFO (lab) | `<SvLab lab="fifo-scoreboard" />` |
+| 9 Debugging | From red test to root cause | `<TraceBack />`, then the [debugging gym](debugging-gym.md) |
 
 The SystemVerilog parts (units 4 to 7) are documented in `docs/sv-course.md`, and what the in-browser SystemVerilog runs is in `docs/sv-subset.md`.
 
@@ -26,6 +27,10 @@ Stimulus, driver, design, monitor, reference model and scoreboard, wired left to
 ## `<UvmMap />`
 
 uvm_test, env and agent as nested frames; sequencer, driver, monitor, scoreboard and a 16-bin covergroup inside. The **UVM / cocotb** toggle relabels every part (pixel-decode transition) because the architecture is identical. **Run** streams random items until all 16 bins are gold, then reports how many items it took: a live demonstration of why coverage closure slows down at the end.
+
+## `<TraceBack />`
+
+One failing test on `packet_sum`, walked back from the wrong `total` to the bug. At each stop the learner answers "when did this turn wrong?" (registers only) or "which input was wrong already?". The design, the bug, the stimulus and which signals feed which are in `src/lib/explorables/traceback.js`. Which values are wrong is never typed in: both versions run at build time and get compared, and `trail()` finds the path. If you change the design, the packets or the bug, reread the sentences in `TraceBack.astro` and the lesson, because those do quote numbers. `tests/explorables/traceback.test.js` checks the path, that every stop has exactly one wrong input, and that the lesson's assertion catches the bug.
 
 ## `<CocoLab lab="..." />`
 

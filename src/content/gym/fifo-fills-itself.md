@@ -76,6 +76,7 @@ debrief: |
   When a push and a pop land on the same edge, the queue is exactly as full as before. The code took the push branch and never looked at the pop, so each of those edges added an entry that didn't exist. Four of them and the queue was "full" for good.
 
   Slow traffic never does both on one edge, which is why it looked random. When a design keeps the same fact in two places, comparing them is the fastest way in. Real designs leave that check running all the time, as an assertion.
+learn: { title: "From red test to root cause", href: "/learn/verification/red-test-to-root-cause/" }
 ---
 
 A 4-entry queue with an explicit entry counter.

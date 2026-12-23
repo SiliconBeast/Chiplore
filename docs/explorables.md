@@ -23,6 +23,7 @@ Interactive figures that teach by letting you break things. They live in
 | `MuxInside.astro` | `<MuxInside />` | A 4-to-1 mux is a decoder, four ANDs and an OR. Changes on unselected inputs stop at their gate. Digital logic unit 1. |
 | `TwoLatches.astro` | `<TwoLatches />` | One latch against two back to back. Scrub time, redraw d, and see why only the pair acts on the edge. Digital logic unit 2. |
 | `FourFlops.astro` | `<FourFlops />` | The same four flip-flops as a register, a shift register and a counter. Only the wiring into d changes. Digital logic unit 2. |
+| `TraceBack.astro` | `<TraceBack />` | A failing test walked back to its bug, one signal and one clock at a time. Registers hold a mistake; right inputs with a wrong output is the bug. Verification unit 9. |
 | `CpuBench.astro` | `<CpuBench />` | Our single-cycle RISC-V CPU, running a program a clock at a time, with every value on the datapath. Programs can be edited. Computer architecture unit 1; see [cpu-course.md](cpu-course.md). |
 | `InstructionBits.astro` | `<InstructionBits />` | An instruction's 32 bits, coloured by field, with a wire from each immediate bit to where it lands. Computer architecture unit 1. |
 | `ClockBudget.astro` | `<ClockBudget />` | How much of the clock each kind of instruction uses, with sliders for the memory and the ALU. The slowest one sets the clock. Computer architecture unit 1. |

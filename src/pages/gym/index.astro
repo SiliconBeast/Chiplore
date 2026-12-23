@@ -18,7 +18,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
     <a class="quiet back" href={u('/practice/')} data-pagefind-ignore>← Practice</a>
     <p class="kicker" data-scramble>Debugging gym</p>
     <h1 class="display" style="margin-top: 14px">It builds. It runs. <span class="it">It's wrong.</span></h1>
-    <p class="lead" style="max-width: 640px; margin: 18px 0 0">Writing a design is the short part. The long part is finding out why it doesn't work. Here the code is already written, by somebody in a hurry, and you get what you'd get at work: a complaint, the source and the waves.</p>
+    <p class="lead" style="max-width: 640px; margin: 18px 0 0">Writing a design is the short part. The long part is finding out why it doesn't work. Here the code is already written, by somebody in a hurry, and you get what you'd get at work: a complaint, the source and the waves. New to it? <a href={u('/learn/verification/red-test-to-root-cause/')}>From red test to root cause</a> teaches the method first.</p>
     <p class="caps" style="margin-top: 22px"><span data-solved-count>0</span> of {all.length} solved · nothing leaves your browser</p>
   </section>
   {sections.map((s, si) => (

@@ -56,6 +56,7 @@ debrief: |
   The valid bit waited for room, but the data didn't. While the receiver was busy, the next word was already sitting on `in_data`, and the register copied it over the word it was still holding. The sender kept offering it, because it never saw `in_ready`, so it went through again.
 
   Same count, wrong contents. That's why it got past a check that only counted words. Put the two signals that make a transfer in one place and use that everywhere: `wire take = in_valid && in_ready;`.
+learn: { title: "From red test to root cause", href: "/learn/verification/red-test-to-root-cause/" }
 ---
 
 One register between a sender and a receiver, using valid and ready.

@@ -1,0 +1,222 @@
+---
+// A failing test, walked back to its bug. The learner starts at the wrong output and answers
+// one of two questions at each stop: when did this value turn wrong, and which input made it
+// wrong. Both designs run at build time, so right and wrong come from simulation.
+import './xp.css';
+import { elaborate, simulate } from '../../sim/index.js';
+import { broken, design, expected, file, stimulus, table } from '../../lib/explorables/traceback.js';
+
+const run = async (code: string) => {
+  const r = await elaborate({ files: { [file]: code } });
+  if (!r.ok) throw new Error(`TraceBack: ${file} doesn't build`);
+  return table(simulate(r, stimulus));
+};
+const data = { got: await run(broken), want: await run(design), expected };
+const id = `tb-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-traceback>
+  <script type="application/json" data-json set:html={JSON.stringify(data)}></script>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Trace it back</p>
+    <p class="caps quiet">values just before each clock edge</p>
+  </figcaption>
+  <p class="xp-prompt">The test says a total is wrong. Walk back to the line that caused it.</p>
+  <pre class="xp-report tb-log" data-log></pre>
+  <div class="xp-fig"><svg viewBox="0 0 720 318" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <div class="xp-stats">
+    <div class="xp-stat"><span class="xp-k">Test failed at</span><span class="xp-v bad" data-failed></span></div>
+    <div class="xp-stat"><span class="xp-k">You're at</span><span class="xp-v" data-clock></span></div>
+    <div class="xp-stat"><span class="xp-k">Looking at</span><span class="xp-v tb-name" data-name></span></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+  <p class="tb-q" data-q></p>
+  <div class="xp-btns" role="group" aria-label="Your answer" data-answers></div>
+</figure>
+
+<style is:global>
+  .xp pre.xp-report.tb-log { white-space: pre-wrap; }
+  .xp .tb-name { text-transform: none; }
+  .xp .tb-q { margin-top: 14px; color: var(--text); font-weight: 500; }
+  .xp .tb-q code, .xp .xp-say code { font-size: .9em; }
+  .xp .tb-v { fill: var(--text2); text-anchor: middle; }
+  .xp .tb-v.quiet { fill: var(--line3); }
+  .xp .tb-v.wrong { fill: var(--red); }
+  .xp .tb-ring { fill: none; stroke: var(--amber); stroke-width: 1.5; }
+  .xp .tb-ask { fill: transparent; stroke: var(--text3); stroke-dasharray: 3 3; cursor: pointer; }
+  .xp .tb-ask:hover { stroke: var(--text); }
+  .xp .tb-trail { fill: none; stroke: var(--amber); stroke-width: 1.5; stroke-linejoin: round; }
+</style>
+
+<script>
+  import { el, tween, MS } from '../../lib/explorables/kit.js';
+  import { causeAt, isWrong, signals, startOf, trail } from '../../lib/explorables/traceback.js';
+
+  const L = 62, TW = 41, TOP = 44, RH = 38;
+  const names = Object.keys(signals);
+  const cx = (k: number) => L + k * TW + TW / 2;
+  const cy = (n: string) => TOP + names.indexOf(n) * RH + RH / 2;
+  const code = (s: unknown) => `<code>${String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code>`;
+  // What each value ought to be. You need this for every signal before you can call one wrong.
+  const RULE: Record<string, string> = {
+    first: `${code('first')} should be 1 only while the design waits for the first byte of a packet.`,
+    sum: `${code('sum')} should be this packet's bytes added up, including the one arriving now.`,
+    acc: `${code('acc')} should be this packet's bytes added up, not counting the one arriving now.`,
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-traceback]').forEach((root) => {
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
+    const { got, want, expected } = JSON.parse($('[data-json]').textContent!);
+    const N = got.valid.length;
+    const path = trail(got, want);
+    const svg = $<SVGSVGElement>('[data-svg]');
+    const fail = path[0].seen;
+    $('[data-log]').innerHTML = `<span class="dim">packet 1: total ${expected[0]}, ok\npacket 2: total ${expected[1]}, ok</span>\n<span class="bad">clock ${fail}  ERROR  packet 3: total is ${got.total[fail]}, expected ${expected[2]}</span>`;
+    $('[data-failed]').textContent = `clock ${fail}`;
+
+    // Fixed parts: clock numbers, packet spans, and every value.
+    const cells: Record<string, SVGElement[]> = {};
+    for (let k = 0; k < N; k++) el('text', { x: cx(k), y: 34, 'text-anchor': 'middle' }, svg).textContent = String(k);
+    el('text', { x: L - 8, y: 34, 'text-anchor': 'end' }, svg).textContent = 'clock';
+    let from = 1, p = 1;
+    for (let k = 1; k < N; k++) if (want.valid[k] && want.last[k]) {
+      el('path', { d: `M${L + from * TW + 3} 17H${L + (k + 1) * TW - 3}`, class: 'wire' }, svg);
+      el('text', { x: L + from * TW + 3, y: 11, class: 'lbl' }, svg).textContent = `packet ${p++}`;
+      from = k + 1;
+    }
+    for (const n of names) {
+      const y = cy(n);
+      el('path', { d: `M0 ${y + RH / 2}H${L + N * TW}`, stroke: 'var(--line)' }, svg);
+      el('text', { x: L - 8, y: y + 4, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = n;
+      cells[n] = got[n].map((v: number | null, k: number) => {
+        const idle = !got.valid[k] && (n === 'data' || n === 'sum');
+        const t = el('text', { x: cx(k), y: y + 4, class: `tb-v${idle || v === null || v === 0 ? ' quiet' : ''}` }, svg);
+        t.textContent = idle ? '·' : v === null ? 'x' : String(v);
+        return t;
+      });
+    }
+    const rings = el('g', {}, svg), asks = el('g', {}, svg);
+
+    let i = 0, cursor = fail, phase: 'when' | 'which' | 'done' = 'which', stop = () => {};
+    const say = (html: string, tone = '') => { const s = $('[data-say]'); s.className = `xp-say ${tone}`; s.innerHTML = html; };
+    const ring = (n: string, k: number, cls: string, g: Element) => el('rect', { x: cx(k) - TW / 2 + 3, y: cy(n) - 13, width: TW - 6, height: 26, rx: 4, class: cls }, g);
+    const mark = (n: string, k: number) => { cells[n][k].classList.add('wrong'); return ring(n, k, 'tb-ring', rings); };
+    const buttons = (list: { html: string; act: () => void }[]) => {
+      const box = $('[data-answers]');
+      const had = box.contains(document.activeElement);
+      box.replaceChildren(...list.map((b) => {
+        const e = document.createElement('button');
+        e.type = 'button'; e.className = 'btn sm'; e.innerHTML = b.html;
+        e.addEventListener('click', b.act);
+        return e;
+      }));
+      if (had) box.querySelector('button')?.focus();
+    };
+    // The wrong value travels, so draw the way back from effect to cause.
+    const connect = (a: [string, number], b: [string, number]) => {
+      const [x0, y0, x1, y1] = [cx(a[1]), cy(a[0]), cx(b[1]), cy(b[0])];
+      const s = Math.sign(y1 - y0);
+      // Run between the columns and under the row, never through a number.
+      const d = y0 === y1 ? `M${x0 - TW / 2 + 7} ${y0 + 13}H${x1 + TW / 2 - 7}`
+        : x0 === x1 ? `M${x0} ${y0 + 13 * s}V${y1 - 13 * s}`
+        : `M${x0 - TW / 2 + 3} ${y0}H${x0 - TW / 2}V${y1}H${x1 + TW / 2 - 3}`;
+      const w = el('path', { d, class: 'tb-trail', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, rings);
+      stop = tween(MS.slow, (k: number) => w.setAttribute('stroke-dashoffset', String(1 - k)));
+    };
+    const status = () => {
+      $('[data-clock]').textContent = `clock ${cursor}`;
+      $('[data-name]').textContent = path[i].name;
+      // On a phone the figure scrolls sideways: keep the clock being discussed in view.
+      const fig = svg.parentElement!;
+      if (fig.scrollWidth > fig.clientWidth) fig.scrollLeft = (cx(cursor) / 720) * svg.clientWidth - fig.clientWidth / 2;
+    };
+
+    // Question one: a register holds its mistake, so when did it turn wrong?
+    function askWhen(lead = '') {
+      phase = 'when';
+      const { name, seen, k } = path[i];
+      let cur: Element = mark(name, seen);
+      say(`${lead}${code(name)} is ${got[name][seen]} at clock ${seen}. It's a register, so it may have been wrong for a while. ${RULE[name]}`, 'warn');
+      $('[data-q]').innerHTML = `Step back to the first clock where ${code(name)} is wrong.`;
+      const v = () => got[name][cursor];
+      buttons([
+        { html: '← One clock back', act: () => {
+          if (!cursor) return;
+          const wasWrong = isWrong(got, want, name, cursor);
+          cursor--;
+          cur.remove(); cur = ring(name, cursor, 'tb-ring', rings); status();
+          say(`Clock ${cursor}: ${code(name)} is ${v() ?? 'x'}. ${wasWrong ? 'Add up the bytes before this clock. Do they match?' : 'You were already past it. Come forward again.'}`);
+        } },
+        { html: 'One clock on →', act: () => {
+          if (cursor >= seen) return;
+          cursor++;
+          cur.remove(); cur = ring(name, cursor, 'tb-ring', rings); status();
+          say(`Clock ${cursor}: ${code(name)} is ${v()}. Add up the bytes before this clock. Do they match?`);
+        } },
+        { html: 'It turned wrong here', act: () => {
+          if (!isWrong(got, want, name, cursor)) return say(`${code(name)} is still right at clock ${cursor}. It turns wrong later.`, 'warn');
+          const start = startOf(got, want, name, cursor);
+          if (cursor !== start) return say(`It's wrong here: ${v()}, and the bytes add up to ${want[name][cursor]}. But it was wrong one clock earlier too. Keep going.`, 'warn');
+          cur.remove();
+          for (let c = k; c <= seen; c++) cells[name][c].classList.add('wrong');
+          mark(name, k); if (k !== seen) { ring(name, seen, 'tb-ring', rings); connect([name, seen], [name, k]); }
+          askWhich(`That's the clock. ${code(name)} should be ${want[name][k]} and it's ${got[name][k]}. Everything after it is the same mistake carried along. `);
+        } },
+      ]);
+    }
+
+    // Question two: this value is wrong. Which of the things that feed it was wrong already?
+    function askWhich(lead = '') {
+      phase = 'which';
+      const { name, k } = path[i];
+      const at = causeAt(name, k), s = signals[name];
+      cursor = k; status();
+      say(`${lead}${s.reg
+        ? `${code(name)} is a register. The value at clock ${k} was stored on the edge of clock ${at}, from what its inputs were then.`
+        : `${code(name)} is a plain wire. It follows its inputs in the same clock.`}`, 'warn');
+      $('[data-q]').innerHTML = `${code(s.line)} At clock ${at}, which of these is already wrong?`;
+      asks.replaceChildren();
+      const choose = (n: string) => {
+        if (n === path[i + 1]?.name) {
+          asks.replaceChildren();
+          i++;
+          const next = path[i];
+          connect([name, k], [n, at]);
+          cursor = next.seen; status();
+          const good = `Yes. ${code(n)} is ${got[n][at]} and should be ${want[n][at]}. `;
+          if (next.k !== next.seen) askWhen(good); else { mark(n, at); askWhich(good); }
+          return;
+        }
+        if (n in RULE) say(`${RULE[n]} At clock ${at} that's ${want[n][at]}, and it is ${got[n][at]}. So ${code(n)} is fine.`, 'warn');
+        else if (!got.valid[at]) say(`${code(n)} comes straight from the test, and it's allowed. Clock ${at} is a gap between bytes, and ${code('last')} can be anything while ${code('valid')} is low.`, 'warn');
+        else say(`${code(n)} comes straight from the test: clock ${at} really does carry ${got.last[at] ? 'the last byte, ' : 'a byte, '}${got.data[at]}. Nothing wrong with it.`, 'warn');
+      };
+      for (const n of s.from) ring(n, at, 'tb-ask', asks).addEventListener('click', () => choose(n));
+      buttons([
+        ...s.from.map((n: string) => ({ html: code(`${n} = ${got[n][at]}`), act: () => choose(n) })),
+        { html: "None, they're all right", act: () => {
+          if (path[i + 1]) return say(`One of them is wrong. ${s.from.filter((n: string) => RULE[n]).map((n: string) => RULE[n]).join(' ')} Check that against the bytes above.`, 'warn');
+          finish(at);
+        } },
+      ]);
+    }
+
+    function finish(at: number) {
+      phase = 'done';
+      asks.replaceChildren();
+      cursor = at; status();
+      say(`<b>Found it.</b> Right inputs, wrong output, so the bug is in this line: ${code(signals[path[i].name].line)} It believes ${code('last')} at clock ${at} even though ${code('valid')} is 0. The design thinks packet 3 is over, starts again from the next byte, and loses 5 + 7 = 12. The test noticed ${fail - at} clocks later.`, 'good');
+      $('[data-q]').innerHTML = '';
+      buttons([{ html: 'Walk it again', act: reset }]);
+    }
+
+    function reset() {
+      stop();
+      rings.replaceChildren(); asks.replaceChildren();
+      svg.querySelectorAll('.wrong').forEach((x) => x.classList.remove('wrong'));
+      i = 0; cursor = fail;
+      mark('total', fail);
+      askWhich(`Packet 3 is 5, 7, 8, 2, 6, 4. That's ${expected[2]}, so the test is right and ${code('total')} is wrong. `);
+    }
+    reset();
+  });
+</script>
