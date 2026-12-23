@@ -1,4 +1,6 @@
 // Small motion helpers. Everything respects prefers-reduced-motion.
+import { swapBeforeLeaving, updateWaiting } from '../offline/client.js';
+
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Scroll progress: drives --p (0..1) on the header bar and the pixel % readout. */
@@ -120,7 +122,6 @@ export function pageTransitions() {
     else { run(canvas, false, 560, null); requestAnimationFrame(() => root.classList.remove('pt-in')); }
   }
   addEventListener('pageshow', (e) => { if (e.persisted) { root.classList.remove('pt-in'); canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); } });
-  if (still()) return;
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a');
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -129,8 +130,13 @@ export function pageTransitions() {
     const url = new URL(a.href, location.href);
     if (url.origin !== location.origin) return;
     if (url.pathname === location.pathname && url.hash) return;
+    // With no motion there's nothing to play, but a waiting version still comes in on the way.
+    const quiet = still();
+    if (quiet && !updateWaiting()) return;
     e.preventDefault();
+    const ready = swapBeforeLeaving();
+    if (quiet) { ready.then(() => { location.href = url.href; }); return; }
     setTop();
-    run(canvas, true, 360, () => { sessionStorage.setItem(KEY, '1'); location.href = url.href; });
+    run(canvas, true, 360, async () => { await ready; sessionStorage.setItem(KEY, '1'); location.href = url.href; });
   });
 }

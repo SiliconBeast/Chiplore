@@ -8,8 +8,8 @@
 //            page asks for one of their files (or from the /offline/ page)
 //   runtime  anything else same-origin the site loads (fallback font formats)
 // A new deploy installs a new worker next to the old one. It reuses every file
-// whose hashed name it already has, then waits until the student presses Reload,
-// so a lesson never swaps under them halfway through.
+// whose hashed name it already has, then waits until the student presses Reload or
+// opens another page, so a lesson never swaps under them halfway through.
 
 const M = self.__CHIPLORE_MANIFEST__;
 const ORIGIN = self.location.origin;
@@ -63,7 +63,21 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+/** Is Chiplore open in at most one tab? */
+async function alone() {
+  const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  return tabs.filter((c) => new URL(c.url).pathname.startsWith(M.base)).length <= 1;
+}
+
 self.addEventListener('message', (event) => {
+  const type = event.data?.type;
+  if (type === 'alone' || type === 'swap-if-alone') {
+    event.waitUntil((async () => {
+      const yes = await alone();
+      event.ports[0]?.postMessage(yes);
+      if (yes && type === 'swap-if-alone') await self.skipWaiting();
+    })());
+  }
   if (event.data?.type === 'skip-waiting') self.skipWaiting();
   if (event.data?.type === 'version') event.source?.postMessage({ type: 'version', version: M.version });
 });
