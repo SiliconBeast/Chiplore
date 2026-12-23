@@ -26,6 +26,7 @@ npm run test:all     #    all of the above, in order
 | `tests/gym/hunt.test.js` | debugging gym, write the test: our testbench is quiet on the working design and catches every broken copy on several seeds, the starter doesn't, Verilator accepts both |
 | `tests/daily/` | the daily bug: every bug shows, both wrong fixes fail, the broken line is where things first go wrong; the calendar; days, streaks and the shared text |
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
+| `tests/place.test.js` | the bookmark: what finishes a page, what a course offers next |
 | `tests/sv/semantics.test.js` | the SV teaching simulator: pre-edge reads, virtual dispatch, mailboxes, fork, uniform randomize and solve-before odds, SVA attempts, coverage bins |
 | `tests/sv/labs.test.js` | every SV lab: starter misses its goal, solution meets it on several seeds, Verilator (WASM) accepts both |
 | `tests/sv/designs.test.js` | every SV lab design's JS model matches its Verilog (Yosys + netlist sim) over 400 random cycles |
@@ -55,6 +56,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | file | what a student does |
 |---|---|
 | `pages.spec.js` | opens every page in `dist/`, scrolls through it; the 404 page; course counts come from the data |
+| `place.spec.js` | stops partway through a lesson, finishes it, solves a practice: the home page and course page offer the right next step |
 | `mobile.spec.js` | every page at 390 px wide: nothing scrolls sideways (wide code, waves and tables scroll in their own box) |
 | `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; fails and then solves the Lab; negates a byte, flips a NAND, a Karnaugh map, a mux, a pair of latches and four flip-flops |
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
