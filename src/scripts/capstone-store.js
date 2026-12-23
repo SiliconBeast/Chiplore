@@ -16,6 +16,7 @@ export function markPassed(id, code) {
   const first = !all[id];
   all[id] = { code, at: Date.now() };
   write(PASSED, all);
+  try { window.dispatchEvent(new CustomEvent('chiplore:passed', { detail: { id } })); } catch { /* not in a browser */ }
   return first;
 }
 

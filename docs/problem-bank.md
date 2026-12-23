@@ -98,6 +98,7 @@ Streams for data-carrying inputs (`uart`, `text`, `tone`, `strobe`), pulses on n
 Then run:
 
 ```
+npm run chip:gates                        # gives a new problem its size on Your chip
 npm test                                  # all of tests/
 PROBLEM=decade-counter node --test tests/judge/problems.test.js
 ```
