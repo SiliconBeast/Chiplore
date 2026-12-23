@@ -1,0 +1,51 @@
+---
+// The picked roadmap as a climb: a step per stage with a small working model on it, and at the top what you'd
+// make. Pictures of the models here; the real ones with a GPU (lib/figures3d/climb.js).
+import Stage3D from './Stage3D.astro';
+import { climb } from '../data/climb.js';
+import { u } from '../lib/url.js';
+interface Props { roles: any[] }
+const { roles } = Astro.props;
+const data = roles.map((r) => ({ id: r.id, stages: r.stages.map((s: any) => ({ name: s.name, units: s.units })) }));
+---
+<div class="climb" data-climb>
+  <Stage3D label="The roadmap as a flight of steps, one per stage, with a model of what each one teaches." hint="Pick a step, or drag to turn">
+    {roles.map((r, i) => {
+      const c = climb[r.id as keyof typeof climb], n = c.steps.length;
+      return (
+        <ol class="flight" data-flight={r.id} hidden={i !== 0} style={`--n: ${n + 1}`}>
+          {[...c.steps, c.top].map((art, s) => (
+            <li style={`--i: ${s}`} data-step={s} class:list={{ top: s === n }}>
+              <button type="button">
+                <img src={u(`/art/${art}.webp`)} width="224" height="224" alt="" loading={i ? 'lazy' : 'eager'} decoding="async" />
+                <span class="slab">{(r.stages[s]?.units ?? []).map((_: string, k: number) => <i data-lamp={k}></i>)}</span>
+                <span class="name">{r.stages[s]?.name ?? c.made}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      );
+    })}
+  </Stage3D>
+  <script type="application/json" data-roles set:html={JSON.stringify(data)}></script>
+</div>
+<style>
+  .climb { margin-top: 20px; }
+  .flight { list-style: none; margin: 0; padding: 0 0 28px; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 14px; height: 440px; align-items: end; box-sizing: border-box; }
+  .flight[hidden] { display: none; }
+  li { transform: translateY(calc((var(--n) - 1 - var(--i)) * 34px - (var(--n) - 1) * 34px)); }
+  button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  img { display: block; width: min(100%, 150px); height: auto; margin: 0 auto -10px; transition: transform var(--base) var(--ease); }
+  button:hover img, button:focus-visible img { transform: translateY(-6px); }
+  .slab { display: flex; gap: 8px; align-items: center; justify-content: center; height: 26px; border-radius: 3px; background: var(--raised, #141C27); border-bottom: 3px solid #3A4A5E; }
+  .slab i { width: 8px; height: 8px; border-radius: 50%; background: #56657B; }
+  li:global(.is-done) .slab { border-color: var(--accent); }
+  li:global(.is-next) .slab { border-color: var(--gold); }
+  .name { display: block; margin-top: 8px; font-size: 13.5px; font-weight: 500; line-height: 1.35; min-height: 2.7em; }
+  /* Six steps don't fit side by side on a phone, so there the climb is only shown when it can be 3D. */
+  @media (max-width: 720px) {
+    .climb:not(:global(.solid)) { display: none; }
+    .flight { height: 600px; visibility: hidden; }
+  }
+  @media (prefers-reduced-motion: reduce) { img { transition: none; } }
+</style>

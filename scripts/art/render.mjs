@@ -1,9 +1,9 @@
 // Draws the course icons into public/art/: a still and a hover strip for each. Run `npm run art` after
-// changing scripts/art/models.js, look at the result, and commit it. Add names to draw only those.
+// changing models.js or props.js in src/lib/figures3d/, look at the result, and commit it. Add names to draw only those.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
-import { FRAMES, SIZE } from '../../src/lib/art.js';
+import { FRAMES, PROPS, SIZE } from '../../src/lib/art.js';
 
 const root = new URL('../../', import.meta.url).pathname, out = `${root}public/art/`;
 mkdirSync(out, { recursive: true });
@@ -19,7 +19,7 @@ let total = 0;
 for (const name of await page.evaluate(() => window.names)) {
   if (want.length && !want.includes(name)) continue;
   const shot = await page.evaluate(([n, s, f]) => window.draw(n, s, f, 0.8), [name, SIZE, FRAMES]);
-  for (const [kind, suffix] of [['still', ''], ['strip', '-strip']]) {
+  for (const [kind, suffix] of PROPS.includes(name) ? [['still', '']] : [['still', ''], ['strip', '-strip']]) {
     const buf = Buffer.from(shot[kind].split(',')[1], 'base64');
     writeFileSync(`${out}${name}${suffix}.webp`, buf); total += buf.length;
   }
