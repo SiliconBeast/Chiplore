@@ -274,6 +274,90 @@ export const cards = {
       why: 'In a uniform dielectric k_L = k_C, and far-end noise is proportional to their difference. Near-end noise is proportional to their sum, so it stays.',
     },
   ],
+  'the-fetch-execute-loop': [
+    {
+      q: 'A loop in a program runs again. What did the CPU do differently from an ordinary instruction?',
+      options: ['It loaded pc + imm into the pc instead of pc + 4', 'It copied the loop body in memory', 'It reset itself', 'It switched to a loop mode'],
+      answer: 0,
+      why: 'A loop is a branch that goes backwards. The pc gets a smaller address, and the CPU fetches from there with no idea it has been there before.',
+    },
+    {
+      q: 'Program A runs 1,000 instructions at CPI 1 with a 10 ns clock. Program B runs 1,000 at CPI 4 with a 2 ns clock. Which finishes first?',
+      options: ['A', 'B', 'They tie', 'You need the program to know'],
+      answer: 1,
+      why: 'A takes 1,000 x 1 x 10 = 10,000 ns. B takes 1,000 x 4 x 2 = 8,000 ns. CPI alone never tells you who wins.',
+    },
+  ],
+  'risc-v-instructions': [
+    {
+      q: 'You need to add 5,000 to a register. Why won\'t a single addi do?',
+      options: ['Its constant is 12 signed bits, so it stops at 2047', 'addi only takes even numbers', 'addi can\'t write the register it reads', 'It would, there is no problem'],
+      answer: 0,
+      why: 'Twelve signed bits reach from -2048 to 2047. Bigger constants take a lui for the top 20 bits and an addi for the rest.',
+    },
+    {
+      q: 'Bit 30 tells add from sub. Why must control ignore it for addi?',
+      options: ['Bit 30 is part of the constant there, and any negative constant sets it', 'addi has no bit 30', 'addi always subtracts', 'It is reserved'],
+      answer: 0,
+      why: 'In I-type instructions bits 31 to 20 are the constant. Copy bit 30 into the ALU op and addi x1, x1, -1 becomes a subtract of -1. Only the right shifts keep a flag there.',
+    },
+  ],
+  'the-alu': [
+    {
+      q: 'Why does RISC-V have slt and sltu, but only one add?',
+      options: ['Two\'s complement addition gives the same bits either way; comparing doesn\'t', 'Unsigned adds are done in software', 'add checks the sign itself', 'There wasn\'t room for another'],
+      answer: 0,
+      why: 'The same adder is right for signed and unsigned. But 0xFFFFFFFF is the biggest unsigned number and also -1, so "less than" has two answers.',
+    },
+    {
+      q: 'x5 holds -16. What does shifting it right by 2 with sra give?',
+      options: ['-4', '4', '1073741820', '0'],
+      answer: 0,
+      why: 'sra fills the gap with copies of the sign bit, so it divides by 4 and keeps the sign. srl fills with zeros and gives 1073741820.',
+    },
+  ],
+  'the-register-file': [
+    {
+      q: 'A register file needs two read ports and one write port. Why?',
+      options: ['An instruction like add reads two registers and writes one', 'One read port is a spare', 'For the pc', 'To read upper and lower halves'],
+      answer: 0,
+      why: 'To do add x3, x1, x2 in one clock, both values have to come out at once. Each read port is its own 32-to-1 mux on the same registers.',
+    },
+    {
+      q: 'What does add x5, x6, x0 do?',
+      options: ['Copies x6 into x5', 'Clears x5', 'Swaps x5 and x6', 'Nothing, x0 can\'t be read'],
+      answer: 0,
+      why: 'x0 always reads as 0, so this is x5 = x6 + 0. It saves having a copy instruction at all. Assemblers spell it with addi and call it mv.',
+    },
+  ],
+  'branches-and-jumps': [
+    {
+      q: 'What does jal x1, target leave in x1?',
+      options: ['pc + 4, the way back', 'The target address', 'The old value of x1', '0'],
+      answer: 0,
+      why: 'A call has to remember where to come back to. The function returns with jalr x0, 0(x1), which jumps to that address and saves nothing.',
+    },
+    {
+      q: 'x6 holds 0xFFFFFFFF and x7 holds 1. Which of these branches goes?',
+      options: ['blt x6, x7', 'bltu x6, x7', 'beq x6, x7', 'bgeu x7, x6'],
+      answer: 0,
+      why: 'Signed, 0xFFFFFFFF is -1, and -1 is less than 1. Unsigned it is the biggest number there is, so bltu does not go.',
+    },
+  ],
+  'the-single-cycle-datapath': [
+    {
+      q: 'In a single-cycle CPU, which instruction usually sets the clock period?',
+      options: ['lw', 'add', 'jal', 'sw'],
+      answer: 0,
+      why: 'A load fetches, reads a register, adds, reads the data memory and writes back. It uses every part in a row, and everybody else waits for it.',
+    },
+    {
+      q: 'While an add runs, what is on the output of the data memory?',
+      options: ['Some value, which the write-back mux ignores', 'Nothing, it is switched off', 'The result of the add', 'Always 0'],
+      answer: 0,
+      why: 'Wires always carry something. Control picks the ALU at the write-back mux and keeps the memory\'s write enable off, so whatever the memory says does no harm.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */

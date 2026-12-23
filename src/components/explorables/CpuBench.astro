@@ -1,0 +1,31 @@
+---
+// A real CPU running a program, one clock at a time: Chiplore's reference design from the
+// "A CPU, from the ALU up" capstone, in the shared simulator. See docs/cpu-course.md.
+import './xp.css';
+import '../../styles/cpu.css';
+import { u } from '../../lib/url.js';
+interface Props { program?: string; prompt?: string }
+const { program = 'sum', prompt = 'Press Step and follow the dots. One press is one clock.' } = Astro.props;
+---
+<figure class="xp" data-cpubench data-program={program} data-src={u('/riscv/cpu.json')}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · A CPU at work</p>
+    <p class="caps quiet">real Verilog, simulated here</p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div data-bench><p class="quiet" style="margin-top: 16px; font-size: 14px">Loading the CPU…</p></div>
+</figure>
+
+<script>
+  import { mountCpuBench } from '../../scripts/cpu-bench.js';
+  import { Simulator } from '../../sim/index.js';
+  let netlist: Promise<any> | null = null;     // shared by every bench on the page
+  const start = (root: HTMLElement) => {
+    const box = root.querySelector<HTMLElement>('[data-bench]')!;
+    netlist ??= fetch(root.dataset.src!).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+    netlist.then((n) => mountCpuBench(box, { sim: () => new Simulator(n, { top: 'cpu' }), program: root.dataset.program }))
+      .catch(() => { netlist = null; box.innerHTML = '<p class="quiet" style="margin-top: 16px; font-size: 14px">The CPU didn’t load. Check your connection and reload the page.</p>'; });
+  };
+  const seen = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); start(e.target as HTMLElement); } }, { rootMargin: '400px' });
+  document.querySelectorAll<HTMLElement>('[data-cpubench]').forEach((r) => seen.observe(r));
+</script>

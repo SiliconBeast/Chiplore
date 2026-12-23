@@ -142,14 +142,14 @@ The course nobody else teaches properly for free. It goes all the way from "why 
 
 ## 3. Computer architecture (course `computer-architecture`)
 
-**Unit 1.** How a program becomes signals: ISA, RISC-V base integer set, assembly
-**Unit 2.** A single-cycle RISC-V datapath, built piece by piece
-**Unit 3.** Pipelining: hazards, forwarding, stalls, branch prediction
-**Unit 4.** Memory: SRAM cells, caches, locality, the memory wall
-**Unit 5.** Buses and interconnect: APB, AXI, ready/valid handshakes
-**Unit 6.** Virtual memory, interrupts, privilege
-**Unit 7.** Out-of-order and superscalar, as ideas you can reason about
-**Project.** A 5-stage RISC-V core on FPGA
+Unit 1 is written. The full plan, and how the parts work, is in [cpu-course.md](cpu-course.md).
+
+**Unit 1.** A CPU in one clock: the fetch-execute loop, RISC-V instructions, a single-cycle RV32I core built in six stages
+**Unit 2.** Five instructions at once: pipelining, hazards, forwarding, stalls, branch prediction
+**Unit 3.** Memory is far away: locality, caches, write policies
+**Unit 4.** Talking to the rest of the chip: ready/valid, APB, AXI, traps and interrupts
+**Unit 5.** Running compiled code: calling convention, the rest of RV32I, C on the learner's own core on an FPGA
+**Unit 6.** More than one per clock: superscalar and out-of-order, as ideas you can reason about
 
 ## 4. Verification (course `verification`)
 

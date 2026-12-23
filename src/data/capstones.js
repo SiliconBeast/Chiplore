@@ -163,6 +163,24 @@ export const capstones = [
       about: 'Open a serial terminal at 57600 baud, at least 34 characters wide and 26 lines tall. The glider moves one generation a frame, about four a second. The LEDs count generations.',
     },
   },
+  {
+    slug: 'riscv-cpu',
+    title: 'A CPU, from the ALU up',
+    short: 'A RISC-V processor',
+    art: 'arch',
+    course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },
+    blurb: 'An ALU, 32 registers, a decoder and a program counter, each built and checked on its own, then wired into a processor that runs real programs.',
+    builds: 'A 32-bit RISC-V CPU that finishes one instruction every clock: arithmetic, loads and stores, branches, jumps and function calls.',
+    payoff: 'Write a program in assembly, or pick one of ours, and step it through your CPU. Every wire that matters lights up, and the first wrong value is pointed out.',
+    skills: ['The single-cycle datapath', 'RISC-V instructions'],
+    level: 'Intermediate',
+    hours: 5,
+    board: {
+      top: 'cpu_board',
+      see: 'Your CPU says hello in a serial terminal, then prints a table of squares it works out itself.',
+      about: 'Open a serial terminal at 57600 baud. The program in the ROM greets you and prints the squares of 0 to 15, over and over, and the LEDs show the last number it finished. All of it, the waiting included, is instructions running on your CPU. It fills about 80% of the iCEBreaker\'s FPGA, so expect that build to take several minutes. The Tang Nano 9K has more room.',
+    },
+  },
 ];
 
 export const capstoneBySlug = Object.fromEntries(capstones.map((c) => [c.slug, c]));

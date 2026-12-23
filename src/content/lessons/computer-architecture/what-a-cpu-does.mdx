@@ -1,0 +1,94 @@
+---
+title: What a CPU does all day
+course: computer-architecture
+unit: 1
+order: 1
+minutes: 12
+art: arch
+level: Intermediate
+skill: The fetch-execute loop
+summary: A processor does one very simple thing, over and over. Watch a real one do it, a clock at a time.
+next:
+  title: Reading a RISC-V instruction
+  href: /learn/computer-architecture/reading-an-instruction/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import CpuBench from '../../../components/explorables/CpuBench.astro';
+
+Suppose you want a circuit that adds up the numbers from 1 to 10. You could build one: a register, an adder and a counter that stops. It would work, and it could never do anything else. Next week you want to sort a list, and you're back at the bench building another circuit.
+
+A processor is the way out. Build **one** circuit whose job is to read a list of small steps from a memory and carry them out. To change what it does, change the list.
+
+## Three things and a loop
+
+You've met all the parts already. A CPU needs:
+
+- a **program memory**, holding the steps. Each step is an **instruction**, and an instruction is just a 32-bit number.
+- a **program counter**, or pc: a register holding the address of the instruction it's on.
+- **registers** for the numbers it's working with, and an adder and friends (the **ALU**) to work on them. On a RISC-V CPU there are 32 registers, x0 to x31.
+
+And it does this, forever:
+
+1. Fetch the instruction at pc.
+2. Read the registers it names.
+3. Do the sum it asks for.
+4. Write the answer to a register.
+5. Move pc to the next instruction.
+
+That's the whole job. There's no step where it understands the program. It's a state machine whose state is the pc and the registers, and the instruction decides what the next state is.
+
+## Watch one
+
+This is a real CPU: about 200 lines of Verilog, the one you'll build in this unit, running in a simulator on this page. It's adding 1 to 10. The two boxes with a small arrowhead at the bottom, `pc` and `regfile`, are the ones with a clock. Everything between them is plain logic.
+
+<CpuBench />
+
+Step through the first five or six clocks and look for three things.
+
+**Not every wire is used every time.** `li x5, 0` doesn't need memory, and a branch doesn't write a register. The grey wires still have some value on them. Nobody is listening.
+
+**The loop is a wire.** When `ble` finds that x6 hasn't passed x7 yet, the next pc comes from `pc + imm` instead of `pc + 4`, and the CPU goes back up the page. That's all a loop is.
+
+**A program doesn't end.** The CPU has no idea it's finished. It fetches the next instruction whatever happens, so our programs finish with a jump to itself, which keeps it busy doing nothing.
+
+<Note term="Assembly">A readable spelling of machine instructions, one line each. `add x5, x5, x6` means x5 = x5 + x6: the answer goes in the first register named. An **assembler** turns each line into its 32-bit number.</Note>
+
+Now pick **Print a word** from the list. The same CPU, with a different list of steps, prints letters. Then press **Edit it** and change something. `li x7, 100` in the first program makes it add up 1 to 100.
+
+## How long does it take?
+
+Every instruction here takes exactly one clock. The three `li` lines run once, the three lines of the loop run ten times each, and the last jump runs once before we stop watching:
+
+$$
+3 + 3 \times 10 + 1 = 34\ \text{clocks}
+$$
+
+which is what the counter says. At 100 MHz a clock is 10 ns, so that's 340 ns. In general
+
+$$
+t = N \times \mathrm{CPI} \times T_{clk}
+$$
+
+where $N$ is the number of instructions run, $\mathrm{CPI}$ is how many clocks each one takes on average, and $T_{clk}$ is the clock period. Ours has $\mathrm{CPI} = 1$. Everything in this course, pipelines, caches and all, is somebody attacking one of those three numbers and trying not to make the other two worse.
+
+<InSilicon>
+One instruction per clock isn't the only choice, or even the usual one for small chips. PicoRV32, an open RISC-V core used in many FPGA projects, spends several clocks on each: 3 for an add and 5 for a load, about 4 on average. In return its clock can be fast, because each clock has little to do.[^pico]
+
+SERV goes to the other end. It handles **one bit at a time**, so a 32-bit add takes at least 32 clocks, and the whole CPU fits in about 200 lookup tables on a small Lattice FPGA. When all you need is something to blink a light and check a sensor, that's plenty.[^serv]
+</InSilicon>
+
+<Quiz
+  skill="The fetch-execute loop"
+  question="A program runs 1,000 instructions on a CPU with a CPI of 4 and a 200 MHz clock. How long does it take?"
+  options={['5 µs', '20 µs', '1.25 µs', '80 µs']}
+  answer={1}
+  right="Right. 1,000 × 4 = 4,000 clocks, and each is 5 ns."
+  wrong="Work out the number of clocks first, then multiply by the clock period. A 200 MHz clock ticks every 5 ns."
+/>
+
+Those 32-bit numbers in the program memory aren't arbitrary. The next lesson takes one apart.
+
+[^pico]: PicoRV32 README, "Cycles per Instruction Performance". https://github.com/YosysHQ/picorv32
+[^serv]: SERV, the bit-serial RISC-V CPU: README with synthesis results per FPGA family. https://github.com/olofk/serv

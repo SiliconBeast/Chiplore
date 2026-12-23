@@ -1,0 +1,94 @@
+---
+title: Reading a RISC-V instruction
+course: computer-architecture
+unit: 1
+order: 2
+minutes: 11
+art: arch
+level: Intermediate
+skill: RISC-V instructions
+summary: 32 bits have to say what to do, to which registers, and with what number. How RISC-V fits it in, and why some of it looks scrambled.
+next:
+  title: "Build it: the ALU"
+  href: /capstones/riscv-cpu/alu/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import InstructionBits from '../../../components/explorables/InstructionBits.astro';
+
+`0x00628293`. To the program memory it's a number like any other. To the CPU it means `addi x5, x5, 6`. Something has to turn one into the other, and that something is made of gates, sits at the very front of every clock, and makes everything behind it wait. So the way instructions are written down matters a lot. A messy format costs you speed on every instruction you ever run.
+
+## What has to fit
+
+Take `add x3, x1, x2`. It has to say "add", and name three registers. There are 32 registers, so each name takes $\log_2 32 = 5$ bits. That's 15 bits gone, with 17 left for saying what to do.
+
+`addi x5, x5, -1` has only two registers, but it carries a number. A number built into an instruction is called an **immediate**. A store has two registers and a number, and no destination. A long jump wants as much number as it can get.
+
+One layout can't suit all of those, so RISC-V has a few, called **formats**.
+
+<InstructionBits />
+
+You should have found that they never move. `rs1`, the first register to read, is in bits 19 to 15 whenever there is one. `rs2` is always in 24 to 20, and `rd`, the one to write, in 11 to 7.
+
+That's worth a lot. The register file can start reading straight away, using bits 19 to 15 as an address, **before** anybody knows what the instruction is. If it turns out there was no `rs1`, the value gets ignored. No harm done, and no time lost.
+
+## What to do
+
+The bottom seven bits are the **opcode**. It says what kind of instruction this is, and so which format the rest is in. Within a kind, `funct3` picks the exact one, and for a few of them `funct7` splits it once more. `add` and `sub` differ in a single bit, bit 30.
+
+<div style="overflow-x: auto">
+
+| | funct7 | rs2 | rs1 | funct3 | rd | opcode |
+| --- | --- | --- | --- | --- | --- | --- |
+| `add x3, x1, x2` | 0000000 | 00010 | 00001 | 000 | 00011 | 0110011 |
+| `sub x3, x1, x2` | 0100000 | 00010 | 00001 | 000 | 00011 | 0110011 |
+
+</div>
+
+<Note term="Decoding">Working out from the instruction bits what every mux and write enable in the CPU should do. In RISC-V it's a small truth table on the opcode. You'll write it in stage 5.</Note>
+
+## A small number in a big register
+
+Registers are 32 bits and the immediate in an `addi` is 12, so it has to be stretched. Copy its top bit, the sign, into every place above it. Twelve bits of −1 is `1111 1111 1111`, and stretched to 32 bits it's all ones, which is still −1. That's **sign extension**.
+
+Twelve signed bits run from
+
+$$
+-2^{11} = -2048 \quad\text{to}\quad 2^{11} - 1 = 2047
+$$
+
+What if you need 100,000? Use two instructions. `lui` puts 20 bits at the top of a register and zeros below, and `addi` fills in the rest:
+
+$$
+100000 = 24 \times 4096 + 1696
+$$
+
+So `lui x5, 24` and then `addi x5, x5, 1696`. The assembler hides this behind `li`. Go back to the CPU in the last lesson, put `li x5, 100000` in a program, and the listing shows it as two instructions.
+
+## The scrambled ones
+
+Pick `beq` or `jal` in the figure and look at the wires. The constant is chopped up and out of order, and it looks like a mistake.
+
+Compare a branch with a store. They have the same fields in the same places. The only difference is that instructions sit at even addresses, so a branch distance is always even and its bit 0 is always 0. Rather than waste a bit saying so, RISC-V uses that spot for something else.
+
+The obvious way would be to shift the whole number along by one. Then **every** bit of the immediate would sit somewhere different for a branch than for a store, and every one of them would need a mux to choose. RISC-V moves just one bit: bit 11 goes where bit 0 was. All the others stay where they were, and their wires can be shared.
+
+<InSilicon>
+The RISC-V spec says why the format is like this. The sign bit is always in bit 31, so that sign extension can start while the instruction is still being decoded. The register numbers stay put because decoding them is usually on the critical path. And the branch immediate is stored rearranged, instead of being shifted in hardware, to cut the fan-out of the instruction bits and the cost of the muxes.[^spec]
+
+The software that writes these bits does the unscrambling once, when the program is built. The hardware reads them back every clock.
+</InSilicon>
+
+<Quiz
+  skill="RISC-V instructions"
+  question="Why can a RISC-V CPU read its registers before it has finished decoding the instruction?"
+  options={['Every instruction uses three registers', 'The register numbers are in the same bits in every format that has them', 'The registers are faster than the decoder', 'The assembler puts the register values in the instruction']}
+  answer={1}
+  right="Right. Bits 19 to 15 and 24 to 20 go straight to the register file. If the instruction didn't want them, the values are ignored."
+  wrong="Look at the blue fields in the figure as you change instruction. What do rs1 and rs2 do?"
+/>
+
+You know enough to build one now. Six stages, starting with the part that does the sums.
+
+[^spec]: The RISC-V Instruction Set Manual, Volume I, "RV32I Base Integer Instruction Set": base instruction formats and immediate encoding variants. https://github.com/riscv/riscv-isa-manual

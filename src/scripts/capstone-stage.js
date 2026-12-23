@@ -9,6 +9,7 @@ import { judge } from '../lib/judge/index.js';
 import { record } from './progress.js';
 import { sendCapstone } from './capstone-board.js';
 import { showValue } from '../lib/judge/compare.js';
+import { disasm } from '../lib/riscv/isa.js';
 import { waveRow, clockRow, mismatchRow, WAVE_DEFS } from '../lib/judge/waves.js';
 
 const ICON = {
@@ -20,7 +21,7 @@ const ICON = {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const PAYOFFS = { raster: () => import('./payoffs/raster.js'), serial: () => import('./payoffs/serial.js'), scope: () => import('./payoffs/scope.js'),
   analyzer: () => import('./payoffs/analyzer.js'), synth: () => import('./payoffs/synth.js'), fifo: () => import('./payoffs/fifo.js'),
-  motor: () => import('./payoffs/motor.js'), packet: () => import('./payoffs/packet.js'), life: () => import('./payoffs/life.js') };
+  motor: () => import('./payoffs/motor.js'), packet: () => import('./payoffs/packet.js'), life: () => import('./payoffs/life.js'), cpu: () => import('./payoffs/cpu.js') };
 
 export function mountWorkbench(root) {
   const $ = (s) => root.querySelector(s);
@@ -172,8 +173,10 @@ export function mountWorkbench(root) {
         const what = f.message
           ? `cycle ${f.cycle} (${f.t} ns): ${esc(f.message)}`
           : `cycle ${f.cycle} (${f.t} ns): ${esc(f.port)} should be ${esc(showValue(f.want))}, yours is <b>${esc(showValue(f.got))}</b>`;
+        // An input marked `as: riscv` is an instruction, and reads better as one.
+        const asm = P.ports.filter((p) => p.as === 'riscv').map((p) => disasm(parseInt(r.traces.ref.cycles[f.cycle].values[p.name], 2))).join('');
         li.innerHTML = `${ICON.fail}<span style="flex: 1 1 auto">${esc(ph.name)}
-          <span class="detail">${what}<br>inputs: ${esc(f.inputs || 'none')}</span>
+          <span class="detail">${what}${asm ? `<br>instruction: ${esc(asm)}` : ''}<br>inputs: ${esc(f.inputs || 'none')}</span>
           ${ph.pattern ? `<span class="rule amber why-wrong" style="display:block">${esc(ph.pattern.text)}</span>` : ''}</span>
           <a href="#" data-cycle="${f.cycle}">Waves</a>`;
       }

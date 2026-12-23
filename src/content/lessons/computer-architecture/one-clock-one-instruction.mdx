@@ -1,0 +1,78 @@
+---
+title: The clock waits for the slowest
+course: computer-architecture
+unit: 1
+order: 3
+minutes: 10
+art: timing
+level: Intermediate
+skill: The single-cycle datapath
+summary: Your CPU does an instruction every clock, which sounds unbeatable. Then you work out how long the clock has to be.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import ClockBudget from '../../../components/explorables/ClockBudget.astro';
+
+You've got a CPU that finishes an instruction on every single clock. PicoRV32 needs about four. So yours is four times faster? No. It's probably slower, and the reason is in how much has to happen between two clock edges.
+
+## Follow the longest path
+
+Start at the clock edge. The pc changes, and that starts a chain. The program memory looks up the new address. The register file sees the new register numbers and reads. The ALU gets its numbers and works. For a load, the ALU's answer is an address, so now the data memory has to look that up. Its answer goes through the write-back mux and has to be steady at the register file before the next edge.
+
+Nothing in that chain can start before the thing ahead of it is done. So the clock period has to cover all of it:
+
+$$
+T_{clk} \ge t_{fetch} + t_{read} + t_{ALU} + t_{mem} + t_{end}
+$$
+
+$t_{end}$ is the mux plus the register file's setup time. (It includes the pc's own clock-to-output delay too, if you want to be strict.) This is the [timing equation](/Chiplore/learn/timing/the-timing-equation/) again, on the longest path in the design.
+
+Put numbers in. Say each memory takes 2 ns, reading registers 0.5, the ALU 1, and the end 0.3:
+
+$$
+T_{clk} \ge 2 + 0.5 + 1 + 2 + 0.3 = 5.8\ \text{ns} \quad\Rightarrow\quad f \le 172\ \text{MHz}
+$$
+
+An `add` skips the data memory and needs only 3.8 ns. It doesn't get to go early, though. There's one clock and it ticks at the same rate for everybody.
+
+<ClockBudget />
+
+Notice what the memory slider does. It hits `lw` **twice**, once to fetch the instruction and once for the data. And notice that making the ALU quicker barely helps when memory is slow. You could spend a month on a clever adder and gain almost nothing.
+
+<Note term="Critical path">The slowest path between two registers. In a single-cycle CPU it's nearly always a load, because a load uses everything.</Note>
+
+## It also needs an unusual memory
+
+There's a second problem, and it's worse. Your CPU puts an address out and wants the answer back **in the same clock**. That's fine for 32 registers and all right for a few hundred bytes. The large memories built into chips and FPGAs mostly don't work that way: you give them an address on one edge and get the data after the next one. And the main memory of a computer, on its own chips across the board, takes tens of nanoseconds. Call it 60. At 172 MHz that's more than 10 clocks gone, on every instruction, before it's even begun.
+
+So a single-cycle CPU is a very good way to learn what a CPU is, and nobody ships one with a big memory attached.
+
+## Two ways out
+
+**Take several clocks.** Chop the work into short steps, and let each instruction use only the ones it needs. That's what PicoRV32 does. The clock is quick and a load takes more of them than an add.
+
+**Overlap.** Look at the data memory in the figure. It does nothing while the fetch is going on, and the fetch hardware does nothing while the ALU works. At any moment most of your CPU is idle. Put registers between the steps and you can start fetching the next instruction while this one is still in the ALU, like a [pipeline](/Chiplore/learn/timing/pipelining/). Five short steps, five instructions in flight, still one finished every clock, and a clock that's several times faster.
+
+It sounds free. But the second instruction might need the first one's answer, which isn't written yet. And after a branch, you've started fetching instructions without knowing if they're the right ones. Sorting that out is unit 2.
+
+<InSilicon>
+The numbers bear it out. PicoRV32's authors quote 250 to 450 MHz on Xilinx 7-series FPGAs, at about 4 clocks per instruction.[^pico] Per instruction, that's
+
+$$
+\frac{4}{250\ \text{MHz}} = 16\ \text{ns} \quad\text{down to}\quad \frac{4}{450\ \text{MHz}} \approx 8.9\ \text{ns}
+$$
+
+A single-cycle design would have to run at 63 to 113 MHz to keep up, doing two memory look-ups, a register read and a 32-bit add in each clock. So on speed alone it can be a close race. What decides it is size, memory, and what else is on the chip: PicoRV32 is meant to sit beside a bigger design without ever being the part that limits its clock.
+</InSilicon>
+
+<Quiz
+  skill="The single-cycle datapath"
+  question="In the worked example, someone replaces the 1 ns ALU with one that takes 0.5 ns. How much faster can the clock go?"
+  options={['Twice as fast', 'About 9% faster', 'About 50% faster', 'No faster']}
+  answer={1}
+  right="Right. The path goes from 5.8 to 5.3 ns, and 5.8 / 5.3 is about 1.09. The two memories are still in there."
+  wrong="The ALU is only one part of the path. Work out the new total and compare it with 5.8 ns."
+/>
+
+[^pico]: PicoRV32 README: size, clock speed and cycles per instruction. https://github.com/YosysHQ/picorv32

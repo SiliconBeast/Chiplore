@@ -1,0 +1,84 @@
+/* The CPU bench, the datapath and the instruction-bit figure. The markup is built in
+   src/scripts/cpu-*.js, so Astro can't scope these. */
+.cpu-top, .cpu-ctl { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.cpu-pick { display: inline-flex; gap: 12px; align-items: center; }
+.cpu select, .bits-fig select { min-height: 36px; max-width: 100%; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+.cpu-ctl input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1 1 140px; min-width: 100px; height: 28px; margin: 0; background: transparent; cursor: pointer; }
+.cpu-ctl input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--line3); }
+.cpu-ctl input[type="range"]::-moz-range-track { height: 2px; background: var(--line3); }
+.cpu-ctl input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 20px; margin-top: -9px; border: 0; border-radius: 3px; background: var(--accent); }
+.cpu-ctl input[type="range"]::-moz-range-thumb { width: 12px; height: 20px; border: 0; border-radius: 3px; background: var(--accent); }
+.cpu-ctl input[type="range"]:focus-visible { outline: none; }
+.cpu-ctl input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--link); }
+.cpu-ctl input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--link); }
+.cpu-clock { font-size: 13px; color: var(--text3); min-width: 132px; text-align: right; }
+.cpu-edit textarea { display: block; width: 100%; height: 300px; margin-top: 14px; padding: 12px 14px; border: 0; border-left: 2px solid var(--line2); background: transparent; color: var(--text); font-size: 13px; line-height: 1.6; resize: vertical; white-space: pre; overflow: auto; }
+.cpu-edit textarea:focus { outline: none; border-color: var(--accent); }
+.cpu-err { color: var(--red); font-size: 14px; }
+.cpu-fig { margin-top: 16px; overflow-x: auto; }
+.dp { display: block; width: 100%; min-width: 660px; height: auto; }
+.dp text { font-family: var(--mono); font-size: 12px; fill: var(--text3); }
+.dp .dp-box { fill: var(--bg); stroke: var(--line3); stroke-width: 1.5; }
+.dp text.dp-n { font-size: 11.5px; }
+.dp text.dp-v { fill: var(--text); font-size: 12px; }
+.dp .dp-w { fill: none; stroke: var(--line2); stroke-width: 1.5; stroke-linejoin: round; }
+.dp .dp-lit { stroke: var(--link); stroke-width: 2; }
+.dp text.dp-on { fill: var(--link); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; }
+.dp .dp-dot { fill: var(--link); }
+.dp .dp-clk { fill: none; stroke: var(--line3); stroke-width: 1.5; }
+.dp .dp-w.is-wrong { stroke: var(--red); }
+.dp text.is-wrong, .dp .dp-dot.is-wrong { fill: var(--red); }
+.cpu .cpu-say { margin: 14px 0 0; padding-left: 16px; border-left: 2px solid var(--line3); min-height: 3.2em; font-size: 15px; line-height: 1.6; color: var(--body); }
+.cpu .cpu-say.good { border-color: var(--accent); }
+.cpu .cpu-say.bad { border-color: var(--red); }
+.cpu-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 18px 32px; margin-top: 20px; }
+.cpu .cpu-code ol { position: relative; list-style: none; margin: 8px 0 0; padding: 0; max-height: 300px; overflow: auto; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 13px; }
+.cpu .cpu-code li { display: flex; gap: 10px; margin: 0; padding: 3px 8px 3px 10px; white-space: pre; color: var(--text2); }
+.cpu-code .cpu-a { color: var(--text3); }
+.cpu-code .cpu-l { width: 46px; flex: none; color: var(--amber); overflow: hidden; text-overflow: ellipsis; }
+.cpu-code li.is-now { color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.cpu .cpu-state > div + div, .cpu .cpu-state .caps:not(:first-child) { margin-top: 18px; }
+.cpu-regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 0 18px; margin-top: 8px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 13px; }
+.cpu-regs div { display: flex; gap: 10px; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cpu-regs span { color: var(--text3); }
+.cpu-regs b { font-weight: 400; color: var(--text); }
+.cpu-regs i { font-style: normal; color: var(--link); }
+.cpu-regs .is-x b { color: var(--text3); }
+.cpu .cpu-con { margin: 8px 0 0; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--text); font-size: 15px; white-space: pre-wrap; min-height: 2.6em; }
+@media (max-width: 640px) { .cpu-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* Instruction bits, and where each one goes */
+.bits-svg { display: block; width: 100%; min-width: 660px; height: auto; }
+.bits-svg text { font-family: var(--mono); font-size: 12px; fill: var(--text3); }
+.bits-svg text.b { font-size: 14px; fill: var(--text); }
+.bits-svg text.f-imm, .bits-svg text.f-sign { fill: var(--link); }
+.bits-svg text.f-reg { fill: var(--blue); }
+.bits-svg text.f-op { fill: var(--purple); }
+.bits-svg text.wrong { fill: var(--red); }
+.bits-svg path { fill: none; stroke: var(--line3); stroke-width: 1.2; }
+.bits-svg path.f-imm { stroke: var(--link); opacity: .75; }
+.bits-svg path.f-sign { stroke: var(--link); opacity: .28; }
+.bits-svg path.rule-imm { stroke: var(--link); } .bits-svg path.rule-reg { stroke: var(--blue); } .bits-svg path.rule-op { stroke: var(--purple); }
+.bits-row { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.bits-row input[type="text"] { flex: 1 1 200px; min-width: 0; height: 36px; padding: 0 2px; background: transparent; border: 0; border-bottom: 1px solid var(--line3); color: var(--text); font-family: var(--mono); font-size: 15px; }
+.bits-row input[type="text"]:focus { outline: none; border-color: var(--accent); }
+.bits-scroll { overflow-x: auto; margin-top: 16px; }
+
+/* The table benches (ALU, branches, control) */
+.cpu-t { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 14px; }
+.cpu-t th { text-align: left; font-weight: 400; font-size: 13px; color: var(--text3); padding: 6px 14px 6px 0; }
+.cpu-t td { padding: 7px 14px 7px 0; border-top: 1px solid var(--line); color: var(--text2); font-family: var(--mono); font-size: 13px; }
+.cpu-t tr.is-on td { color: var(--text); }
+.cpu-t tr.is-on td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.cpu-t td:first-child { padding-left: 10px; }
+.cpu-t td.wrong { color: var(--red); }
+.cpu-t button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.cpu-in { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; margin-top: 16px; }
+.cpu-in label { display: inline-flex; gap: 10px; align-items: center; font-size: 14px; color: var(--text2); }
+.cpu-in input[type="text"] { width: 128px; height: 36px; padding: 0 2px; background: transparent; border: 0; border-bottom: 1px solid var(--line3); color: var(--text); font-family: var(--mono); font-size: 15px; }
+.cpu-in input[type="text"]:focus { outline: none; border-color: var(--accent); }
+.cpu-in input[aria-invalid="true"] { border-color: var(--red); }
+.cpu-pickregs { display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 0 18px; margin-top: 14px; }
+.cpu-pickregs button { display: flex; justify-content: space-between; gap: 6px; padding: 7px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-family: var(--mono); font-size: 12px; color: var(--text2); cursor: pointer; }
+.cpu-pickregs button span { color: var(--text3); }
+.cpu-pickregs button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }

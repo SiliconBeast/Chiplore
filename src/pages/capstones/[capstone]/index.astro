@@ -34,6 +34,7 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
       </div>
     </div>
     <p class="lead" style="max-width: 680px; margin: 18px 0 0">{cap.builds}</p>
+    {cap.course && <p class="rule green" style="margin: 18px 0 0; max-width: 680px">This is the build half of a course unit. The lessons that go with it are in <a href={u(cap.course.href)}>{cap.course.title}</a>.</p>}
     <p class="caps" style="margin-top: 18px">{stages.length} stages · {checks} graded checks · about {cap.hours} hours · {cap.level.toLowerCase()} · <span data-cap-done>0</span> of {stages.length} passed</p>
   </section>
 

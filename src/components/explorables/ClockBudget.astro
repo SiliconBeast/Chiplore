@@ -1,0 +1,56 @@
+---
+// Every instruction gets the same clock, and the clock has to fit the slowest one.
+import './xp.css';
+const id = `cb-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-clockbudget>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · One clock for everybody</p>
+    <p class="caps quiet">example delays, in <span class="nocase">ns</span></p>
+  </figcaption>
+  <p class="xp-prompt">Make the memory slower. Who has to wait, and who actually uses the time?</p>
+  <div class="xp-fig"><svg viewBox="0 0 700 246" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl"><label for={`${id}-m`}>Each memory</label><input id={`${id}-m`} type="range" min="0.5" max="5" step="0.1" value="2" data-mem /><output data-mem-o></output></div>
+    <div class="xp-ctrl"><label for={`${id}-a`}>ALU</label><input id={`${id}-a`} type="range" min="0.3" max="3" step="0.1" value="1" data-alu /><output data-alu-o></output></div>
+  </div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { el } from '../../lib/explorables/kit.js';
+  import { budget, PARTS } from '../../lib/riscv/budget.js';
+  const shade: Record<string, string> = { fetch: 'var(--text3)', read: 'var(--blue)', alu: 'var(--link)', mem: 'var(--purple)', end: 'var(--line3)' };
+  document.querySelectorAll<HTMLElement>('[data-clockbudget]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const mem = $<HTMLInputElement>('[data-mem]'), alu = $<HTMLInputElement>('[data-alu]'), svg = $<SVGSVGElement>('[data-svg]');
+    const paint = () => {
+      const b = budget({ mem: +mem.value, alu: +alu.value });
+      $('[data-mem-o]').textContent = `${(+mem.value).toFixed(1)} ns`;
+      $('[data-alu-o]').textContent = `${(+alu.value).toFixed(1)} ns`;
+      svg.replaceChildren();
+      const X0 = 52, k = 540 / Math.max(b.period, 6);
+      const t = (x: number, y: number, s: string, o = {}) => { el('text', { x, y, ...o }, svg).textContent = s; };
+      let lx = X0;
+      for (const [p, name] of PARTS) { el('path', { d: `M${lx} 12h12`, stroke: shade[p], 'stroke-width': 6 }, svg); t(lx + 18, 16, name); lx += 34 + name.length * 7.4; }
+      b.rows.forEach((r, i) => {
+        const y = 48 + i * 34;
+        t(0, y + 5, r.name, { class: 'lbl' });
+        let x = X0;
+        for (const [p, ns] of r.parts as [string, number][]) { el('path', { d: `M${x} ${y}H${Math.max(x + 1, x + ns * k - 2)}`, stroke: shade[p], 'stroke-width': 12 }, svg); x += ns * k; }
+        const end = X0 + b.period * k;
+        if (end - x > 3) el('path', { d: `M${x + 2} ${y}H${end - 3}`, class: 'wire', 'stroke-dasharray': '3 5' }, svg);
+        if (end - x > 74) t((x + end) / 2, y - 6, `waits ${(b.period - r.total).toFixed(1)}`, { 'text-anchor': 'middle' });
+      });
+      const xe = X0 + b.period * k;
+      el('path', { d: `M${xe} 30V212`, class: 'edge', style: 'opacity: 1' }, svg);
+      t(xe, 230, `clock edge, ${b.period.toFixed(1)} ns`, { 'text-anchor': xe > 520 ? 'end' : 'middle', class: 'warn' });
+      const add = b.rows[0];
+      const say = $<HTMLElement>('[data-say]');
+      say.className = 'xp-say warn';
+      say.innerHTML = `<b>${Math.round(b.mhz)} MHz, because of lw.</b> It fetches, reads, adds and then goes to memory, ${b.period.toFixed(1)} ns in all. An add is done after ${add.total.toFixed(1)} ns and sits there for the other ${(b.period - add.total).toFixed(1)}.`;
+    };
+    mem.addEventListener('input', paint); alu.addEventListener('input', paint);
+    paint();
+  });
+</script>
