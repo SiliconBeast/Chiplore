@@ -1,0 +1,87 @@
+---
+title: AXI is five handshakes
+course: computer-architecture
+unit: 4
+order: 3
+minutes: 12
+art: arch
+level: Advanced
+skill: Bus protocols
+summary: The bus with the frightening list of signals is the handshake you already know, five times over. The point of it is asking again before the first answer is back.
+next:
+  title: Stopping mid-program and coming back
+  href: /learn/computer-architecture/stopping-and-coming-back/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import BusView from '../../../components/explorables/BusView.astro';
+
+Say a memory needs 5 clocks to find a word. You want four words. On a bus like APB you ask, wait, get your answer, and ask again:
+
+$$
+4 \times (1 + 5) = 24 \text{ clocks}
+$$
+
+The wires are busy for 8 of those. The rest of the time everyone is waiting. A memory chip is rarely that simple, though. It can start looking for the second word while it's still working on the first, if only someone would ask.
+
+## Separate the question from the answer
+
+On APB, one address stays on the wires until its answer is there. **AXI** cuts the two apart. Asking is one handshake, and the answer is another one, later. Between them the address wires are free.
+
+A read uses two of these **channels**:
+
+- **AR**, read address: `arvalid`, `arready` and the address.
+- **R**, read data: `rvalid`, `rready` and the word.
+
+A write uses three:
+
+- **AW**, write address.
+- **W**, write data.
+- **B**, a short answer that says it's done.
+
+Each has its own valid and its own ready, and follows the rule from two lessons ago. If you can read one, you can read all five.
+
+<BusView bus="axi" prompt="Get four words from a memory that needs 5 clocks. Try all three ways and compare the clocks, then look at a store." />
+
+## Three ways to get four words
+
+**One at a time** is APB's way with more wires. 24 clocks.
+
+**In one burst**, a single address goes out with a note that says how many words you want. The first comes after 5 clocks and the others right behind it. 9 clocks.
+
+**Without waiting**, four separate addresses go out in four clocks, and the answers follow in a row. Also 9 clocks. These reads are said to be **outstanding**, or in flight.
+
+If both are just as quick, why have both? A burst uses the address channel once, and leaves it free for someone else. But a burst only works for words that lie next to each other. That's exactly what a cache line is, so your cache from unit 3 would ask for a burst of four. Reads in flight can go anywhere.
+
+The waiting didn't go away. The first word still takes just as long. Its **latency** is the same in all three. What changed is how much arrives per clock once it's going, the **throughput**.
+
+## A store has three parts
+
+Pick **store one word** and look at the address and the data. Both are offered in the first clock. The address is taken at once and the data two clocks later. That's allowed. They're separate channels, and nothing says which comes first.
+
+Many a first AXI design gets this wrong. It waits for the address and only then looks at the data, or the other way round, and it works until the day it's connected to something that sends them in the other order.
+
+The answer on B matters too. When the data has been taken, it's on its way and no more than that. If your program must be sure that a store has arrived, say, before it tells another CPU to go and look, it has to wait for B.
+
+<Note term="IDs">AXI goes one step further. Each request can carry a number, and answers with different numbers may come back in any order, so a quick memory doesn't have to queue behind a slow one. Within one number, the order stays. The next step down is AXI4-Lite: the same five channels, without bursts or IDs, for registers and other simple things.</Note>
+
+## Which one, then?
+
+We put APB in your chip because three slow devices don't need more. A chip with a DDR memory, a GPU and four CPUs has AXI, or something very like it, in the middle, and APB still sits at the edges, for the timers and the LEDs.
+
+<InSilicon>
+The PULP group has an open library of AXI parts. It has crossbars and width converters, and `axi_lite_to_apb`, a bigger relative of the bridge you've just built.[^pulp] In the AXI4 specification, a burst can be up to 256 transfers long, and it may not cross a 4 KB boundary.[^axi] The second rule makes sure that a burst can't start in one device and end in another.
+</InSilicon>
+
+<Quiz
+  skill="Bus protocols"
+  question="A memory needs 10 clocks and can start on a new address every clock. You read 8 words in one burst. How many clocks from the address to the last word, counting both?"
+  options={['18', '88', '80', '10']}
+  answer={0}
+  right="Right. One clock for the address, 10 clocks later the first word, and seven more after that: 1 + 10 + 7 = 18. One at a time it would be 88."
+  wrong="In the figure the memory needs 5 clocks and four words take 9. Where do those 9 come from? Now put in 10 and 8."
+/>
+
+[^pulp]: PULP platform, AXI SystemVerilog modules. https://github.com/pulp-platform/axi
+[^axi]: Arm, AMBA AXI and ACE Protocol Specification, IHI 0022, the section on burst length. https://developer.arm.com/documentation/ihi0022/latest/

@@ -219,6 +219,26 @@ const LAYOUTS: Record<string, { w: number; h: number; boxes: Box[]; wires: Wire[
     ],
     pins: [{ x: 776, y: 106, t: 'slow memory', anchor: 'end' }],
   },
+  'riscv-soc': {
+    w: 780, h: 270,
+    boxes: [
+      { stage: 4, x: 20, y: 87, w: 150, note: 'where was I?' },
+      { stage: 5, x: 220, y: 87, w: 160, note: 'your CPU, interruptible' },
+      { stage: 2, x: 430, y: 87, w: 160, note: 'two clocks to say it' },
+      { stage: 3, x: 430, y: 7, w: 160, note: 'an alarm clock' },
+      { stage: 1, x: 430, y: 167, w: 160, note: 'four places' },
+      { stage: 6, x: 220, y: 207, w: 160, note: 'all of it, wired up' },
+    ],
+    wires: [
+      { d: 'M170 115H220' },
+      { d: 'M380 115H430', label: 'bus', lx: 405, ly: 107 },
+      { d: 'M510 87V63' },
+      { d: 'M430 35H300V87', label: 'irq', lx: 365, ly: 27 },
+      { d: 'M510 143V167' },
+      { d: 'M590 195H776', dur: 0.8 },
+    ],
+    pins: [{ x: 776, y: 186, t: 'serial line', anchor: 'end' }],
+  },
 };
 const L = LAYOUTS[capstone];
 const byStage = Object.fromEntries(stages.map((s) => [s.stage, s]));

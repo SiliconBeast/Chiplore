@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Follow the electron, stills</title>
+<style>
+  @font-face { font-family: 'Doto Variable'; font-weight: 100 900; src: url(/node_modules/@fontsource-variable/doto/files/doto-latin-wght-normal.woff2); }
+  @font-face { font-family: 'Geist Mono Variable'; font-weight: 100 900; src: url(/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2); }
+  body { margin: 0; background: #0D131C; color: #E7EAF0; font-family: 'Geist Mono Variable'; }
+  #view, canvas, #tags { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+  .el-tag { position: absolute; font-size: 13px; opacity: 0; } .el-tag.on { opacity: 1; }
+</style>
+<div id="view"><canvas></canvas><div id="tags"></div></div>
+<script type="module">
+  import { createElectron } from '/src/lib/electron/scene.js';
+  import { unpack } from '/src/lib/electron/pack.js';
+  import { load } from '/src/lib/electron/story.js';
+  window.start = async (packed, a, b) => {
+    const { gates, plan } = unpack(packed);
+    const e = await createElectron({ canvas: document.querySelector('canvas'), labels: document.querySelector('#tags'), gates, plan, still: true });
+    load(e, gates, a, b);
+    await e.start();
+    window.electron = e;
+  };
+</script>

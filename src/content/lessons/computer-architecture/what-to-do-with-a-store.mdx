@@ -8,6 +8,9 @@ art: arch
 level: Advanced
 skill: Write policies
 summary: A load leaves memory as it was. A store makes the cache and the memory disagree, and you get to choose for how long.
+next:
+  title: Ready, valid, and who goes first
+  href: /learn/computer-architecture/ready-and-valid/
 ---
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
@@ -65,7 +68,7 @@ CVA6 lets you choose. Its default 64-bit data cache is write-through, with a wri
   wrong="After the first time round, the counter's line is in the cache. Which of the two still goes to memory?"
 />
 
-That's the last of the big waits. Your computer now has a CPU, a cache and a memory, and every one of them was wired straight to the next. A real chip has dozens of blocks made by different people, and they need an agreement about who speaks when. That's unit 4.
+That's the last of the big waits. Your computer now has a CPU, a cache and a memory, and every one of them was wired straight to the next. A real chip has dozens of blocks made by different people, and they need an agreement about who speaks when. That's [unit 4](/Chiplore/learn/computer-architecture/ready-and-valid/).
 
 [^cva6]: CVA6 default 64-bit configuration, `cv64a6_imafdc_sv39_config_pkg.sv`. https://github.com/openhwgroup/cva6/blob/master/core/include/cv64a6_imafdc_sv39_config_pkg.sv
 [^vex]: VexRiscv README, the data cache (`DBusCachedPlugin`). https://github.com/SpinalHDL/VexRiscv

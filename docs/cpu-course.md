@@ -1,6 +1,6 @@
 # The computer architecture course
 
-Learners build a small RISC-V core in stages and step real programs through it. Units 1 to 3 are written. Units 4 to 6 are a plan, on the course page as "coming" items.
+Learners build a small RISC-V core in stages and step real programs through it. Units 1 to 4 are written. Units 5 and 6 are a plan, on the course page as "coming" items.
 
 ## Unit 1: a CPU in one clock
 
@@ -110,7 +110,54 @@ Two ways and write-back exist only in the model. The lessons use them, and no bu
 | `sort`, six numbers | 309 | 1,639 | 737 | 737 | 357 |
 | `mark`, one store in each of 16 lines | 86 | 390 | 390 | 390 | 654 |
 
-The board program adds up a table along the rows and then down the columns, and prints the clocks for each: 935 and 2,087. The slow memory is a block of Verilog in `board.v` that counts to 20, since neither FPGA has a slow memory inside. It builds to 4,731 of 5,280 cells on the iCEBreaker and 3,235 of 8,640 on the Tang Nano 9K (2026-12-23), and meets timing on both. The iCEBreaker is 90% full, because the cache reads its 32 words without a clock and so they're flip-flops. There's little room left there for unit 4. It has been simulated, not run on a physical board.
+The board program adds up a table along the rows and then down the columns, and prints the clocks for each: 935 and 2,087. The slow memory is a block of Verilog in `board.v` that counts to 20, since neither FPGA has a slow memory inside. It builds to 4,731 of 5,280 cells on the iCEBreaker and 3,235 of 8,640 on the Tang Nano 9K (2026-12-23), and meets timing on both. The iCEBreaker is 90% full, because the cache reads its 32 words without a clock and so they're flip-flops. It has been simulated, not run on a physical board.
+
+## Unit 4: talking to the rest of the chip
+
+| step | where | what the learner gets |
+|---|---|---|
+| Ready, valid, and who goes first | lesson | the handshake, what's lost when a sender gives up, and the deadlock when both sides wait |
+| Take it when you can | capstone stage 1 | `queue`: four letters, with a handshake on each side |
+| Two clocks for a letter | lesson | memory-mapped devices, and APB's setup and access |
+| Two clocks to say it | capstone stage 2 | `apb_bridge`: one flip-flop between the CPU and the bus |
+| An alarm clock | capstone stage 3 | `timer`: a counter, a number to compare it with, and a wire |
+| AXI is five handshakes | lesson | bursts, reads in flight, and why a store has three parts |
+| Stopping mid-program and coming back | lesson | traps, saving registers, and what happens if nobody moves the alarm |
+| Where was I? | capstone stage 4 | `trap_regs`: `mstatus`, `mie`, `mtvec`, `mepc`, `mcause`, `mip` |
+| Stop, and come back | capstone stage 5 | `trap_cpu`: unit 3's `wait_cpu` with one more input, `irq` |
+| The whole chip | capstone stage 6 | `soc`: all of it wired up, then on a board |
+
+The build is the capstone `riscv-soc`. It has no cache in it. The CPU with its cache already takes 90% of the iCEBreaker, and unit 4 is about everything that a cache must stay out of.
+
+### The design
+
+| address | device | store | load |
+|---|---|---|---|
+| `0x1000` | serial port | a letter into the queue, and wait if it's full | bit 0: is there room? |
+| `0x1010` | timer | set the count | the count |
+| `0x1014` | timer | when to interrupt | the same |
+| `0x1020` | LEDs | the low five bits | the same |
+
+Bit 12 of an address means a device. Those go over the bridge and take two clocks or more. The rest is data RAM and answers in the same clock. Only bits 5:4 pick the device, so each one shows up at other addresses too.
+
+`irq` is a level: it's 1 for as long as `count >= compare`. The CPU takes an interrupt in Execute, in place of whatever instruction is there, as if it were a jump. The killed instruction's address goes to `mepc`, everything older finishes, and an empty Execute has to wait for a real instruction, since a bubble has no address to come back to. The handler's first instruction is in Execute 3 clocks later, and `mret` takes 3 to get back.
+
+`csrrw`, `csrrs`, `csrrc`, their immediate forms and `mret` exist only in this unit. The assembler takes them with `assemble(src, { traps: true })`. There are no exceptions: an instruction nobody knows still does nothing. `mtime` and `mtimecmp` are 64 bits in the RISC-V specification, and 32 here.
+
+The hazard unit from unit 2 has never heard of csr instructions. The stage hands it a look-alike `addi` with the same `rs1`, so a learner's own `hazard` works as it is.
+
+`runSoc()` in `soc.js` is the model. A letter keeps the serial line busy for 80 clocks, like `board_tx`.
+
+| program | clocks | interrupts | clocks standing still |
+|---|---|---|---|
+| `ticks`, count to 150 | 661 (616 without interrupts) | 3 | 10 |
+| `mess`, a handler that spoils `x10` | 545, and 326 instead of 5,050 | 2 | |
+| `tidy`, the same with a save | 549 | 2 | |
+| `stuck`, nobody moves the alarm | never ends | | |
+| `wait`, print and wait | 1,028 | 0 | 336 |
+| `both`, print from the handler | 989 | 10 | 31 |
+
+The board program looks for primes below 1,000 and prints them. The timer interrupts it every half second and counts on the LEDs. It works in registers only, so there's no data RAM. It builds to 2,500 of 5,280 cells on the iCEBreaker and 3,472 of 8,640 on the Tang Nano 9K (2026-12-23), and meets timing on both. It has been simulated, not run on a physical board.
 
 ## The parts
 
@@ -128,28 +175,30 @@ The board program adds up a table along the rows and then down the columns, and 
 | `src/lib/riscv/narrate-pipe.js` | one clock of the pipeline in words |
 | `src/lib/riscv/cache.js` | the cache model (lines, ways, write policy), programs on it, and the slow memory |
 | `src/lib/riscv/cached-design.js` | runs a learner's cache, stallable CPU or both, and finds the first difference |
+| `src/lib/riscv/soc.js` | the model of unit 4's chip, what runs a learner's CPU or chip, and the first difference |
 | `src/lib/riscv/predict.js` | the four branch predictors, and the branches a program runs |
 | `src/scripts/cpu-shell.js` | what the benches share: menu, editor, clock controls, listing, registers |
 | `src/scripts/pipe-view.js`, `pipe-bench.js` | instructions against clocks, and the bench around it |
 | `src/scripts/cache-bench.js` | the cache, one load or store at a time |
+| `src/scripts/soc-bench.js` | a program on the chip, one instruction or interrupt at a time |
+| `src/scripts/bus-wave.js` | signals against clocks, for the bus figures and the bridge's bench |
+| `src/lib/explorables/bus.js` | the models behind the handshake, APB and AXI figures |
 | `src/components/explorables/WalkView.astro` | rows against columns, with the words in the cache underlined |
 | `src/scripts/cpu-bits.js` | the instruction-bits figure |
-| `src/scripts/payoffs/cpu.js` | the stage benches of all three capstones |
+| `src/scripts/payoffs/cpu.js` | the stage benches of all four capstones |
 | `src/pages/riscv/cpu.json.js` | the reference CPU, elaborated when the site is built, so the lesson doesn't have to load Yosys |
 
-`tests/riscv/` checks the assembler against words made by GNU `as`, the model against the reference CPU (all four programs and random code), and every hex word in the stage files against the instruction written beside it. `pipeline.test.js` holds the pipeline model to the reference on every clock, checks that it ends programs the way the single-cycle model does, and pins every clock count the lessons quote. `cache.test.js` does the same for the cache, checks two ways and write-back against a plain list of lines, and runs the board program. `tests/capstones/mistakes.test.js` has the classic mistakes, and `e2e/cpu.spec.js` drives the pages.
+`tests/riscv/` checks the assembler against words made by GNU `as`, the model against the reference CPU (all four programs and random code), and every hex word in the stage files against the instruction written beside it. `pipeline.test.js` holds the pipeline model to the reference on every clock, checks that it ends programs the way the single-cycle model does, and pins every clock count the lessons quote. `cache.test.js` does the same for the cache, checks two ways and write-back against a plain list of lines, and runs the board program. `soc.test.js` does it for unit 4's chip, with random programs that are interrupted all the time. `tests/capstones/mistakes.test.js` has the classic mistakes, and `e2e/cpu.spec.js` drives the pages.
 
 ### Changing the board program
 
-`board.s` is what the CPU runs on a real board. Edit it, then run `node scripts/riscv-board-rom.mjs`, which assembles it into the ROM tables of the first two `board.v` files. The cache has a program of its own, `riscv-cache/board.s`, and the same script does that one. A test fails if you forget.
+`board.s` is what the CPU runs on a real board. Edit it, then run `node scripts/riscv-board-rom.mjs`, which assembles it into the ROM tables of the first two `board.v` files. The cache has a program of its own, `riscv-cache/board.s`, and so has unit 4's chip. The same script does all of them. A test fails if you forget.
 
 It builds to 4,242 of 5,280 cells on the iCEBreaker and 3,149 of 8,640 on the Tang Nano 9K (2026-12-23). The size on the iCEBreaker is mostly the register file: 31 x 32 flip-flops and two wide muxes, because its block RAM can't be read without a clock. Place and route there takes several minutes. It has been simulated, not run on a physical board.
 
 ## The plan
 
 Each unit ends with something running, and each starts from a problem the unit before it left behind.
-
-**Unit 4. Talking to the rest of the chip.** Ready and valid, APB, then AXI as five of the same handshake. A timer that interrupts the program, and the few registers needed to come back.
 
 **Unit 5. Running compiled code.** The rest of RV32I, the stack and the calling convention. Build stage: bytes and half-words. Then a C program compiled ahead of time runs on the learner's CPU, in the page and on a board. The open question is how to check it against the official RISC-V architecture tests without shipping a toolchain.
 

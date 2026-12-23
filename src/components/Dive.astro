@@ -49,6 +49,7 @@ const levels = [
             <p class="dive-body">{s.body}</p>
             {i === 4 && <button type="button" class="btn go dive-flip" data-dive-flip>Set the input to <span class="dots" data-dive-next>1</span></button>}
             <a href={u(s.href!)}>{s.course} →</a>
+            {i === 4 && <a class="dive-more" href={u('/electron/')}>Follow a real a + b down here →</a>}
           </div>
         ))}
       </div>
@@ -105,6 +106,7 @@ const levels = [
   .dive-title { margin: 0; font-size: 32px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
   .dive-body { margin: 14px 0 18px; font-size: 17px; line-height: 1.6; color: var(--body); }
   .dive-cap > a { font-size: 15px; font-weight: 500; }
+  .dive-cap > .dive-more { display: block; margin-top: 8px; }
   .dive-cap:not([hidden]) { animation: capIn var(--morph) var(--ease) both; }
   .dive-flip { display: flex; width: max-content; margin: 0 0 18px; }
   @keyframes capIn { from { opacity: 0; } }
