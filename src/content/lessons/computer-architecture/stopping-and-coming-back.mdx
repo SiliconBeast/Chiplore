@@ -56,6 +56,8 @@ The good handlers here do it by loading the old time and adding 200. They don't 
 
 <Note term="Why switch them off?">On the way in, interrupts go off by themselves. If they didn't, the timer's wire would interrupt the handler's first instruction, mepc would be overwritten, and there'd be no way back to the main program. A handler that wants to be interruptible has to save mepc and mstatus first, and then switch them on again.</Note>
 
+The same road serves for things a program does to itself. An instruction that doesn't exist, or one that asks the operating system for help, also saves its address, notes a cause and jumps to `mtvec`. Those are called **exceptions**, and the word for both kinds is **traps**. We only built the interrupt half.
+
 ## What it's for
 
 Look at **Print, and wait for the line**. The letters go out through a queue with four places. The program stores them as fast as it can, and then stands still for 336 clocks, because the line is slow. Then it does its real work. 1,028 clocks altogether.

@@ -28,6 +28,8 @@ export function owners(r) {
   return who;
 }
 
+const count = (n, what) => `${n.toLocaleString('en')} ${what}${n === 1 ? '' : 's'}`;
+
 /**
  * @param {HTMLElement} root
  * @param {{ run?: (prog: any, clocks: number) => any, program?: string }} [o]
@@ -94,7 +96,7 @@ export function mountSocBench(root, { run, program = 'ticks' } = {}) {
     const s = r.steps[at], over = at === last && !diff, d = s.dev, c = s.csr, seen = r.steps.slice(0, at + 1);
     shell.$('[data-now]').style.setProperty('--at', String((s.clock + 0.5) / r.clocks));
     const end = over ? r.clocks : s.clock + 1;
-    shell.$('[data-tally]').textContent = [`clock ${en(end)}`, `${en(seen.filter((x) => x.kind === 'trap').length)} interrupts`, `${en(r.waits.slice(0, end).filter(Boolean).length)} clocks standing still`].join('   ');
+    shell.$('[data-tally]').textContent = [`clock ${en(end)}`, count(seen.filter((x) => x.kind === 'trap').length, 'interrupt'), `${count(r.waits.slice(0, end).filter(Boolean).length, 'clock')} standing still`].join('   ');
     const rows = (list) => list.map(([k, v, on]) => `<tr class="${on ? 'is-on' : ''}"><td>${k}</td><td>${v}</td></tr>`).join('');
     const from = c.mepc >>> 2;
     shell.$('[data-csrs]').innerHTML = rows([
