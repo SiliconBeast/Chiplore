@@ -31,6 +31,7 @@ npm run test:all     #    all of the above, in order
 | `tests/explorables/digital.test.js` | the models behind the digital-logic figures: CMOS switch networks, exact Karnaugh minimisation, latches, shift and count, the mux, reading a byte |
 | `tests/lesson-code.test.js` | Verilog inside lessons keeps its indentation (MDX strips two spaces) |
 | `tests/riscv/` | the RISC-V assembler against GNU `as`, the model against the reference CPU, the pipeline model against the pipelined one, the clock counts in the lessons, the hex words in the stage files, and the board programs |
+| `tests/dive/rig.test.js` | the home page dive: every level at true scale inside its parent, no jump when passing a level, scroll and zoom convert both ways, edges on wires |
 | `tests/placement.test.js` | starting quiz: placement rules, and every route unit has a lesson and two well-formed questions |
 | `tests/capstones/` | every capstone stage builds on the earlier references, classic mistakes are caught, references match their statements, the benches report what the design did, and every board version works in the simulator |
 | `tests/offline/manifest.test.js` | what the service worker precaches, which engine each file belongs to, and that a lesson edit leaves the engine caches alone |

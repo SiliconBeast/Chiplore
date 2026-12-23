@@ -1,8 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import CourseArt from '../components/CourseArt.astro';
-import Zoom from '../components/Zoom.astro';
-import TraceField from '../components/TraceField.astro';
+import Dive from '../components/Dive.astro';
 import Bench from '../components/Bench.astro';
 import { courses, roadmaps } from '../data/courses.js';
 import { u } from '../lib/url.js';
@@ -16,10 +15,7 @@ const starts = [
 const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written');
 ---
 <Base>
-  <section class="hero-band">
-  <TraceField seed={11} fade="left" />
-  <div class="wrap hero">
-    <div class="hero-text">
+  <Dive>
       <p class="kicker blink" data-scramble="intro" style="margin-bottom: 22px">Gate · Chip · Board</p>
       <h1 class="display">
         <span class="w" style="--i:0">Learn</span> <span class="w" style="--i:1">how</span> <span class="w" style="--i:2"><span class="pxw" data-scramble>chips</span></span> <span class="w" style="--i:3">and</span> <span class="w it hl" style="--i:4">circuit boards</span> <span class="w" style="--i:5">really</span> <span class="w" style="--i:6">work.</span>
@@ -30,10 +26,7 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
         <a class="btn" href={u('/roadmaps/')}>See roadmaps</a>
       </div>
       <p class="pixel quiet tagline">No account · open source · free</p>
-    </div>
-    <div class="zoom-hold"><Zoom /></div>
-  </div>
-  </section>
+  </Dive>
 
   <section class="sect band" aria-labelledby="start-title">
   <div class="wrap">
@@ -99,11 +92,7 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
 
 <style>
   .place-line { margin: 28px 0 0; max-width: 640px; font-size: 16px; }
-  .hero-band { position: relative; overflow: hidden; }
-  .hero { position: relative; z-index: 1; pointer-events: none; padding-top: 72px; padding-bottom: 80px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; }
-  .hero > * { pointer-events: auto; }
-  .zoom-hold { background: var(--bg); box-shadow: 0 0 0 24px var(--bg); }
-  .hero-text .lead { margin: 22px 0 0; max-width: 520px; font-size: 19px; }
+  .lead { margin: 22px 0 0; max-width: 520px; font-size: 19px; }
   .hero-ctas { display: flex; gap: 12px; margin-top: 32px; flex-wrap: wrap; }
   .hero-ctas .btn { min-height: 48px; padding: 0 24px; font-size: 16px; }
   @media (max-width: 720px) {
@@ -127,7 +116,6 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
   .course-blurb { display: block; margin-top: 4px; font-size: 15px; line-height: 1.55; }
   .course-meta { display: block; margin-top: 10px; font-size: 13px; color: var(--text3); }
   .course-meta.open { color: var(--link); font-weight: 600; }
-  @media (max-width: 960px) { .hero { grid-template-columns: 1fr; padding-top: 48px; padding-bottom: 56px; gap: 40px; } }
   @media (max-width: 720px) { .sect { padding: 64px 0; } .course-grid { gap: 32px; } }
 </style>
 
