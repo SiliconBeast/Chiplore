@@ -46,7 +46,7 @@ root.addEventListener('sim:result', (e) => {
 
 `src/components/TryIt.astro` does exactly this for the D flip-flop lesson.
 
-## Pages that grade (Lab, problem bank)
+## Pages that grade (the gym, problem bank)
 
 Use `<Verilog manual variant="lab" extraTab={{ id: 'tests', label: 'Tests' }}>`, put the test list in `slot="pane"` and a Submit button in `slot="actions"`, then mount it yourself with a `decorate` hook:
 
@@ -64,7 +64,7 @@ const api = mountBench(root, cfg, startNetlist, {
 
 Two more settings go in `cfg`: `radix` (`{ name: 'bin' | 'dec' | 'hex' }`), and `pickRows`, which makes a click in the plot select that row's signal as well as the time. The wave view itself (`api.waves`) has `setWindow(from, to)` to move along the run and `setTrail([{ name, t }])` to ring the moment each signal went wrong and join the rings in order. The debugging gym uses all of these ([debugging-gym.md](debugging-gym.md)).
 
-`src/pages/lab.astro` is the worked example: the reference answer is compiled at build time (only its netlist ships), both designs run on the same stimulus, and the wave view shows "your pulse" against "expected" with red brackets where they differ.
+`src/components/gym/GymFix.astro` is the worked example.
 
 ## Pieces
 

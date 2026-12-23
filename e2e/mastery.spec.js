@@ -1,15 +1,15 @@
 // Progress: passing work shows up on the course page and in review, and stays in this browser only.
 import { test, expect, setCode } from './helpers.js';
 
-test('solving the Lab lights its skill on the course page and queues it for review', async ({ page }) => {
+test('solving a problem lights its skill on the course page and queues it for review', async ({ page }) => {
   await page.goto('courses/digital-logic/');
   await expect(page.locator('main')).toContainText(/0\s*\/\s*\d+/);
 
-  await page.goto('lab/');
-  const start = await page.locator('[data-lab]').getAttribute('data-start');
-  await setCode(page.locator('[data-lab]'), start.replace('sig & sig_d', 'sig & ~sig_d'));
-  await page.locator('[data-submit]').click();
-  await expect(page.locator('[data-solved]')).toContainText('Solved', { timeout: 60_000 });
+  await page.goto('practice/sequential/edge-detector/');
+  const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
+  await setCode(page.locator('[data-editor]'), solution);
+  await page.locator('[data-run]').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('chiplore:mastery:v2') ?? ''), { timeout: 60_000 }).toContain('the-d-flip-flop');
 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('chiplore:mastery:v2') || '{}'));
   expect(JSON.stringify(stored)).toContain('the-d-flip-flop');

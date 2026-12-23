@@ -4,7 +4,7 @@
 // This is a bookmark, not a grade. Mastery (src/lib/mastery.js) never reads it.
 
 /** Pages that can be an item in a course. */
-export const TRACKED = /^\/(learn\/.+|practice\/.+|gym\/|capstones\/.+\/.+|lab\/|board\/$)/;
+export const TRACKED = /^\/(learn\/.+|practice\/.+|gym\/|capstones\/.+\/.+|board\/$)/;
 
 /** Pages with nothing to pass: opening one is all there is to do. */
 const OPEN_IS_DONE = new Set(['/gym/', '/board/']);

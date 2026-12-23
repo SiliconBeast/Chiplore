@@ -50,7 +50,8 @@ export function valueToBits(value, width) {
 export class Simulator {
   /**
    * @param {object} netlist Yosys write_json output (flattened).
-   * @param {{ top?: string, maxEvents?: number }} [opts]
+   * @param {{ top?: string, maxEvents?: number, powerUp?: 0 }} [opts]
+   *   powerUp: 0 starts every flip-flop without a reset or initial value at 0, the way an FPGA does, instead of X.
    */
   constructor(netlist, opts = {}) {
     const { name, mod } = topModule(netlist, opts.top);
@@ -80,6 +81,7 @@ export class Simulator {
     // Input ports start at X until set; undriven internal bits stay X.
     // Constant-driven bits: a few netnames tie straight to constants; nothing to do.
     this.#applyInit();
+    if (opts.powerUp === 0) for (const ff of this.ffs) ff.state = ff.state.map((v) => (v === X ? 0 : v));
     this.#settleAll();
     for (const ff of this.ffs) ff.lastClk = ff.clk >= 0 ? this.v[ff.clk] : this.#read(ff.clk);
   }

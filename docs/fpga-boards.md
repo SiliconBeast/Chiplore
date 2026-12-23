@@ -52,10 +52,10 @@ The divided and button clocks are clocks made from logic. That is fine for watch
 
 ```js
 import { sendToBoard } from '../fpga/handoff.js';
-sendToBoard({ files: { 'edge_detect.v': code }, top: 'edge_detect', title: 'Lab: rising-edge detector', from: location.pathname, clock: 'hz10' });
+sendToBoard({ files: { 'edge_detect.v': code }, top: 'edge_detect', title: 'Rising-edge detector', from: location.pathname, clock: 'hz10' });
 ```
 
-The Lab offers it once all checks pass; problem pages offer it in the debrief after a solve. Capstones offer it once the last stage passes ([capstones.md](capstones.md#running-a-capstone-on-a-real-board)). A design can have several files: pass them all in `files`, and the page shows a tab for each. `about` is a line or two on what to expect from the board, shown above the code.
+The Lab offers it for any chip on the bench; problem pages offer it in the debrief after a solve. Capstones offer it once the last stage passes ([capstones.md](capstones.md#running-a-capstone-on-a-real-board)). A design can have several files: pass them all in `files`, and the page shows a tab for each. `about` is a line or two on what to expect from the board, shown above the code.
 
 ## Engines and sizes
 
@@ -99,4 +99,4 @@ The cloud test machine has no USB. The build is tested end to end (unit tests bu
 ## Tests
 
 - `tests/fpga/board.test.js`: pin guessing, wrapper errors, the wrapper simulated (active-low inversion, synchronizer delay, power-on reset), build script, tar trimming, report parsing, and a real build for each board.
-- `e2e/board.spec.js`: both boards build in the browser with the shipped engines; the loader tab opens isolated; a bad pin map is refused; a solved Lab hands its code over.
+- `e2e/board.spec.js`: both boards build in the browser with the shipped engines; the loader tab opens isolated; a bad pin map is refused; a chip on the Lab's bench hands its code over.

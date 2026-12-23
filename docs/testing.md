@@ -39,6 +39,7 @@ npm run test:all     #    all of the above, in order
 | `tests/electron/electron.test.js` | Follow the electron: the gate-level CPU matches the pipeline model on every program, the adder is right, no gates overlap, every wire reaches its pins, time runs both ways, the tour never rewinds, gates you drive yourself still add |
 | `tests/figures3d/` | the math under the 3D lesson figures: the Karnaugh map's edges meet when it rolls up, transistor thresholds, the inverter's rectangles |
 | `tests/chip/` | "Your chip": every design has a place that overlaps nothing, every region reaches a pin, shared links survive a round trip and hostile names |
+| `tests/bench/` | the Lab's bench: the example boards do what they say, a shared clock edge is fair, copper never shorts two nets or runs under a part, links survive the trip and hostile ones are taken apart |
 | `tests/art.test.js` | every course icon is drawn at the right size, and courses only use icons that exist |
 | `tests/placement.test.js` | starting quiz: placement rules, and every route unit has a lesson and two well-formed questions |
 | `tests/capstones/` | every capstone stage builds on the earlier references, classic mistakes are caught, references match their statements, the benches report what the design did, and every board version works in the simulator |
@@ -59,7 +60,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `pages.spec.js` | opens every page in `dist/`, scrolls through it; the 404 page; course counts come from the data |
 | `place.spec.js` | stops partway through a lesson, finishes it, solves a practice: the home page and course page offer the right next step |
 | `mobile.spec.js` | every page at 390 px wide: nothing scrolls sideways (wide code, waves and tables scroll in their own box) |
-| `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; fails and then solves the Lab; negates a byte, flips a NAND, a Karnaugh map, a mux, a pair of latches and four flip-flops |
+| `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; negates a byte, flips a NAND, a Karnaugh map, a mux, a pair of latches and four flip-flops |
 | `editor.spec.js` | types Verilog and lets the editor indent it, gets an error under its line, undoes a reset, comes back to saved code, resizes the results, leaves with the keyboard |
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
 | `gym.spec.js` | traces a wrong value to its source, fixes it and sees it marked solved; a two-clock and a serial problem; a fix that doesn't build; a testbench that is too weak, too loud, broken, then right; no answers in the search index |
@@ -67,13 +68,14 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `capstones.spec.js` | every capstone stage: starter fails, reference passes, payoff opens; the monitor plays live, the sprite moves, the receiver slider, the terminal answers, synthesis counts cells; each newer bench gets driven once, and a finished capstone goes to the board page |
 | `chip.spec.js` | "Your chip": bare silicon points at a first problem; solving it puts a block on the die; a full region says so; the poster downloads with the name on it; a shared link opens as somebody else's chip; all of it in 3D |
-| `mastery.spec.js` | solving the Lab stores the skill and puts it in review; a fresh browser has nothing to review |
+| `lab.spec.js` | the Lab's bench: press, flip and turn parts; drag one from the tray and wire it; rewrite a chip and run it with real Yosys; undo, share and come back; all of it from the keyboard; a phone; the 3D view |
+| `mastery.spec.js` | solving a problem stores the skill and puts it in review; a fresh browser has nothing to review |
 | `sv.spec.js` | each SV lab: starter says "Not yet", solution passes, Verilator checked it; a syntax error comes from Verilator; the constraint and assertion explorables respond |
 | `cpu.spec.js` | the CPU bench steps, plays, takes the learner's own program and stops a wrong CPU at the right clock; the instruction and clock figures respond; forwarding on and off, a load that waits, the learner's five stages and finished pipeline, the branch guesses, rows against columns, two ways, write-back, and the learner's cache; the handshake and bus figures, a handler that leaves a mess, and the learner's interruptible CPU and chip; compiled C, the stack, byte lanes, the Mandelbrot run, and the official tests on the learner's CPU; two instructions per clock, renaming, and overtaking a slow load |
 | `placement.spec.js` | the starting quiz: a beginner skips to lesson one; clearing units places you further in and marks skills; starting high steps back down; the home page remembers |
 | `search.spec.js` | opens search with / and Cmd-K (even from a code editor), finds lessons, problems and `always_ff`, filters by kind, keeps hints and solutions out of the index, loads nothing until asked (see docs/search.md) |
 | `offline.spec.js` | after one visit, unvisited lessons open with the network cut; Yosys runs offline after its first run; *Save every simulator* on `/offline/`, then cocotb, Verilator (an SV lab), synthesis, ngspice, the AVR and KiCanvas all run offline; a new deploy waits for Reload and keeps every saved cache |
-| `board.spec.js` | the board page builds both FPGA boards with the shipped engines, the loader tab comes up cross-origin isolated, a bad pin map is refused, a solved Lab hands its code over |
+| `board.spec.js` | the board page builds both FPGA boards with the shipped engines, the loader tab comes up cross-origin isolated, a bad pin map is refused, a chip from the Lab's bench hands its code over |
 
 The service worker is blocked in every spec except `offline.spec.js` and `board.spec.js` (the loader tab needs its own worker for cross-origin isolation) (`serviceWorkers: 'block'` in `playwright.config.js`), so the other tests see the network exactly as before. The offline spec cuts the network with `context.setOffline(true)` and checks that a fetch of an unsaved file really fails, so a pass means the worker answered. Its deploy test runs a tiny server for `dist/` on a spare port and changes the bytes of `sw.js`, which is what a real deploy does.
 
