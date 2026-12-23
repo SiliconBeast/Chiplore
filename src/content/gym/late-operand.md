@@ -68,6 +68,7 @@ debrief: |
   The multiply takes a clock, so by the time `prod` reaches the adder, `c` already belongs to the next set. Everything that travels with a value has to go through the same number of registers. `c1` gives `c` the clock it was missing.
 
   The bench test couldn't see it because it held the inputs still, and a held value is the same one clock later. Back-to-back data with different values is the cheapest pipeline test there is. If a test holds its inputs, ask what it's hiding.
+learn: { title: "From red test to root cause", href: "/learn/verification/red-test-to-root-cause/" }
 ---
 
 A two-stage multiply and add.

@@ -23,6 +23,7 @@ Interactive figures that teach by letting you break things. They live in
 | `MuxInside.astro` | `<MuxInside />` | A 4-to-1 mux is a decoder, four ANDs and an OR. Changes on unselected inputs stop at their gate. Digital logic unit 1. |
 | `TwoLatches.astro` | `<TwoLatches />` | One latch against two back to back. Scrub time, redraw d, and see why only the pair acts on the edge. Digital logic unit 2. |
 | `FourFlops.astro` | `<FourFlops />` | The same four flip-flops as a register, a shift register and a counter. Only the wiring into d changes. Digital logic unit 2. |
+| `TraceBack.astro` | `<TraceBack />` | A failing test walked back to its bug, one signal and one clock at a time. Registers hold a mistake; right inputs with a wrong output is the bug. Verification unit 9. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.

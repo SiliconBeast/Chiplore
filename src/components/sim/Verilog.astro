@@ -19,6 +19,8 @@ interface Props {
   order?: string[];
   labels?: Record<string, string>;
   colors?: Record<string, string>;
+  /** How to show a bus: 'bin' | 'dec' | 'hex' per signal. */
+  radix?: Record<string, string>;
   /** Initial wave cursor in ns. */
   cursor?: number;
   /** Which tab opens first. */
@@ -31,13 +33,13 @@ interface Props {
   /** 'lab' fills the column and keeps the editor tall. */
   variant?: 'lesson' | 'lab';
 }
-const { code, file = 'design.v', top, mode = 'rtl', sim = {}, order, labels, colors, cursor, view = 'waves', label, extraTab, manual = false, variant = 'lesson' } = Astro.props;
+const { code, file = 'design.v', top, mode = 'rtl', sim = {}, order, labels, colors, radix, cursor, view = 'waves', label, extraTab, manual = false, variant = 'lesson' } = Astro.props;
 const first = extraTab ? extraTab.id : view;
 const pre = await elaborate({ files: { [file]: code }, top, mode });
 if (!pre.ok) {
   throw new Error(`<Verilog file="${file}"> doesn't compile:\n${pre.diagnostics.map((d) => `  ${d.line ?? ''} ${d.message}`).join('\n')}`);
 }
-const cfg = { code, file, top: pre.top, mode, sim, order, labels, colors, cursor };
+const cfg = { code, file, top: pre.top, mode, sim, order, labels, colors, radix, cursor };
 ---
 <section class={`vbench ${variant}`} data-verilog data-manual={manual ? '' : undefined} aria-label={label ?? `Runnable Verilog: ${file}`}>
   <div class="bar">

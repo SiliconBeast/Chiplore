@@ -138,7 +138,7 @@ export const courses = [
         title: 'Debugging a failing regression',
         skills: ['Reading a failure'],
         items: [
-          { kind: 'lesson', title: 'From red test to root cause', minutes: 14 },
+          { kind: 'lesson', title: 'From red test to root cause', href: '/learn/verification/red-test-to-root-cause/', minutes: 14 },
           { kind: 'practice', title: 'The debugging gym', href: '/gym/' },
         ],
       },
