@@ -1,0 +1,91 @@
+---
+// Four ways to guess a branch, on the branches of real programs. Models in src/lib/riscv/predict.js.
+import './xp.css';
+import '../../styles/cpu.css';
+const { program = 'sort' } = Astro.props;
+const id = `bg-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp cpu" data-branchguess data-program={program}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Will it go?</p>
+    <p class="caps quiet"><span style="color: var(--red)">wrong guess</span></p>
+  </figcaption>
+  <p class="xp-prompt">Each column is one branch the program ran. A tall mark went, a short one didn’t. Who guesses best?</p>
+  <div class="cpu-in">
+    <label for={`${id}-p`}>Branches of <select id={`${id}-p`} data-pick></select></label>
+    <label data-own hidden for={`${id}-o`}>T went, - didn’t <input id={`${id}-o`} type="text" value="TTTT-TTTT-" spellcheck="false" autocomplete="off" data-text /></label>
+  </div>
+  <div class="bg">
+    <div class="bg-names" aria-hidden="true"><span>it went</span><span>never</span><span>backwards</span><span>last time</span><span>two bits</span></div>
+    <div class="bg-scroll" tabindex="0" role="group" aria-label="Guesses, branch by branch"><svg role="img" data-svg></svg></div>
+  </div>
+  <div class="cpu-in">
+    <button type="button" class="btn sm" data-back>Back</button>
+    <button type="button" class="btn sm go" data-step>Next branch</button>
+    <button type="button" class="btn sm" data-all>All of them</button>
+  </div>
+  <table class="cpu-t"><thead><tr><th>rule</th><th>wrong</th><th>clocks thrown away</th></tr></thead><tbody data-rows></tbody></table>
+  <p class="xp-say" aria-live="polite" data-say></p>
+</figure>
+
+<style>
+  .bg { display: grid; grid-template-columns: 84px minmax(0, 1fr); margin-top: 18px; }
+  .bg-names { font: 12px var(--mono); color: var(--text3); }
+  .bg-names span { display: block; height: 32px; line-height: 32px; }
+  .bg-names span:first-child { height: 44px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
+  .bg-scroll { overflow-x: auto; }
+  .bg-scroll svg { display: block; max-width: none; }
+  .cpu-in input[data-text] { width: 230px; }
+</style>
+
+<script>
+  import { el } from '../../lib/explorables/kit.js';
+  import { assemble } from '../../lib/riscv/asm.js';
+  import { runModel } from '../../lib/riscv/computer.js';
+  import { programs } from '../../lib/riscv/programs.js';
+  import { branchesOf, fromText, NESTED, predictAll, PREDICTORS } from '../../lib/riscv/predict.js';
+  document.querySelectorAll<HTMLElement>('[data-branchguess]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const sel = $<HTMLSelectElement>('[data-pick]'), text = $<HTMLInputElement>('[data-text]'), svg = $<SVGSVGElement>('[data-svg]'), box = $<HTMLElement>('.bg-scroll');
+    const menu: [string, string][] = [...programs.map((p) => [p.id, p.title] as [string, string]), ['nested', 'A loop of four inside a loop'], ['own', 'Your own pattern']];
+    sel.innerHTML = menu.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+    sel.value = root.dataset.program ?? 'sort';
+    let list: any[] = [], at = 0;
+    const load = () => {
+      const p = programs.find((q) => q.id === sel.value);
+      list = p ? branchesOf(runModel(assemble(p.src)).log) : fromText(sel.value === 'own' ? text.value : NESTED);
+      $<HTMLElement>('[data-own]').hidden = sel.value !== 'own';
+      at = Math.min(6, list.length); box.scrollLeft = 0; paint();
+    };
+    const paint = () => {
+      const X0 = 6, K = 11.5, W = Math.max(X0 + list.length * K + 10, 200), H = 176, seen = list.slice(0, at);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H));
+      svg.replaceChildren();
+      const mark = (i: number, y: number, up: boolean, stroke: string) => el('path', { d: `M${X0 + i * K} ${y}V${y - (up ? 18 : 4)}`, stroke, 'stroke-width': 4 }, svg);
+      list.forEach((b, i) => { if (i < at) mark(i, 28, b.taken, 'var(--text)'); else el('path', { d: `M${X0 + i * K} 28v-1`, stroke: 'var(--line3)', 'stroke-width': 4 }, svg); });
+      el('path', { d: `M0 43.5H${W}`, stroke: 'var(--line)' }, svg);
+      const all = PREDICTORS.map((p) => ({ p, r: predictAll(seen, p.id) }));
+      all.forEach(({ r }, j) => {
+        const y = 69 + j * 32;
+        r.forEach((g, i) => mark(i, y, g.guess, g.ok ? 'var(--text3)' : 'var(--red)'));
+      });
+      const wrong = all.map(({ r }) => r.filter((g) => !g.ok).length), best = Math.min(...wrong);
+      $('[data-rows]').innerHTML = all.map(({ p }, j) => `<tr class="${at && wrong[j] === best ? 'is-on' : ''}"><td style="font-family: inherit">${p.name}</td><td>${wrong[j]} of ${at}</td><td>${2 * wrong[j]}</td></tr>`).join('');
+      const last = seen.at(-1);
+      $('[data-say]').textContent = !list.length ? 'Type a T for each time it goes and a - for each time it doesn’t.'
+        : !at ? `${list.length} branches to guess. Every wrong one costs two clocks.`
+        : at < list.length ? `${last.name} at 0x${last.pc.toString(16).padStart(2, '0')} ${last.back ? 'jumps backwards' : 'jumps forwards'}, and this time it ${last.taken ? 'went' : 'didn’t go'}. The two-bit counter for it is now at ${all[3].r.reduce((c, g) => (g.pc === last.pc ? Math.max(0, Math.min(3, c + (g.taken ? 1 : -1))) : c), 0)}.`
+        : `All ${list.length}. The best here was wrong ${best} ${best === 1 ? 'time' : 'times'}, and never guessing yes was wrong ${wrong[0]}.`;
+      svg.setAttribute('aria-label', all.map(({ p }, j) => `${p.name}: ${wrong[j]} wrong of ${at}`).join('. '));
+      $<HTMLButtonElement>('[data-back]').disabled = at === 0;
+      $<HTMLButtonElement>('[data-step]').disabled = $<HTMLButtonElement>('[data-all]').disabled = at >= list.length;
+      const x = X0 + at * K;
+      if (x > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = x - box.clientWidth / 2;
+    };
+    sel.addEventListener('change', load); text.addEventListener('input', load);
+    $('[data-step]').addEventListener('click', () => { at++; paint(); });
+    $('[data-back]').addEventListener('click', () => { at--; paint(); });
+    $('[data-all]').addEventListener('click', () => { at = list.length; paint(); });
+    load();
+  });
+</script>

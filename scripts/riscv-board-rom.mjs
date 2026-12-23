@@ -1,4 +1,5 @@
-// Assembles src/content/capstones/riscv-cpu/board.s into the two tables in board.v beside it.
+// Assembles src/content/capstones/riscv-cpu/board.s into the two tables in board.v beside it,
+// and in the pipelined CPU's board.v, which runs the same program.
 // tests/riscv/board.test.js fails if they get out of step.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -16,6 +17,8 @@ export function withRom(verilog, src) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const v = new URL('board.v', DIR);
-  writeFileSync(v, withRom(readFileSync(v, 'utf8'), readFileSync(new URL('board.s', DIR), 'utf8')));
+  for (const f of ['board.v', '../riscv-pipeline/board.v']) {
+    const v = new URL(f, DIR);
+    writeFileSync(v, withRom(readFileSync(v, 'utf8'), readFileSync(new URL('board.s', DIR), 'utf8')));
+  }
 }

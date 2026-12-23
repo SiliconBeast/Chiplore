@@ -27,6 +27,9 @@ Interactive figures that teach by letting you break things. They live in
 | `CpuBench.astro` | `<CpuBench />` | Our single-cycle RISC-V CPU, running a program a clock at a time, with every value on the datapath. Programs can be edited. Computer architecture unit 1; see [cpu-course.md](cpu-course.md). |
 | `InstructionBits.astro` | `<InstructionBits />` | An instruction's 32 bits, coloured by field, with a wire from each immediate bit to where it lands. Computer architecture unit 1. |
 | `ClockBudget.astro` | `<ClockBudget />` | How much of the clock each kind of instruction uses, with sliders for the memory and the ALU. The slowest one sets the clock. Computer architecture unit 1. |
+| `StageBudget.astro` | `<StageBudget />` | The same delays cut into five stages. The slowest stage and one register set the clock. Computer architecture unit 2. |
+| `PipeBench.astro` | `<PipeBench program="chain" compare />` | A program on the pipelined CPU: instructions down, clocks across, with forwarding, waits and thrown-away instructions. `compare` adds a switch that turns forwarding off. |
+| `BranchGuess.astro` | `<BranchGuess />` | Four branch predictors on the branches our programs really run, or on a pattern the learner types. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.

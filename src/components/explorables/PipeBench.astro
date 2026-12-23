@@ -1,0 +1,23 @@
+---
+// A pipelined CPU running a program: instructions down the side, clocks along the top.
+// The clock-by-clock model in src/lib/riscv/pipeline.js, which the tests hold to the
+// reference Verilog of the "Five instructions at once" capstone. See docs/cpu-course.md.
+import './xp.css';
+import '../../styles/cpu.css';
+interface Props { program?: string; prompt?: string; compare?: boolean; caption?: string }
+const { program = 'apart', prompt = 'Press Step. Each clock adds a column.', compare = false, caption = 'Five at once' } = Astro.props;
+---
+<figure class="xp" data-pipebench data-program={program} data-compare={compare ? '' : undefined}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · {caption}</p>
+    <p class="caps quiet"><span style="color: var(--link)">passed straight on</span> · <span style="color: var(--amber)">waiting</span></p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div data-bench></div>
+  <p class="quiet" style="margin-top: 14px; font-size: 13px">F fetch, D decode, E execute, M memory, W write back.</p>
+</figure>
+
+<script>
+  import { mountPipeBench } from '../../scripts/pipe-bench.js';
+  document.querySelectorAll<HTMLElement>('[data-pipebench]').forEach((r) => mountPipeBench(r.querySelector<HTMLElement>('[data-bench]')!, { program: r.dataset.program, compare: r.dataset.compare !== undefined }));
+</script>

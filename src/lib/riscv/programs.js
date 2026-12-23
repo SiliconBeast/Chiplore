@@ -72,3 +72,82 @@ skip: slli x10, x10, 1
       ret`,
   },
 ];
+
+const pick = (...ids) => ids.map((id) => programs.find((p) => p.id === id));
+
+/** For the pipeline bench: short ones that each show one thing, then the same programs as before. */
+export const pipePrograms = [
+  {
+    id: 'apart', title: 'Seven strangers', ends: 'Nobody needed anybody else’s answer.',
+    src: `# Seven instructions that have nothing to do with each other
+      li   x5, 5
+      li   x6, 6
+      li   x7, 7
+      li   x8, 8
+      li   x9, 9
+      li   x10, 10
+end:  j    end`,
+  },
+  {
+    id: 'chain', title: 'A chain of adds', ends: 'x8 ends at 24.',
+    src: `# Every line needs the line before it
+      li   x5, 3
+      add  x6, x5, x5
+      add  x7, x6, x6
+      add  x8, x7, x7
+end:  j    end`,
+  },
+  {
+    id: 'list', title: 'Add up a list', ends: 'x5 ends at 100.',
+    src: `# The add needs what the load just above it is fetching
+      la   x7, list
+      addi x8, x7, 16   # one past the end
+      li   x5, 0
+loop: lw   x10, 0(x7)
+      add  x5, x5, x10
+      addi x7, x7, 4
+      bne  x7, x8, loop
+end:  j    end
+
+      .data
+list: .word 10, 20, 30, 40`,
+  },
+  {
+    id: 'list2', title: 'Add up a list, reordered', ends: 'x5 ends at 100, one clock sooner every time round.',
+    src: `# The same loop with two lines swapped
+      la   x7, list
+      addi x8, x7, 16   # one past the end
+      li   x5, 0
+loop: lw   x10, 0(x7)
+      addi x7, x7, 4
+      add  x5, x5, x10
+      bne  x7, x8, loop
+end:  j    end
+
+      .data
+list: .word 10, 20, 30, 40`,
+  },
+  ...pick('sum', 'hello', 'sort', 'times'),
+];
+
+/** For stage 2 of the pipeline build, where nothing looks out for hazards yet. */
+export const barePrograms = [
+  {
+    id: 'spaced', title: 'Three nops between friends', ends: 'x7 ends at 12, because the nops gave each answer time to be written.',
+    src: `# Each answer is used four instructions later, once it's safely written
+      li   x5, 3
+      nop
+      nop
+      nop
+      add  x6, x5, x5
+      nop
+      nop
+      nop
+      add  x7, x6, x6
+      nop
+      nop
+      nop
+end:  j    end`,
+  },
+  ...pipePrograms.slice(0, 2), ...pick('sum'),
+];

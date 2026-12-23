@@ -16,3 +16,10 @@ export function budget({ mem, alu }) {
   const period = Math.max(...rows.map((r) => r.total));
   return { t, rows, period, mhz: 1000 / period };
 }
+
+/** The same parts with a register between each: the slowest stage and one register set the clock. */
+export function cut({ mem = 2, alu = 1, reg = 0.2 } = {}) {
+  const stages = [['Fetch', mem], ['Decode', 0.5], ['Execute', alu], ['Memory', mem], ['Write back', 0.3]];
+  const slowest = Math.max(...stages.map(([, ns]) => ns)), period = slowest + reg;
+  return { stages, slowest, period, mhz: 1000 / period, before: 1000 / (stages.reduce((n, [, ns]) => n + ns, 0) + reg) };
+}

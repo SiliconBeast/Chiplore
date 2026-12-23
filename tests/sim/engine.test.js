@@ -175,3 +175,10 @@ test('contract used by the cocotb backend: set() does not propagate until settle
   sim.set('a', 'x'); sim.settle();
   assert.equal(sim.getInt('y'), null);
 });
+
+test('an output wired straight to an input keeps its own name', async () => {
+  const r = await elaborate({ files: { 'a.v': 'module a(input wire x, output wire y, output wire z); assign y = x; assign z = x; endmodule' } });
+  const s = new Simulator(r.netlist);
+  s.set('x', 1); s.settle();
+  assert.deepEqual([s.get('y'), s.get('z')], ['1', '1']);
+});
