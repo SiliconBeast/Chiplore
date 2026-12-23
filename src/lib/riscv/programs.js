@@ -216,6 +216,26 @@ end:  j    end`,
   },
 ];
 
+/** Unit 6: for the bench that starts more than one instruction per clock. */
+export const widePrograms = [
+  ...pipePrograms.slice(0, 2),
+  {
+    id: 'reuse', title: 'Two jobs, one name', ends: 'x7 ends at 43 and x9 at 101.',
+    src: `# Two little jobs that have nothing to do with each other,
+# except that both of them keep something in x5
+      la   x10, there
+      lw   x5, 0(x10)    # job one: fetch a number
+      addi x7, x5, 1     #   and add 1
+      li   x5, 100       # job two: a number
+      addi x9, x5, 1     #   and add 1
+end:  j    end
+
+      .data
+there: .word 42`,
+  },
+  ...['list', 'sum', 'sort', 'cols', 'pair'].map((id) => [...pipePrograms, ...cachePrograms].find((p) => p.id === id)),
+];
+
 const TURN_ON = `      la   x5, tick
       csrw mtvec, x5       # where to go
       li   x20, 0x1000     # the devices

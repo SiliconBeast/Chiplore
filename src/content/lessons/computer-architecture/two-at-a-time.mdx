@@ -1,0 +1,84 @@
+---
+title: Two at a time
+course: computer-architecture
+unit: 6
+order: 1
+minutes: 12
+art: arch
+level: Advanced
+skill: Superscalar
+summary: Your pipeline finishes one instruction per clock at best. Build two of everything and it could finish two. How often can it?
+next:
+  title: Two results, one name
+  href: /learn/computer-architecture/two-results-one-name/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import WideBench from '../../../components/explorables/WideBench.astro';
+
+Your CPU has five instructions in flight, and it still can't finish more than one per clock. Every stage is one instruction wide. Forwarding, guessing and caches all remove clocks where nothing finishes. When they're all gone, you're at one, and there you stay.
+
+Unless you build two of everything. Fetch two words, decode two, and put a second ALU next to the first. A CPU like that is called **superscalar**. Its limit is two per clock, and the question is how often it gets there.
+
+<WideBench program="apart" cpu="two" prompt="Seven instructions that don't need each other. Step through, and then pick A chain of adds from the menu." />
+
+Seven strangers take 8 clocks instead of 11. The chain of adds takes 8 instead of 9. In the chain every line needs the line before it, so the second ALU has nothing to do. It would have to start with a number that doesn't exist yet.
+
+## The rules for a pair
+
+Two instructions can start together when:
+
+- the second doesn't need the result of the first
+- they aren't both loads or stores, because the data memory has one door
+- they aren't both jumps or branches
+
+If a pair doesn't fit, the first one goes and the second waits a clock. Nothing overtakes. This is called **in order**, and it keeps everything you built in unit 2 true. A load followed by an instruction that needs it still costs a clock.
+
+## What programs do with it
+
+Clocks per instruction gets awkward below 1, so people turn it over:
+
+$$
+\mathrm{IPC} = \frac{\text{instructions}}{\text{clocks}}
+$$
+
+Take the sort from unit 2. It runs 202 instructions. Your pipeline needs 309 clocks, which is an IPC of 0.65. Twice as wide, it needs 254, an IPC of 0.80. You doubled the hardware and the program got 1.2 times as fast.
+
+Much of the loss is an old friend. Forty jumps and branches go somewhere, and each one still throws away two clocks. But a clock now has room for two instructions, so the same wrong guess wastes four places instead of two. The wider the CPU, the more a wrong guess costs.
+
+<WideBench program="sort" cpu="two" knobs="guess" on="guess" prompt="The sort again, with a guesser: two bits per branch, and a table of where each jump goes. Turn Guessing off and compare the clocks at the end." />
+
+With the two-bit guesser from unit 2, one at a time takes 261 clocks and two at a time takes 192. The IPC is 1.05, and that's the first time any of our CPUs has got past 1 on this program. Now set it to four per clock: 168. Twice the width again, for 24 clocks.
+
+<Note term="What this figure leaves out">It's a model that keeps the time, and there's no Verilog behind it. With one instruction per clock it gives exactly the clocks of your pipeline from unit 2, on all of our programs. It lets a fetch start at any address, and real ones often want the two instructions to sit in the same block of memory. It also trusts its table to know where every jump goes.</Note>
+
+## What it costs
+
+An instruction reads two registers and writes one. Two instructions read four and write two, so your register file needs four read ports and two write ports. That's twice the muxes.
+
+Forwarding is worse. Each operand in Execute has to be compared with every result that's still in Memory or Write back. One instruction at a time, that's 2 operands against 2 results. With $w$ of them per clock it's $2w$ operands against $2w$ results:
+
+$$
+(2w)^2 = 4,\ 16,\ 64,\ 256 \quad \text{for } w = 1, 2, 4, 8
+$$
+
+Twice the width takes four times the comparators, and the muxes behind them get wider too. They sit in front of the ALU, on the path that sets your clock. That's why nobody builds a CPU with sixteen ALUs and stops thinking.
+
+<InSilicon>
+biRISC-V is an open core in plain Verilog that works like this. It starts up to two instructions per clock, in order, in 6 or 7 stages. It has two integer units and one load and store unit, so two loads can't go together there either.[^bi] The big open core CVA6 has a switch called `SuperscalarEn`, for two issue ports and two commit ports.[^cva6]
+</InSilicon>
+
+<Quiz
+  skill="Superscalar"
+  question="Your CPU can start two per clock, in order. The program is add x5, x1, x2, then add x6, x5, x1, then add x7, x1, x2. How many clocks until all three have started?"
+  options={['Two', 'One', 'Three', 'It depends on the values']}
+  answer={0}
+  right="Right. The second needs x5, so the first goes alone. Then the second and third go together."
+  wrong="Who needs whom? The second needs x5 from the first. Does the third need anything from the second?"
+/>
+
+In the quiz the third add could have gone with the first one. It needs nothing. It only waits because the one in front of it waits. Letting it past is the obvious next idea, and it breaks something straight away. [Here's what](/Chiplore/learn/computer-architecture/two-results-one-name/).
+
+[^bi]: biRISC-V README, "Features". https://github.com/ultraembedded/biriscv
+[^cva6]: CVA6, `config_pkg.sv`. https://github.com/openhwgroup/cva6/blob/master/core/include/config_pkg.sv

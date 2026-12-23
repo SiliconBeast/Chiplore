@@ -1,7 +1,7 @@
 // The board page: build a design for both boards in the browser, end to end,
 // with the same self-hosted engines the site ships. Loading over USB needs a
 // real board, so here we only check the page gets ready for it.
-import { test, expect, setCode } from './helpers.js';
+import { test, expect, setCode, getCode } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 // The loader tab isolates itself with a service worker (public/board/load/isolate-sw.js), so this spec needs them on.
@@ -53,12 +53,12 @@ test('board page: a design handed over from a problem keeps its ports and flags 
 test('lab: a solved lab offers the board', async ({ page }) => {
   await page.goto('lab/');
   const lab = page.locator('[data-lab]');
-  const code = await lab.locator('textarea').inputValue();
+  const code = await getCode(lab);
   await setCode(lab, code.replace('assign pulse = sig & sig_d;', 'assign pulse = sig & ~sig_d;'));
   await lab.locator('[data-submit]').click();
   await expect(lab.locator('[data-to-board]')).toBeVisible({ timeout: 90_000 });
   await lab.locator('[data-send-board]').click();
   await expect(page).toHaveURL(/\/board\/$/);
   await expect(page.locator('[data-from]')).toContainText('rising-edge detector');
-  await expect(page.locator('textarea')).toHaveValue(/sig & ~sig_d/);
+  await expect.poll(() => getCode(page.locator('[data-editor]'))).toMatch(/sig & ~sig_d/);
 });

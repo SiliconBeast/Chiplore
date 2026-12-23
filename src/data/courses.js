@@ -163,7 +163,12 @@ export const courses = [
       {
         title: 'More than one per clock',
         skills: ['Superscalar', 'Out-of-order execution'],
-        items: [{ kind: 'lesson', title: 'Finishing things in the wrong order, safely', minutes: 16 }],
+        items: [
+          { kind: 'lesson', title: 'Two at a time', href: '/learn/computer-architecture/two-at-a-time/', minutes: 12 },
+          { kind: 'lesson', title: 'Two results, one name', href: '/learn/computer-architecture/two-results-one-name/', minutes: 13 },
+          { kind: 'lesson', title: 'Start early, finish in order', href: '/learn/computer-architecture/start-early-finish-in-order/', minutes: 15 },
+          { kind: 'lesson', title: 'Where it stops paying', href: '/learn/computer-architecture/where-it-stops-paying/', minutes: 13 },
+        ],
       },
     ],
   },

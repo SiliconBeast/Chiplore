@@ -32,13 +32,22 @@ The first nine have nothing to do with a CPU, on purpose: they cover what a CPU 
 | `src/scripts/capstone-board.js` | "Run it on a real board": the learner's parts plus `board.v`, sent to `/board/` |
 | `src/content.config.ts` | the `capstones` schema (shares the graded fields with `problems`) |
 | `src/pages/capstones/` | the list, each capstone's page (block diagram, stages) and the stage workbench |
-| `src/components/CapstoneMap.astro` | the block diagram: one box per stage, dots moving along the wires; layouts per capstone |
+| `src/components/CapstoneMap.astro` | "How the parts fit": the finished design with its lid off, and a walk through it |
+| `src/data/capstone-fit.js`, `src/lib/capstone/fit.js` | what that drawing shows for each capstone; the layout, done by ELK at build time |
 | `src/scripts/capstone-stage.js` | the workbench: editor, checks, waves, messages, payoff tab |
 | `src/scripts/capstone-store.js` | passed code per stage, and the "mine or ours" parts choice, in localStorage |
 | `src/scripts/payoffs/` | the payoff views, one file per `kind`; `src/styles/payoffs.css` styles the newer ones |
 | `src/lib/capstone/` | pure helpers: the monitor model (`raster.js`), live stepping and UART encode/decode (`live.js`), scope drawing and audio (`scope.js`), comparison designs (`designs.js`), and one file per newer bench (`analyzer`, `synth`, `fifo`, `motor`, `packet`, `life`) |
 | `tests/capstones/` | every stage's reference and starter, the classic mistakes, and checks that the references do what the statements say |
 | `e2e/capstones.spec.js` | every stage in the browser, plus the benches (monitor, sprite, receiver slider, terminal, synthesis) |
+
+## How the parts fit
+
+Each capstone's page draws the finished design as it really is: every part sits inside the module that instantiates it, and the wires carry the names and widths from the Verilog. Thick wires are more than one bit. Dashed parts are code the learner writes in the enclosing stage. Clicking a part lists what goes in and out of it (from the stages' `ports`), and the green button follows one thing through the design, step by step.
+
+To add one, write an entry in `src/data/capstone-fit.js` (the format is at the top of the file) and run `node --test tests/capstones/fit.test.js`. You don't place anything by hand. The test compares the entry with the reference solutions: parts have to be real instances, none may be missing, ports have to exist and point the right way, and every wire between two parts has to be a connection the code makes. It can't check the words or the values in the walk, so work those out from the reference.
+
+List the parts in the order the data goes through them. That's the order they're drawn in, left to right, or top to bottom on a phone. `clk` and `rst` are left out, because they go everywhere.
 
 ## How a stage is graded
 

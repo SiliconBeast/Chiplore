@@ -40,8 +40,8 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
 
   <section class="wrap" style="margin-top: 40px" aria-labelledby="map-h">
     <h2 class="h3" id="map-h">How the parts fit</h2>
-    <p class="muted" style="margin: 6px 0 18px; max-width: 640px">Each box is a stage. You build them in order, and every part you pass becomes a part of the next one, as you wrote it. Boxes light up as you go.</p>
-    <CapstoneMap capstone={cap.slug} stages={stages.map((s) => ({ id: s.id, stage: s.data.stage, top: s.data.top, href: href(s.id) }))} />
+    <p class="muted" style="margin: 6px 0 18px; max-width: 680px">The finished design with its lid off. Numbered parts are stages, and each one sits inside whatever it becomes a part of. Dashed parts are what you write to join them up. The clock and reset go everywhere, so they're left out. Parts turn green as you pass them.</p>
+    <CapstoneMap capstone={cap.slug} />
   </section>
 
   <section class="wrap" style="margin-top: 48px" aria-labelledby="stages-h">
@@ -131,5 +131,4 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
     document.querySelector<HTMLElement>('[data-board-lock]')!.hidden = true;
     send.addEventListener('click', () => sendCapstone(B));
   }
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll<SVGSVGElement>('[data-cmap]').forEach((s) => s.pauseAnimations?.());
 </script>

@@ -1,7 +1,7 @@
 // Capstones: every stage is judged in the browser against the parts from earlier stages.
 // The starter fails, the reference passes, and the payoff view (monitor, serial bench,
 // scope) shows the design working. A few of the benches get driven like a student would.
-import { test, expect, setCode } from './helpers.js';
+import { test, expect, setCode, getCode } from './helpers.js';
 
 const STAGES = {
   video: ['sync-timing', 'colour-bars', 'sprite', 'bouncing-chip'],
@@ -58,8 +58,35 @@ test('the capstones page lists every capstone, and progress shows up after a sta
   await expect(page.locator('[data-cap-progress="video"]')).toHaveText('1/4');
   await page.goto('capstones/video/');
   await expect(page.locator('[data-cap-done]')).toHaveText('1');
-  await expect(page.locator('.cmap a.is-done')).toHaveCount(1);
+  await expect(page.locator('.fit .wide .is-done')).toHaveCount(1);
 });
+
+for (const [size, viewport] of Object.entries({ wide: { width: 1440, height: 900 }, tall: { width: 390, height: 844 } })) {
+  for (const cap of Object.keys(STAGES)) {
+    test(`how the parts fit, ${size}, ${cap}: every part answers a click, and the walk runs to the end`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`capstones/${cap}/`);
+      const fit = page.locator('[data-fit]');
+      await expect(fit.locator(`.${size}`)).toBeVisible();
+      for (const part of await fit.locator(`.${size} .part`).all()) {
+        await part.click();
+        await expect(part).toHaveAttribute('aria-pressed', 'true');
+        await expect(fit.locator('[data-say] h3')).toBeVisible();
+        expect(await fit.locator(`.${size} .wi.on`).count()).toBeGreaterThan(0);
+        await part.press('Enter');
+        await expect(part).toHaveAttribute('aria-pressed', 'false');
+      }
+      const go = fit.locator('[data-go]');
+      await go.click();
+      const steps = Number((await fit.locator('[data-count]').textContent()).split(' of ')[1]);
+      for (let i = 1; i < steps; i++) await go.click();
+      await expect(go).toHaveText('Start over');
+      await fit.locator('[data-stop]').click();
+      await expect(fit.locator('.on')).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${cap} fits the page`).toBe(true);
+    });
+  }
+}
 
 test('a later stage builds on your own earlier part, or ours if you ask', async ({ page }) => {
   await solve(page, 'capstones/video/sync-timing/');
@@ -186,12 +213,12 @@ test('a finished capstone goes to the board page, every part in its own file', a
   await expect(page.locator('select[data-port="gpio"]').first()).toHaveValue('hdr1', { timeout: 120_000 });
   // An edit in one file is still there after a look at another.
   await page.locator('[data-file="step_seq.v"]').click();
-  const editor = page.locator('[data-editor] textarea');
-  await expect(editor).toHaveValue(/module step_seq/);
-  await setCode(page.locator('[data-editor]'), `${await editor.inputValue()}\n// mine\n`);
+  const editor = page.locator('[data-editor]');
+  await expect.poll(() => getCode(editor)).toMatch(/module step_seq/);
+  await setCode(page.locator('[data-editor]'), `${await getCode(editor)}\n// mine\n`);
   await page.locator('[data-file="pwm16.v"]').click();
   await page.locator('[data-file="step_seq.v"]').click();
-  await expect(editor).toHaveValue(/\/\/ mine/);
+  await expect.poll(() => getCode(editor)).toMatch(/\/\/ mine/);
   await page.locator('[data-build]').click();
   await expect(page.locator('[data-verdict]')).toContainText('104,090-byte', { timeout: 180_000 });
 });

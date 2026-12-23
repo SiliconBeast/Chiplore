@@ -1,0 +1,75 @@
+---
+// Renaming, one instruction at a time: the program as written, the same with a register for every
+// result, and the table that says who holds which name. Model: renameAll() in src/lib/riscv/wide.js.
+import './xp.css';
+import '../../styles/cpu.css';
+const { program = 'cols', prompt = 'Press Next. Each result gets a register nobody has used yet.' } = Astro.props;
+---
+<figure class="xp cpu" data-rename data-program={program}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · A new register for every result</p>
+    <p class="caps quiet"><span style="color: var(--link)">just handed out</span> · <span style="color: var(--blue)">looked up</span></p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div class="cpu-in"><label>Program <select data-pick></select></label>
+    <button type="button" class="btn sm" data-back>Back</button>
+    <button type="button" class="btn sm go" data-step>Next</button></div>
+  <div class="rn">
+    <table class="cpu-t"><thead><tr><th>as written</th><th>renamed</th></tr></thead><tbody data-rows></tbody></table>
+    <table class="cpu-t"><thead><tr><th>name</th><th>is now in</th></tr></thead><tbody data-map></tbody></table>
+  </div>
+  <p class="cpu-say" aria-live="polite" data-say></p>
+</figure>
+
+<style is:global>
+  .rn { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
+  .rn .dst { color: var(--text); } .rn tr.is-on .dst { color: var(--link); } .rn tr.is-on .src { color: var(--blue); }
+  .rn tr.is-next td { color: var(--text3); opacity: .55; }
+  .rn td { white-space: nowrap; }
+  @media (max-width: 640px) { .rn { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  import { assemble } from '../../lib/riscv/asm.js';
+  import { runModel } from '../../lib/riscv/computer.js';
+  import { disasm } from '../../lib/riscv/isa.js';
+  import { widePrograms } from '../../lib/riscv/programs.js';
+  import { renameAll, traceOf } from '../../lib/riscv/wide.js';
+  const ROWS = 10, MAX = 40;
+  document.querySelectorAll<HTMLElement>('[data-rename]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const pick = $<HTMLSelectElement>('[data-pick]');
+    pick.innerHTML = widePrograms.map((p: any) => `<option value="${p.id}">${p.title}</option>`).join('');
+    pick.value = root.dataset.program!;
+    let all: any[] = [], words: number[] = [], at = 0;
+    // The same text with p-numbers in place of the x-numbers. The result comes first, except in stores and branches.
+    const renamed = (i: any) => {
+      let first = !!i.to;
+      return disasm(words[i.pc >>> 2], i.pc).replace(/\bx(\d+)\b/g, (_: string, n: string) => {
+        if (first) { first = false; return `<span class="dst">p${i.to.phys}</span>`; }
+        const f = i.from.find((q: any) => q.name === +n);
+        return f ? `<span class="src">p${f.phys}</span>` : 'p0';
+      });
+    };
+    const paint = () => {
+      const now = all[at], top = Math.max(0, Math.min(at - ROWS + 3, all.length - ROWS));
+      $('[data-rows]').innerHTML = all.slice(top, top + ROWS).map((i, k) => { const n = top + k; return `<tr class="${n === at ? 'is-on' : n > at ? 'is-next' : ''}"><td>${disasm(words[i.pc >>> 2], i.pc)}</td><td>${n > at ? '' : renamed(i)}</td></tr>`; }).join('');
+      const used = [...new Set(all.flatMap((i) => [...i.from.map((f: any) => f.name), ...(i.to ? [i.to.name] : [])]))].sort((a, b) => a - b);
+      $('[data-map]').innerHTML = used.map((x) => `<tr class="${now.to?.name === x || now.from.some((f: any) => f.name === x) ? 'is-on' : ''}"><td>x${x}</td><td class="${now.to?.name === x ? 'dst' : now.from.some((f: any) => f.name === x) ? 'src' : ''}">p${now.map[x]}</td></tr>`).join('');
+      const looked = now.from.map((f: any) => `x${f.name} is in p${f.phys}`), name = now.d.name;
+      const again = now.to && now.to.old >= 32;
+      $('[data-say]').textContent = [
+        looked.length ? `The ${name} looks up its operand${looked.length > 1 ? 's' : ''}: ${looked.join(', ')}.` : `The ${name} reads no registers.`,
+        !now.to ? 'It has no result, so nothing new is handed out.' : `Its result goes to p${now.to.phys}, and that’s where x${now.to.name} is from now on.`,
+        again ? `Whoever still needs the old x${now.to.name} knows it as p${now.to.old}, and nobody will overwrite that.` : '',
+      ].filter(Boolean).join(' ');
+      $<HTMLButtonElement>('[data-back]').disabled = at === 0;
+      $<HTMLButtonElement>('[data-step]').disabled = at === all.length - 1;
+    };
+    const load = () => { const prog = assemble(widePrograms.find((p: any) => p.id === pick.value)!.src); words = prog.words; all = renameAll(traceOf(runModel(prog).log)).slice(0, MAX); at = 0; paint(); };
+    pick.addEventListener('change', load);
+    $('[data-step]').addEventListener('click', () => { at++; paint(); });
+    $('[data-back]').addEventListener('click', () => { at--; paint(); });
+    load();
+  });
+</script>

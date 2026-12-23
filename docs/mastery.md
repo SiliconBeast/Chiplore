@@ -101,7 +101,16 @@ Cards live in `src/data/review.js`, keyed by skill id:
 - Key `chiplore:mastery:v2` in `localStorage`. One record per skill: `{ level, step, last, due, tested, lapses, reviews, log }`. `log` keeps the last 24 results.
 - v0.1 data (`chiplore:progress:v1`, `{ level, at }`) is moved over on first load. The old key is left in place.
 - `chiplore:review:last` remembers the last card shown per skill.
-- Nothing is ever sent anywhere. The review page has a "Clear it" link (two clicks) that wipes both keys.
+- Nothing is ever sent anywhere. The review page has a "Clear it" link (two clicks) that wipes both keys, and the bookmark below.
+
+## Where you stopped
+
+The bookmark is separate from mastery, and mastery never reads it. `src/scripts/place.js` keeps `chiplore:place:v1`: which course pages were opened, and which were finished. The home page button ("Carry on") and each course's "Up next" row use it. The rules are in `src/lib/place.js`.
+
+- A lesson is finished when every question on it is answered right, or when you leave it through "Next". One right answer still only earns Simulated.
+- A practice, gym problem, lab or capstone stage is finished when it passes. Ones solved before the bookmark existed count.
+- A page you opened but didn't finish is where you carry on. Otherwise it's the next unfinished page after the last one you opened.
+- In a course you haven't opened, "Up next" starts where the starting quiz placed you, if that was in this course.
 
 ## Tests
 

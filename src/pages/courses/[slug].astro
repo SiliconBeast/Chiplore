@@ -13,7 +13,8 @@ export function getStaticPaths() {
 const { course } = Astro.props as { course: any };
 const open = course.status === 'open';
 const allSkills: string[] = open ? course.units.flatMap((un: any) => un.skills) : [];
-const firstReady = open ? course.units.flatMap((un: any) => un.items).find((i: any) => i.href) : null;
+const ready = open ? course.units.flatMap((un: any) => un.items).filter((i: any) => i.href) : [];
+const firstReady = ready[0];
 const kindIcon: Record<string, string> = {
   lesson: 'M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z',
   practice: 'M2 17h4V7h6v10h6V7h4',
@@ -58,9 +59,9 @@ const kindIcon: Record<string, string> = {
 
         <div class="course-main">
           {firstReady && (
-            <a class="upnext" href={u(firstReady.href)}>
-              <span><span style="display: block; font-size: 13px; color: var(--amber)">Up next for you</span><span style="display: block; margin-top: 4px; font-size: 18px; font-weight: 600">{firstReady.title}</span></span>
-              <span class="btn go sm">Start</span>
+            <a class="upnext" href={u(firstReady.href)} data-upnext={JSON.stringify(ready.map((i: any) => [i.href, i.title]))}>
+              <span><span style="display: block; font-size: 13px; color: var(--amber)" data-upnext-kicker>Up next for you</span><span style="display: block; margin-top: 4px; font-size: 18px; font-weight: 600" data-upnext-title>{firstReady.title}</span></span>
+              <span class="btn go sm" data-upnext-go>Start</span>
             </a>
           )}
 
@@ -124,6 +125,7 @@ const kindIcon: Record<string, string> = {
   .units a:hover { color: var(--text); text-decoration: none; }
   .units .mono { font-size: 12px; }
   .upnext { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--text); }
+  .upnext[hidden] { display: none; }
   .upnext:hover { text-decoration: none; }
   .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px; font-size: 13px; color: var(--text2); }
   .legend span { display: inline-flex; align-items: center; gap: 8px; }
@@ -137,3 +139,24 @@ const kindIcon: Record<string, string> = {
   a.item:hover .chev { transform: translateX(3px); }
   @media (max-width: 860px) { .course-body { grid-template-columns: 1fr; } .units { position: static; } .course-head { flex-direction: column; align-items: flex-start; } }
 </style>
+
+<script>
+  // Point "Up next" at where this student is (src/scripts/place.js).
+  import { next } from '../../scripts/place.js';
+  import { u } from '../../lib/url.js';
+  const row = document.querySelector<HTMLAnchorElement>('[data-upnext]');
+  if (row) {
+    const items: [string, string][] = JSON.parse(row.dataset.upnext!);
+    const say = (sel: string, text: string) => { row.querySelector(sel)!.textContent = text; };
+    // pageshow also fires when the back button restores this page from memory.
+    window.addEventListener('pageshow', () => {
+      const n = next(items.map(([href]) => href));
+      row.hidden = !n;
+      if (!n) return;
+      row.href = u(n.href);
+      say('[data-upnext-title]', items.find(([href]) => href === n.href)![1]);
+      say('[data-upnext-kicker]', n.resume ? 'Carry on where you stopped' : 'Up next for you');
+      say('[data-upnext-go]', n.resume ? 'Carry on' : 'Start');
+    });
+  }
+</script>

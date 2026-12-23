@@ -169,6 +169,7 @@ const grat = [
 
 <script>
   import { reviewQueue, record, get, all, onChange, overview, reset } from '../scripts/progress.js';
+  import { clearPlace } from '../scripts/place.js';
   import { lock as lockOf, normalize, DAY, SYNTHESIZED } from '../lib/mastery.js';
   import { glyph, eyeParams, eyePath, LEVELS } from '../lib/eye.js';
   import { cards, pick } from '../data/review.js';
@@ -374,7 +375,7 @@ const grat = [
   $('[data-back]').addEventListener('click', () => { show('list'); renderList(); });
   $('[data-reset]').addEventListener('click', () => {
     const b = $<HTMLButtonElement>('[data-reset]');
-    if (b.dataset.armed) { reset(); delete b.dataset.armed; b.textContent = 'Cleared'; renderList(); return; }
+    if (b.dataset.armed) { reset(); clearPlace(); delete b.dataset.armed; b.textContent = 'Cleared'; renderList(); return; }
     b.dataset.armed = '1';
     b.textContent = 'Click again to clear everything';
   });

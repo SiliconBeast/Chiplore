@@ -51,7 +51,7 @@ export function record(id, result) {
   const out = apply(data[id], result);
   data[id] = out.record;
   save(data);
-  const detail = { id, ...out, status: status(out.record) };
+  const detail = { id, kind: result.kind, ok: data[id].log.at(-1)?.ok === 1, ...out, status: status(out.record) };
   delete detail.record;
   paint(document, { animate: id });
   try { window.dispatchEvent(new CustomEvent(EVENT, { detail })); } catch { /* old browser */ }

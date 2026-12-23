@@ -13,19 +13,24 @@ const tok = (t) => TOKENS[t] ?? t.replace(/^'(.*)'$/, '$1');
 const clean = (s) => s.replace(/\\([A-Za-z_][\w$]*)/g, '$1').replace(/`|'/g, '');
 const lastName = (s) => clean(s).split('.').pop();
 
-/** Rules: first match wins. Each returns { title, detail, line? } given the regex match, the line and the source lines. */
+/** Rules: first match with something to say wins. Each returns { title, detail, line? }, or null to pass, given the regex match, the line and the source lines. */
 const RULES = [
   [/syntax error, unexpected end of file/, () => ({
     title: 'The file ends before the module does',
     detail: "Yosys reached the end while still inside something. Look for a missing endmodule, a begin without its end, or a case without endcase.",
   })],
+  // The usual one. Yosys only notices at the next word, so point at the line that needs it.
+  [/syntax error, unexpected/, (m, line, src) => {
+    const at = line ? unfinishedLine(src, line) : null;
+    return at && { title: `Line ${at} needs a semicolon`, detail: `The statement on line ${at} never ends, so Yosys read straight on into line ${line} and got lost there.`, line: at };
+  }],
   [/syntax error, unexpected TOK_ENDMODULE/, (m, line, src) => ({
     title: 'Something is unfinished right before endmodule',
     detail: 'Usually the statement above it is missing its semicolon, or a begin/case was never closed.',
     line: prevCodeLine(src, line),
   })],
   [/syntax error, unexpected OP_LE/, (m, line, src) => ({
-    title: `Unexpected <= on line ${line}`,
+    title: 'Unexpected <=',
     detail: "Two statements under one if/else need begin ... end around them. Without it, only the first statement belongs to the if, and the else after it has nothing to attach to.",
   })],
   [/syntax error, unexpected TOK_ELSE/, () => ({
@@ -33,7 +38,7 @@ const RULES = [
     detail: "The if before it already ended. If the if branch has more than one statement, wrap them in begin ... end. Also check for a stray semicolon right after if (...).",
   })],
   [/syntax error, unexpected ([A-Z_]+|'.'|\S+)/, (m, line, src) => ({
-    title: `Yosys got lost at ${tok(m[1])} on line ${line}`,
+    title: `Yosys got lost at ${tok(m[1])}`,
     detail: `The mistake is often on the line before: a missing semicolon, an unclosed parenthesis, or a missing begin/end.`,
   })],
   [/Identifier [`']?\\?(\S+?)'? is implicitly declared/, (m) => ({
@@ -79,6 +84,24 @@ const RULES = [
   })],
 ];
 
+/** The line above an error, if it's an assignment or declaration that plainly stops short of its semicolon. */
+function unfinishedLine(src, line) {
+  const code = stripComments(src.join('\n')).split('\n');
+  let i = line - 2;
+  while (i >= 0 && !code[i].trim()) i--;
+  if (i < 0) return null;
+  const text = code[i].trim();
+  if (!/[\w)\]}'"]$/.test(text) || /\b(begin|end|else|endcase)$/.test(text)) return null;
+  // Every bracket closed on the line, or it may simply carry on below.
+  if ((text.match(/[([{]/g) ?? []).length !== (text.match(/[)\]}]/g) ?? []).length) return null;
+  const statement = text.replace(/^(?:always(?:_ff)?\s*@\s*(?:\*|\([^)]*\))\s*|always_comb\s+)?(?:(?:end\s+)?else\s+)?(?:if\s*\((?:[^()]|\([^()]*\))*\)\s*)?(?:[\w']+\s*:\s*)?/, '');
+  // A line starting with ? or : or an operator below means the expression goes on.
+  if (/^\s*[?:&|^+\-*/=]/.test(code[line - 1] ?? '')) return null;
+  const assigns = /^(?:assign\s+)?(?:[A-Za-z_]\w*(?:\[[^\]]*\])*|\{[^}]*\})\s*<?=[^=]/.test(statement);
+  const declares = /^(?:wire|reg|logic|integer|localparam)\b/.test(statement);
+  return assigns || declares ? i + 1 : null;
+}
+
 function prevCodeLine(src, line) {
   for (let i = line - 2; i >= 0; i--) if (src[i] && src[i].trim() && !src[i].trim().startsWith('//')) return i + 1;
   return line;
@@ -98,7 +121,8 @@ export function explain(diagnostics, code = '') {
     let f = null;
     for (const [re, fn] of RULES) {
       const m = raw.match(re);
-      if (m) { f = fn(m, d.line, src, raw); break; }
+      if (m) f = fn(m, d.line, src, raw);
+      if (f) break;
     }
     if (!f) f = { title: d.severity === 'error' ? 'Yosys reported an error' : 'Yosys has a warning', detail: raw };
     const item = { severity: f.severity ?? (d.severity === 'error' ? 'error' : d.severity === 'info' ? 'info' : 'warning'), line: f.line ?? d.line ?? null, title: f.title, detail: f.detail, raw };
@@ -106,6 +130,16 @@ export function explain(diagnostics, code = '') {
     if (!seen.has(key)) { seen.add(key); out.push(item); }
   }
   return out;
+}
+
+/** Verilator's errors, with the commonest one reworded and pointed at the right line. */
+export function explainVerilator(diagnostics, code) {
+  const src = stripComments(code).split('\n');
+  return diagnostics.filter((d) => d.message !== 'Cannot continue').map((d) => {
+    if (!d.line || !/^syntax error, unexpected .*expecting ';'$/.test(d.message)) return d;
+    const line = prevCodeLine(src, d.line);
+    return line === d.line ? d : { ...d, line, message: `Line ${line} needs a semicolon.` };
+  });
 }
 
 /** Strip comments but keep line numbers. */

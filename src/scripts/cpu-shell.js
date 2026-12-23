@@ -5,6 +5,7 @@ import { assemble, AsmError, MAP } from '../lib/riscv/asm.js';
 import { ABI } from '../lib/riscv/isa.js';
 import { hex, show } from '../lib/riscv/narrate.js';
 import { esc } from './payoffs/util.js';
+import { mountEditor } from './editor.js';
 
 const cell = (name, title, v, next) => `<div class="${next !== undefined ? 'is-new' : v == null ? 'is-x' : ''}" title="${title}"><span>${name}</span><b>${v == null ? '·' : show(v)}${next !== undefined ? ` <i>→ ${show(next)}</i>` : ''}</b></div>`;
 
@@ -27,7 +28,7 @@ export function mountShell(root, { programs, program, extra = '', unit = 'clock'
       <button type="button" class="btn sm" data-edit aria-expanded="false">Edit it</button>${extra}
     </div>
     <div class="cpu-edit" data-editor-box hidden>
-      <textarea class="mono" data-src spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Assembly program"></textarea>
+      <div class="editor" data-editor><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Assembly program"></textarea></div>
       <div class="cpu-ctl"><button type="button" class="btn sm go" data-load>Load it</button><span class="cpu-err" data-err role="alert"></span></div>
     </div>
     <div class="cpu-ctl">
@@ -49,6 +50,8 @@ export function mountShell(root, { programs, program, extra = '', unit = 'clock'
     </div>`;
   const $ = (s) => root.querySelector(s);
   let last = 0, at = 0, timer = 0, now = null;
+  const own = () => { $('[data-program]').value = 'own'; return load(ed.value); };
+  const ed = mountEditor($('[data-editor]'), { lang: 'asm', onRun: own });
 
   function render(animate) {
     $('[data-at]').value = String(at);
@@ -64,9 +67,11 @@ export function mountShell(root, { programs, program, extra = '', unit = 'clock'
     try { prog = assemble(src, { traps }); if (!prog.words.length) throw new AsmError('There are no instructions in it.', 1); } catch (e) {
       if (!(e instanceof AsmError)) throw e;
       $('[data-err]').textContent = `Line ${e.line}: ${e.message}`;
+      ed.markLine(e.line, e.message);
       return;
     }
     $('[data-err]').textContent = '';
+    ed.clearMarks();
     now = { prog, ends };
     const lines = src.split('\n');
     $('[data-code]').innerHTML = prog.words.map((w, i) => {
@@ -107,11 +112,11 @@ export function mountShell(root, { programs, program, extra = '', unit = 'clock'
     };
     timer = setTimeout(tick, 300);
   });
-  const pick = (id) => { const p = programs.find((q) => q.id === id); $('[data-program]').value = id; $('[data-src]').value = p.src; return load(p.src, p.ends); };
+  const pick = (id) => { const p = programs.find((q) => q.id === id); $('[data-program]').value = id; ed.value = p.src; return load(p.src, p.ends); };
   const edit = (open) => { $('[data-editor-box]').hidden = !open; $('[data-edit]').setAttribute('aria-expanded', String(open)); $('[data-edit]').textContent = open ? 'Close the editor' : 'Edit it'; };
-  $('[data-program]').addEventListener('change', (e) => { if (e.target.value === 'own') { edit(true); $('[data-src]').focus(); } else { edit(false); pick(e.target.value); } });
+  $('[data-program]').addEventListener('change', (e) => { if (e.target.value === 'own') { edit(true); ed.focus(); } else { edit(false); pick(e.target.value); } });
   $('[data-edit]').addEventListener('click', () => edit($('[data-editor-box]').hidden));
-  $('[data-load]').addEventListener('click', () => { $('[data-program]').value = 'own'; load($('[data-src]').value); });
+  $('[data-load]').addEventListener('click', own);
 
   return {
     $, rerun,

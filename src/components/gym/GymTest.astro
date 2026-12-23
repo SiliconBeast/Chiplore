@@ -4,7 +4,7 @@
 // the testbench runs in the SystemVerilog worker (src/lib/sv/), checked by Verilator first.
 import { elaborate } from '../../sim/index.js';
 import { applyPatch } from '../../lib/gym/patch.js';
-import { highlightSv } from '../../scripts/editor.js';
+import { highlightSv } from '../../scripts/highlight.js';
 import { inline } from '../../lib/judge/md.js';
 import { skillId } from '../../data/courses.js';
 
@@ -18,7 +18,7 @@ for (const [dut, src] of [['good', d.design], ...d.bugs.map((b: any) => [b.id, a
 }
 const data = { id, starter: d.starter, verilog: d.design, duts, skills: d.skills.map(skillId), bugs: d.bugs.map((b: any) => ({ id: b.id, title: inline(b.title), nudge: inline(b.nudge) })) };
 ---
-<div class="gymtest" data-gymtest>
+<div class="gymtest split-col" data-gymtest>
   <script type="application/json" data-gym-json set:html={JSON.stringify(data).replace(/</g, '\\u003c')}></script>
   <div class="files">
     <div role="tablist" aria-label="Files" class="ftabs">
@@ -30,11 +30,7 @@ const data = { id, starter: d.starter, verilog: d.design, duts, skills: d.skills
     <button type="button" class="btn go sm" data-run title="Ctrl + Enter">Run the test</button>
   </div>
   <div class="editor" data-editor data-file-pane="tb">
-    <pre data-gutter aria-hidden="true"></pre>
-    <div class="ed">
-      <pre data-hl aria-hidden="true"></pre>
-      <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SystemVerilog testbench">{d.starter}</textarea>
-    </div>
+    <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SystemVerilog testbench">{d.starter}</textarea>
   </div>
   <div data-file-pane="design" hidden>
     <pre class="vsrc" set:html={highlightSv(d.design)}></pre>
@@ -107,26 +103,27 @@ const data = { id, starter: d.starter, verilog: d.design, duts, skills: d.skills
 
 <script>
   import { mountEditor } from '../../scripts/editor.js';
+  import { mountSplit } from '../../scripts/workbench.js';
   import { loadDraft, saveDraft, clearDraft } from '../../scripts/practice-store.js';
   import { run, warm } from '../../lib/sv/client.js';
   import { scoreHunt } from '../../lib/gym/hunt.js';
   import { logHTML } from '../../lib/sv/view.js';
   import { drawWaves } from '../../lib/coco/waves.js';
+  import { explainVerilator } from '../../lib/judge/explain.js';
 
   const root = document.querySelector<HTMLElement>('[data-gymtest]');
   if (root) {
     const $ = (s: string) => root.querySelector(s) as HTMLElement;
     const esc = (s: unknown) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const P = JSON.parse($('[data-gym-json]').textContent!);
-    const ed = mountEditor($('[data-editor]'), (v: string) => saveDraft(P.id, v), 'sv');
-    const draft = loadDraft(P.id);
-    if (draft) ed.value = draft;
+    const ed = mountEditor($('[data-editor]'), { lang: 'sv', value: loadDraft(P.id), onChange: (v: string) => saveDraft(P.id, v), onRun: () => go() });
+    const split = mountSplit(root, $('.results'));
     const btn = $('[data-run]') as HTMLButtonElement;
     const pristine = $('[data-duts]').innerHTML;
     let last: any = null;
     let score: any = null;
     let shown = 0;
-    root.querySelector('textarea')!.addEventListener('focus', () => warm(), { once: true });
+    ed.onFocus(() => warm());
 
     const tabs = (attr: string, pane: string) => (id: string) => {
       root.querySelectorAll<HTMLElement>(`[data-${attr}]`).forEach((b) => b.setAttribute('aria-selected', String(b.getAttribute(`data-${attr}`) === id)));
@@ -163,11 +160,12 @@ const data = { id, starter: d.starter, verilog: d.design, duts, skills: d.skills
       return `<svg class="strip" viewBox="0 0 200 20" preserveAspectRatio="none" role="img" aria-label="${at == null ? `ran ${r.time} ns without a complaint` : `first complaint at ${at} ns of ${r.time}`}"><path d="M0 10H200" stroke="#273242" vector-effect="non-scaling-stroke"/><path class="run" d="M0 10H${x}" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>${at == null ? '' : `<path class="hit" d="M${x} 3V17" stroke="${color}" stroke-width="3" vector-effect="non-scaling-stroke"/>`}</svg>`;
     }
 
-    function trouble(html: string, line?: number) {
+    /** What stopped the run: in words above the results, and on the lines themselves. */
+    function trouble(html: string, notes: { line?: number; message: string }[] = []) {
       const el = $('[data-trouble]');
       el.hidden = !html;
       el.innerHTML = html;
-      if (line) ed.markLine(line);
+      ed.setNotes(notes.map((n) => ({ line: n.line, severity: 'error', title: n.message })));
     }
     const srcLine = (n?: number) => (n ? `<span class="src"><b>line ${n}</b>  ${esc((ed.value.split('\n')[n - 1] ?? '').trim())}</span>` : '');
     const verdict = (text: string, color = 'var(--text2)') => { const v = $('[data-verdict]'); v.textContent = text; v.style.color = color; };
@@ -178,15 +176,15 @@ const data = { id, starter: d.starter, verilog: d.design, duts, skills: d.skills
       if (!res.check.ok) {
         blank();
         const d = res.check.diagnostics.filter((x: any) => !x.file || x.file === 'tb.sv');
-        const list = d.length ? d : res.check.diagnostics;
-        trouble(`<span class="caps">Verilator says</span>${list.slice(0, 4).map((x: any) => `${esc(x.message)}${srcLine(x.line)}`).join('')}`, list[0]?.line);
+        const list = explainVerilator(d.length ? d : res.check.diagnostics, ed.value);
+        trouble(`<span class="caps">Verilator says</span> ${list.slice(0, 4).map((x: any) => `${esc(x.message)}${srcLine(x.line)}`).join('')}`, list);
         return;
       }
       const stop = res.runs.map((x: any) => x.result).find((r: any) => !r.ok || r.runtimeError);
       if (stop) {
         const e = stop.ok ? stop.runtimeError : stop.error;
         blank();
-        trouble(`<span class="caps">${stop.ok ? 'While running' : e.unsupported ? 'Not supported in the browser yet' : 'Chiplore simulator'}</span>${esc(e.message)}${srcLine(e.line)}`, e.line);
+        trouble(`<span class="caps">${stop.ok ? 'While running' : e.unsupported ? 'Not supported in the browser yet' : 'Chiplore simulator'}</span>${esc(e.message)}${srcLine(e.line)}`, [e]);
         return;
       }
       last = res;
@@ -212,7 +210,7 @@ const data = { id, starter: d.starter, verilog: d.design, duts, skills: d.skills
         root!.dispatchEvent(new CustomEvent('gym:solved', { bubbles: true, detail: { skills: P.skills } }));
       } else if (!score.clean) {
         verdict('Fix the false alarm first. A test that cries wolf gets switched off.', 'var(--red)');
-        if (firstErr?.line) ed.markLine(firstErr.line);
+        if (firstErr?.line) ed.markLine(firstErr.line, 'This check complained about the working design.', `At ${firstErr.t} ns: ${firstErr.msg}`);
       } else verdict(`${score.total - score.caught} of ${score.total} got through.`, 'var(--text)');
       const missed = score.bugs.findIndex((b: any) => !b.caught);
       look(score.clean && missed >= 0 ? missed + 1 : score.clean ? 1 : 0);
@@ -232,11 +230,11 @@ const data = { id, starter: d.starter, verilog: d.design, duts, skills: d.skills
         }));
       } catch (err: any) {
         verdict(`Couldn't run: ${err.message}`, 'var(--red)');
-      } finally { btn.disabled = false; }
+      } finally { btn.disabled = false; split.reveal(); }
     }
     btn.addEventListener('click', go);
-    root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
-    $('[data-reset]').addEventListener('click', () => { ed.value = P.starter; clearDraft(P.id); trouble(''); });
+    root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.defaultPrevented) { e.preventDefault(); go(); } });
+    $('[data-reset]').addEventListener('click', () => { ed.reset(P.starter); clearDraft(P.id); trouble(''); });
     let raf = 0;
     new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (last && !$('[data-pane="waves"]').hidden) draw(); }); }).observe(root);
   }

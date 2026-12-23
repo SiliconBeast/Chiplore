@@ -518,6 +518,46 @@ export const cards = {
       why: 'jal ra puts its own return address there. Without a copy on the stack, the function couldn’t find its way back to its caller.',
     },
   ],
+  superscalar: [
+    {
+      q: 'A CPU can start two instructions per clock, in order. Which pair can go together?',
+      options: ['add x5, x1, x2 and add x6, x3, x4', 'add x5, x1, x2 and add x6, x5, x4', 'lw x5, 0(x1) and lw x6, 4(x1), with one way into memory', 'Two branches, with one branch unit'],
+      answer: 0,
+      why: 'They don’t need each other and don’t fight over the same piece of hardware.',
+    },
+    {
+      q: 'Why does a wrong guess cost more on a wider CPU?',
+      options: ['Every lost clock had room for more instructions', 'Branches take longer', 'It guesses wrong more often', 'The cache has to be emptied'],
+      answer: 0,
+      why: 'Two lost clocks are two lost places one at a time, and eight on a CPU that starts four.',
+    },
+    {
+      q: 'How does the number of forwarding comparators grow when a CPU gets twice as wide?',
+      options: ['Four times as many', 'Twice as many', 'It stays the same', 'Eight times as many'],
+      answer: 0,
+      why: 'Twice the operands, each compared with twice the results.',
+    },
+  ],
+  'out-of-order-execution': [
+    {
+      q: 'What does register renaming get rid of?',
+      options: ['Waiting that comes from two results sharing a name', 'Waiting for a value that isn’t ready', 'Cache misses', 'Wrong guesses'],
+      answer: 0,
+      why: 'Each result gets a register of its own. An instruction that needs a value still waits for it.',
+    },
+    {
+      q: 'Instructions may start in any order. Why must they finish in program order?',
+      options: ['So the CPU can stop at any point as if it had run them one by one', 'So the results are more accurate', 'To save registers', 'Because the memory needs it'],
+      answer: 0,
+      why: 'Interrupts, traps and wrong guesses all need a clean line: everything before it happened, and nothing after it did.',
+    },
+    {
+      q: 'What does running out of order help with most?',
+      options: ['Carrying on with other work while a load misses the cache', 'Programs with no loads', 'Long chains where each step needs the last', 'Making the clock faster'],
+      answer: 0,
+      why: 'It needs something slow to go around, and work behind it that’s ready.',
+    },
+  ],
   'bytes-and-half-words': [
     {
       q: 'The byte in memory is 0xf0. What do lb and lbu put in the register?',

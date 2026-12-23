@@ -70,11 +70,7 @@ const WHAT = {
       <p class="rule about" data-about hidden></p>
       <div class="tabs files" role="group" aria-label="Files in this design" data-files hidden></div>
       <div class="editor code-frame" data-editor>
-        <pre data-gutter aria-hidden="true"></pre>
-        <div class="ed">
-          <pre data-hl aria-hidden="true"></pre>
-          <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Verilog for the board">{EXAMPLES.counter.code}</textarea>
-        </div>
+        <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Verilog for the board">{EXAMPLES.counter.code}</textarea>
       </div>
       <p class="caps engine" data-engine aria-live="polite">VERILOG ENGINE · LOADS WHEN YOU START</p>
     </section>
@@ -220,6 +216,7 @@ const WHAT = {
 
 <script>
   import { mountEditor } from '../../scripts/editor.js';
+  import { explain } from '../../lib/judge/explain.js';
   import { clockModes } from '../../fpga/boards.js';
   import { autoMap, choices, findClock, tickButton } from '../../fpga/wrap.js';
   import { takeDesign, saveDesign, stashBuild, loaderURL } from '../../fpga/handoff.js';
@@ -235,7 +232,7 @@ const WHAT = {
   // ---- the design
   let file = 'counter.v';
   let files: Record<string, string> = { [file]: EXAMPLES.counter.code };
-  const ed = mountEditor($('[data-editor]'), () => { files[file] = ed.value; dirty(); persist(); });
+  const ed = mountEditor($('[data-editor]'), { onChange: () => { files[file] = ed.value; dirty(); persist(); } });
   let top: string | null = 'counter';
   let clockMode = 'hz2';
   let handed = takeDesign();
@@ -322,6 +319,8 @@ const WHAT = {
     const s = await loadSim();
     const r = await s.elaborate({ files, top: top ?? undefined });
     if (code !== JSON.stringify(files)) return;
+    // Point at the lines of the file that's open.
+    ed.setNotes(explain(r.diagnostics.filter((d: any) => !d.file || d.file === file), files[file]).filter((n: any) => n.severity === 'error'));
     if (!r.ok) {
       const first = r.diagnostics.find((d: any) => d.severity === 'error');
       engine.textContent = `VERILOG ENGINE · ${first?.file && Object.keys(files).length > 1 ? `${first.file} ` : ''}${first?.line ? `LINE ${first.line}: ` : ''}${(first?.message ?? 'does not compile').toUpperCase()}`;

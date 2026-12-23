@@ -143,8 +143,10 @@ const nav = [
     </script>
     <script>
       import { paint } from '../scripts/progress.js';
+      import { track } from '../scripts/place.js';
       import { scrollProgress, scramble, scrollIn, pageTransitions } from '../scripts/motion.js';
       paint();
+      track();
       scrollProgress();
       scramble();
       scrollIn();
