@@ -54,3 +54,18 @@ test('with reduced motion the levels cut, and nothing pins the page', async ({ p
   await expect(page.locator('.dive-title:visible')).toHaveText('Rows of standard cells');
   await expect(page.locator('[data-dive-range]')).toHaveValue('300');
 });
+
+test('a course icon moves while you point at its course, and not with reduced motion', async ({ page }) => {
+  await page.goto('courses/');
+  const row = page.locator('a.row-link').first(), art = row.locator('.art');
+  await expect(art).not.toHaveClass(/run/);
+  await row.hover();
+  await expect(art).toHaveClass(/run/);
+  await page.mouse.move(0, 0);
+  await expect(art).not.toHaveClass(/run/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await row.hover();
+  await page.waitForTimeout(400);
+  await expect(art).not.toHaveClass(/run/);
+});

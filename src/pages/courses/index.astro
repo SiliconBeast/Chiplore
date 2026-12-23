@@ -19,7 +19,7 @@ const planned = courses.length - open;
         <li>
           <a class="row-link lift" href={u(`/courses/${c.slug}/`)} style="min-height: 96px; gap: 24px">
             <span class="idx c-idx" style="width: 30px">{String(i + 1).padStart(2, '0')}</span>
-            <CourseArt name={c.art} size={48} vt={`art-${c.slug}`} />
+            <CourseArt name={c.art} size={76} vt={`art-${c.slug}`} />
             <span style="flex: 1 1 auto; min-width: 0">
               <span style={`display: block; width: max-content; max-width: 100%; font-size: 18px; font-weight: 600; view-transition-name: title-${c.slug}`}>{c.title}</span>
               <span class="muted" style="display: block; margin-top: 3px; font-size: 15px">{c.blurb}</span>

@@ -51,7 +51,7 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
       <div class="course-grid">
         {courses.map((c) => (
           <a class="course-card" href={u(`/courses/${c.slug}/`)}>
-            <CourseArt name={c.art} vt={`art-${c.slug}`} />
+            <CourseArt name={c.art} size={96} vt={`art-${c.slug}`} />
             <span>
               <span class="course-name" style={`view-transition-name: title-${c.slug}`}>{c.title}</span>
               <span class="muted course-blurb">{c.blurb}</span>
