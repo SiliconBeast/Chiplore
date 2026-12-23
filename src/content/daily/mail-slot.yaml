@@ -1,0 +1,71 @@
+top: mail_slot
+name: A mail slot for one letter
+spec:
+  - "A letter moves on any clock where `valid` and `ready` are both high, on either side."
+  - "It holds one letter. `out_letter` has to stay the same from when `out_valid` goes high until the letter is taken."
+  - "When a letter is leaving, a new one can come in on the same clock, so it can pass one per clock."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: in_valid, dir: in }
+  - { name: in_letter, dir: in, width: 4 }
+  - { name: in_ready, dir: out }
+  - { name: out_valid, dir: out }
+  - { name: out_letter, dir: out, width: 4 }
+  - { name: out_ready, dir: in }
+design: |
+  module mail_slot (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       in_valid,
+    input  wire [3:0] in_letter,
+    output wire       in_ready,
+    output wire       out_valid,
+    output reg  [3:0] out_letter,
+    input  wire       out_ready
+  );
+    reg full;
+
+    assign out_valid = full;
+    assign in_ready  = !full || out_ready;
+
+    wire take = in_valid && in_ready;
+    wire give = out_valid && out_ready;
+
+    always @(posedge clk) begin
+      if (rst)       full <= 1'b0;
+      else if (take) full <= 1'b1;
+      else if (give) full <= 1'b0;
+    end
+
+    always @(posedge clk) begin
+      if (rst)       out_letter <= 4'd0;
+      else if (take) out_letter <= in_letter;
+    end
+  endmodule
+watch: [clk, in_valid, in_letter, in_ready, full, out_valid, out_letter, out_ready]
+radix: { in_letter: hex, out_letter: hex }
+cycles: 20
+drive: { in_valid: { at: [1, 2, 3, 4, 7, 8, 9, 10, 14, 15] }, in_letter: { seq: [0, 1, 2, 3, 4, 0, 0, 10, 11, 11, 11, 0, 0, 0, 12, 13, 0, 0, 0, 0] }, out_ready: { at: [2, 3, 4, 5, 6, 10, 11, 12, 15, 16, 17, 18] } }
+bugs:
+  - id: half-speed
+    level: medium
+    report: "Nothing gets lost and nothing gets mixed up. It's just half as fast as it should be."
+    from: "!full || out_ready"
+    to: "!full"
+    others: ["out_ready", "full || out_ready"]
+    why: "With only `!full`, the slot has to be empty for a clock before the next letter can come in. If the current one is leaving on this edge, there's already room. The missing `out_ready` cost every second clock."
+  - id: swapped-letter
+    level: medium
+    report: "If the reader is slow, the letter changes while it's sitting there."
+    from: "else if (take) out_letter"
+    to: "else if (in_valid) out_letter"
+    others: ["else if (give) out_letter", "else if (!full) out_letter"]
+    why: "`in_valid` says somebody is offering a letter. It doesn't say we accepted it. Both sides have to agree before anything moves, and `take` is the wire that says they did."
+  - id: impatient
+    level: medium
+    report: "If the reader isn't standing there at that very moment, the letter is gone."
+    from: "else if (give) full"
+    to: "else if (out_valid) full"
+    others: ["else if (!out_ready) full", "else if (in_valid) full"]
+    why: "The slot emptied itself one clock after filling, whether anyone took the letter or not. It may only let go when `out_valid` and `out_ready` are both high, and that's `give`."

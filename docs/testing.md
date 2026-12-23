@@ -24,13 +24,14 @@ npm run test:all     #    all of the above, in order
 | `tests/judge/units.test.js` | stimulus, compare, friendly Yosys messages |
 | `tests/gym/fix.test.js` | debugging gym, find the bug: the broken version builds and fails, the working one passes, the first wrong value can be found in the watched signals |
 | `tests/gym/hunt.test.js` | debugging gym, write the test: our testbench is quiet on the working design and catches every broken copy on several seeds, the starter doesn't, Verilator accepts both |
+| `tests/daily/` | the daily bug: every bug shows, both wrong fixes fail, the broken line is where things first go wrong; the calendar; days, streaks and the shared text |
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
 | `tests/sv/semantics.test.js` | the SV teaching simulator: pre-edge reads, virtual dispatch, mailboxes, fork, uniform randomize and solve-before odds, SVA attempts, coverage bins |
 | `tests/sv/labs.test.js` | every SV lab: starter misses its goal, solution meets it on several seeds, Verilator (WASM) accepts both |
 | `tests/sv/designs.test.js` | every SV lab design's JS model matches its Verilog (Yosys + netlist sim) over 400 random cycles |
 | `tests/explorables/digital.test.js` | the models behind the digital-logic figures: CMOS switch networks, exact Karnaugh minimisation, latches, shift and count, the mux, reading a byte |
 | `tests/lesson-code.test.js` | Verilog inside lessons keeps its indentation (MDX strips two spaces) |
-| `tests/figures3d/routes.test.js` | the roadmaps board: a via per stage, a lamp per unit, traces that never touch |
+| `tests/figures3d/climb.test.js` | the roadmaps climb: every stage has a model and a picture, steps never overlap, wires land on them, what's up next |
 | `tests/riscv/` | the RISC-V assembler against GNU `as`, the model against the reference CPU, the pipeline model against the pipelined one, the cache model against the cache, the chip with interrupts against its model, compiled C and the official RISC-V tests, the wide and out-of-order timing model, the clock counts in the lessons, the hex words in the stage files, and the board programs |
 | `tests/dive/rig.test.js` | the home page dive: every level at true scale inside its parent, no jump when passing a level, scroll and zoom convert both ways, edges on wires |
 | `tests/electron/electron.test.js` | Follow the electron: the gate-level CPU matches the pipeline model on every program, the adder is right, no gates overlap, every wire reaches its pins, time runs both ways |
@@ -58,6 +59,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; fails and then solves the Lab; negates a byte, flips a NAND, a Karnaugh map, a mux, a pair of latches and four flip-flops |
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
 | `gym.spec.js` | traces a wrong value to its source, fixes it and sees it marked solved; a two-clock and a serial problem; a fix that doesn't build; a testbench that is too weak, too loud, broken, then right; no answers in the search index |
+| `daily.spec.js` | the daily bug: a win, a loss, sharing, older days, midnight, keyboard only, a phone, the 3D reel |
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `capstones.spec.js` | every capstone stage: starter fails, reference passes, payoff opens; the monitor plays live, the sprite moves, the receiver slider, the terminal answers, synthesis counts cells; each newer bench gets driven once, and a finished capstone goes to the board page |
 | `chip.spec.js` | "Your chip": bare silicon points at a first problem; solving it puts a block on the die; a full region says so; the poster downloads with the name on it; a shared link opens as somebody else's chip; all of it in 3D |

@@ -145,4 +145,34 @@ const capstones = defineCollection({
   }),
 });
 
-export const collections = { lessons, problems, capstones, gym };
+// The daily bug: one design per file, with several one-line bugs in it. src/data/daily.js says which
+// day each one comes up. Guide: docs/daily-bug.md
+const drive = z.record(z.string(), gen);
+const daily = defineCollection({
+  loader: glob({ pattern: '*.yaml', base: './src/content/daily' }),
+  schema: z.object({
+    top: z.string(),
+    name: z.string(),
+    spec: z.array(z.string()).min(1),                       // what it should do; settles which line is wrong
+    ports: z.array(z.object({ name: z.string(), dir: z.enum(['in', 'out']), width: z.number().int().min(1).default(1) })),
+    design: z.string(),                                     // the WORKING design
+    watch: z.array(z.string()).min(2),
+    radix: z.record(z.string(), z.enum(['bin', 'dec', 'hex'])).default({}),
+    dontcare: graded.dontcare,
+    cycles: z.number().int().min(8).max(28),                // short enough to read in one go
+    drive: drive.default({}),
+    learn: z.object({ title: z.string(), href: z.string() }).default({ title: 'From red test to root cause', href: '/learn/verification/red-test-to-root-cause/' }),
+    bugs: z.array(z.object({
+      id: z.string(),
+      level: z.enum(['easy', 'medium', 'hard']),
+      report: z.string(),                                   // a symptom, in the words of whoever hit it
+      from: z.string(),                                     // this piece of the design...
+      to: z.string(),                                       // ...reads like this instead
+      others: z.array(z.string()).length(2),                // two fixes that don't work
+      why: z.string(),
+      drive: drive.optional(),
+    })).min(1),
+  }),
+});
+
+export const collections = { lessons, problems, capstones, gym, daily };

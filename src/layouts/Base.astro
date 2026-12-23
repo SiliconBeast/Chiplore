@@ -112,9 +112,30 @@ const nav = [
       </footer>
     )}
     <div class="netstate" data-netstate role="status" aria-live="polite" hidden>
-      <p data-for="offline" hidden><span class="caps">Offline</span><span>Lessons and saved engines still run.</span><a href={u('/offline/')}>What's saved</a></p>
-      <p data-for="update" hidden><span class="caps">New version</span><span>Lessons were updated.</span><button type="button" class="btn sm go" data-reload>Reload</button><button type="button" class="nx" data-dismiss aria-label="Later">Later</button></p>
-      <p data-for="ready" hidden><span class="caps">Saved</span><span>Every lesson now opens offline.</span><a href={u('/offline/')}>Save the simulators too</a></p>
+      <div class="ns-line" data-for="offline" hidden>
+        <svg class="ns-wire" width="40" height="20" viewBox="0 0 40 20" aria-hidden="true"><path d="M1 4H15V16H39"></path></svg>
+        <p><strong>You're offline.</strong> Lessons and saved engines still run. <a href={u('/offline/')}>What's saved</a></p>
+      </div>
+      {/* The notice is a flip-flop: the new version is already at D, this page (Q) keeps the old one until you clock it in. */}
+      <div class="ns-update" data-for="update" hidden>
+        <svg class="ns-dq" width="76" height="52" viewBox="0 0 76 52" aria-hidden="true">
+          <text x="0" y="18">D</text><path class="d" d="M16 20H32V6H75"></path>
+          <text x="0" y="46">Q</text><path class="q" d="M16 48H54"></path><path class="next" d="M54 48V34H75"></path><path class="now" pathLength="1" d="M54 48V34H75"></path>
+        </svg>
+        <div class="ns-text">
+          <p class="ns-title" data-update-title>A newer version is ready</p>
+          <p data-update-tabs>Reload when you reach a good stopping point.</p>
+          <p data-update-alone hidden>Finish what you're doing. It loads with the next page you open.</p>
+        </div>
+        <div class="ns-acts">
+          <button type="button" class="btn sm go" data-reload>Reload now</button>
+          <button type="button" class="btn sm ns-later" data-dismiss>Later</button>
+        </div>
+      </div>
+      <div class="ns-line" data-for="ready" hidden>
+        <svg class="ns-wire" width="40" height="20" viewBox="0 0 40 20" aria-hidden="true"><path d="M1 16H15V4H39"></path></svg>
+        <p><strong>Saved.</strong> Every lesson now opens offline. <a href={u('/offline/')}>Save the simulators too</a></p>
+      </div>
     </div>
     <script>
       import { startOffline } from '../offline/client.js';

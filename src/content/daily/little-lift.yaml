@@ -1,0 +1,64 @@
+top: little_lift
+name: A lift with four floors
+spec:
+  - "A `call` sets the goal to `want`, but only while the lift is standing still."
+  - "It moves one floor per clock until it's there, and then it stays."
+  - "`door` is open whenever it isn't moving."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: call, dir: in }
+  - { name: want, dir: in, width: 2 }
+  - { name: floor, dir: out, width: 2 }
+  - { name: door, dir: out }
+design: |
+  module little_lift (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       call,
+    input  wire [1:0] want,
+    output reg  [1:0] floor,
+    output wire       door
+  );
+    reg  [1:0] goal;
+    wire       moving = (floor != goal);
+
+    always @(posedge clk) begin
+      if (rst) begin
+        floor <= 2'd0;
+        goal  <= 2'd0;
+      end else begin
+        if (call && !moving) goal <= want;
+        if (floor < goal)      floor <= floor + 2'd1;
+        else if (floor > goal) floor <= floor - 2'd1;
+      end
+    end
+
+    assign door = !moving;
+  endmodule
+watch: [clk, rst, call, want, goal, moving, floor, door]
+radix: { want: dec, goal: dec, floor: dec }
+cycles: 22
+drive: { call: { at: [2, 4, 9, 11, 16] }, want: { seq: [0, 0, 3, 3, 0, 0, 1, 1, 1, 1, 1, 3, 3, 2, 2, 2, 2, 2, 2, 0, 0, 0] } }
+bugs:
+  - id: restless
+    level: easy
+    report: "It gets to my floor, and then it can't stand still."
+    from: "else if (floor > goal)"
+    to: "else if (floor >= goal)"
+    others: ["else if (floor == goal)", "else if (floor != 2'd0)"]
+    why: "\"At the goal or above it\" includes being there, so it left again every time it arrived. There are three cases here, below, above and there, and the third one should do nothing."
+  - id: mind-changer
+    level: medium
+    report: "I was on my way to the top when somebody downstairs pressed the button. We turned around."
+    from: "if (call && !moving) goal"
+    to: "if (call) goal"
+    others: ["if (call && moving) goal", "if (!moving) goal"]
+    why: "The goal may only change while the lift stands still, and `!moving` is what says so. Without it, any new call overwrites the trip you're on. The bug needs a second call in the middle of a ride, so a polite test never finds it."
+  - id: open-door
+    level: easy
+    report: "The door is shut when it stops and open while it moves. Please hurry."
+    from: "door = !moving"
+    to: "door = moving"
+    others: ["door = call", "door = (floor == want)"]
+    why: "One missing `!`. Every inside signal was right for the whole run and only `door` was wrong, always. When the last signal in the chain is the first one to go wrong, the mistake is on its own line."

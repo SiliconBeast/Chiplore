@@ -147,13 +147,67 @@ test('a new deploy waits for Reload, then swaps in and keeps what was saved', as
     site.deploy(2);
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
     await expect(page.locator('[data-netstate] [data-for="update"]')).toBeVisible({ timeout: 30_000 });
-    await expect(strip(page)).toContainText('Lessons were updated');
+    await expect(strip(page)).toContainText('A newer version is ready');
+    await expect(strip(page)).toContainText('It loads with the next page you open');
 
-    await Promise.all([page.waitForEvent('load'), strip(page).getByRole('button', { name: 'Reload' }).click()]);
+    await Promise.all([page.waitForEvent('load'), strip(page).getByRole('button', { name: 'Reload now' }).click()]);
     await expect(page.locator('html')).toHaveAttribute('data-offline', 'ready');
     await expect(page.locator('[data-netstate] [data-for="update"]')).toBeHidden();
     // Same files, same fingerprints: every cache is kept, nothing downloads twice.
     expect(await page.evaluate(() => caches.keys())).toEqual(before);
+  } finally {
+    site.close();
+  }
+});
+
+const deploy = async (site, page, n) => {
+  site.deploy(n);
+  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting?.state === 'installed', null, { timeout: 30_000 });
+};
+const isWaiting = (page) => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  test(`a new deploy comes in by itself on the next page (motion: ${reducedMotion})`, async ({ page }) => {
+    const site = await deployServer();
+    try {
+      await page.emulateMedia({ reducedMotion });
+      await install(page, `${site.url}offline/`);
+      await deploy(site, page, 2);
+      await expect(strip(page)).toContainText('A newer version is ready');
+      await page.locator('.main-nav').getByRole('link', { name: 'Courses' }).click();
+      await expect(page).toHaveURL(/\/courses\/$/);
+      await expect(page.locator('html')).toHaveAttribute('data-offline', 'ready');
+      expect(await isWaiting(page)).toBe(false);
+      await expect(page.locator('[data-netstate] [data-for="update"]')).toBeHidden();
+    } finally {
+      site.close();
+    }
+  });
+}
+
+test('with two tabs open a new deploy waits, and Later stays quiet until Reload now', async ({ page, context }) => {
+  const site = await deployServer();
+  try {
+    await install(page, `${site.url}offline/`);
+    const other = await context.newPage();
+    await install(other, `${site.url}courses/`);
+    await deploy(site, page, 2);
+    for (const p of [page, other]) await expect(strip(p)).toContainText('Reload when you reach a good stopping point');
+
+    // Later, then another page: still waiting (the other tab needs its files), and no nagging.
+    await strip(page).getByRole('button', { name: 'Later' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(strip(page)).toBeHidden();
+    await page.locator('.main-nav').getByRole('link', { name: 'Practice' }).click();
+    await expect(page).toHaveURL(/\/practice\/$/);
+    await expect(page.locator('html')).toHaveAttribute('data-offline', 'ready');
+    expect(await isWaiting(page)).toBe(true);
+    await expect(strip(page)).toBeHidden();
+
+    await Promise.all([other.waitForEvent('load'), strip(other).getByRole('button', { name: 'Reload now' }).click()]);
+    await expect(other.locator('html')).toHaveAttribute('data-offline', 'ready');
+    expect(await isWaiting(other)).toBe(false);
   } finally {
     site.close();
   }

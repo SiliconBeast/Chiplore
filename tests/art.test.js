@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { FRAMES, ICONS, SIZE } from '../src/lib/art.js';
+import { FRAMES, ICONS, PROPS, SIZE } from '../src/lib/art.js';
 import { courses } from '../src/data/courses.js';
 
 const file = (n) => new URL(`../public/art/${n}.webp`, import.meta.url);
@@ -14,7 +14,8 @@ test('each icon has a still and a full strip', () => {
     assert.deepEqual(size(file(n)), [SIZE, SIZE], n);
     assert.deepEqual(size(file(`${n}-strip`)), [SIZE, SIZE * FRAMES], `${n}-strip`);
   }
-  assert.equal(readdirSync(new URL('../public/art/', import.meta.url)).length, ICONS.length * 2, 'nothing left over');
+  for (const n of PROPS) assert.deepEqual(size(file(n)), [SIZE, SIZE], n);
+  assert.equal(readdirSync(new URL('../public/art/', import.meta.url)).length, ICONS.length * 2 + PROPS.length, 'nothing left over');
 });
 
 test('courses only use icons that exist', () => {

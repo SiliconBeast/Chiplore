@@ -1,0 +1,61 @@
+top: dimmer
+name: A lamp dimmer
+spec:
+  - "`lamp` switches on and off quickly, in periods of four clocks. `level` says for how many of the four it's on: 0 is dark, 4 is always on."
+  - "A new `level` takes effect when the next period starts, never in the middle of one."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: level, dir: in, width: 3 }
+  - { name: lamp, dir: out }
+design: |
+  module dimmer (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire [2:0] level,
+    output reg        lamp
+  );
+    localparam LAST = 2'd3;   // last step of a period
+
+    reg  [1:0] step;
+    reg  [2:0] duty;
+    wire       wrap = (step == LAST);
+
+    always @(posedge clk) begin
+      if (rst) begin
+        step <= 2'd0;
+        duty <= 3'd0;
+        lamp <= 1'b0;
+      end else begin
+        step <= step + 2'd1;
+        if (wrap) duty <= level;
+        lamp <= (step < duty);
+      end
+    end
+  endmodule
+watch: [clk, rst, level, step, wrap, duty, lamp]
+radix: { level: dec, step: dec, duty: dec }
+cycles: 24
+drive: { level: { seq: [0, 0, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4, 4, 4, 0, 0, 0] } }
+bugs:
+  - id: night-glow
+    level: easy
+    report: "Turned all the way down, it still glows. At night you really notice."
+    from: "step < duty"
+    to: "step <= duty"
+    others: ["step > duty", "step == duty"]
+    why: "`step` starts at 0, so `step <= duty` is true for `duty + 1` steps: one when it should be none. Try the smallest value first. At 0 the question is simple, because the lamp has to stay dark."
+  - id: flicker
+    level: medium
+    report: "It flickers while I turn the knob, and settles once I let go."
+    from: "if (wrap) duty"
+    to: "if (lamp) duty"
+    others: ["if (!wrap) duty", "if (step == 2'd1) duty"]
+    why: "The new level has to wait for the end of a period. Taken in while the lamp is on, it cuts the current period short or stretches it, and the eye catches that. Hold a setting still until the moment it's safe to change."
+  - id: full-is-off
+    level: hard
+    report: "Every brightness works except full. At full it goes out."
+    from: "reg  [2:0] duty;"
+    to: "reg  [1:0] duty;"
+    others: ["reg        duty;", "reg  [0:1] duty;"]
+    why: "Two bits count to 3. Storing 4 in them keeps the low two bits, which are 0, so full brightness turned into off. Verilog drops the top bit without a word, so when only the biggest value fails, count the bits."

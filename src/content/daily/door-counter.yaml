@@ -1,0 +1,71 @@
+top: door_counter
+name: Counting people through a door
+spec:
+  - "`beam` is 1 while somebody stands in the doorway, for as many clocks as that takes."
+  - "`count` goes up by one per person, when they step in. `s1` and `s2` are there to bring `beam` safely into this clock."
+  - "The room holds three. `full` is high from the third person on."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: beam, dir: in }
+  - { name: count, dir: out, width: 4 }
+  - { name: full, dir: out }
+design: |
+  module door_counter (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       beam,
+    output reg  [3:0] count,
+    output wire       full
+  );
+    localparam ROOM = 4'd3;   // people it holds
+
+    reg  s1, s2, prev;
+    wire enter = s2 & ~prev;
+
+    always @(posedge clk) begin
+      if (rst) begin
+        s1   <= 1'b0;
+        s2   <= 1'b0;
+        prev <= 1'b0;
+      end else begin
+        s1   <= beam;
+        s2   <= s1;
+        prev <= s2;
+      end
+    end
+
+    always @(posedge clk) begin
+      if (rst)        count <= 4'd0;
+      else if (enter) count <= count + 4'd1;
+    end
+
+    assign full = (count >= ROOM);
+  endmodule
+watch: [clk, rst, beam, s2, prev, enter, count, full]
+radix: { count: dec }
+cycles: 22
+drive: { beam: { at: [1, 2, 3, 6, 7, 10, 11, 12, 13, 16, 17] } }
+learn: { title: "Clocks and edges", href: "/learn/digital-logic/clocks-and-edges/" }
+bugs:
+  - id: nobody
+    level: medium
+    report: "Forty people inside and the counter still says 0."
+    from: "prev <= s2;"
+    to: "prev <= s1;"
+    others: ["prev <= beam;", "prev <= prev;"]
+    why: "`prev` has to be `s2` one clock ago. Loaded from `s1`, it always equals `s2`, so \"high now, low before\" can never be true. When an edge detector never fires, check that its two flip-flops are really one clock apart."
+  - id: in-and-out
+    level: easy
+    report: "It counts everybody twice."
+    from: "s2 & ~prev"
+    to: "s2 ^ prev"
+    others: ["s2 & prev", "~s2 & prev"]
+    why: "XOR is 1 on any change, so it fires when somebody steps into the beam and again when they step out. `s2 & ~prev` only fires on the way in."
+  - id: one-too-many
+    level: easy
+    report: "Three is the limit, and the sign lets a fourth person in."
+    from: "count >= ROOM"
+    to: "count > ROOM"
+    others: ["count == ROOM - 4'd1", "count <= ROOM"]
+    why: "\"More than three\" isn't \"three or more\". With limits, say the sentence out loud with the exact number in it: at three, is it full? Yes, so the comparison has to include it."
