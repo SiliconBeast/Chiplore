@@ -18,7 +18,7 @@ const INTRO = 1.9;          // seconds from the flat plan view to the tilted one
 /** Zoom range in which each level is worth drawing. */
 const SHOWN = [[-1, 1.02], [-1, 2.15], [0.2, 2.92], [1.35, 9], [2.1, 9]];
 
-function studio(renderer) {
+export function studio(renderer) {
   // Reflections come from a made-up photo studio: a dark room, soft panels, a little green from the side.
   const s = new Scene();
   s.add(new Mesh(new SphereGeometry(30, 16, 12), new MeshBasicMaterial({ color: '#0b1017', side: BackSide })));

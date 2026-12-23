@@ -27,7 +27,7 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
   <section class="wrap head" data-capstone-page={cap.slug}>
     <a class="quiet" href={u('/capstones/')} style="font-size: 14px">← All capstones</a>
     <div class="head-row">
-      <CourseArt name={cap.art} size={64} vt={`art-cap-${cap.slug}`} />
+      <CourseArt name={cap.art} size={88} vt={`art-cap-${cap.slug}`} />
       <div>
         <p class="kicker" data-scramble>Capstone</p>
         <h1 class="title" style="margin-top: 10px">{cap.title}</h1>
@@ -89,7 +89,7 @@ const others = capstones.filter((c) => c.slug !== cap.slug);
     <p class="caps">Other capstones</p>
     <ol class="slist" style="margin-top: 10px">
       {others.map((c) => (
-        <li><a class="row-link" href={u(`/capstones/${c.slug}/`)}><CourseArt name={c.art} size={36} /><span class="grow"><span class="ptitle">{c.title}</span><span class="psum quiet">{c.blurb}</span></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
+        <li><a class="row-link" href={u(`/capstones/${c.slug}/`)}><CourseArt name={c.art} size={44} /><span class="grow"><span class="ptitle">{c.title}</span><span class="psum quiet">{c.blurb}</span></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></li>
       ))}
     </ol>
     <p class="quiet" style="margin: 20px 0 0; font-size: 14px">Every stage is a Markdown file. <a href={`${REPO}/blob/main/docs/capstones.md`}>How to write a capstone</a>.</p>
