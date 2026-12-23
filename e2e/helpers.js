@@ -49,11 +49,17 @@ export const test = base.extend({
 
 export { expect };
 
-/** Replace the code in an editor textarea (lessons, Lab, problems and cocotb all use one). */
+/** The editor inside `root` (or `root` itself), once its script has taken over from the textarea. */
+const editorIn = (root) => root.locator('.editor.is-live').or(root.and(root.page().locator('.editor.is-live'))).first();
+
+/** Replace the code in an editor, the way select-all and paste would. */
 export async function setCode(root, code) {
-  const ta = root.locator('textarea').first();
-  await ta.fill(code);
+  await editorIn(root).evaluate((el, text) => {
+    const { view } = el.editor;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, userEvent: 'input.paste' });
+  }, code);
 }
+export const getCode = (root) => editorIn(root).evaluate((el) => el.editor.value);
 
 /** Scroll through the whole page so scroll-triggered parts (reveals, lazy benches) start. */
 export async function scrollThrough(page) {

@@ -1,5 +1,5 @@
 // The debugging gym: find the bug in a broken design, or write the test that would have caught it.
-import { test, expect, setCode } from './helpers.js';
+import { test, expect, setCode, getCode } from './helpers.js';
 import { loadGym } from '../tests/gym/load.js';
 
 const problems = loadGym();
@@ -70,9 +70,9 @@ test('a fix that doesn\'t build says so, and the draft survives a reload', async
   await expect(page.locator('[data-checks]')).toContainText("It didn't build", { timeout: 60_000 });
   await expect(page.locator('[data-gymfix]')).toContainText('missing endmodule');
   await page.reload();
-  await expect(page.locator('[data-gymfix] textarea')).toHaveValue(bad);
+  expect(await getCode(page.locator('[data-gymfix]'))).toBe(bad);
   await page.locator('[data-reset]').click();
-  await expect(page.locator('[data-gymfix] textarea')).toHaveValue(get('slow-tick').broken);
+  expect(await getCode(page.locator('[data-gymfix]'))).toBe(get('slow-tick').broken);
 });
 
 test('write the test: weak, too loud, broken, then right', async ({ page }) => {

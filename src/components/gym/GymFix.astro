@@ -20,7 +20,7 @@ const data = { id, broken, top: d.top, clock: d.clock, seed: d.seed, ports: d.po
 ---
 <div class="gymfix" data-gymfix>
   <script type="application/json" data-gym-json set:html={JSON.stringify(data).replace(/</g, '\\u003c')}></script>
-  <Verilog variant="lab" manual file={file} code={broken} top={d.top} sim={sim} order={d.watch} extraTab={{ id: 'checks', label: 'Checks' }} label="The broken design">
+  <Verilog variant="lab" class="split-col" manual file={file} code={broken} top={d.top} sim={sim} order={d.watch} extraTab={{ id: 'checks', label: 'Checks' }} label="The broken design">
     <div slot="pane"><ul class="checks" data-checks></ul><p class="verdict" data-verdict role="status" aria-live="polite"></p></div>
     <div class="tracer" data-tracer>
       <div class="pan" role="group" aria-label="Move through the run">
@@ -38,6 +38,7 @@ const data = { id, broken, top: d.top, clock: d.clock, seed: d.seed, ports: d.po
 <style>
   .gymfix { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
   .gymfix :global(.vbench.lab) { flex: 1 1 auto; }
+  .gymfix :global(.diags) { max-height: 30%; overflow-y: auto; }
   .gymfix :global(.wv-row.dim) { opacity: .7; }
   .checks { list-style: none; margin: 6px 0 0; padding: 0; }
   .checks :global(li) { display: flex; align-items: flex-start; gap: 14px; min-height: 46px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -65,6 +66,7 @@ const data = { id, broken, top: d.top, clock: d.clock, seed: d.seed, ports: d.po
   import { explain, lint } from '../../lib/judge/explain.js';
   import { showValue } from '../../lib/judge/compare.js';
   import { loadDraft, saveDraft, clearDraft } from '../../scripts/practice-store.js';
+  import { mountSplit } from '../../scripts/workbench.js';
 
   const root = document.querySelector<HTMLElement>('[data-gymfix]');
   if (root) {
@@ -144,7 +146,9 @@ const data = { id, broken, top: d.top, clock: d.clock, seed: d.seed, ports: d.po
     const verdict = (text: string, color: string) => { const v = $('[data-verdict]'); v.textContent = text; v.style.color = color; };
 
     const startNet = JSON.parse($('[data-netlist]').textContent!);
-    const api = mountBench(bench, cfg, startNet, { decorate, diagnostics });
+    const draft = { value: loadDraft(P.id), save: (code: string) => saveDraft(P.id, code), clear: () => clearDraft(P.id) };
+    const api = mountBench(bench, cfg, startNet, { decorate, diagnostics, draft });
+    const split = mountSplit(bench, bench.querySelector('.out')!);
     api.show('waves');
     verdict('This is the design as it was handed to you.', 'var(--text3)');
 
@@ -202,13 +206,12 @@ const data = { id, broken, top: d.top, clock: d.clock, seed: d.seed, ports: d.po
 
     // ---- runs, drafts, solving
     bench.querySelector('[data-run]')!.addEventListener('click', () => { userRan = true; }, true);
-    const ta = bench.querySelector('textarea')!;
-    ta.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') userRan = true; }, true);
-    ta.addEventListener('input', () => saveDraft(P.id, ta.value));
-    bench.querySelector('[data-reset]')!.addEventListener('click', () => { clearDraft(P.id); userRan = false; verdict('Back to the design as it was handed to you.', 'var(--text3)'); });
+    bench.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') userRan = true; }, true);
+    bench.querySelector('[data-reset]')!.addEventListener('click', () => { userRan = false; verdict('Back to the design as it was handed to you.', 'var(--text3)'); });
     bench.addEventListener('sim:result', (e: any) => {
       if (!userRan) return;
       userRan = false;
+      split.reveal();
       if (!e.detail.ok) {
         $('[data-checks]').innerHTML = `<li>${BAD}<span>It didn't build, so no checks ran<span class="detail">The messages under the editor say why.</span></span></li>`;
         root.querySelector('[data-extra-label]')!.textContent = 'Checks';
@@ -227,7 +230,5 @@ const data = { id, broken, top: d.top, clock: d.clock, seed: d.seed, ports: d.po
       }
       api.show('checks');
     });
-    const draft = loadDraft(P.id);
-    if (draft && draft !== P.broken) { api.editor.value = draft; ta.dispatchEvent(new Event('input')); }
   }
 </script>

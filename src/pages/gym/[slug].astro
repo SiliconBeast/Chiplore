@@ -25,7 +25,7 @@ const diff = d.kind === 'fix' ? lineDiff(applyPatch(d.design, d.bug), d.design) 
 const near = diff.filter((l, i) => l.kind !== 'same' || diff.slice(Math.max(0, i - 1), i + 2).some((x) => x.kind !== 'same'));
 ---
 <Base title={d.title} description={d.summary} active="Practice" footer={false} search={{ kind: 'Problem', group: 'Debugging gym' }}>
-  <div class="lab" data-gym={entry.id}>
+  <div class="lab bench-page" data-gym={entry.id}>
     <section class="problem" aria-labelledby="problem-title">
       <a class="quiet back" href={u('/gym/')} data-pagefind-ignore>← Debugging gym</a>
       <p class="kicker" style="font-size: 14px; margin-top: 20px" data-pagefind-ignore>{what}</p>
@@ -77,7 +77,7 @@ const near = diff.filter((l, i) => l.kind !== 'same' || diff.slice(Math.max(0, i
 
     <section class="work" aria-label="Editor and results" data-pagefind-ignore>
       {d.kind === 'fix' ? <GymFix problem={d} id={`gym/${entry.id}`} /> : <GymTest problem={d} id={`gym/${entry.id}`} />}
-      <div class="status mono"><span>REAL VERILOG · YOSYS + CHIPLORE SIM</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span></div>
+      <div class="status mono"><span>REAL VERILOG · YOSYS + CHIPLORE SIM</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span><span data-keys></span></div>
     </section>
   </div>
   {next && (
@@ -120,7 +120,7 @@ const near = diff.filter((l, i) => l.kind !== 'same' || diff.slice(Math.max(0, i
   .diff .add { color: var(--link); }
   .diff .same { color: var(--text2); }
   .work { display: flex; flex-direction: column; min-width: 0; }
-  .status { display: flex; gap: 24px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
+  .status { display: flex; gap: 2px 20px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
   .next-bar { border-top: 1px solid var(--line); }
   .next-bar .row-link { min-height: 64px; border-bottom: 0; }
   .next-bar .grow { flex: 1 1 auto; display: flex; flex-direction: column; }
@@ -131,6 +131,7 @@ const near = diff.filter((l, i) => l.kind !== 'same' || diff.slice(Math.max(0, i
   // Hints, debrief and the solved state. The benches dispatch `gym:solved` when a run passes.
   import { isSolved, markSolved } from '../../scripts/practice-store.js';
   import { record } from '../../scripts/progress.js';
+  import { showKeys } from '../../scripts/workbench.js';
 
   const root = document.querySelector<HTMLElement>('[data-gym]')!;
   const $ = (s: string) => root.querySelector(s) as HTMLElement;
@@ -142,6 +143,7 @@ const near = diff.filter((l, i) => l.kind !== 'same' || diff.slice(Math.max(0, i
   });
   root.querySelectorAll<HTMLElement>('[data-hint-btn]').forEach((b) => disclose(b, $(`[data-hint="${b.dataset.hintBtn}"]`)));
   disclose($('[data-ref-btn]'), $('[data-ref]'));
+  showKeys($('[data-keys]'));
   const show = () => { $('[data-debrief]').hidden = false; $('[data-solved-tag]').hidden = false; };
   if (isSolved(id)) show();
   root.addEventListener('gym:solved', (e: any) => {

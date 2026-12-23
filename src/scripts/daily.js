@@ -6,7 +6,7 @@ import { unpackTrace } from '../lib/daily/trace.js';
 import { wrongAt } from '../lib/gym/trace.js';
 import { mount3d } from '../lib/figures3d/mount.js';
 import { WaveView, formatValue } from '../sim/ui/waves.js';
-import { highlight } from './editor.js';
+import { highlight } from './highlight.js';
 import { addTry, game, games, today } from './daily-store.js';
 import { drawReel, lookOf } from '../lib/daily/reel.js';
 

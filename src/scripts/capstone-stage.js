@@ -3,6 +3,8 @@
 // compiled in with your code, and a payoff view (monitor, serial bench, scope)
 // shows what your design actually does.
 import { mountEditor } from './editor.js';
+import { verilogCheck } from './live-check.js';
+import { mountSplit, showKeys } from './workbench.js';
 import { loadDraft, saveDraft, clearDraft } from './practice-store.js';
 import { hasPassed, markPassed, passed, libraryFor, partsChoice, setPartsChoice } from './capstone-store.js';
 import { judge } from '../lib/judge/index.js';
@@ -29,9 +31,12 @@ export function mountWorkbench(root) {
   const id = P.id;
   const draftId = P.slug;
 
-  const ed = mountEditor($('[data-editor]'), (v) => saveDraft(draftId, v));
-  const draft = loadDraft(draftId);
-  if (draft) ed.value = draft;
+  const ed = mountEditor($('[data-editor]'), {
+    value: loadDraft(draftId), ports: P.ports, onChange: (v) => saveDraft(draftId, v), onRun: () => run(),
+    check: verilogCheck({ top: P.top, library: () => withLibrary() }),
+  });
+  const split = mountSplit($('.work'), $('.results'));
+  showKeys($('[data-keys]'));
 
   // ---- stage strip and parts
   const marks = () => {
@@ -88,7 +93,7 @@ export function mountWorkbench(root) {
     });
     return sim;
   }
-  root.querySelector('textarea').addEventListener('focus', () => loadSim().then((s) => s.preloadYosys?.()).catch(() => {}), { once: true });
+  ed.onFocus(() => loadSim().then((s) => s.preloadYosys?.()).catch(() => {}));
 
   // ---- payoff
   let payoff = null, payoffDirty = false;
@@ -107,6 +112,7 @@ export function mountWorkbench(root) {
   const runBtn = $('[data-run]');
 
   async function run() {
+    if (runBtn.disabled) return;
     runBtn.disabled = true;
     runBtn.textContent = 'Running…';
     const list = $('[data-checks]');
@@ -133,10 +139,8 @@ export function mountWorkbench(root) {
       } else {
         showTab(r.status === 'compile-error' || r.status === 'port-error' ? 'notes' : 'checks');
       }
-      if (r.status === 'compile-error' || r.status === 'port-error') {
-        const firstErr = r.notes.find((n) => n.severity === 'error');
-        if (firstErr?.line) ed.markLine(firstErr.line);
-      }
+      ed.setNotes(r.notes);
+      split.reveal();
     } catch (err) {
       verdict(`Something broke on our side: ${err?.message ?? err}. The log tab may say more.`, 'var(--red)');
       $('[data-log]').textContent = String(err?.stack ?? err);
@@ -195,17 +199,9 @@ export function mountWorkbench(root) {
     $('[data-notes-label]').textContent = notes.length ? `Messages ${errs ? errs + ' error' + (errs > 1 ? 's' : '') : warns ? warns + ' warning' + (warns > 1 ? 's' : '') : notes.length}` : 'Messages';
     if (!notes.length) { ul.innerHTML = '<li class="quiet">Nothing to report. Clean build.</li>'; return; }
     ul.innerHTML = notes.map((n) => `<li>${n.severity === 'error' ? ICON.fail : n.severity === 'warning' ? ICON.warn : ICON.info}<span>${esc(n.title)}${n.line ? `<a class="ln" href="#" data-line="${n.line}">line ${n.line}</a>` : ''}<span class="ndetail">${esc(n.detail ?? '')}</span>${n.raw && n.raw !== n.detail ? `<details><summary>What Yosys said</summary><pre>${esc(n.raw)}</pre></details>` : ''}</span></li>`).join('');
-    ul.querySelectorAll('[data-line]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); goToLine(+a.dataset.line); }));
+    ul.querySelectorAll('[data-line]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); ed.goTo(+a.dataset.line); }));
   }
 
-  function goToLine(n) {
-    const ta = root.querySelector('textarea');
-    const lines = ta.value.split('\n');
-    const pos = lines.slice(0, n - 1).reduce((a, l) => a + l.length + 1, 0);
-    ta.focus();
-    ta.setSelectionRange(pos, pos + (lines[n - 1]?.length ?? 0));
-    ed.markLine(n);
-  }
 
   // ---- waves: a window around the first failure (or the start)
   const match = (want, got) => {
@@ -252,6 +248,6 @@ export function mountWorkbench(root) {
   addEventListener('resize', () => { if (!$('[data-pane="waves"]').hidden) drawWaves(); });
 
   runBtn.addEventListener('click', run);
-  root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
-  $('[data-reset]').addEventListener('click', () => { ed.value = P.starter; clearDraft(draftId); });
+  root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.defaultPrevented) { e.preventDefault(); run(); } });
+  $('[data-reset]').addEventListener('click', () => { ed.reset(P.starter); clearDraft(draftId); });
 }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStimulus, parseValue } from '../../src/lib/judge/stimulus.js';
 import { bitsMatch, diagnose } from '../../src/lib/judge/compare.js';
-import { lint, explain } from '../../src/lib/judge/explain.js';
+import { lint, explain, explainVerilator } from '../../src/lib/judge/explain.js';
 
 const ports = [{ name: 'clk', dir: 'in' }, { name: 'a', dir: 'in', width: 2 }, { name: 'b', dir: 'in' }, { name: 'y', dir: 'out' }];
 
@@ -73,4 +73,21 @@ test('lint ignores declarations after a clocked block, and for headers', () => {
 test('explain rewrites Yosys wording', () => {
   const r = explain([{ severity: 'warning', message: "Latch inferred for signal `\\top.\\y' from process `\\top.$proc$1'" }]);
   assert.equal(r[0].title, 'y turned into a latch');
+});
+
+test('a missing semicolon is reported on the line that needs it', () => {
+  const at = (code, line) => explain([{ severity: 'error', line, message: "syntax error, unexpected TOK_ID" }], code)[0];
+  assert.match(at('  q <= d\n  r <= e;', 2).title, /^Line 1 needs a semicolon/);
+  assert.equal(at('  assign y = a & b   // sum\n\n  assign z = c;', 3).line, 1);
+  assert.equal(at("  if (rst) q <= 4'd0\n  else q <= d;", 2).line, 1);
+  assert.equal(at('  always @(posedge clk) q <= d\nendmodule', 2).line, 1);
+  assert.equal(at('  wire [3:0] n\n  wire m;', 2).line, 1);
+  // Finished lines, headers and expressions that carry on below aren't blamed.
+  for (const code of ['  q <= d;\n  r e;', '  always @(posedge clk) begin\n  5;', '  assign y = a\n    ? b : c d;', '  if (q == 3)\n  5;', '  assign y = f(a,\n  5 5);']) assert.doesNotMatch(at(code, 2).title, /semicolon/, code);
+});
+
+test('Verilator\'s missing semicolon moves to the line that needs it', () => {
+  const code = 'initial begin\n  $finish   // done\nend';
+  const [d, ...rest] = explainVerilator([{ line: 3, message: "syntax error, unexpected end, expecting ';'" }, { line: null, message: 'Cannot continue' }], code);
+  assert.deepEqual([d.line, d.message, rest.length], [2, 'Line 2 needs a semicolon.', 0]);
 });

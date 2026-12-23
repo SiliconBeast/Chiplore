@@ -48,6 +48,7 @@ src/
   content/daily/<design>.yaml             the daily bug (docs/daily-bug.md)
   lib/eye.js                              mastery glyphs
   lib/mastery.js                          signal lock rules: levels, drift, review schedule
+  scripts/editor.js                       the code editor (docs/editor.md)
   scripts/progress.js                     record() API + localStorage (see docs/mastery.md)
   pages/                                  routes
 tests/                                    unit tests (node --test)

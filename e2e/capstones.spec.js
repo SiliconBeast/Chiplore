@@ -1,7 +1,7 @@
 // Capstones: every stage is judged in the browser against the parts from earlier stages.
 // The starter fails, the reference passes, and the payoff view (monitor, serial bench,
 // scope) shows the design working. A few of the benches get driven like a student would.
-import { test, expect, setCode } from './helpers.js';
+import { test, expect, setCode, getCode } from './helpers.js';
 
 const STAGES = {
   video: ['sync-timing', 'colour-bars', 'sprite', 'bouncing-chip'],
@@ -186,12 +186,12 @@ test('a finished capstone goes to the board page, every part in its own file', a
   await expect(page.locator('select[data-port="gpio"]').first()).toHaveValue('hdr1', { timeout: 120_000 });
   // An edit in one file is still there after a look at another.
   await page.locator('[data-file="step_seq.v"]').click();
-  const editor = page.locator('[data-editor] textarea');
-  await expect(editor).toHaveValue(/module step_seq/);
-  await setCode(page.locator('[data-editor]'), `${await editor.inputValue()}\n// mine\n`);
+  const editor = page.locator('[data-editor]');
+  await expect.poll(() => getCode(editor)).toMatch(/module step_seq/);
+  await setCode(page.locator('[data-editor]'), `${await getCode(editor)}\n// mine\n`);
   await page.locator('[data-file="pwm16.v"]').click();
   await page.locator('[data-file="step_seq.v"]').click();
-  await expect(editor).toHaveValue(/\/\/ mine/);
+  await expect.poll(() => getCode(editor)).toMatch(/\/\/ mine/);
   await page.locator('[data-build]').click();
   await expect(page.locator('[data-verdict]')).toContainText('104,090-byte', { timeout: 180_000 });
 });
