@@ -84,8 +84,13 @@ const kinds = [['', 'All'], ['Lesson', 'Lessons'], ['Problem', 'Problems'], ['Co
       }
       const res = await pf.debouncedSearch(q, kind ? { filters: { kind } } : {}, 120);
       if (res === null || mine !== seq) return; // a newer keystroke took over
-      const data = await Promise.all(res.results.slice(0, LIMIT).map((r) => r.data()));
+      let data = await Promise.all(res.results.slice(0, LIMIT).map((r) => r.data()));
       if (mine !== seq) return;
+      // Pagefind shortens a word it doesn't know until something matches, down to one letter:
+      // "zzqxv" would find a page about 'z'. If that's all there is, nothing was found.
+      const marks = data.map((d) => [...d.excerpt.matchAll(/<mark>(.*?)<\/mark>/g)].map((m) => m[1].replace(/&\w+;|[^\p{L}\p{N}]/gu, '')));
+      const oneLetter = q.split(/\s+/).every((w) => /[\p{L}\p{N}]{2}/u.test(w)) && marks.every((m) => m.length > 0 && m.every((w) => w.length < 2));
+      if (oneLetter) data = [];
       let n = 0;
       list.innerHTML = data.map((d) => {
         const subs = (d.sub_results ?? []).filter((s) => s.url !== d.url && s.url.includes('#') && s.title !== d.meta.title).slice(0, 2);
@@ -98,7 +103,7 @@ const kinds = [['', 'All'], ['Lesson', 'Lessons'], ['Problem', 'Problems'], ['Co
           ${subs.map((s) => `<a role="option" id="sr-${n++}" class="search-sub" href="${esc(s.url)}" aria-selected="false"><span class="search-title">${esc(s.title)}</span><span class="search-excerpt">${safe(s.excerpt)}</span></a>`).join('')}
         </li>`;
       }).join('');
-      const total = res.results.length;
+      const total = oneLetter ? 0 : res.results.length;
       status.textContent = total ? `${total} ${total === 1 ? 'page' : 'pages'}${total > LIMIT ? `, showing the best ${LIMIT}` : ''}` : `Nothing matches “${q}”. Try a shorter word, or a signal name like clk.`;
       input.setAttribute('aria-expanded', String(total > 0));
       setActive(0);

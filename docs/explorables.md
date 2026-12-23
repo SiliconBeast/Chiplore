@@ -35,6 +35,9 @@ Interactive figures that teach by letting you break things. They live in
 | `HandshakeView.astro` | `<HandshakeView />` | Six letters over a valid/ready pair, with a menu for how each side behaves. Computer architecture unit 4. |
 | `BusView.astro` | `<BusView bus="apb" prompt="..." />` | Transfers signal by signal: `apb` with a device as slow as you like, `axi` with four words read three ways, and a store. |
 | `SocBench.astro` | `<SocBench program="ticks" prompt="..." />` | A program that gets interrupted, one instruction or interrupt at a time. |
+| `CBench.astro` | `<CBench program="total" level={2} prompt="..." />` | A C program beside the instructions gcc made of it, with the registers and the stack. Computer architecture unit 5. |
+| `ByteLanes.astro` | `<ByteLanes op="lb" prompt="..." />` | Bytes on their way between a register and a word of memory. Computer architecture unit 5. |
+| `MandelC.astro` | `<MandelC prompt="..." />` | Eight million clocks of compiled C in a worker, and where they went. Computer architecture unit 5. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.

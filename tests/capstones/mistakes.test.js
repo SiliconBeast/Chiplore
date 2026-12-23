@@ -284,3 +284,58 @@ test('soc: every device hears every store', () =>
 
 test('soc: a letter goes in twice', () =>
   failsOn('riscv-soc/06-soc', '.in_valid(sel_serial && penable && pwrite)', '.in_valid(sel_serial && pwrite)', ''));
+
+test('load_bytes: counts the bytes from the wrong end', () =>
+  failsOn('riscv-c/01-load-bytes', '{addr, 3\'b000}', '{~addr, 3\'b000}', 'Four bytes'));
+
+test('load_bytes: lb forgets the sign', () =>
+  failsOn('riscv-c/01-load-bytes', 'down[7]  && !funct3[2]', "1'b0", 'The same bytes'));
+
+test('load_bytes: lhu has a sign', () =>
+  failsOn('riscv-c/01-load-bytes', 'down[15] && !funct3[2]', 'down[15]', 'Half-words'));
+
+test('store_bytes: always writes the lowest lane', () =>
+  failsOn('riscv-c/02-store-bytes', "4'b0001 << addr", "4'b0001", 'One byte'));
+
+test('store_bytes: sb writes the whole word', () =>
+  failsOn('riscv-c/02-store-bytes', "4'b0001 << addr", "4'b1111", 'One byte'));
+
+test('store_bytes: the halves are swapped', () =>
+  failsOn('riscv-c/02-store-bytes', "addr[1] ? 4'b1100 : 4'b0011", "addr[1] ? 4'b0011 : 4'b1100", 'Half a word'));
+
+test('cause_regs: an ecall waits for interrupts to be on', () =>
+  failsOn('riscv-c/03-cause-regs', 'valid && (want || ecall || ebreak)', 'valid && (want || (mie && (ecall || ebreak)))', 'An ebreak with'));
+
+test('cause_regs: the ecall wins over the timer', () =>
+  failsOn('riscv-c/03-cause-regs', "want ? 32'h80000007 : ecall ? 32'd11", "ecall ? 32'd11 : want ? 32'h80000007", 'Both on the same'));
+
+test('cause_regs: a bubble can ask', () =>
+  failsOn('riscv-c/03-cause-regs', 'valid && (want || ecall || ebreak)', '(valid && want) || ecall || ebreak', 'A bubble'));
+
+test('cause_regs: ebreak gets the number of ecall', () =>
+  failsOn('riscv-c/03-cause-regs', "32'd3;", "32'd11;", 'An ebreak'));
+
+const RV = 'riscv-c/04-rv32i-cpu';
+test('rv32i_cpu: Memory looks at the funct3 of the instruction behind', () =>
+  failsOn(RV, '.funct3(m_f3), .value(m_loaded)', '.funct3(x_f3), .value(m_loaded)', ''));
+
+test('rv32i_cpu: lanes write without a store', () =>
+  failsOn(RV, "(mem_valid && mem_we) ? strobe : 4'b0000", 'strobe', 'Four bytes'));
+
+test('rv32i_cpu: the byte goes to the register as the memory gave it', () =>
+  failsOn(RV, '? m_loaded : mem_addr', '? mem_rdata : mem_addr', 'Four bytes'));
+
+test('rv32i_cpu: mret counts as an ecall', () =>
+  failsOn(RV, "d_ecall  = d_sys && !d_csr && d_instr[31:20] == 12'h000", 'd_ecall  = d_sys && !d_csr && !d_ebreak', ''));
+
+test('rv32i_cpu: doesn’t know ebreak', () =>
+  failsOn(RV, "d_ebreak = d_sys && !d_csr && d_instr[31:20] == 12'h001", "d_ebreak = 1'b0", 'An ebreak behind'));
+
+test('rv32i_cpu: a fence stops the program', () =>
+  failsOn(RV, "d_ebreak = d_sys && !d_csr && d_instr[31:20] == 12'h001", "d_ebreak = (d_sys && !d_csr && d_instr[31:20] == 12'h001) || d_instr[6:0] == 7'b0001111", 'A fence'));
+
+test('rv32i_cpu: the ecall finishes as well', () =>
+  failsOn(RV, '.flush(trap),', ".flush(1'b0),", 'Ask for something'));
+
+test('rv32i_cpu: a trap in the middle of a stall', () =>
+  failsOn(RV, '.valid(x_valid && !stall)', '.valid(x_valid)', 'An ecall behind'));

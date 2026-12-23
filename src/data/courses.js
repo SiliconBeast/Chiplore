@@ -150,8 +150,14 @@ export const courses = [
         title: 'Running compiled code',
         skills: ['Calling convention', 'Bytes and half-words'],
         items: [
-          { kind: 'lesson', title: 'What a C function turns into', minutes: 14 },
-          { kind: 'lab', title: 'Build it: the rest of RV32I, then run compiled C on a board' },
+          { kind: 'lesson', title: 'What a C function turns into', href: '/learn/computer-architecture/what-a-c-function-turns-into/', minutes: 14 },
+          { kind: 'lesson', title: 'One byte at a time', href: '/learn/computer-architecture/one-byte-at-a-time/', minutes: 11 },
+          { kind: 'lab', title: 'Build it: one byte, please', href: '/capstones/riscv-c/load-bytes/', minutes: 20 },
+          { kind: 'lab', title: 'Build it: change one, keep three', href: '/capstones/riscv-c/store-bytes/', minutes: 15 },
+          { kind: 'lesson', title: 'Who saves what', href: '/learn/computer-architecture/who-saves-what/', minutes: 13 },
+          { kind: 'lab', title: 'Build it: stopping on purpose', href: '/capstones/riscv-c/cause-regs/', minutes: 25 },
+          { kind: 'lesson', title: 'From main.c to your CPU', href: '/learn/computer-architecture/from-main-to-your-cpu/', minutes: 13 },
+          { kind: 'lab', title: 'Build it: all of RV32I, and run C on it', href: '/capstones/riscv-c/rv32i-cpu/', minutes: 50 },
         ],
       },
       {

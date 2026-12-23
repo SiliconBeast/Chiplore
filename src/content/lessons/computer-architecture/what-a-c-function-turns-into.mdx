@@ -1,0 +1,90 @@
+---
+title: What a C function turns into
+course: computer-architecture
+unit: 5
+order: 1
+minutes: 14
+art: arch
+level: Advanced
+skill: Calling convention
+summary: A compiler turns C into the instructions you built a CPU for. It also needs a few rules that no CPU knows about.
+next: { href: /learn/computer-architecture/one-byte-at-a-time/, title: One byte at a time }
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import CBench from '../../../components/explorables/CBench.astro';
+
+Every program you've run on your CPU so far was written for it, one instruction at a time. Nobody writes software like that. They write C, and a program called a **compiler** works out the instructions.
+
+Your CPU can't tell the difference. An `add` is an `add`, whoever wrote it. So let's see what a compiler writes.
+
+<CBench program="total" level={2} prompt="On the left, a C program that adds up six numbers. On the right, what gcc made of it. Step through, or click a line of C to find its instructions." />
+
+## The loop you'd have written
+
+Step until you're inside `total`. The loop is four instructions:
+
+```text
+24: lw   a4, 0(a5)       # get a number
+28: addi a5, a5, 4       # move on to the next one
+2c: add  a0, a0, a4      # add it to the sum
+30: bne  a5, a3, 0x24    # until we're past the end
+```
+
+There's no `i` in there. The C code counts from 0 to `n` and looks up `a[i]`, which would mean multiplying `i` by 4 and adding it to the start of the list, every time round. The compiler saw that it could walk an address along the list instead, and stop when it gets to the end.
+
+Now look at the order. The number is loaded in the first line and used in the third. In between sits an instruction that has nothing to do with it. Remember [the load you wait for](/Chiplore/learn/computer-architecture/the-load-you-wait-for/)? If the `add` came right after the `lw`, your pipeline would lose a clock on every trip. The compiler knows about pipelines like yours, so it put something useful in the gap.
+
+Each trip takes 6 clocks: four instructions, and two that get thrown away when the branch goes back.
+
+## Rules that aren't in the hardware
+
+How did `main` tell `total` where the list is? Look at what happens just before the jump:
+
+```text
+40: lui  a0, 0x2         # 0x2000, where the list is
+44: addi a1, zero, 6     # how many
+```
+
+It put the first argument in `a0` and the second in `a1`. And `total` leaves its answer in `a0`. That's all a function call is: put things where the other side will look for them, and jump.
+
+Those names are nicknames. `a0` is `x10`, `ra` is `x1`, `sp` is `x2`. To your CPU they're 31 registers that all work the same way. The roles are an agreement between programs, called the **calling convention**:
+
+| name | register | what it's for |
+|---|---|---|
+| a0 to a7 | x10 to x17 | arguments. The answer comes back in a0 |
+| ra | x1 | where to go back to |
+| sp | x2 | the stack. That's [two lessons from here](/Chiplore/learn/computer-architecture/who-saves-what/) |
+| t0 to t6 | x5 to x7, x28 to x31 | scratch paper. Anyone may write over it |
+| s0 to s11 | x8, x9, x18 to x27 | yours to keep. If a function uses one, it puts it back |
+
+Because everybody follows it, code from one compiler can call code from another, or code you wrote by hand, or a library somebody built ten years ago.
+
+<Note term="A call that isn't a call">Did you notice that main jumps to total with zero as the link register, instead of ra? Calling total is the last thing main does, and it only hands the answer on. So it doesn't bother to come back. total returns straight to whoever called main. This is called a tail call.</Note>
+
+## The same C, less clever
+
+Set the compiler to **-O0**. That tells it to translate line by line and not to improve anything. Click on `sum += a[i];` and see what it became. Eight instructions instead of two.
+
+At `-O0` every variable lives in memory. To add one to `i`, the code loads `i`, adds one, and stores it again, even if it stored it a moment ago. The whole program takes 176 clocks. At `-O2` it takes 58. Same C, same CPU, same answer, a third of the time.
+
+Why would anybody want the slow one? Because it does exactly what the C says, in the order the C says it. If you stop it with a debugger, every variable is where you'd expect. In the `-O2` version, there's no `i` to look at.
+
+<InSilicon>
+The convention isn't part of the RISC-V instruction set. It has a document of its own, which says which registers survive a call, how arguments are passed, and that a `char` is unsigned unless you say otherwise.[^abi] The hardware can still take a hint. In the 16-bit instructions of the C extension, many formats can only name eight of the registers, `x8` to `x15`, because these are the ones compilers use most.[^c]
+</InSilicon>
+
+<Quiz
+  skill="Calling convention"
+  question="A function is declared as int biggest(int a, int b, int c). Where will it look for c, and where will it leave its answer?"
+  options={['c in a2, the answer in a0', 'c in a3, the answer in a0', 'c in x3, the answer in x1', 'It depends on the CPU']}
+  answer={0}
+  right="Right. The first argument is in a0, so the third is in a2. And a0 is where answers go."
+  wrong="Arguments start at a0. Count from there."
+/>
+
+Your CPU could run this program today, as it only uses instructions you've built. Text is another matter. For that, the compiler wants to load a single byte.
+
+[^abi]: RISC-V ELF psABI, "RISC-V Calling Conventions". https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc
+[^c]: The RISC-V Instruction Set Manual, Volume I, compressed instructions ("Zca"). https://github.com/riscv/riscv-isa-manual/blob/main/src/unpriv/zca.adoc

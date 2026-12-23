@@ -1,0 +1,21 @@
+---
+// Bytes between a register and a word of memory. Model: loadBytes and storeBytes in
+// src/lib/riscv/isa.js, which the tests hold to the build stages' reference Verilog.
+import './xp.css';
+import '../../styles/cpu.css';
+interface Props { op?: string; prompt: string }
+const { op = 'lb', prompt } = Astro.props;
+---
+<figure class="xp cpu" data-lanes-fig data-op={op}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Four lanes</p>
+    <p class="caps quiet"><span style="color: var(--link)">the bytes that were asked for</span></p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div data-bench></div>
+</figure>
+
+<script>
+  import { mountLanes } from '../../scripts/byte-lanes.js';
+  document.querySelectorAll<HTMLElement>('[data-lanes-fig]').forEach((r) => mountLanes(r.querySelector<HTMLElement>('[data-bench]')!, { op: r.dataset.op }));
+</script>

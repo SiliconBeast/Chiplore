@@ -1,0 +1,79 @@
+---
+title: One byte at a time
+course: computer-architecture
+unit: 5
+order: 2
+minutes: 11
+art: arch
+level: Advanced
+skill: Bytes and half-words
+summary: Your memory only knows words of 32 bits. Text comes in bytes. Four little switches bring them together.
+next: { href: /learn/computer-architecture/who-saves-what/, title: Who saves what }
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import ByteLanes from '../../../components/explorables/ByteLanes.astro';
+import CBench from '../../../components/explorables/CBench.astro';
+
+Until now, every letter your CPU printed took up a whole word of memory: 8 bits of letter and 24 bits of nothing. It was easier to build that way. But a megabyte of text would need four megabytes of memory, and no file or network packet in the world looks like that.
+
+In real memory, every **byte** has an address of its own. Four of them make a word, which is why the addresses of words go up in fours. That has been true since your first `lw`. You just never went in between.
+
+## Reading one
+
+The memory itself can stay as it is. It takes an address, ignores the last two bits, and answers with 32 bits. The byte you want is in there somewhere, and the two bits that were ignored say where.
+
+<ByteLanes op="lb" prompt="Load a byte from 0x2001, then try lbu on the same address. Then load from the other three." />
+
+The lowest address is the lowest byte of the word, on the right in the figure. That order is called **little-endian**. It looks backwards when you read memory from left to right, and there's nothing to win by arguing about it. RISC-V, x86 and nearly every phone work this way.
+
+A register has 32 bits, though, and a byte only fills 8 of them. What goes in the rest? The byte `0xe2` could be 226, or it could be −30. The bits are the same, and only the program knows. So there are two instructions:
+
+- `lbu` fills up with zeros. 0xe2 becomes 0x000000e2, which is 226.
+- `lb` fills up with copies of the top bit. 0xe2 becomes 0xffffffe2, which is −30.
+
+Half-words, 16 bits, come in the same two kinds: `lh` and `lhu`.
+
+## Writing one
+
+Now pick `sb` in the figure. Storing is harder, because the three bytes next door have to survive.
+
+One way would be to read the word, change one byte of it, and write it back. That's two trips to memory for one store. The usual way is to split the write enable. Instead of one wire that says "write", the memory gets four, one for each **byte lane**. They're called **write strobes**.
+
+The CPU puts a copy of the byte on all four lanes, and turns on one strobe. All four lanes see it and one writes it down. For `sh`, two of them do. For `sw`, all four.
+
+<Note term="Why copy it four times?">The byte is always at the bottom of the register, and it may have to go into any of the lanes. You could build a mux for every lane that picks the right part. Or you could give every lane the same byte and let the strobes choose, and then for sb there's nothing to build.</Note>
+
+## Lined up
+
+Try to load a half-word from 0x2001 in the figure. You can't, the button is off. From 0x2003 it would be worse: half of it would be in this word and half in the next.
+
+An address is **aligned** if it's a multiple of the size of the thing. Words are aligned at multiples of 4, half-words at multiples of 2, and bytes anywhere. Compilers keep everything aligned, and even leave gaps in a `struct` to do it. Your CPU counts on that, and it gets a misaligned load wrong without telling anyone.
+
+## Shouting
+
+Here's what bytes are for. `shout` walks along a text and turns small letters into capitals by taking 32 away from each.
+
+<CBench program="shout" level={2} prompt="Step until the text changes. Each letter needs one lbu, and one sb if it was a small one." />
+
+`char` turned into `lbu`, not `lb`. In C, whether a plain `char` has a sign is up to the platform, and for RISC-V it's unsigned.[^abi] On x86 it's signed. More than one program has broken on the way from one to the other.
+
+There's another small trick. The C code asks two questions, is it at least `'a'` and is it at most `'z'`. The compiler asks one. It takes 97 away and looks at the result as an unsigned byte. Anything below `'a'` wraps round to a large number, so "at most 25" covers both.
+
+<InSilicon>
+The specification leaves misaligned loads and stores open: a CPU may do them in hardware, or trap and let software do them.[^spec] Ibex does them in hardware, by splitting each one into two aligned accesses, so it takes at least two clocks.[^ibex] Code that leans on this works, and is slower than it looks.
+</InSilicon>
+
+<Quiz
+  skill="Bytes and half-words"
+  question="The word at 0x2000 is 0x11223344. A program does sb of 0xff to 0x2002. What is the word now?"
+  options={['0x11ff3344', '0x1122ff44', '0xff223344', '0x000000ff']}
+  answer={0}
+  right="Right. 0x2000 is 44, 0x2001 is 33, and 0x2002 is the 22."
+  wrong="Count from the right. The lowest address is the lowest byte."
+/>
+
+[^abi]: RISC-V ELF psABI, "RISC-V Calling Conventions", C and C++ type details. https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc
+[^spec]: The RISC-V Instruction Set Manual, Volume I, RV32I, "Load and Store Instructions". https://github.com/riscv/riscv-isa-manual/blob/main/src/unpriv/rv32.adoc
+[^ibex]: Ibex documentation, Load-Store Unit, "Misaligned Accesses". https://github.com/lowRISC/ibex/blob/master/doc/03_reference/load_store_unit.rst

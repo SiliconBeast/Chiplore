@@ -235,6 +235,24 @@ export const capstones = [
       about: 'Open a serial terminal at 57600 baud. The program that finds the primes knows nothing about the LEDs. The timer stops it twice a second, and it never notices.',
     },
   },
+  {
+    slug: 'riscv-c',
+    title: 'Run C on your CPU',
+    short: 'Bytes, ecall, and programs from a real compiler',
+    art: 'arch',
+    course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },
+    blurb: 'The last instructions your CPU is missing. Then it runs programs that nobody wrote for it, and the tests the people behind RISC-V use themselves.',
+    builds: 'A CPU that runs all of RV32I: loads and stores of bytes and half-words, and programs that can stop themselves with ecall and ebreak.',
+    payoff: 'C programs, compiled by gcc, on your own design, with the C and the instructions side by side. And 40 official tests at the press of a button.',
+    skills: ['Bytes and half-words', 'Traps and interrupts', 'Calling convention'],
+    level: 'Advanced',
+    hours: 3,
+    board: {
+      top: 'c_board',
+      see: 'A C program draws a Mandelbrot set in your terminal, one character at a time, and counts the rows on the LEDs.',
+      about: 'Open a serial terminal at 57600 baud, at least 64 characters wide and 24 rows high. A picture takes about 18 seconds, and nearly all of it is multiplying without a multiplier.',
+    },
+  },
 ];
 
 export const capstoneBySlug = Object.fromEntries(capstones.map((c) => [c.slug, c]));

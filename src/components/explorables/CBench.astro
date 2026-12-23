@@ -1,0 +1,20 @@
+---
+// A compiled C program, an instruction at a time, on the model of unit 5's CPU. The programs are
+// in riscv-c/, and scripts/riscv-c-programs.mjs compiles them with a real gcc.
+import './xp.css';
+import '../../styles/cpu.css';
+interface Props { program?: string; level?: 0 | 2; prompt: string }
+const { program = 'total', level = 2, prompt } = Astro.props;
+---
+<figure class="xp" data-cbench data-program={program} data-level={level}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · C, line by line</p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div data-bench></div>
+</figure>
+
+<script>
+  import { mountCBench } from '../../scripts/c-bench.js';
+  document.querySelectorAll<HTMLElement>('[data-cbench]').forEach((r) => mountCBench(r.querySelector<HTMLElement>('[data-bench]')!, { program: r.dataset.program, level: Number(r.dataset.level) }));
+</script>

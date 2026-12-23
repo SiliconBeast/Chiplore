@@ -1,6 +1,6 @@
 // A small RISC-V assembler for the CPU course: labels, comments, .data with .word,
 // and the usual shorthand (li, la, mv, j, call, ret, beqz ...). One or two passes, no macros.
-import { ABI, CSR_OPS, CSRS, MRET, TABLE, encode, encodeCsr, u32 } from './isa.js';
+import { ABI, BYTES, CSR_OPS, CSRS, MRET, PLAIN, TABLE, encode, encodeCsr, u32 } from './isa.js';
 
 /** Where things live in the course's little computer. Bytes. */
 export const MAP = { DATA: 0x200, END: 0x400, CONSOLE: 0x1000 };
@@ -36,11 +36,12 @@ const CSR_ALIAS = {
 /**
  * Assemble a program.
  * @param {string} src
- * @param {{ traps?: boolean }} [o]  traps: allow the csr instructions and mret (unit 4)
+ * @param {{ traps?: boolean, full?: boolean }} [o]  traps: allow the csr instructions and mret (unit 4).
+ *   full: those, and bytes, half-words, fence, ecall and ebreak (unit 5)
  * @returns {{ words: number[], lines: number[], data: number[], labels: Record<string, number> }}
  *   words[i] sits at address 4*i and came from source line lines[i]; data[] starts at MAP.DATA.
  */
-export function assemble(src, { traps = false } = {}) {
+export function assemble(src, { full = false, traps = full } = {}) {
   const labels = {}, code = [], data = [];
   let inData = false;
   src.split('\n').forEach((raw, i) => {
@@ -75,7 +76,7 @@ export function assemble(src, { traps = false } = {}) {
     }
     if (ALIAS[name]) { code.push({ op: ALIAS[name](...args), line }); return; }
     if (traps && CSR_ALIAS[name]) { code.push({ op: CSR_ALIAS[name](...args), line }); return; }
-    if (!TABLE[name] && !(traps && (CSR_OPS[name] || name === 'mret'))) throw new AsmError(`"${name}" isn't an instruction this CPU knows.`, line);
+    if (!TABLE[name] && !(traps && (CSR_OPS[name] || name === 'mret')) && !(full && (BYTES[name] || PLAIN[name] !== undefined))) throw new AsmError(`"${name}" isn't an instruction this CPU knows.`, line);
     code.push({ op: [name, ...args], line });
   });
   if (code.length > MAX_WORDS) throw new AsmError(`That's ${code.length} instructions, and there's room for ${MAX_WORDS}.`, code[MAX_WORDS].line);
@@ -83,6 +84,7 @@ export function assemble(src, { traps = false } = {}) {
 
   const words = code.map(({ op: [name, ...a], line }, i) => {
     if (name === 'mret') return MRET;
+    if (PLAIN[name] !== undefined) return PLAIN[name];
     if (CSR_OPS[name]) {
       if (a.length !== 3) throw new AsmError(`${name} takes 3 operands, and this has ${a.length}.`, line);
       const csr = CSRS[a[1]], imm = CSR_OPS[name] > 3;
@@ -91,7 +93,7 @@ export function assemble(src, { traps = false } = {}) {
       if (src < 0 || src > 31) throw new AsmError(`${src} doesn't fit in ${name}: the constant goes from 0 to 31.`, line);
       return encodeCsr(name, { rd: reg(a[0], line), src, csr });
     }
-    const { fmt, shift, op } = TABLE[name];
+    const { fmt, shift, op } = TABLE[name] ?? BYTES[name];
     const need = { R: 3, B: 3, S: 2, U: 2, J: a.length === 1 ? 1 : 2, I: op === 0x13 ? 3 : 2 }[fmt];
     if (a.length !== need) throw new AsmError(`${name} takes ${need} operands, and this has ${a.length}.`, line);
     const num = (s, lo, hi, what) => {
