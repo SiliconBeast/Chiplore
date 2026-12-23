@@ -1,0 +1,84 @@
+// The computer architecture course: the CPU you step through, in the lesson (our CPU) and in the
+// last build stage (the learner's own), and the two smaller figures.
+import { test, expect, setCode } from './helpers.js';
+
+test('the lesson CPU steps, goes back, and adds up to 55', async ({ page }) => {
+  await page.goto('learn/computer-architecture/what-a-cpu-does/');
+  const f = page.locator('[data-cpubench]');
+  await f.scrollIntoViewIfNeeded();
+  await expect(f.locator('[data-clock]')).toHaveText('clock 1 of 34');
+  await f.locator('[data-step]').click();
+  await f.locator('[data-step]').click();
+  await expect(f.locator('[data-clock]')).toHaveText('clock 3 of 34');
+  await expect(f.locator('li.is-now')).toContainText('x7, 10');
+  await f.locator('[data-back]').click();
+  await expect(f.locator('li.is-now')).toContainText('x6, 1');
+  await f.locator('[data-at]').fill('33');
+  await expect(f.locator('[data-regs]')).toContainText('55');
+  await expect(f.locator('[data-say]')).toContainText('A jump to itself');
+  await expect(f.locator('[data-step]')).toBeDisabled();
+});
+
+test('play runs the program by itself, and another program prints to the console', async ({ page }) => {
+  await page.goto('learn/computer-architecture/what-a-cpu-does/');
+  const f = page.locator('[data-cpubench]');
+  await f.scrollIntoViewIfNeeded();
+  await f.locator('[data-play]').click();
+  await expect(f.locator('[data-clock]')).toHaveText('clock 3 of 34');
+  await f.locator('[data-play]').click();
+  await f.locator('select').selectOption('hello');
+  await f.locator('[data-at]').fill('24');
+  await expect(f.locator('[data-con]')).toHaveText('CHIP');
+});
+
+test('you can write your own program, and a typo gets a line number', async ({ page }) => {
+  await page.goto('learn/computer-architecture/what-a-cpu-does/');
+  const f = page.locator('[data-cpubench]');
+  await f.scrollIntoViewIfNeeded();
+  await f.locator('[data-edit]').click();
+  await setCode(f, 'li x5, 6\nadd x5 x5 x5 x5\nend: j end');
+  await f.locator('[data-load]').click();
+  await expect(f.locator('[data-err]')).toContainText('Line 2');
+  await setCode(f, 'li x5, 6\nadd x5, x5, x5\nend: j end');
+  await f.locator('[data-load]').click();
+  await expect(f.locator('[data-err]')).toHaveText('');
+  await expect(f.locator('[data-clock]')).toHaveText('clock 1 of 3');
+  await f.locator('[data-at]').fill('2');
+  await expect(f.locator('[data-regs]')).toContainText('12');
+});
+
+test('a wrong CPU is stopped at the clock where it goes wrong', async ({ page }) => {
+  await page.goto('capstones/riscv-cpu/cpu/');
+  const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
+  // Calls save the wrong way back.
+  await setCode(page.locator('[data-editor]'), solution.replace('rd_data = plus4;', 'rd_data = y;'));
+  await page.locator('[data-run]').click();
+  await expect(page.locator('[data-verdict]')).toContainText(/failing/i, { timeout: 60_000 });
+  await page.locator('[data-tab="payoff"]').click();
+  const pay = page.locator('[data-pane="payoff"]');
+  await pay.locator('select').selectOption('times');
+  await expect(pay.locator('[data-clock]')).toHaveText('clock 1 of 3');   // it stops at the wrong one
+  await pay.locator('[data-at]').fill('2');
+  await expect(pay.locator('[data-say]')).toContainText('goes wrong here');
+  await expect(pay.locator('[data-say]')).toHaveClass(/bad/);
+  await expect(pay.locator('svg .is-wrong').first()).toBeAttached();
+});
+
+test('instruction bits: the store hides its constant in two places', async ({ page }) => {
+  await page.goto('learn/computer-architecture/reading-an-instruction/');
+  const f = page.locator('[data-instrbits]');
+  await f.locator('select').selectOption('sw x10, 8(x7)');
+  await expect(f.locator('[data-say]')).toContainText('S format');
+  await expect(f.locator('svg')).toHaveAttribute('aria-label', /00000000101000111010010000100011/);
+  await f.locator('input').fill('nonsense');
+  await expect(f.locator('[data-say]')).toHaveClass(/bad/);
+});
+
+test('one clock for everybody: slower memory makes a slower clock', async ({ page }) => {
+  await page.goto('learn/computer-architecture/one-clock-one-instruction/');
+  await expect(page.getByText('172 MHz, because of lw')).toBeVisible();
+  const mem = page.getByRole('slider').first();
+  await mem.focus();
+  await mem.press('ArrowRight');
+  await expect(page.getByText('172 MHz, because of lw')).toHaveCount(0);
+});

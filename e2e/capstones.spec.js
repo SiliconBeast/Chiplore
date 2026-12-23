@@ -13,6 +13,7 @@ const STAGES = {
   stepper: ['pwm', 'step-sequencer', 'ramp'],
   'packet-sniffer': ['crc', 'frame-check', 'capture'],
   life: ['cell-rule', 'row', 'board', 'on-screen'],
+  'riscv-cpu': ['alu', 'registers', 'immediate', 'next-pc', 'control', 'cpu'],
 };
 
 async function solve(page, path) {
@@ -38,7 +39,7 @@ for (const [cap, stages] of Object.entries(STAGES)) {
       // Passing opens the payoff tab, and it shows something other than the placeholder.
       const pay = page.locator('[data-pane="payoff"]');
       await expect(pay).toBeVisible();
-      await expect(pay.locator('canvas, svg, form, pre, table, .cells').first()).toBeVisible();
+      await expect(pay.locator('canvas, svg, form, pre, table, .cells, .cpu-pickregs').first()).toBeVisible();
       await expect(page.locator(`[data-stage-mark="${id}"]`)).toHaveClass(/is-done/);
       expect(await page.evaluate(() => localStorage.getItem('chiplore:capstones:v1'))).toContain(id);
     });

@@ -55,6 +55,7 @@ const graded = {
     dir: z.enum(['in', 'out']),
     width: z.number().int().min(1).max(32).default(1),
     about: z.string().default(''),
+    as: z.enum(['riscv']).optional(), // show this input as an instruction when a check fails
   })),
   starter: z.string(),
   solution: z.string(),
@@ -129,7 +130,7 @@ const capstones = defineCollection({
     ...graded,
     // The view that opens once it passes: a monitor, a terminal, a motor... See docs/capstones.md.
     payoff: z.object({
-      kind: z.enum(['raster', 'serial', 'scope', 'analyzer', 'synth', 'fifo', 'motor', 'packet', 'life']),
+      kind: z.enum(['raster', 'serial', 'scope', 'analyzer', 'synth', 'fifo', 'motor', 'packet', 'life', 'cpu']),
       mode: z.enum(['sync', 'xy', 'sprite']).optional(),
       live: z.string().optional(),
       frames: z.number().int().optional(),

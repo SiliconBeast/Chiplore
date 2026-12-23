@@ -1,0 +1,18 @@
+---
+// An instruction's 32 bits, coloured by field, with a wire from every immediate bit to where it lands.
+import './xp.css';
+import '../../styles/cpu.css';
+---
+<figure class="xp" data-instrbits>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Inside an instruction</p>
+    <p class="caps quiet"><span style="color: var(--purple)">what to do</span> · <span style="color: var(--blue)">registers</span> · <span style="color: var(--link)">constant</span></p>
+  </figcaption>
+  <p class="xp-prompt">Pick a few instructions and watch the blue fields. Which of them ever move?</p>
+  <div data-bits></div>
+</figure>
+
+<script>
+  import { mountBits } from '../../scripts/cpu-bits.js';
+  document.querySelectorAll<HTMLElement>('[data-instrbits] [data-bits]').forEach((r) => mountBits(r));
+</script>

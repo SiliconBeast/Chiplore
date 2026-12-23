@@ -161,6 +161,28 @@ const LAYOUTS: Record<string, { w: number; h: number; boxes: Box[]; wires: Wire[
     ],
     pins: [{ x: 712, y: 10, t: 'VGA', anchor: 'end' }],
   },
+  'riscv-cpu': {
+    w: 720, h: 240,
+    boxes: [
+      { stage: 6, x: 20, y: 90, w: 150, label: 'pc + wiring', note: 'runs programs' },
+      { stage: 4, x: 230, y: 10, w: 150, note: 'which one next?' },
+      { stage: 2, x: 230, y: 90, w: 150, note: 'x0 to x31' },
+      { stage: 3, x: 230, y: 170, w: 150, note: 'the constant' },
+      { stage: 1, x: 490, y: 90, w: 150, note: 'ten operations' },
+      { stage: 5, x: 490, y: 170, w: 150, note: 'what does it want?' },
+    ],
+    wires: [
+      { d: 'M170 118 H230', label: 'instr', lx: 200, ly: 110 },
+      { d: 'M200 118 V198 H230' },
+      { d: 'M380 118 H490', label: 'r1, r2', lx: 435, ly: 110 },
+      { d: 'M380 198 H440 V134 H490', label: 'imm', lx: 410, ly: 190 },
+      { d: 'M565 170 V146', label: 'op', lx: 582, ly: 162, dur: 0.6 },
+      { d: 'M640 118 H680 V76 H305 V90', label: 'the answer, back to a register', lx: 520, ly: 68, dur: 2 },
+      { d: 'M230 38 H105 V90', label: 'next pc', lx: 165, ly: 30, dur: 1.4 },
+      { d: 'M640 128 H712', dur: 0.8 },
+    ],
+    pins: [{ x: 712, y: 148, t: 'memory', anchor: 'end' }],
+  },
 };
 const L = LAYOUTS[capstone];
 const byStage = Object.fromEntries(stages.map((s) => [s.stage, s]));
