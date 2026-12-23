@@ -28,7 +28,12 @@ html.el-flat .el-still-img { display: block; opacity: 1; left: auto; right: 90px
 .el-tag.left { font-family: var(--mono); font-size: 14px; }
 
 .el-main { position: relative; z-index: 3; height: 100%; display: flex; align-items: center; padding-bottom: 90px; pointer-events: none; }
-.el-words { width: 380px; max-width: 100%; }
+.el-words { width: 380px; max-width: 100%; transition: opacity var(--fast, .15s) linear; }
+/* On the move there's nothing to read. */
+.el-flying .el-words { opacity: 0; } .el-flying .el-words section { pointer-events: none; }
+/* Sentences that change while you watch keep room for their longest version, so nothing under them moves. */
+[data-stage], [data-column-words], [data-switch] { min-height: 4lh; }
+.el-sum { min-height: 81px; } .el-eq { min-height: 1lh; } .el-now { min-height: 2lh; } [data-slow] { min-height: 3lh; }
 .el-words section { pointer-events: auto; }
 .el-words section:not([hidden]) { animation: elIn var(--morph) var(--ease) both; }
 @keyframes elIn { from { opacity: 0; } }
@@ -38,10 +43,25 @@ h1.el-title { font-size: 42px; letter-spacing: -.035em; }
 .el-note { margin: 16px 0 0; font-size: 14px; line-height: 1.6; color: var(--text2); }
 .el-note.bad { color: var(--red); }
 .el-code { display: grid; gap: 2px; margin: 22px 0 0; padding-left: 16px; border-left: 2px solid var(--line3); font-size: 18px; line-height: 36px; }
-.el-code input { width: 5.6ch; height: 32px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line3); background: none; color: var(--amber); font: inherit; appearance: textfield; -moz-appearance: textfield; }
-.el-code input::-webkit-inner-spin-button { display: none; }
-.el-code input:hover, .el-code input:focus { border-color: var(--accent); }
-.el-code input:invalid { color: var(--red); border-color: var(--red); }
+:is(.el-code, .el-pair) input { width: 5.6ch; height: 32px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line3); background: none; color: var(--amber); font: inherit; appearance: textfield; -moz-appearance: textfield; }
+:is(.el-code, .el-pair) input::-webkit-inner-spin-button { display: none; }
+:is(.el-code, .el-pair) input:hover, :is(.el-code, .el-pair) input:focus { border-color: var(--accent); }
+:is(.el-code, .el-pair) input:invalid { color: var(--red); border-color: var(--red); }
+.el-c { color: var(--text3); } .el-c.on { color: var(--link); }
+/* Something to do. */
+.el-try { margin-top: 16px; padding-left: 16px; border-left: 2px solid var(--accent); }
+.el-ask { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.el-ask.bad { color: var(--red); }
+.el-truth + .el-ask { margin-top: 12px; }
+.el-pair { margin: 0 0 8px; font-size: 18px; line-height: 32px; color: var(--text2); }
+.el-ins { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.el-in { min-height: 40px; padding: 0 14px; border: 1px solid var(--line3); border-radius: 8px; background: var(--bg); color: var(--text2); font-size: 15px; cursor: pointer; }
+.el-in b { margin-left: 6px; font-weight: 600; color: var(--text); }
+.el-in:hover { border-color: var(--text3); }
+.el-in[aria-pressed="true"] { border-color: var(--accent); color: var(--text); } .el-in[aria-pressed="true"] b { color: var(--link); }
+.el-in[disabled] { cursor: default; opacity: .5; }
+.el-back { display: none; justify-self: start; }
+.el-driven .el-back { display: inline-flex; } .el-driven .el-time { display: none; } .el-driven .el-play { visibility: hidden; }
 .el-go { display: flex; gap: 10px; margin-top: 22px; }
 .el-link { margin-top: 12px; padding: 0; min-height: 32px; border: 0; background: none; color: var(--link); font-size: 15px; font-weight: 500; cursor: pointer; }
 .el-link:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -60,12 +80,13 @@ h1.el-title { font-size: 42px; letter-spacing: -.035em; }
 .el-truth { margin-top: 20px; border-collapse: collapse; font-size: 15px; }
 .el-truth th { padding: 4px 26px 6px 12px; text-align: left; font-weight: 500; color: var(--text3); border-bottom: 1px solid var(--line2); }
 .el-truth td { padding: 5px 26px 5px 12px; color: var(--text3); }
+.el-truth tbody tr { cursor: pointer; } .el-truth tbody tr:hover td { color: var(--text2); } .el-truth button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .el-truth tr.on td { color: var(--text); background: var(--raised); }
 .el-truth tr.on td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .el-ends { display: grid; gap: 8px; margin: 18px 0 0; font-size: 15px; font-weight: 500; }
 
 /* How deep: a plumb line down the right-hand side. */
-.el-depth { position: absolute; z-index: 3; right: max(20px, calc((100vw - 1240px) / 2 + 8px)); top: calc(50% - 45px); transform: translateY(-50%); display: grid; }
+.el-depth { transition: top var(--base) var(--ease); position: absolute; z-index: 3; right: max(20px, calc((100vw - 1240px) / 2 + 8px)); top: calc(50% - 45px); transform: translateY(-50%); display: grid; }
 .el-depth button { position: relative; min-height: 44px; padding: 0 22px 0 8px; border: 0; background: none; color: var(--text2); font-size: 14px; text-align: right; cursor: pointer; text-shadow: 0 0 6px var(--bg), 0 0 3px var(--bg); }
 .el-depth button::before { content: ''; position: absolute; right: 4px; top: 0; bottom: 0; width: 1px; background: var(--line3); }
 .el-depth button:first-child::before { top: 50%; } .el-depth button:last-child::before { bottom: 50%; }
@@ -93,7 +114,7 @@ h1.el-title { font-size: 42px; letter-spacing: -.035em; }
 .el-time::-webkit-slider-thumb, .el-bit input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 3px; background: var(--accent); }
 .el-time::-moz-range-thumb, .el-bit input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 3px; background: var(--accent); }
 html.el-flat .el-view::before { width: calc(100vw - 90px - 620px); background: linear-gradient(90deg, var(--bg) 78%, transparent); opacity: 1; }
-html.el-flat .el-bar, html.el-flat .el-go, html.el-flat [data-mine] { display: none; }
+html.el-flat .el-bar, html.el-flat .el-go, html.el-flat [data-mine], html.el-flat .el-try, html.el-flat .el-truth + .el-ask { display: none; }
 
 .el-about { padding-top: 72px; }
 .el-about p { margin: 16px 0 0; font-size: 17px; line-height: 1.7; color: var(--body); }
@@ -108,9 +129,11 @@ html.el-flat .el-bar, html.el-flat .el-go, html.el-flat [data-mine] { display: n
   .el-body { margin-top: 8px; font-size: 15px; line-height: 1.5; }
   .el-note { margin-top: 10px; font-size: 13px; line-height: 1.5; }
   .el-words section:not([data-level="0"]) .el-note { display: none; }
-  .el-code { margin-top: 10px; font-size: 16px; line-height: 28px; } .el-code input { height: 27px; font-size: 16px; }
+  .el-code { margin-top: 10px; font-size: 16px; line-height: 28px; } :is(.el-code, .el-pair) input { height: 27px; font-size: 16px; }
   .el-go, .el-num, .el-bit { margin-top: 12px; }
-  .el-verilog { display: none; }
+  .el-verilog { display: none; } .el-try { margin-top: 10px; padding-left: 12px; } .el-ask { font-size: 14px; } .el-pair { margin-bottom: 2px; } .el-truth + .el-ask { margin-top: 8px; }
+  [data-column-words], [data-switch] { min-height: 3lh; } .el-now { min-height: 1lh; }
+  .el-driven .el-play { display: none; } .el-driven .el-when { grid-column: 1 / 3; } .el-back { grid-row: 1; grid-column: 1 / -1; min-height: 32px; height: 32px; }
   .el-sum { margin-top: 10px; }
   .el-eq { margin-top: 8px; font-size: 20px; }
   .el-truth { margin-top: 10px; } .el-truth td, .el-truth th { padding-top: 1px; padding-bottom: 1px; }

@@ -34,6 +34,7 @@ frame before, so the time bar runs backwards as well as forwards. Scrolling sets
 - `path.js`: where each level sits, the camera, which bit to follow, and which stretch of time each level plays.
 - `program.js`, `chip.js`, `adder.js`, `nand.js`: the levels. `route.js` wires a column.
 - `live.js`: a value travelling along a wire, and thousands of gates in one draw call.
+- `bench.js`: gates you drive yourself.
 - `story.js`: the words. They're written from the trace, so they fit any a and b, and any CPU.
 - `scene.js` puts it together. `src/scripts/electron.js` is the page's behaviour.
 
@@ -41,6 +42,33 @@ The camera math is shared with the home page dive (`src/lib/dive/rig.js`, see [d
 
 The bit it follows by default is one whose sum falls from 1 to 0 during the add, because then there is current to see in
 the NMOS.
+
+## Things to do
+
+- **Adder:** type an add that settles as late as you can. The words say what c would be if the clock ticked at this moment.
+  The worst case is 75 steps (`SLOWEST` in `path.js`), when the carry walks through every column.
+- **One bit:** flip a, b or the carry, and watch it go through the nine gates.
+- **One gate and Transistors:** set the two inputs.
+
+While someone drives, the run is held still at the end of the add's Execute clock, and `bench.js` stands in for the trace. It has the same
+functions, so the pictures don't know the difference. "Back to 25 + 17" puts the run back.
+
+## Motion
+
+These rules keep it smooth. Each one fixes something that made the first version stutter.
+
+- **Time never runs far backwards.** Gates flash when they change, so rewinding a clock makes the whole chip strobe. On the
+  tour every level carries on where the one above it stopped (`windowOf`), and elsewhere a jump of more than 4 steps is a cut.
+- **Time stands still while the camera flies.** The one exception is the way back out at the end.
+- **A hop takes as long as it looks.** Chip to adder magnifies 11 times, gate to transistors 1.5 times. `HOPS` weighs
+  them, for flights and for scrolling.
+- **The camera leads, the page follows.** A flight moves the camera directly and sets the scroll position once it lands. If you scroll and
+  stop between two levels, it flies on to the next one.
+- **Words don't move.** Sentences that change keep room for their longest version, and words fade out during a flight.
+- **Nothing is loaded mid-flight.** Every level is drawn once before the curtain goes up.
+- **Shadows are drawn only when something moved**, and only the gates the light reaches are drawn at all.
+- **A new canvas size is drawn at once**, because resizing empties the canvas. On a slow machine the picture gets fewer pixels, unless that
+  doesn't help.
 
 ## What is simplified
 
@@ -55,7 +83,7 @@ the NMOS.
 With no GPU, with data saver on, or in a short window, the page shows six pictures of 25 + 17 (`public/electron/`) with the same
 words. After changing a level, make them again with `npm run electron:stills` and commit them.
 
-`?3d=on` and `?3d=off` force either one. With reduced motion the levels cut instead of flying, and time doesn't play by itself.
+`?3d=on` and `?3d=off` force either one. With reduced motion the levels cut instead of flying, and nothing plays by itself.
 
 ## Tests
 

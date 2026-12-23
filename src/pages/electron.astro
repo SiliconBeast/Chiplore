@@ -41,7 +41,7 @@ const names = ['Code', 'CPU', 'Adder', 'One bit', 'One gate', 'Transistors'];
             <div class="el-code mono">
               <label><span class="ty">int</span> a = <input type="number" data-a value="25" min="-2048" max="2047" step="1" aria-label="a" />;</label>
               <label><span class="ty">int</span> b = <input type="number" data-b value="17" min="-2048" max="2047" step="1" aria-label="b" />;</label>
-              <span class="el-line"><span class="ty">int</span> c = a + b;</span>
+              <span class="el-line"><span class="ty">int</span> c = a + b; <span class="el-c" data-c>// ?</span></span>
             </div>
             <div class="el-go">
               <button type="button" class="btn go" data-run>Run it <span class="arrow" aria-hidden="true">↓</span></button>
@@ -54,7 +54,7 @@ const names = ['Code', 'CPU', 'Adder', 'One bit', 'One gate', 'Transistors'];
             <h2 class="el-title">Five instructions in flight</h2>
             <p class="el-body" data-stage></p>
             <p class="el-num"><b class="dots" data-flips>0</b> <span>of <span data-count>11,240</span> gates have changed since this clock began</span></p>
-            <p class="el-note">Every block on the chip is one gate of the course’s pipelined CPU. Green is a 1, and a flash is a gate changing its mind.</p>
+            <p class="el-note">Every block on the chip is one gate of the course’s pipelined CPU. Green is a 1, and a flash is a gate changing its mind. <a href={u('/learn/computer-architecture/using-an-answer-early/')}>How it takes a number off the wires →</a></p>
           </section>
           <section data-level="2" hidden>
             <h2 class="el-title">The + is 288 gates</h2>
@@ -62,27 +62,40 @@ const names = ['Code', 'CPU', 'Adder', 'One bit', 'One gate', 'Transistors'];
 <mark>  4'b0000: y = a + b;</mark>
   4'b1000: y = a - b;</pre>
             <pre class="el-sum mono" data-sum aria-label="The addition, in binary, at this moment"></pre>
-            <p class="el-body">It works like it does on paper. Each column adds two digits and hands a carry to its left, so a column can’t be sure of its answer until the one on its right is.</p>
+            <p class="el-body el-now" data-now></p>
+            <div class="el-try">
+              <p class="el-pair mono"><input type="number" data-a value="25" min="-2048" max="2047" step="1" aria-label="First number" /> + <input type="number" data-b value="17" min="-2048" max="2047" step="1" aria-label="Second number" /></p>
+              <p class="el-ask" data-slow data-warn role="status"></p>
+            </div>
             <label class="el-bit">Follow bit <output class="dots" data-bit-out>4</output><input type="range" min="0" max="31" step="1" value="4" data-bit /></label>
           </section>
           <section data-level="3" hidden>
             <h2 class="el-title">One column is nine NANDs</h2>
             <p class="el-eq dots" data-column></p>
             <p class="el-body" data-column-words></p>
-            <p class="el-note">Values run from the back, where a and b come in, to the front, where the sum leaves. Gates further along change more than once, because their inputs don’t arrive together.</p>
+            <div class="el-try">
+              <p class="el-ask">Flip an input and count the gates it has to get through.</p>
+              <div class="el-ins"><button type="button" class="el-in" data-in="a" aria-pressed="false">a <b class="mono">0</b></button><button type="button" class="el-in" data-in="b" aria-pressed="false">b <b class="mono">0</b></button><button type="button" class="el-in" data-in="c" aria-pressed="false">Carry in <b class="mono">0</b></button></div>
+            </div>
+            <p class="el-note">Values enter at the back and the sum leaves at the front. <a href={u('/learn/digital-logic/adders/')}>Build this adder in Verilog →</a></p>
           </section>
           <section data-level="4" hidden>
             <h2 class="el-title">One gate, four transistors</h2>
             <p class="el-body">This is the last NAND of the column. Its output is 0 only when both inputs are 1. The pink bars are the transistor gates, and each one crosses a PMOS at the back and an NMOS at the front.</p>
             <table class="el-truth mono" data-truth>
               <thead><tr><th>A</th><th>B</th><th>Out</th></tr></thead>
-              <tbody>{[[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]].map(([a, b, y]) => <tr data-row={`${a}${b}`}><td>{a}</td><td>{b}</td><td>{y}</td></tr>)}</tbody>
+              <tbody>{[[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]].map(([a, b, y]) => <tr data-row={`${a}${b}`}><td><button type="button" aria-pressed="false" aria-label={`Set A to ${a} and B to ${b}`}>{a}</button></td><td>{b}</td><td>{y}</td></tr>)}</tbody>
             </table>
+            <p class="el-ask">Pick a row to set the inputs yourself.</p>
+            <p class="el-note"><a href={u('/learn/digital-logic/transistor-to-gate/')}>Why four transistors make a NAND →</a></p>
           </section>
           <section data-level="5" hidden>
             <h2 class="el-title">Two switches in a row</h2>
             <p class="el-body" data-switch></p>
-            <p class="el-note">Billions of these, and nothing else, ran your line of code.</p>
+            <div class="el-try">
+              <p class="el-ask">Switch them yourself. What does the output do when only one is on?</p>
+              <div class="el-ins"><button type="button" class="el-in" data-in="0" aria-pressed="false">A <b class="mono">0</b></button><button type="button" class="el-in" data-in="1" aria-pressed="false">B <b class="mono">0</b></button></div>
+            </div>
             <p class="el-ends"><a href={u('/capstones/riscv-pipeline/')}>Build this CPU →</a> <a href={u('/learn/computer-architecture/one-clock-one-instruction/')}>Why the slowest path sets the clock →</a></p>
           </section>
         </div>
@@ -97,6 +110,7 @@ const names = ['Code', 'CPU', 'Adder', 'One bit', 'One gate', 'Transistors'];
           </button>
           <p class="el-when dots" data-when>CLOCK 0</p>
           <input type="range" class="el-time" min="0" max="1000" step="1" value="0" data-time aria-label="Time" />
+          <button type="button" class="btn el-back" data-back>Back to the run</button>
           <p class="el-size dots" data-size></p>
         </div>
       </div>
@@ -106,6 +120,7 @@ const names = ['Code', 'CPU', 'Adder', 'One bit', 'One gate', 'Transistors'];
     <h2 class="h2">What’s real here</h2>
     <p>The program is assembled and run on the pipelined RISC-V CPU from the <a href={u('/courses/computer-architecture/')}>computer architecture course</a>. Yosys turned its Verilog into 11,240 gates, a small placer put them in rows, and your browser simulates all of them. Every green block and wire is a value from that run.</p>
     <p>Some things are simplified. Every gate takes the same time, one step, where real ones differ. The adder is the simplest kind, a ripple-carry adder, because you can watch its carry walk. Real CPUs use faster ones. Heights are stretched so you can see between the layers, and the layout follows the sizes of an open 130 nm process without being one you could send to a factory.</p>
+    <p>When you flip an input yourself, the run is held still and only the gates of that column answer.</p>
     <p>Try -1 + 1. The carry has to walk through all 32 columns, which is close to the slowest thing this CPU can be asked to do. Slow paths like this one decide how fast the clock can tick. How it’s built: <a href={`${REPO}/blob/main/docs/electron.md`}>docs/electron.md</a>.</p>
   </section>
 </Base>

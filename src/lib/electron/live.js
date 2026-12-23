@@ -95,11 +95,11 @@ export class Crowd {
     this.data = new Uint8Array(128 * h * 2);
     this.texture = new DataTexture(this.data, 128, h, RGFormat, UnsignedByteType); this.texture.needsUpdate = true;
   }
-  /** `fade` is how many steps a flash lasts. Returns how many wires changed since time `since`. */
-  follow(trace, first, t, fade) {
-    const { from, times, start } = trace;
-    for (let i = 0; i < this.count; i++) {
-      const net = first + i, a = from[net], b = from[net + 1];
+  /** `fade` is how many steps a flash lasts. Only the first `many` of `ids` are looked up. */
+  follow(trace, first, now, fade, ids, many = ids.length) {
+    const { from, times, start } = trace, t = Math.min(now, trace.held ?? Infinity);
+    for (let k = 0; k < many; k++) {
+      const i = ids[k], net = first + i, a = from[net], b = from[net + 1];
       let lo = a, hi = b; while (lo < hi) { const m = (lo + hi) >> 1; if (times[m] <= t) lo = m + 1; else hi = m; }
       this.data[2 * i] = (start[net] ^ (lo - a)) & 1 ? 255 : 0;
       this.data[2 * i + 1] = lo > a ? 255 * Math.exp((times[lo - 1] - t) / fade) : 0;
