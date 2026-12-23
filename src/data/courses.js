@@ -31,7 +31,7 @@ export const courses = [
           { kind: 'lesson', title: 'Clocks and edges', href: '/learn/digital-logic/clocks-and-edges/', minutes: 6 },
           { kind: 'lesson', title: 'The D flip-flop', href: '/learn/digital-logic/d-flip-flop/', minutes: 12 },
           { kind: 'practice', title: 'Draw the waveform', href: '/practice/draw-the-waveform/' },
-          { kind: 'lab', title: 'Rising-edge detector', href: '/lab/' },
+          { kind: 'practice', title: 'Catch both edges', href: '/practice/sequential/edge-detector/' },
           { kind: 'lesson', title: 'Setup and hold, gently', href: '/learn/digital-logic/setup-and-hold/', minutes: 10 },
           { kind: 'lesson', title: 'Latches vs flip-flops', href: '/learn/digital-logic/latches-vs-flip-flops/', minutes: 12 },
           { kind: 'lesson', title: 'Registers, shift registers and counters', href: '/learn/digital-logic/registers-and-counters/', minutes: 13 },

@@ -1,4 +1,4 @@
-// Digital logic: edit and run real Verilog in a lesson, draw a waveform, solve the Lab.
+// Digital logic: edit and run real Verilog in a lesson, draw a waveform.
 import { test, expect, setCode, getCode } from './helpers.js';
 
 test('a lesson rebuilds edited Verilog with Yosys and shows errors on the right line', async ({ page }) => {
@@ -30,27 +30,6 @@ test('draw the waveform: a wrong drawing is marked, the right one locks the skil
   }
   await page.locator('[data-check]').click();
   await expect(page.getByText('Every cycle matches')).toBeVisible();
-});
-
-test('the Lab: wrong ports say why nothing ran, the right answer passes all four tests', async ({ page }) => {
-  await page.goto('lab/');
-  const start = await page.locator('[data-lab]').getAttribute('data-start');
-  const tests = page.locator('[data-tests]');
-
-  await setCode(page.locator('[data-lab]'), start.replace('input  wire rst_n,\n', ''));
-  await page.locator('[data-submit]').click();
-  await expect(tests).toContainText("It didn't build, so no checks ran", { timeout: 60_000 });
-  await expect(tests).toContainText('rst_n');
-  await expect(page.locator('[data-solved]')).toBeHidden();
-
-  await setCode(page.locator('[data-lab]'), start);
-  await page.locator('[data-submit]').click();
-  await expect(page.locator('[data-solved]')).toContainText('checks still failing');
-
-  await setCode(page.locator('[data-lab]'), start.replace('sig & sig_d', 'sig & ~sig_d'));
-  await page.locator('[data-submit]').click();
-  await expect(page.locator('[data-extra-label]')).toHaveText('Tests 4/4');
-  await expect(page.locator('[data-solved]')).toContainText('Solved');
 });
 
 test('one byte, two readings: flip and add 1 negates, and adding past the top wraps', async ({ page }) => {

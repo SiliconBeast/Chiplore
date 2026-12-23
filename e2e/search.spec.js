@@ -61,15 +61,14 @@ test('no spoilers: hints, reference solutions and editors stay out of the index'
   const pages = await page.evaluate(async () => {
     const pf = await import('/Chiplore/pagefind/pagefind.js');
     await pf.options({ baseUrl: '/Chiplore/' });
-    const all = [...(await pf.search('detector')).results, ...(await pf.search('fifo')).results];
+    const all = [...(await pf.search('workbench')).results, ...(await pf.search('fifo')).results];
     return Promise.all(all.map(async (r) => { const d = await r.data(); return { url: d.url, content: d.content }; }));
   });
   const lab = pages.find((p) => p.url.endsWith('/lab/'));
   const fifo = pages.find((p) => p.url.endsWith('/practice/memory/sync-fifo/'));
   expect(lab, 'the Lab is searchable').toBeTruthy();
   expect(fifo, 'the FIFO problem is searchable').toBeTruthy();
-  expect(lab.content).not.toContain('An edge is a change between two moments'); // Lab hint 1
-  expect(lab.content).not.toContain('REAL VERILOG');                            // editor pane
+  expect(lab.content).not.toContain('endmodule');                               // the editor
   for (const p of pages.filter((p) => p.url.includes('/practice/'))) {
     expect(p.content, p.url).not.toContain('endmodule');                        // reference solution / starter
     expect(p.content, p.url).not.toMatch(/Hint \d of \d|SOLVED/);

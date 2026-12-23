@@ -50,15 +50,13 @@ test('board page: a design handed over from a problem keeps its ports and flags 
   await expect(page.locator('[data-stage="check"]')).toHaveAttribute('data-state', 'fail');
 });
 
-test('lab: a solved lab offers the board', async ({ page }) => {
+test('lab: a chip on the workbench goes to the board page', async ({ page }) => {
   await page.goto('lab/');
-  const lab = page.locator('[data-lab]');
-  const code = await getCode(lab);
-  await setCode(lab, code.replace('assign pulse = sig & sig_d;', 'assign pulse = sig & ~sig_d;'));
-  await lab.locator('[data-submit]').click();
-  await expect(lab.locator('[data-to-board]')).toBeVisible({ timeout: 90_000 });
-  await lab.locator('[data-send-board]').click();
+  await expect(page.locator('.ob.ready')).toBeVisible();
+  await page.locator('[data-board]').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('button', { name: 'Put it on a real board' }).click();
   await expect(page).toHaveURL(/\/board\/$/);
-  await expect(page.locator('[data-from]')).toContainText('rising-edge detector');
-  await expect.poll(() => getCode(page.locator('[data-editor]'))).toMatch(/sig & ~sig_d/);
+  await expect(page.locator('[data-from]')).toContainText('traffic');
+  await expect.poll(() => getCode(page.locator('[data-editor]'))).toMatch(/module traffic/);
 });

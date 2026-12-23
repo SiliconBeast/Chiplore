@@ -45,6 +45,8 @@ test('leaving a lesson through Next finishes it', async ({ page }) => {
   await page.goto('learn/digital-logic/logic-gates/');
   await page.locator('[data-lesson-next]').click();
   await expect(page).toHaveURL(/binary-numbers\/$/);
+  // The address changes before the page has run its script. Nobody reads a lesson that fast.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('chiplore:place:v1') ?? '')).toContain('binary-numbers');
   await page.goto('courses/digital-logic/');
   await expect(upnext(page)).toContainText('Carry on where you stopped');
   await expect(upnext(page)).toContainText('Binary numbers');

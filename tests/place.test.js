@@ -30,8 +30,8 @@ test('lessons finish on their questions, everything else on a pass', () => {
   assert.equal(finishes(L[0], { kind: 'check', ok: true }, false), false);
   assert.equal(finishes(L[0], { kind: 'check', ok: false }), false);
   assert.equal(finishes(L[0], { kind: 'practice', ok: true }), false); // a figure inside the lesson
-  assert.equal(finishes('/lab/', { kind: 'lab', ok: true }), true);
-  assert.equal(finishes('/lab/', { kind: 'lab', ok: false }), false);
+  assert.equal(finishes('/capstones/riscv-cpu/alu/', { kind: 'lab', ok: true }), true);
+  assert.equal(finishes('/capstones/riscv-cpu/alu/', { kind: 'lab', ok: false }), false);
 });
 
 test('every page in a course can be tracked, and earlier passes map onto real course pages', () => {

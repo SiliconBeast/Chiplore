@@ -1,6 +1,6 @@
 # The code editor
 
-Every place you write code uses one editor: lessons, practice, capstones, the debugging gym, the SystemVerilog and cocotb labs, the Lab, the board page and the CPU benches. It's [CodeMirror 6](https://codemirror.net) (MIT, bundled with the site, about 390 KB before compression) with Chiplore's colours, indentation and error notes on top.
+Every place you write code uses one editor: lessons, practice, capstones, the debugging gym, the SystemVerilog and cocotb labs, the Lab's chips, the board page and the CPU benches. It's [CodeMirror 6](https://codemirror.net) (MIT, bundled with the site, about 390 KB before compression) with Chiplore's colours, indentation and error notes on top.
 
 | file | what it does |
 |---|---|
