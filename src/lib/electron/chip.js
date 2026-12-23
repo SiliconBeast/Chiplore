@@ -20,7 +20,10 @@ export function buildChip(gates, plan, cut) {
   const group = new Group(), r = rng(5), color = new Color();
   const w = plan.width / U, d = plan.depth / U, front = d / 2 + 0.12;
   group.add(mesh(block(w + 0.36, 0.3, d + 0.36, 0, -0.303, 0, 0.02), sheen(material({ color: '#1B2F3A', metalness: 0.1, roughness: 0.8 }, { cut }), 0.05)));
-  const crowd = new Crowd(gates.kind.length), ids = [...gates.kind.keys()].filter((i) => gates.adder[i] < 0);
+  const crowd = new Crowd(gates.kind.length), [ax, az] = plan.regions.A;
+  // Nearest to the adder first. Close up, the light only reaches the first few, and the rest needn't be drawn.
+  const away = (i) => Math.hypot(plan.x[i] - ax, plan.z[i] - az) / U, ids = [...gates.kind.keys()].filter((i) => gates.adder[i] < 0).sort((i, j) => away(i) - away(j)), far = ids.map(away);
+  const within = (d) => { let lo = 0, hi = far.length; while (lo < hi) { const m = (lo + hi) >> 1; if (far[m] < d) lo = m + 1; else hi = m; } return lo; };
   const cells = numbered(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0), crowdMaterial({ roughness: 0.42, metalness: 0.25 }, crowd, { cut }), ids, (mx, k) => {
     const i = ids[k], q = gates.kind[i];
     mx.makeScale((WIDTH[q] * PITCH - 0.22) / U, HEIGHT[q] / U, (ROW - 0.42) / U).setPosition(plan.x[i] / U, 0, plan.z[i] / U);
@@ -64,19 +67,21 @@ export function buildChip(gates, plan, cut) {
       list = run.insts.slice(0, 7).map((inst, k) => {
         const mine = k === ADD_AT, map = painted(512, 160, (g) => write(g, k < prog.words.length ? disasm(inst.word) : 'not ours', mine));
         const card = new Mesh(new PlaneGeometry(1.36, 0.425).translate(0, 0.21, 0).rotateX(-0.72), material({ map, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.55, roughness: 0.8, transparent: true }));
-        card.castShadow = true; cards.add(card);
+        cards.add(card);
         const where = STAGES.flatMap((s) => (inst.at[s] ?? []).map((c) => [c, s])).sort((a, b) => a[0] - b[0]);
         return { card, where, killed: inst.killed ?? null, mine };
       });
     },
     /** Which stage the add is in on a clock, or null. */
     stageOf(clock) { return list[ADD_AT]?.where.find(([c]) => c === clock)?.[1] ?? null; },
-    update(trace, t, zoom) {
+    /** `reach`: how far from the adder the light gets, in units of this level. */
+    update(trace, t, zoom, reach = Infinity) {
+      cells.count = within(reach); cells.visible = cells.count > 0;
       // Far out a whole clock goes by in a second or two, so a flash has to last longer than a step to be seen.
-      crowd.follow(trace, gates.first, t, zoom < 1.5 ? 9 : 3);
+      crowd.follow(trace, gates.first, t, zoom < 1.5 ? 9 : 3, ids, cells.count);
       crowd.dim.value = 1 - 0.72 * ramp(zoom, 1.4, 1.95);
       adderFrame.opacity = 1 - ramp(zoom, 1.3, 1.75); ring.visible = adderFrame.opacity > 0;
-      const at = t / trace.period, clock = Math.floor(at), k = ramp(at - clock, 0, 0.2);
+      const at = Math.min(t, trace.held ?? Infinity) / trace.period, clock = Math.floor(at), k = ramp(at - clock, 0, 0.2);
       for (const { card, where, killed } of list) {
         const i = where.findIndex(([c]) => c === clock), prev = where.find(([c]) => c === clock - 1);
         const past = i < 0 && prev && killed === null, to = i >= 0 ? BAYS[where[i][1]] : past ? BAYS.W + 1.1 : 0;

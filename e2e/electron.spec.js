@@ -22,14 +22,55 @@ test('without a GPU there are six pictures, with the same words', async ({ page 
   await expect(page.locator('[data-truth] tr.on')).toHaveText('110');
 });
 
-test('Run follows the add all the way down', async ({ page }) => {
+test('Run follows the add all the way down in one take, and comes back out with the answer', async ({ page }) => {
   test.slow();
   await open(page);
-  await page.evaluate(() => { window.chiploreElectron.rate = 12; });
+  await page.evaluate(() => {
+    const e = window.chiploreElectron, seen = window.seen = { back: 0, levels: new Set() }; let last = -1; e.rate = 12;
+    (function look() { seen.back = Math.max(seen.back, last - e.time); seen.fell ||= e.zoom === 5 && document.querySelector('[data-switch]').textContent.includes('falls to 0'); last = e.time; seen.levels.add(document.querySelector('.el-title:not([hidden] *)').textContent); requestAnimationFrame(look); })();
+  });
   await page.getByRole('button', { name: /^Run it/ }).click();
-  for (const title of ['Five instructions in flight', 'The + is 288 gates', 'One column is nine NANDs', 'One gate, four transistors', 'Two switches in a row']) {
-    await expect(page.locator('.el-title:visible')).toHaveText(title, { timeout: 45_000 });
-  }
+  await expect(page.locator('.el-title:visible')).toHaveText('Two switches in a row', { timeout: 60_000 });
+  await expect(page.locator('[data-note]')).toContainText('c is 42', { timeout: 45_000 });
+  await expect(page.locator('[data-c]')).toHaveText('// 42');
+  const { back, levels } = await page.evaluate(() => ({ back: window.seen.back, levels: [...window.seen.levels] }));
+  expect(levels).toEqual(['Follow the electron', 'Five instructions in flight', 'The + is 288 gates', 'One column is nine NANDs', 'One gate, four transistors', 'Two switches in a row']);
+  expect(await page.evaluate(() => window.seen.fell)).toBe(true); // the electrons ran where you can see them
+  expect(back).toBeLessThan(2.5);                          // running time backwards makes the whole chip flash
+});
+
+test('letting go of the scroll between two levels finishes the trip', async ({ page }) => {
+  await open(page);
+  await page.mouse.move(400, 300);
+  await page.mouse.wheel(0, 260);
+  await expect(page.locator('.el-title:visible')).toHaveText('Five instructions in flight');
+  await expect.poll(() => page.evaluate(() => window.chiploreElectron.zoom)).toBe(1);
+});
+
+test('a slower add, and gates you switch yourself', async ({ page }) => {
+  test.slow();
+  await open(page);
+  await stop(page, 'Adder').click();
+  await expect(page.locator('[data-slow]')).toContainText('settles at step 15');
+  await page.getByLabel('First number').fill('-1');
+  await page.getByLabel('Second number').fill('1');
+  await expect(page.locator('[data-slow]')).toContainText('Step 75. That’s about as slow as this adder gets');
+  await page.getByLabel('First number').fill('25');
+  await page.getByLabel('Second number').fill('17');
+  await expect(page.locator('[data-slow]')).toContainText('Your slowest so far is 75');
+  await stop(page, 'One bit').click();
+  await page.getByRole('button', { name: /^Carry in/ }).click();
+  await expect(page.locator('[data-column]')).toHaveText('1 + 1 + 1 = 1 CARRY 1', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Back to 25 + 17' }).click();
+  await expect(page.locator('[data-time]')).toBeVisible();
+  await stop(page, 'One gate').click();
+  await page.getByRole('button', { name: 'Set A to 0 and B to 1' }).click();
+  await expect(page.locator('[data-truth] tr.on')).toHaveText('011');
+  await stop(page, 'Transistors').click();
+  await expect(page.locator('[data-back]')).toBeHidden();
+  const a = page.locator('[data-level="5"] [data-in="0"]'), was = await a.getAttribute('aria-pressed');
+  await a.click();
+  await expect(a).toHaveAttribute('aria-pressed', was === 'true' ? 'false' : 'true');
 });
 
 test('your own numbers, a paused moment, and another bit', async ({ page }) => {
@@ -42,7 +83,7 @@ test('your own numbers, a paused moment, and another bit', async ({ page }) => {
   await page.getByLabel('b', { exact: true }).fill('-58');
   await stop(page, 'Adder').click();
   await expect(page.locator('.el-title:visible')).toHaveText('The + is 288 gates');
-  await page.getByLabel('Time').fill('1000');
+  await page.getByLabel('Time', { exact: true }).fill('1000');
   await expect(page.locator('[data-sum] .ans')).toContainText('00000000000000000000000000101010 sum');
   await expect(page.locator('[data-play]')).toHaveAttribute('aria-pressed', 'false');
   await page.locator('[data-bit]').fill('7');
