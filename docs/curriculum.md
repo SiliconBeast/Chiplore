@@ -142,14 +142,14 @@ The course nobody else teaches properly for free. It goes all the way from "why 
 
 ## 3. Computer architecture (course `computer-architecture`)
 
-Units 1 to 5 are written. The full plan, and how the parts work, is in [cpu-course.md](cpu-course.md).
+All six units are written. How the parts work is in [cpu-course.md](cpu-course.md).
 
 **Unit 1.** A CPU in one clock: the fetch-execute loop, RISC-V instructions, a single-cycle RV32I core built in six stages
 **Unit 2.** Five instructions at once: pipelining, hazards, forwarding, stalls, branch prediction, and the pipelined core built in five stages
 **Unit 3.** Memory is far away: locality, a direct-mapped cache built in five stages, associativity, write policies
 **Unit 4.** Talking to the rest of the chip: ready/valid, APB, AXI, traps and interrupts, and a small chip built in six stages
 **Unit 5.** Running compiled code: calling convention, the stack, the rest of RV32I built in four stages, and compiled C on the learner's own core
-**Unit 6.** More than one per clock: superscalar and out-of-order, as ideas you can reason about
+**Unit 6.** More than one per clock: superscalar, renaming, the reorder buffer, and what they're worth on programs from earlier units
 
 ## 4. Verification (course `verification`)
 

@@ -1,0 +1,85 @@
+---
+title: Where it stops paying
+course: computer-architecture
+unit: 6
+order: 4
+minutes: 13
+art: arch
+level: Advanced
+skill: Superscalar
+summary: Two, four, eight per clock, on programs you know. Past a certain point the hardware is ready and the program has nothing for it.
+next:
+  title: Your chip
+  href: /chip/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import WidthLimits from '../../../components/explorables/WidthLimits.astro';
+
+You have two ways to spend transistors now. You can make the CPU wider, or you can let instructions overtake. Both cost a lot. What do you get?
+
+Here are four programs on CPUs that can start 1, 2, 4 or 8 instructions per clock. The third line in each picture is a CPU that can't exist: it always guesses right.
+
+<WidthLimits prompt="Start with the picture from unit 5. Then look at the two programs with slow memory." />
+
+## The picture hardly cares about order
+
+The Mandelbrot program is real compiled C, and it does well. In order it gets from 0.92 instructions per clock to 1.53 with two, and to 2.07 with four. That's a good deal for a second ALU.
+
+Letting instructions overtake adds next to nothing: 1.54 and 2.11. All that machinery, the table of names, the 64 places in the queue, and it's 1% or 2%. The program has nothing slow in it to overtake. It spends its time in the multiply loop, where the instructions are short and mostly already in a good order.
+
+And eight per clock is no better than four. The multiply loop is why:
+
+```
+184: andi a3, a1, 1
+188: beq  a3, zero, 190
+18c: add  a0, a0, a2
+190: srli a1, a1, 1
+194: slli a2, a2, 1
+198: bne  a1, zero, 184
+```
+
+There are two branches in it, and our CPUs can do one branch per clock. So a trip takes at least two clocks. Six instructions in two clocks is 3 per clock, and the line that never guesses wrong flattens out at 2.94. You could build a second branch unit. Then the next thing would be in the way.
+
+## The table hardly cares about width
+
+Now the table down the columns, with slow memory. Here the lines swap places. In order it gets 0.18, and with eight times the width, 0.20. Any order gets 0.78 with a single instruction per clock. More ALUs don't matter, because nobody is waiting for an ALU.
+
+So neither idea is better. They fix different things:
+
+- A **wider** CPU helps when there's plenty of work that's ready.
+- **Overtaking** helps when something slow is in the way of work that's ready.
+- **Better guesses** help everybody, because all of it depends on having fetched the right instructions. In both of the fast programs the gap up to the line that's never wrong is bigger than anything overtaking gives you.
+
+<Note term="What we didn't count">The clock. All these numbers are per clock, and a wider CPU usually has a slower one or needs more stages, which makes wrong guesses cost more. In our model a wrong guess costs two clocks however wide the CPU is, which is kind to the wide ones. We also gave the overtaking CPUs their table and their queue without a single extra stage.</Note>
+
+## The guess that left a trace
+
+Guessing changes how long a program takes, and never what it does. We said that in unit 2, and the last lesson made sure of it: whatever was guessed wrongly gets thrown away before it finishes.
+
+But the clock can see it. A load that should never have run was thrown away, and the line it fetched is still in the cache. Afterwards a load from that line is quick, and a load from any other is slow. A program that can measure time can tell the difference, and work out the address that somebody else's secret led to.
+
+That's Spectre, published in 2018.[^spectre] The authors found what it needs in processors from Intel, AMD and ARM, and none of them had a bug in the usual sense. They did what their manuals promised. The manuals said nothing about time.
+
+<InSilicon>
+Ibex and biRISC-V run in order and fit in small FPGAs. BOOM comes in sizes from one to five instructions decoded per clock.[^cfg] Look at what grows with them: the version for one has 32 places in its reorder buffer and starts one integer instruction at a time, and the version for four has 128 places and starts four, plus two for memory. They grow together.
+</InSilicon>
+
+<Quiz
+  skill="Superscalar"
+  question="A program spends most of its time following a linked list. Each load gives the address of the next, and nearly all of them miss the cache. What helps?"
+  options={['None of these much: each load needs the one before', 'Eight instructions per clock', 'Letting instructions overtake', 'Renaming more registers']}
+  answer={0}
+  right="Right. It's a chain, like the adds in the first lesson, only every link takes 26 clocks. A bigger cache or a different data structure would help."
+  wrong="What does the second load need before it can start? Can any of these give it that earlier?"
+/>
+
+## That's the course
+
+You started with an ALU. You put registers and a control unit round it, cut it into five, gave it a cache, a bus, a timer and a way to be interrupted, and ran compiled C on it. The fast CPU in your laptop does the same things. It has more of them, and it goes to more trouble to hide the waiting.
+
+All of the parts you passed are on [your chip](/Chiplore/chip/).
+
+[^spectre]: Kocher and others, "Spectre Attacks: Exploiting Speculative Execution". https://arxiv.org/abs/1801.01203
+[^cfg]: BOOM, `config-mixins.scala`, `WithNSmallBooms` to `WithNGigaBooms`. https://github.com/riscv-boom/riscv-boom/blob/master/src/main/scala/v3/common/config-mixins.scala

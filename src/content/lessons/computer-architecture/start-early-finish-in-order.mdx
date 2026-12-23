@@ -1,0 +1,86 @@
+---
+title: Start early, finish in order
+course: computer-architecture
+unit: 6
+order: 3
+minutes: 15
+art: arch
+level: Advanced
+skill: Out-of-order execution
+summary: Instructions run in whatever order they're ready. Then a timer interrupts, and the CPU has to pretend it never did that.
+next:
+  title: Where it stops paying
+  href: /learn/computer-architecture/where-it-stops-paying/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import WideBench from '../../../components/explorables/WideBench.astro';
+
+In unit 4 your CPU learned to be interrupted. It saves one address in `mepc`, and that's enough, because everything before that address has happened and nothing after it has. The handler can do its work and jump back.
+
+Now let instructions overtake each other. When the timer goes off, the one at 0x20 is waiting for memory and the ones at 0x24, 0x28 and 0x30 are done. What goes in `mepc`?
+
+There's no right answer, so the CPU must never get into that position. Instructions may **start** in any order. They have to **finish** in program order.
+
+## A queue with a front door
+
+Every decoded instruction goes to the back of a queue. It stays there while it waits, runs, and comes up with its result. It may leave only from the front, and only when it's done. Leaving is what counts as having happened: its result becomes the register the program sees, or its store goes out to memory.
+
+The queue is called a **reorder buffer**. If the one at the front is a load that missed the cache, a dozen instructions can be done and stuck behind it, and that's fine. Their results are already being used by others. They just aren't official yet.
+
+<WideBench program="cols" cpu="two-out" knobs="guess slow rename" on="guess slow" prompt="A table, down the columns, with slow memory. Every load misses. A dot after E and M is an instruction that's done, waiting for its turn to finish." />
+
+Step to clock 25 and look at the registers. The bench shows them as the program would see them, so only finished instructions count. The CPU has started on the fourth trip round the loop, and the program hasn't got its first number yet.
+
+## Throwing things away
+
+This one queue solves three problems.
+
+**An interrupt.** Take the address of the instruction at the front, put it in `mepc`, and throw away the whole queue. Everything that left has happened. Everything still inside never did.
+
+**An `ecall`, or an instruction that goes wrong.** Make a note and do nothing, until it gets to the front. Maybe it never does, because it was fetched after a wrong guess. Then it never happened, and nobody should hear about it.
+
+**A wrong guess.** Throw away everything behind the branch and put the table of names back. In your pipeline that was two instructions. Here it can be dozens, already done, with their results in registers. None of them had left the queue.
+
+Stores are the reason this has to be strict. A register can be forgotten. A letter that's been sent to the serial port can't be called back. So a store waits in the queue with its address and its data, and memory only hears about it once it's finished.
+
+<Note term="Loads and stores">Registers have names, so you can see from the instruction who needs whom. An address isn't known until it's been worked out. Our model is careful: a load waits until every store before it has its address. Bold CPUs let the load go, check afterwards, and start again from there if they were wrong.</Note>
+
+## How long should the queue be?
+
+It only helps while there's room in it. A load that misses is ready 26 clocks after it starts. At two instructions per clock, that's enough time to fetch
+
+$$
+26 \times 2 = 52
+$$
+
+more instructions. With 16 places the queue is full after 8 clocks, and then the CPU stands still like your old one.
+
+For the table, 16 places take 553 clocks, and 64 take 441. After that more places don't help at all, because something else has run out. Our memory only has room for four lines on their way at a time. There are 64 lines to fetch, and each takes 26 clocks:
+
+$$
+\frac{64}{4} \times 26 = 416
+$$
+
+That's nearly all of the 441. You saw this in unit 4 with AXI: when each answer takes long, what counts is how many questions can be in flight.
+
+And here's the reason people build these machines. In order, going down the columns took 1,994 clocks with one per clock, and 1,858 with two. A second ALU can't do anything about waiting. Being able to carry on past a miss, with 64 places in the queue, makes it four times as fast.
+
+<InSilicon>
+BOOM's reorder buffer has 64 places in the version that decodes two per clock and 128 in the one that decodes four. The first can have 2 cache misses on the way, the second 8.[^cfg] Its documentation says the buffer is there to give programmers the illusion that their program runs in order. An instruction that goes wrong is dealt with when it gets to the front, and nothing after it is ever seen.[^rob]
+</InSilicon>
+
+<Quiz
+  skill="Out-of-order execution"
+  question="A store was fetched after a branch, and it's done: it has its address and its data. Then the branch turns out to be wrongly guessed. What has the store changed in memory?"
+  options={['Nothing. It was still in the queue behind the branch', 'One word, which the CPU puts back', 'One word, which stays wrong', 'It depends on the cache']}
+  answer={0}
+  right="Right. Memory only hears about a store when it leaves from the front, and the branch was ahead of it."
+  wrong="Being done and being finished are two things. Where was the store when the branch was found out?"
+/>
+
+It works, it's safe, and it hides slow memory. So why not make it eight wide and be done? [Because of the programs](/Chiplore/learn/computer-architecture/where-it-stops-paying/).
+
+[^cfg]: BOOM, `config-mixins.scala`, `WithNMediumBooms` and `WithNMegaBooms`. https://github.com/riscv-boom/riscv-boom/blob/master/src/main/scala/v3/common/config-mixins.scala
+[^rob]: BOOM documentation, "The Reorder Buffer (ROB) and the Dispatch Stage". https://github.com/riscv-boom/riscv-boom/blob/master/docs/sections/reorder-buffer.rst

@@ -89,6 +89,8 @@
 .pv text.pv-i, .pv text.pv-s { fill: var(--text2); }
 .pv text.pv-now, .pv text.pv-on { fill: var(--text); font-weight: 600; }
 .pv text.pv-held { fill: var(--amber); }
+.pv text.pv-x { fill: var(--link); }
+.pv text.pv-wait, .pv text.pv-miss { fill: var(--amber); }
 .pv text.pv-dead { fill: var(--text3); opacity: .6; }
 .pv text.pv-struck { text-decoration: line-through; }
 .pv text.pv-bad { fill: var(--red); }

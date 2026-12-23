@@ -1,0 +1,95 @@
+---
+title: Two results, one name
+course: computer-architecture
+unit: 6
+order: 2
+minutes: 13
+art: arch
+level: Advanced
+skill: Out-of-order execution
+summary: Let an instruction overtake, and it can wipe out a register that somebody still needs. The fix is to stop reusing registers.
+next:
+  title: Start early, finish in order
+  href: /learn/computer-architecture/start-early-finish-in-order/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import WideBench from '../../../components/explorables/WideBench.astro';
+import RenameView from '../../../components/explorables/RenameView.astro';
+
+Here are two small jobs. They have nothing to do with each other.
+
+```
+lw   x5, 0(x10)    # job one: fetch a number
+addi x7, x5, 1     #   and add 1
+li   x5, 100       # job two: a number
+addi x9, x5, 1     #   and add 1
+```
+
+Say the load misses the cache and takes 26 clocks. Job one has to wait for it. Job two doesn't need memory at all, so it could run in the meantime.
+
+Try it. The `li` goes ahead and writes 100 to `x5`. Later the load comes back, and job one wants to add 1 to the number from memory. Which number is in `x5`?
+
+## Waiting for a name
+
+Three things can make a later instruction wait for an earlier one.
+
+- It needs the earlier one's **result**. There's no way round that.
+- It wants to **write a register that the earlier one still has to read**. That's our `li`.
+- They both **write the same register**, and the later one has to win.
+
+Only the first is about a value. The other two are about a name. Job two never wanted anything from job one. It wanted a place to put a number, and the compiler picked `x5` again, because there are only 31 to pick from.
+
+<WideBench program="reuse" cpu="two-out" knobs="slow rename" on="slow" off="rename" prompt="The two jobs, on a CPU that lets instructions overtake, with slow memory. Step until the li is ready to go. Then turn Renaming on." />
+
+The bench shows a `li` as what it really is, `addi x5, x0, 100`. With renaming off, it sits there with everything it needs until the load is back. With it on, job two is over long before.
+
+<Note term="The names in books">A real dependency is called read after write, or RAW. The other two are write after read (WAR) and write after write (WAW). In your in-order pipeline the last two never happen. Everything reads and writes in program order, so you didn't have to know about them until now.</Note>
+
+## A register for every result
+
+The fix is to never reuse a register while anybody might need it. Build more registers than the program can name, say 80. Call them p0 to p79. Then keep a table with 32 rows that says which of them is `x5` at the moment.
+
+For each instruction, in program order:
+
+1. Look up the operands in the table. That's where their values are, or will be.
+2. Take a register that nobody is using for the result, and write it in the table.
+
+<RenameView program="reuse" prompt="The same two jobs. Press Next, and watch where x5 lives." />
+
+After that, each `p` is written by one instruction and never again until it's free. Two of the three reasons to wait can't happen any more. What's left on the page is who really needs whom.
+
+Now pick **The same table, down the columns**, and step through until the loop has gone round once. The program uses `x10` for every number it loads. After renaming, each trip has one of its own. Without anybody rewriting the program, the trips have come apart.
+
+## How much it matters
+
+That loop loads 64 numbers, and in our cache every one of them misses. Here it is with two instructions per clock and slow memory:
+
+| | clocks |
+|---|---|
+| in order | 1,858 |
+| any order, no renaming | 1,674 |
+| any order, with renaming | 553 |
+
+Overtaking without renaming hardly helps. The second load wants to write `x10`, the add before it hasn't read the first one yet, and so the loads still go one after the other. With renaming, the next loads are on their way while the first one is still being fetched.
+
+<Note term="When is a register free again?">When an instruction gets a new place for `x5`, nobody after it can ask for the old one. But instructions before it might still have to read it. So the CPU remembers the old place, and gives it back once the new instruction has finished and everything before it has too. If there's no free register, the next instruction can't be renamed, and waits.</Note>
+
+<InSilicon>
+BOOM is an open RISC-V core that works out of order. Its version with two instructions per clock has 80 integer registers behind the 32 names, and the one with four per clock has 128.[^cfg] Its documentation gives the same two reasons for the clashes: too few names, and loops, which use the same names on every trip.[^ren] It also keeps a copy of the table for every branch it guesses, so that after a wrong guess it can go back to how the names were.
+</InSilicon>
+
+<Quiz
+  skill="Out-of-order execution"
+  question="After renaming, which of these can still make an instruction wait for an earlier one?"
+  options={['It needs the earlier one’s result', 'They write the same register', 'It overwrites a register the earlier one reads', 'All three']}
+  answer={0}
+  right="Right. The other two were about sharing a name, and nobody shares a name any more."
+  wrong="After renaming, each result has a register of its own. Which reasons to wait were only about sharing one?"
+/>
+
+So now instructions can start in any order without spoiling each other's registers. The next question is harder. If the program is stopped halfway, by a timer or a wrong guess, which instructions have happened? [Somebody has to keep the books](/Chiplore/learn/computer-architecture/start-early-finish-in-order/).
+
+[^cfg]: BOOM, `config-mixins.scala`, `WithNMediumBooms` and `WithNMegaBooms`. https://github.com/riscv-boom/riscv-boom/blob/master/src/main/scala/v3/common/config-mixins.scala
+[^ren]: BOOM documentation, "The Rename Stage". https://github.com/riscv-boom/riscv-boom/blob/master/docs/sections/rename-stage.rst
