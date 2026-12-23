@@ -1,0 +1,114 @@
+---
+// Follow the electron: one add, from a line of code to a transistor, every level showing the same moment.
+// The scene is src/lib/electron/, the page's behaviour src/scripts/electron.js. How it all fits: docs/electron.md.
+import Base from '../layouts/Base.astro';
+import { u, REPO } from '../lib/url.js';
+import '../styles/electron.css';
+const names = ['Code', 'CPU', 'Adder', 'One bit', 'One gate', 'Transistors'];
+---
+<Base title="Follow the electron" description="Write a + b, press Run, and follow it down: the instruction, the pipeline, the Verilog, 11,000 gates, one NAND, and the transistors switching. Every level shows the same moment." search={{ kind: 'Page' }} footer={true}>
+  <script is:inline>
+    // Decide before the first paint. ?3d=on and ?3d=off force it either way.
+    (function () {
+      var root = document.documentElement, ask = new URLSearchParams(location.search).get('3d');
+      root.classList.add('el-flat');
+      root.style.setProperty('--head', document.querySelector('.site-header').offsetHeight + 'px');
+      if (ask === 'off' || innerHeight < 480 || (ask !== 'on' && navigator.connection && navigator.connection.saveData)) return;
+      try {
+        var gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: ask !== 'on' });
+        if (!gl) return;
+        var who = gl.getExtension('WEBGL_debug_renderer_info');
+        if (ask !== 'on' && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(who ? who.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) return;
+        var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+        root.classList.remove('el-flat');
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('el-still');
+      } catch (e) { /* the pictures stay */ }
+    })();
+  </script>
+  <section class="el-band" data-electron data-gates={u('/riscv/gates.json')} data-pictures={u('/electron/')} aria-label="Follow the electron">
+    <div class="el-stage">
+      <div class="el-view" data-view>
+        <canvas data-canvas aria-hidden="true"></canvas>
+        <img class="el-still-img" data-picture src={u('/electron/0.webp')} width="1200" height="760" alt="" />
+        <div class="el-tags" data-tags aria-hidden="true"></div>
+        <p class="el-load" data-load>Placing 11,240 gates…</p>
+      </div>
+      <div class="wrap el-main">
+        <div class="el-words" data-words>
+          <section data-level="0">
+            <h1 class="el-title">Follow the electron</h1>
+            <p class="el-body">One line of code. Run it, and follow the add down through a CPU until you’re looking at the transistors that work it out.</p>
+            <div class="el-code mono">
+              <label><span class="ty">int</span> a = <input type="number" data-a value="25" min="-2048" max="2047" step="1" aria-label="a" />;</label>
+              <label><span class="ty">int</span> b = <input type="number" data-b value="17" min="-2048" max="2047" step="1" aria-label="b" />;</label>
+              <span class="el-line"><span class="ty">int</span> c = a + b;</span>
+            </div>
+            <div class="el-go">
+              <button type="button" class="btn go" data-run>Run it <span class="arrow" aria-hidden="true">↓</span></button>
+              <button type="button" class="btn" data-try="-1,1">Try -1 + 1</button>
+            </div>
+            <p class="el-note" data-note role="status">The compiler turned it into five instructions of 32 bits each. The framed row is the add.</p>
+            <button type="button" class="el-link" data-mine hidden>Run it on the CPU I built</button>
+          </section>
+          <section data-level="1" hidden>
+            <h2 class="el-title">Five instructions in flight</h2>
+            <p class="el-body" data-stage></p>
+            <p class="el-num"><b class="dots" data-flips>0</b> <span>of <span data-count>11,240</span> gates have changed since this clock began</span></p>
+            <p class="el-note">Every block on the chip is one gate of the course’s pipelined CPU. Green is a 1, and a flash is a gate changing its mind.</p>
+          </section>
+          <section data-level="2" hidden>
+            <h2 class="el-title">The + is 288 gates</h2>
+            <pre class="el-verilog mono"><span class="kw">case</span> (op)
+<mark>  4'b0000: y = a + b;</mark>
+  4'b1000: y = a - b;</pre>
+            <pre class="el-sum mono" data-sum aria-label="The addition, in binary, at this moment"></pre>
+            <p class="el-body">It works like it does on paper. Each column adds two digits and hands a carry to its left, so a column can’t be sure of its answer until the one on its right is.</p>
+            <label class="el-bit">Follow bit <output class="dots" data-bit-out>4</output><input type="range" min="0" max="31" step="1" value="4" data-bit /></label>
+          </section>
+          <section data-level="3" hidden>
+            <h2 class="el-title">One column is nine NANDs</h2>
+            <p class="el-eq dots" data-column></p>
+            <p class="el-body" data-column-words></p>
+            <p class="el-note">Values run from the back, where a and b come in, to the front, where the sum leaves. Gates further along change more than once, because their inputs don’t arrive together.</p>
+          </section>
+          <section data-level="4" hidden>
+            <h2 class="el-title">One gate, four transistors</h2>
+            <p class="el-body">This is the last NAND of the column. Its output is 0 only when both inputs are 1. The pink bars are the transistor gates, and each one crosses a PMOS at the back and an NMOS at the front.</p>
+            <table class="el-truth mono" data-truth>
+              <thead><tr><th>A</th><th>B</th><th>Out</th></tr></thead>
+              <tbody>{[[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]].map(([a, b, y]) => <tr data-row={`${a}${b}`}><td>{a}</td><td>{b}</td><td>{y}</td></tr>)}</tbody>
+            </table>
+          </section>
+          <section data-level="5" hidden>
+            <h2 class="el-title">Two switches in a row</h2>
+            <p class="el-body" data-switch></p>
+            <p class="el-note">Billions of these, and nothing else, ran your line of code.</p>
+            <p class="el-ends"><a href={u('/capstones/riscv-pipeline/')}>Build this CPU →</a> <a href={u('/learn/computer-architecture/one-clock-one-instruction/')}>Why the slowest path sets the clock →</a></p>
+          </section>
+        </div>
+      </div>
+      <nav class="el-depth" aria-label="How deep to look">
+        {names.map((n, i) => <button type="button" data-stop={i} aria-pressed={i === 0 ? 'true' : 'false'}><span>{n}</span></button>)}
+      </nav>
+      <div class="el-bar">
+        <div class="wrap">
+          <button type="button" class="el-play" data-play aria-pressed="false" aria-label="Play">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="is-pause" d="M9 6v12M15 6v12"></path><path class="is-play" d="M8 5.5v13l10-6.5z"></path></svg>
+          </button>
+          <p class="el-when dots" data-when>CLOCK 0</p>
+          <input type="range" class="el-time" min="0" max="1000" step="1" value="0" data-time aria-label="Time" />
+          <p class="el-size dots" data-size></p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="wrap narrow el-about">
+    <h2 class="h2">What’s real here</h2>
+    <p>The program is assembled and run on the pipelined RISC-V CPU from the <a href={u('/courses/computer-architecture/')}>computer architecture course</a>. Yosys turned its Verilog into 11,240 gates, a small placer put them in rows, and your browser simulates all of them. Every green block and wire is a value from that run.</p>
+    <p>Some things are simplified. Every gate takes the same time, one step, where real ones differ. The adder is the simplest kind, a ripple-carry adder, because you can watch its carry walk. Real CPUs use faster ones. Heights are stretched so you can see between the layers, and the layout follows the sizes of an open 130 nm process without being one you could send to a factory.</p>
+    <p>Try -1 + 1. The carry has to walk through all 32 columns, which is close to the slowest thing this CPU can be asked to do. Slow paths like this one decide how fast the clock can tick. How it’s built: <a href={`${REPO}/blob/main/docs/electron.md`}>docs/electron.md</a>.</p>
+  </section>
+</Base>
+<script>
+  import '../scripts/electron.js';
+</script>
