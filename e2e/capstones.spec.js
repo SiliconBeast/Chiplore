@@ -58,8 +58,35 @@ test('the capstones page lists every capstone, and progress shows up after a sta
   await expect(page.locator('[data-cap-progress="video"]')).toHaveText('1/4');
   await page.goto('capstones/video/');
   await expect(page.locator('[data-cap-done]')).toHaveText('1');
-  await expect(page.locator('.cmap a.is-done')).toHaveCount(1);
+  await expect(page.locator('.fit .wide .is-done')).toHaveCount(1);
 });
+
+for (const [size, viewport] of Object.entries({ wide: { width: 1440, height: 900 }, tall: { width: 390, height: 844 } })) {
+  for (const cap of Object.keys(STAGES)) {
+    test(`how the parts fit, ${size}, ${cap}: every part answers a click, and the walk runs to the end`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`capstones/${cap}/`);
+      const fit = page.locator('[data-fit]');
+      await expect(fit.locator(`.${size}`)).toBeVisible();
+      for (const part of await fit.locator(`.${size} .part`).all()) {
+        await part.click();
+        await expect(part).toHaveAttribute('aria-pressed', 'true');
+        await expect(fit.locator('[data-say] h3')).toBeVisible();
+        expect(await fit.locator(`.${size} .wi.on`).count()).toBeGreaterThan(0);
+        await part.press('Enter');
+        await expect(part).toHaveAttribute('aria-pressed', 'false');
+      }
+      const go = fit.locator('[data-go]');
+      await go.click();
+      const steps = Number((await fit.locator('[data-count]').textContent()).split(' of ')[1]);
+      for (let i = 1; i < steps; i++) await go.click();
+      await expect(go).toHaveText('Start over');
+      await fit.locator('[data-stop]').click();
+      await expect(fit.locator('.on')).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${cap} fits the page`).toBe(true);
+    });
+  }
+}
 
 test('a later stage builds on your own earlier part, or ours if you ask', async ({ page }) => {
   await solve(page, 'capstones/video/sync-timing/');
