@@ -217,6 +217,24 @@ export const capstones = [
       about: 'Open a serial terminal at 57600 baud. The CPU times itself with a counter on the board. The answer is the same both ways. The clocks aren\'t.',
     },
   },
+  {
+    slug: 'riscv-soc',
+    title: 'A chip around your CPU',
+    short: 'A bus, a timer, a serial port, and interrupts',
+    art: 'arch',
+    course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },
+    blurb: 'A queue with manners, a bus with two clocks, an alarm, and a CPU that can be stopped mid-program without the program noticing.',
+    builds: 'A small microcontroller: your pipelined RISC-V CPU with timer interrupts, and a bus with a timer, a serial port and five LEDs on it.',
+    payoff: 'Programs on your chip, one instruction at a time: who is running, what the timer is waiting for, and the letters on their way out.',
+    skills: ['Ready and valid', 'Bus protocols', 'Traps and interrupts'],
+    level: 'Advanced',
+    hours: 6,
+    board: {
+      top: 'soc_board',
+      see: 'Your CPU looks for prime numbers and prints them, while a timer interrupt counts half seconds on the LEDs.',
+      about: 'Open a serial terminal at 57600 baud. The program that finds the primes knows nothing about the LEDs. The timer stops it twice a second, and it never notices.',
+    },
+  },
 ];
 
 export const capstoneBySlug = Object.fromEntries(capstones.map((c) => [c.slug, c]));

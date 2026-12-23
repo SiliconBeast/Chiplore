@@ -94,11 +94,10 @@ export function mountWorkbench(root) {
   let payoff = null, payoffDirty = false;
   async function showPayoff() {
     const box = $('[data-payoff]');
-    if (!payoff) {
-      const mod = await PAYOFFS[P.payoff.kind]();
-      payoff = mod.mount(box, { P, files: () => ({ [`${P.top}.v`]: lastCode, ...withLibrary() }) });
-    }
-    if (payoffDirty && last) { payoffDirty = false; payoff.update(last); }
+    // One mount, however often the tab is opened while it's still loading.
+    payoff ??= PAYOFFS[P.payoff.kind]().then((mod) => mod.mount(box, { P, files: () => ({ [`${P.top}.v`]: lastCode, ...withLibrary() }) }));
+    const bench = await payoff;
+    if (payoffDirty && last) { payoffDirty = false; bench.update(last); }
   }
   const withLibrary = () => parts().files;
 
@@ -221,7 +220,7 @@ export function mountWorkbench(root) {
     const { user, ref } = last.traces;
     const firstFail = last.phases.find((p) => !p.pass)?.fail?.cycle ?? null;
     const center = focusCycle ?? firstFail;
-    const span = P.observe || P.payoff?.show === 'bridge' ? 48 : 16;   // serial, filter and two-clock checks need a wider window
+    const span = P.observe || (P.payoff?.kind === 'fifo' && P.payoff.show === 'bridge') ? 48 : 16;   // serial, filter and two-clock checks need a wider window
     const total = user.cycles.length;
     const c0 = center == null ? 0 : Math.max(0, Math.min(total - span, center - Math.round(span * 0.6)));
     const c1 = Math.min(total, c0 + span);

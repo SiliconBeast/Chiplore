@@ -1,0 +1,47 @@
+---
+// Transfers on APB or AXI, signal by signal. Model: src/lib/explorables/bus.js.
+import './xp.css';
+import '../../styles/cpu.css';
+interface Props { bus: 'apb' | 'axi'; prompt: string }
+const { bus, prompt } = Astro.props;
+---
+<figure class="xp cpu" data-busview={bus}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · {bus === 'apb' ? 'Two clocks or more' : 'Five handshakes'}</p>
+    <p class="caps quiet"><span style="color: var(--blue)">asks</span> · <span style="color: var(--link)">answers</span></p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div class="cpu-in">
+    {bus === 'apb'
+      ? <label>The serial port needs <select data-opt><option value="0">no extra clocks</option><option value="2" selected>2 more clocks</option><option value="5">5 more clocks</option></select></label>
+      : <label>Do this <select data-opt><option value="single">read four words, one at a time</option><option value="burst">read four words in one burst</option><option value="flight">four reads, without waiting</option><option value="write">store one word</option></select></label>}
+  </div>
+  <div data-wave></div>
+  <p class="pv-tally mono" data-tally></p>
+  <p class="xp-say" aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { apb, axiRead, axiWrite } from '../../lib/explorables/bus.js';
+  import { drawWave } from '../../scripts/bus-wave.js';
+  const row = (key: string, side: string, word = false) => ({ name: key, key, side, word });
+  const APB = [row('psel', 'out'), row('penable', 'out'), row('pwrite', 'out'), row('paddr', 'out', true), row('pwdata', 'out', true), row('pready', 'back'), row('prdata', 'back', true), { name: 'CPU stall', key: 'stall', side: '' }];
+  const READ = [row('arvalid', 'out'), row('araddr', 'out', true), row('arready', 'back'), row('rvalid', 'back'), row('rdata', 'back', true), row('rlast', 'back'), row('rready', 'out')];
+  const WRITE = [row('awvalid', 'out'), row('awaddr', 'out', true), row('awready', 'back'), row('wvalid', 'out'), row('wdata', 'out', true), row('wready', 'back'), row('bvalid', 'back'), row('bready', 'out')];
+  document.querySelectorAll<HTMLElement>('[data-busview]').forEach((root) => {
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const opt = $<HTMLSelectElement>('[data-opt]');
+    let at = 0;
+    const paint = () => {
+      const isApb = root.dataset.busview === 'apb', v = opt.value;
+      const log: any[] = isApb ? apb([{ write: true, addr: '0x1000', data: "'H'", waits: +v, name: 'serial port' }, { write: false, addr: '0x1010', data: '412', name: 'timer' }]) : v === 'write' ? axiWrite() : axiRead(v as any);
+      at = Math.min(at, log.length - 1);
+      drawWave($<HTMLElement>('[data-wave]'), { rows: (isApb ? APB : v === 'write' ? WRITE : READ) as any, log, at, pick: (c: number) => { at = c; paint(); } });
+      $('[data-tally]').textContent = isApb ? `two transfers in ${log.length} clocks` : v === 'write' ? `one store in ${log.length} clocks` : `four words in ${log.length} clocks`;
+      $('[data-say]').textContent = `Clock ${at + 1}. ${log[at].say}`;
+      $('[data-say]').className = `xp-say${log[at].moves ? ' good' : ''}`;
+    };
+    opt.addEventListener('change', () => { at = 0; paint(); });
+    paint();
+  });
+</script>

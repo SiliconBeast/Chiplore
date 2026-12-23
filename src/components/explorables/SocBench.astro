@@ -1,0 +1,21 @@
+---
+// A program on unit 4's little chip, one instruction or interrupt at a time. The model in
+// src/lib/riscv/soc.js, which the tests hold to the reference Verilog of "A chip around your CPU".
+import './xp.css';
+import '../../styles/cpu.css';
+interface Props { program?: string; prompt: string }
+const { program = 'ticks', prompt } = Astro.props;
+---
+<figure class="xp" data-socbench data-program={program}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Who is running?</p>
+    <p class="caps quiet"><span style="color: var(--link)">main program</span> · <span style="color: var(--purple)">handler</span></p>
+  </figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div data-bench></div>
+</figure>
+
+<script>
+  import { mountSocBench } from '../../scripts/soc-bench.js';
+  document.querySelectorAll<HTMLElement>('[data-socbench]').forEach((r) => mountSocBench(r.querySelector<HTMLElement>('[data-bench]')!, { program: r.dataset.program }));
+</script>

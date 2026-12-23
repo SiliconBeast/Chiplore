@@ -17,9 +17,16 @@
 //   cache    stage 3: the loads and stores of a program, on their cache alone
 //   wait     stage 4: programs on a CPU that keeps getting stopped
 //   cached   stage 5: programs on the CPU and the cache together
+// And for the chip around the CPU:
+//   queue    stage 1: push letters in, take them out, on the learner's queue
+//   bridge   stage 2: one transfer, signal by signal, with a device as slow as you like
+//   timer    stage 3: set an alarm and let the clocks go by
+//   csr      stage 4: an interrupt and the way back, by hand
+//   trap     stage 5: programs on the CPU, with the devices played by the model
+//   soc      stage 6: programs on the whole chip
 import '../../styles/cpu.css';
 import { Live } from '../../lib/capstone/live.js';
-import { ALU_NAMES, controls, step, u32 } from '../../lib/riscv/isa.js';
+import { ALU_NAMES, CSR_NAMES, controls, step, u32 } from '../../lib/riscv/isa.js';
 import { assemble } from '../../lib/riscv/asm.js';
 import { hex, show } from '../../lib/riscv/narrate.js';
 import { mountCpuBench } from '../cpu-bench.js';
@@ -27,6 +34,9 @@ import { mountBits } from '../cpu-bits.js';
 import { mountDatapath } from '../cpu-datapath.js';
 import { mountPipeBench } from '../pipe-bench.js';
 import { mountCacheBench } from '../cache-bench.js';
+import { mountSocBench } from '../soc-bench.js';
+import { drawWave } from '../bus-wave.js';
+import { runSocDesign, runTrapDesign } from '../../lib/riscv/soc.js';
 import { runStalled } from '../../lib/riscv/cached-design.js';
 import { runModel } from '../../lib/riscv/computer.js';
 import { runPipe } from '../../lib/riscv/pipeline.js';
@@ -320,11 +330,131 @@ function wait(box, r) {
   paint();
 }
 
+function queue(box, r) {
+  box.innerHTML = `
+    <p class="quiet pay-lead">Push letters in from the left, and take them out on the right. Each button is one clock.</p>
+    <div class="cpu-in"><button type="button" class="btn sm go" data-in>Push</button><button type="button" class="btn sm" data-out>Take</button><button type="button" class="btn sm" data-both>Both at once</button></div>
+    <table class="cpu-t"><thead><tr><th>port</th><th>yours</th></tr></thead><tbody data-rows></tbody></table>
+    <p class="mono" data-got></p><p class="mon-note" data-note role="status"></p>`;
+  const outs = ['in_ready', 'out_valid', 'out_data'], both = bothOf(r, 'clk', outs);
+  let next = 0, got = '', held = '';
+  both.forEach((l) => { l.cycle({ rst: 1, in_valid: 0, in_data: 0, out_ready: 0 }); l.cycle({ rst: 1 }); });
+  const char = (s) => { const n = num(s); return n === null ? 'x' : String.fromCharCode(n); };
+  const go = (push, take, first) => {
+    const letter = 65 + (next % 26), now = { rst: 0, in_valid: push, in_data: letter, out_ready: take };
+    let told = 'Empty, and ready for the first letter.';
+    if (!first) {
+      const [, w] = both.map((l) => l.cycle(now)), went = push && w.in_ready === '1', left = take && w.out_valid === '1';
+      told = [push && (went ? `${String.fromCharCode(letter)} went in.` : `${String.fromCharCode(letter)} has to wait: there’s no room.`), take && (left ? `${held[0]} came out.` : 'There was nothing to take.')].filter(Boolean).join(' ');
+      if (left) { got += held[0]; held = held.slice(1); }
+      if (went) { held += String.fromCharCode(letter); next++; }
+    }
+    const [y, w] = both.map((l) => l.eval({ rst: 0, in_valid: 0, out_ready: 0 }));
+    const bad = outs.filter((o) => y[o] !== w[o] && !(o === 'out_data' && w.out_valid === '0'));
+    const v = (o, x) => (o === 'out_data' ? (w.out_valid === '0' ? '·' : char(x[o])) : x[o]);
+    box.querySelector('[data-rows]').innerHTML = outs.map((o) => `<tr><td>${o}</td><td class="${bad.includes(o) ? 'wrong' : ''}">${v(o, y)}${bad.includes(o) ? `, should be ${v(o, w)}` : ''}</td></tr>`).join('') + `<tr><td>waiting inside</td><td>${held.split('').join(' ') || 'nobody'}</td></tr><tr><td>came out</td><td>${got || 'nothing yet'}</td></tr>`;
+    note(box.querySelector('[data-note]'), bad.length ? `${told} But ${bad.join(' and ')} ${bad.length === 1 ? 'is' : 'are'} wrong now.` : told, bad.length ? 'bad' : 'good');
+  };
+  box.querySelector('[data-in]').addEventListener('click', () => go(1, 0));
+  box.querySelector('[data-out]').addEventListener('click', () => go(0, 1));
+  box.querySelector('[data-both]').addEventListener('click', () => go(1, 1));
+  go(0, 0, true);
+}
+
+function bridge(box, r) {
+  box.innerHTML = `
+    <p class="quiet pay-lead">Your bridge does two transfers in a row. Click a clock to look at it.</p>
+    <div class="cpu-in"><label>First <select data-what><option value="store">store 'H' to the serial port</option><option value="load">load from the timer</option></select></label><label>The device needs <select data-waits>${[0, 1, 3].map((n) => `<option value="${n}">${n ? `${n} more ${n === 1 ? 'clock' : 'clocks'}` : 'no extra clocks'}</option>`).join('')}</select></label></div>
+    <div data-wave></div><p class="mon-note" data-note role="status"></p>`;
+  const outs = ['psel', 'penable', 'pwrite', 'paddr', 'pwdata', 'stall', 'rdata'];
+  const rows = [['psel', 'out'], ['penable', 'out'], ['pwrite', 'out'], ['paddr', 'out', 1], ['pwdata', 'out', 1], ['pready', 'back'], ['prdata', 'back', 1], ['stall', ''], ['rdata', '', 1]].map(([key, side, word]) => ({ name: key, key, side, word: !!word }));
+  let at = 0;
+  const paint = () => {
+    const store = box.querySelector('[data-what]').value === 'store', waits = +box.querySelector('[data-waits]').value, both = bothOf(r, 'clk', outs);
+    both.forEach((l) => { l.cycle({ rst: 1, valid: 0, we: 0, addr: 0, wdata: 0, pready: 0, prdata: 0 }); l.cycle({ rst: 1 }); });
+    const log = [], bad = [];
+    const first = store ? { valid: 1, we: 1, addr: 0x1000, wdata: 72 } : { valid: 1, we: 0, addr: 0x1010, wdata: 0 };
+    for (const [t, w, answer] of [[first, waits, 412], [{ valid: 1, we: 1, addr: 0x1020, wdata: 5 }, 0, 0], [{ valid: 0, we: 0, addr: 0, wdata: 0 }, -1, 0]]) {
+      for (let i = 0; i <= w + 1; i++) {
+        const ends = w >= 0 && i === w + 1, i1 = { rst: 0, ...t, pready: ends ? 1 : 0, prdata: ends && !t.we ? answer : 0 };
+        const [y, o] = both.map((l) => l.cycle(i1)), c = log.length, sel = o.psel === '1';
+        const care = { psel: 1, stall: 1, penable: sel, pwrite: sel, paddr: sel, pwdata: sel && t.we, rdata: ends && !t.we };
+        bad.push(outs.filter((n) => care[n] && y[n] !== o[n]));
+        const word = (n, f) => (care[n] ? num(y[n]) === null ? 'x' : f(num(y[n])) : null), bit = (n) => (care[n] || n === 'penable' || n === 'pwrite' ? num(y[n]) : 0);
+        log[c] = { psel: bit('psel'), penable: bit('penable'), pwrite: bit('pwrite'), stall: bit('stall'), paddr: word('paddr', hex), pwdata: word('pwdata', String), rdata: word('rdata', String), pready: i1.pready, prdata: ends && !t.we ? answer : null, moves: ends,
+          say: !t.valid ? 'Nothing to do.' : i === 0 ? 'Setup: the address is out there, and nobody acts yet.' : ends ? 'Access, and the device is ready. The CPU moves on.' : 'Access, and the device needs longer. Nothing may change.' };
+      }
+    }
+    at = Math.min(at, log.length - 1);
+    drawWave(box.querySelector('[data-wave]'), { rows, log, at, wrong: (k, c) => bad[c].includes(k), pick: (c) => { at = c; paint(); } });
+    const n = bad.flat().length;
+    note(box.querySelector('[data-note]'), `Clock ${at + 1}. ${log[at].say}${n ? ` ${bad[at].length ? `Your ${bad[at].join(' and ')} ${bad[at].length === 1 ? 'is' : 'are'} wrong here.` : 'The red ones are wrong.'}` : ''}`, n ? 'bad' : 'good');
+  };
+  for (const s of ['[data-what]', '[data-waits]']) box.querySelector(s).addEventListener('change', () => { at = 0; paint(); });
+  paint();
+}
+
+function timer(box, r) {
+  box.innerHTML = `
+    <p class="quiet pay-lead">Set the alarm and let some clocks go by.</p>
+    <div class="cpu-in">${field('n', 'alarm at', '20')}<button type="button" class="btn sm go" data-set>Store it</button><button type="button" class="btn sm" data-run="1">1 clock</button><button type="button" class="btn sm" data-run="10">10 clocks</button></div>
+    <table class="cpu-t"><thead><tr><th></th><th>yours</th></tr></thead><tbody data-rows></tbody></table>
+    <p class="mon-note" data-note role="status"></p>`;
+  const both = bothOf(r, 'clk', ['irq', 'prdata']), idle = { rst: 0, psel: 0, penable: 0, pwrite: 0, paddr: 0, pwdata: 0 };
+  both.forEach((l) => { l.cycle({ ...idle, rst: 1 }); l.cycle({ rst: 1 }); });
+  const paint = (told) => {
+    // Peek at both registers the way the bus would, without a clock edge.
+    const [y, w] = both.map((l) => { const at = (paddr) => l.eval({ ...idle, psel: 1, penable: 1, paddr }).prdata; const v = { count: at(0x1010), compare: at(0x1014) }; v.irq = l.eval(idle).irq; return v; });
+    const f = (k, v) => (num(v) === null ? 'x' : k === 'compare' && num(v) === 0xffffffff ? 'never' : num(v).toLocaleString('en')), bad = Object.keys(w).filter((k) => y[k] !== w[k]);
+    box.querySelector('[data-rows]').innerHTML = Object.keys(w).map((k) => `<tr class="${k === 'irq' && w.irq === '1' ? 'is-on' : ''}"><td>${k}</td><td class="${bad.includes(k) ? 'wrong' : ''}">${f(k, y[k])}${bad.includes(k) ? `, should be ${f(k, w[k])}` : ''}</td></tr>`).join('');
+    note(box.querySelector('[data-note]'), bad.length ? `${told} ${bad.join(' and ')} ${bad.length === 1 ? 'is' : 'are'} wrong.` : `${told}${w.irq === '1' ? ' It’s time, and irq stays up until somebody moves the alarm.' : ''}`, bad.length ? 'bad' : 'good');
+  };
+  box.querySelectorAll('[data-run]').forEach((b) => b.addEventListener('click', () => { const n = +b.dataset.run; for (let i = 0; i < n; i++) both.forEach((l) => l.cycle(idle)); paint(`${n} ${n === 1 ? 'clock' : 'clocks'} later.`); }));
+  box.querySelector('[data-set]').addEventListener('click', () => {
+    const e = box.querySelector('input'), v = parse(e.value);
+    e.setAttribute('aria-invalid', String(v === null));
+    if (v === null) return note(box.querySelector('[data-note]'), 'Type a number, like 20.', 'bad');
+    const t = { ...idle, psel: 1, pwrite: 1, paddr: 0x1014, pwdata: v };
+    both.forEach((l) => { l.cycle(t); l.cycle({ ...t, penable: 1 }); });
+    paint('Stored. The transfer took two clocks.');
+  });
+  paint('Just after a reset.');
+}
+
+function csr(box, r) {
+  const ACTS = [['on', 'Turn interrupts on', { en: 1, op: 2, addr: 0x300, wdata: 8 }], ['off', 'Turn them off', { en: 1, op: 3, addr: 0x300, wdata: 8 }], ['trap', 'Take the interrupt', { trap: 1 }], ['mret', 'mret', { mret: 1 }]];
+  box.innerHTML = `
+    <p class="quiet pay-lead">The timer is allowed to interrupt, and the handler is at 0x40. Go there and back by hand. Each button is one clock.</p>
+    <div class="cpu-in"><label><input type="checkbox" data-irq /> the timer is asking</label><label>running <select data-pc>${[0x14, 0x18, 0x1c, 0x44].map((a) => `<option value="${a}">${hex(a)}${a === 0x44 ? ', in the handler' : ''}</option>`).join('')}</select></label></div>
+    <div class="cpu-in">${ACTS.map(([id, t]) => `<button type="button" class="btn sm" data-act="${id}">${t}</button>`).join('')}</div>
+    <table class="cpu-t"><thead><tr><th>register</th><th>yours</th></tr></thead><tbody data-rows></tbody></table>
+    <p class="mon-note" data-note role="status"></p>`;
+  const both = bothOf(r, 'clk', ['want', 'rdata', 'mtvec', 'mepc']), idle = { rst: 0, en: 0, op: 1, addr: 0x300, wdata: 0, irq: 0, trap: 0, pc: 0, mret: 0 };
+  both.forEach((l) => { l.cycle({ ...idle, rst: 1 }); l.cycle({ rst: 1 }); for (const [addr, wdata] of [[0x305, 0x40], [0x304, 0x80]]) l.cycle({ ...idle, en: 1, addr, wdata }); });
+  const irq = () => (box.querySelector('[data-irq]').checked ? 1 : 0);
+  const paint = (told = '') => {
+    const [y, w] = both.map((l) => ({ ...Object.fromEntries([0x300, 0x305, 0x341, 0x342].map((addr) => [CSR_NAMES[addr], l.eval({ ...idle, irq: irq(), en: 1, op: 2, addr }).rdata])), want: l.eval({ ...idle, irq: irq() }).want }));
+    const f = (k, v) => { const n = num(v); return n === null ? 'x' : k === 'want' ? String(n) : k === 'mstatus' ? `${hex(n)}: interrupts ${n & 8 ? 'on' : 'off'}, before that ${n & 128 ? 'on' : 'off'}` : hex(n); };
+    const bad = Object.keys(w).filter((k) => y[k] !== w[k]);
+    box.querySelector('[data-rows]').innerHTML = Object.keys(w).map((k) => `<tr class="${k === 'want' && w.want === '1' ? 'is-on' : ''}"><td>${k}</td><td class="${bad.includes(k) ? 'wrong' : ''}">${f(k, y[k])}${bad.includes(k) ? `, should be ${f(k, w[k])}` : ''}</td></tr>`).join('');
+    box.querySelector('[data-act="trap"]').disabled = w.want !== '1';
+    const now = w.want === '1' ? 'want is 1: the CPU will take it at the next instruction.' : irq() ? 'The timer is asking, and nobody listens.' : 'All quiet.';
+    note(box.querySelector('[data-note]'), bad.length ? `${told} ${bad.join(' and ')} ${bad.length === 1 ? 'is' : 'are'} wrong.` : `${told} ${now}`.trim(), bad.length ? 'bad' : 'good');
+  };
+  box.querySelector('[data-irq]').addEventListener('change', () => paint());
+  box.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
+    const [id, , act] = ACTS.find(([i]) => i === b.dataset.act), pc = +box.querySelector('[data-pc]').value;
+    both.forEach((l) => l.cycle({ ...idle, irq: irq(), pc, ...act }));
+    paint({ on: 'Interrupts are on.', off: 'Interrupts are off.', trap: `The instruction at ${hex(pc)} waits, and the handler starts.`, mret: 'Back to where mepc says.' }[id]);
+  }));
+  paint();
+}
+
 export function mount(box, { P }) {
   const kind = P.payoff.show;
   let running = null;
   return bench(box, {
-    before: ['cpu', 'bare', 'pipe', 'cache', 'cached'].includes(kind) ? 'Run the checks, then run a program.' : 'Run the checks, then try your own numbers.',
+    before: ['cpu', 'bare', 'pipe', 'cache', 'cached', 'trap', 'soc'].includes(kind) ? 'Run the checks, then run a program.' : 'Run the checks, then try your own numbers.',
     stop: () => { running?.stop?.(); running = null; },
     draw: (r) => {
       if (kind === 'alu') return alu(box, r);
@@ -337,6 +467,16 @@ export function mount(box, { P }) {
       if (kind === 'tags') return tags(box, r);
       if (kind === 'refill') return refill(box, r);
       if (kind === 'wait') return wait(box, r);
+      if (kind === 'queue') return queue(box, r);
+      if (kind === 'bridge') return bridge(box, r);
+      if (kind === 'timer') return timer(box, r);
+      if (kind === 'csr') return csr(box, r);
+      if (kind === 'trap' || kind === 'soc') {
+        const fn = kind === 'trap' ? runTrapDesign : runSocDesign;
+        box.innerHTML = `<p class="quiet pay-lead">${kind === 'trap' ? 'Your CPU, with our timer, serial port and LEDs around it.' : 'Your chip, with a program in it and a serial line on the outside.'} Each step is one instruction, or one interrupt.</p><div data-bench></div>`;
+        running = mountSocBench(box.querySelector('[data-bench]'), { run: (prog, clocks) => fn(another(r.traces.user.sim), prog, clocks), program: kind === 'trap' ? 'ticks' : 'both' });
+        return;
+      }
       if (kind === 'cache' || kind === 'cached') {
         const unit = kind === 'cache';
         box.innerHTML = `<p class="quiet pay-lead">${unit ? 'Your cache, given the loads and stores of a program one after another.' : 'Your CPU and your cache, running programs. The memory takes 20 clocks to answer.'} Each step is one load or store.</p><div data-bench></div>`;

@@ -16,7 +16,8 @@ It is a teaching drawing, not a layout you could tape out: heights are stretched
 
 - `src/components/Dive.astro`: the section, its captions and controls, and the link between scroll and zoom.
 - `src/lib/dive/scene.js`: renderer, lights, the frame loop, part names. Loaded with a dynamic `import()`, so three.js never blocks the page.
-- `src/lib/dive/rig.js`: the camera path. Plain math, tested in `tests/dive/`.
+- `src/lib/dive/rig.js`: the camera path. Plain math, tested in `tests/dive/`. Its functions take an optional list of levels, so
+  Follow the electron ([electron.md](electron.md)) flies along its own path with the same math.
 - `src/lib/dive/nets.js`: the signals on the wires.
 - `src/lib/dive/kit.js`: palette, materials, wires, boxes.
 - `board.js`, `package.js`, `die.js`, `cells.js`, `inverter.js`: one builder per level. Everything is made in code. There are no model files or textures to download.
