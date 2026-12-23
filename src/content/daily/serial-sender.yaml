@@ -1,0 +1,68 @@
+top: serial_sender
+name: Four bits down one wire
+spec:
+  - "When `send` is high and nothing is going out, it takes `data` and sends its four bits on `line`, one per clock, bit 3 first."
+  - "`busy` is high during those four clocks, and `send` is ignored."
+  - "`line` is 0 when nothing is being sent."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: send, dir: in }
+  - { name: data, dir: in, width: 4 }
+  - { name: line, dir: out }
+  - { name: busy, dir: out }
+design: |
+  module serial_sender (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       send,
+    input  wire [3:0] data,
+    output wire       line,
+    output wire       busy
+  );
+    reg [3:0] shift;
+    reg [2:0] left;    // bits still to go
+
+    assign busy = (left != 3'd0);
+    assign line = shift[3];
+
+    always @(posedge clk) begin
+      if (rst) begin
+        shift <= 4'd0;
+        left  <= 3'd0;
+      end else if (send && !busy) begin
+        shift <= data;
+        left  <= 3'd4;
+      end else if (busy) begin
+        shift <= {shift[2:0], 1'b0};
+        left  <= left - 3'd1;
+      end
+    end
+  endmodule
+watch: [clk, rst, send, data, shift, left, busy, line]
+radix: { left: dec }
+cycles: 20
+drive: { send: { at: [1, 8, 10] }, data: { seq: [0, 11, 0, 0, 0, 0, 0, 0, 13, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }
+learn: { title: "Registers, shift registers and counters", href: "/learn/digital-logic/registers-and-counters/" }
+bugs:
+  - id: backwards
+    level: medium
+    report: "The first bit is always right. What comes after it is nonsense."
+    from: "{shift[2:0], 1'b0}"
+    to: "{1'b0, shift[3:1]}"
+    others: ["{shift[2:0], shift[3]}", "{shift[1:0], 2'b00}"]
+    why: "`line` is `shift[3]`, so the bits have to move up towards 3. This one moved them down, away from the exit, and zeros came out behind the first bit. In a concatenation the leftmost piece lands in the top bits."
+  - id: lost-bit
+    level: easy
+    report: "The last bit doesn't get its turn. `busy` drops while there's still one waiting."
+    from: "left  <= 3'd4;"
+    to: "left  <= 3'd3;"
+    others: ["left  <= 3'd5;", "left  <= 3'd2;"]
+    why: "`left` counts the bits still to go, and right after loading that's all four. Three would be right for a counter that stops one before the end, but `busy` stays high all the way until 0."
+  - id: butting-in
+    level: medium
+    report: "Fine on its own. When two parts of the system send at nearly the same time, the first message comes out as a mix of both."
+    from: "send && !busy"
+    to: "send"
+    others: ["send && busy", "!busy"]
+    why: "Without `!busy`, a second request loads the shift register while the first word is still leaving it. A one-at-a-time test can't catch this. You have to ask while it's busy, which is what the second half of these waves does."

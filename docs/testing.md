@@ -24,6 +24,7 @@ npm run test:all     #    all of the above, in order
 | `tests/judge/units.test.js` | stimulus, compare, friendly Yosys messages |
 | `tests/gym/fix.test.js` | debugging gym, find the bug: the broken version builds and fails, the working one passes, the first wrong value can be found in the watched signals |
 | `tests/gym/hunt.test.js` | debugging gym, write the test: our testbench is quiet on the working design and catches every broken copy on several seeds, the starter doesn't, Verilator accepts both |
+| `tests/daily/` | the daily bug: every bug shows, both wrong fixes fail, the broken line is where things first go wrong; the calendar; days, streaks and the shared text |
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
 | `tests/sv/semantics.test.js` | the SV teaching simulator: pre-edge reads, virtual dispatch, mailboxes, fork, uniform randomize and solve-before odds, SVA attempts, coverage bins |
 | `tests/sv/labs.test.js` | every SV lab: starter misses its goal, solution meets it on several seeds, Verilator (WASM) accepts both |
@@ -58,6 +59,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; fails and then solves the Lab; negates a byte, flips a NAND, a Karnaugh map, a mux, a pair of latches and four flip-flops |
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem |
 | `gym.spec.js` | traces a wrong value to its source, fixes it and sees it marked solved; a two-clock and a serial problem; a fix that doesn't build; a testbench that is too weak, too loud, broken, then right; no answers in the search index |
+| `daily.spec.js` | the daily bug: a win, a loss, sharing, older days, midnight, keyboard only, a phone, the 3D reel |
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `capstones.spec.js` | every capstone stage: starter fails, reference passes, payoff opens; the monitor plays live, the sprite moves, the receiver slider, the terminal answers, synthesis counts cells; each newer bench gets driven once, and a finished capstone goes to the board page |
 | `chip.spec.js` | "Your chip": bare silicon points at a first problem; solving it puts a block on the die; a full region says so; the poster downloads with the name on it; a shared link opens as somebody else's chip; all of it in 3D |

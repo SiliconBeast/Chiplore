@@ -1,0 +1,25 @@
+/* The wave view (src/sim/ui/waves.js), wherever it's used. */
+.wv { display: grid; grid-template-columns: 128px minmax(0, 1fr); column-gap: 12px; margin-top: 14px; }
+.wv-names { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; }
+.wv-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; padding: 0 0 0 10px; border: 0; background: none; cursor: pointer; font-family: var(--mono); font-size: 13px; color: var(--c, var(--text3)); box-shadow: inset 2px 0 0 transparent; transition: box-shadow var(--fast) var(--ease), color var(--fast) var(--ease); text-align: left; }
+.wv-name .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv-name .v { color: var(--text2); font-size: 12px; }
+.wv-name .v.x { color: var(--red); }
+.wv-name:hover, .wv-name.hv { box-shadow: inset 2px 0 0 var(--line3); }
+.wv-name.on { box-shadow: inset 2px 0 0 var(--accent); }
+.wv-plot { position: relative; min-width: 0; cursor: crosshair; touch-action: none; }
+.wv-plot:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.wv-svg { display: block; width: 100%; overflow: visible; }
+.wv-row { transition: opacity var(--base) var(--ease); }
+.wv-row.dim { opacity: .35; }
+.wv-row.on .wv-line { stroke-width: 2.75; }
+.wv-val { font-family: var(--mono); font-size: 11px; }
+.wv-tlabel { font-family: var(--mono); font-size: 11px; }
+.wv-trail circle { animation: wvPop var(--base) var(--ease) calc(var(--i) * 450ms) both; transform-box: fill-box; transform-origin: center; }
+.wv-hop { stroke-dasharray: 1; animation: edgeDraw var(--morph) var(--ease) calc((var(--i) - 1) * 450ms + 120ms) both; }
+@keyframes wvPop { from { opacity: 0; transform: scale(.3); } }
+.wv-in { animation: wvIn 1.2s var(--ease) both; }
+@keyframes wvIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.wv-axis { display: flex; justify-content: space-between; margin-top: 6px; font-family: var(--mono); font-size: 11px; color: var(--text3); }
+@media (max-width: 560px) { .wv { grid-template-columns: 92px minmax(0, 1fr); } .wv-name .v { display: none; } }
+@media (prefers-reduced-motion: reduce) { .wv-in { animation: none; } }

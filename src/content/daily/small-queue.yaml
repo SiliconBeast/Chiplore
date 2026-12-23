@@ -1,0 +1,77 @@
+top: small_queue
+name: A queue of four
+spec:
+  - "`push` puts `din` at the back, `pop` takes the front one off. Both can happen on the same clock."
+  - "It holds four. A push while `full` or a pop while `empty` does nothing."
+  - "`dout` shows the front of the queue. While `empty`, it means nothing."
+ports:
+  - { name: clk, dir: in }
+  - { name: rst, dir: in }
+  - { name: push, dir: in }
+  - { name: din, dir: in, width: 4 }
+  - { name: pop, dir: in }
+  - { name: dout, dir: out, width: 4 }
+  - { name: full, dir: out }
+  - { name: empty, dir: out }
+design: |
+  module small_queue (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       push,
+    input  wire [3:0] din,
+    input  wire       pop,
+    output wire [3:0] dout,
+    output wire       full,
+    output wire       empty
+  );
+    reg [3:0] mem [0:3];
+    reg [1:0] wp, rp;     // where to write, where to read
+    reg [2:0] count;
+
+    assign full  = (count == 3'd4);
+    assign empty = (count == 3'd0);
+    assign dout  = mem[rp];
+
+    wire do_push = push && !full;
+    wire do_pop  = pop && !empty;
+
+    always @(posedge clk) begin
+      if (rst) begin
+        wp    <= 2'd0;
+        rp    <= 2'd0;
+        count <= 3'd0;
+      end else begin
+        if (do_push) mem[wp] <= din;
+        if (do_push) wp <= wp + 2'd1;
+        if (do_pop)  rp <= rp + 2'd1;
+        count <= count + do_push - do_pop;
+      end
+    end
+  endmodule
+watch: [clk, push, din, pop, do_push, do_pop, count, dout, full, empty]
+radix: { din: dec, count: dec, dout: dec }
+dontcare: { dout: { when: empty, is: 1 } }
+cycles: 22
+drive: { push: { at: [2, 3, 4, 5, 6, 7, 9, 18] }, din: { seq: [0, 0, 5, 9, 2, 7, 3, 8, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0] }, pop: { at: [9, 10, 11, 12, 13, 14, 15, 20] } }
+bugs:
+  - id: phantom
+    level: hard
+    report: "If anyone pushes while it's full, the queue ends up with entries nobody put there."
+    from: "count + do_push - do_pop"
+    to: "count + push - do_pop"
+    others: ["count + do_push - pop", "count + do_push + do_pop"]
+    why: "The memory and the pointer knew the push was refused. The counter didn't, because it looked at `push` instead of `do_push`. Decide once whether something really happened, give that a name, and use the name everywhere."
+  - id: room-for-three
+    level: easy
+    report: "We paid for four places and it's full after three."
+    from: "count == 3'd4"
+    to: "count == 3'd3"
+    others: ["count == 3'd5", "count != 3'd4"]
+    why: "`count` is how many entries there are, so full is when it's 4. The number 3 belongs to the pointers, which go from 0 to 3. Mixing up a count with an index is where a lot of queue bugs come from."
+  - id: below-zero
+    level: medium
+    report: "Works until somebody pops an empty queue. After that it says it's holding seven things."
+    from: "pop && !empty"
+    to: "pop"
+    others: ["pop && empty", "pop && !full"]
+    why: "0 minus 1 in three bits is 7. The guard on the pop side was missing, so taking from an empty queue moved the pointer and wrapped the count. Queues need a guard at both ends, and a test that leans on each one."

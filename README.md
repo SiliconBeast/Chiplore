@@ -45,6 +45,7 @@ src/
   sim/                                    real Verilog: Yosys WASM + Chiplore's simulator
   lib/judge/                              problem bank judge
   content/gym/<slug>.md                   debugging gym problems (docs/debugging-gym.md)
+  content/daily/<design>.yaml             the daily bug (docs/daily-bug.md)
   lib/eye.js                              mastery glyphs
   lib/mastery.js                          signal lock rules: levels, drift, review schedule
   scripts/progress.js                     record() API + localStorage (see docs/mastery.md)

@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import CourseArt from '../components/CourseArt.astro';
 import Dive from '../components/Dive.astro';
 import Bench from '../components/Bench.astro';
+import DailyRow from '../components/DailyRow.astro';
 import { courses, roadmaps } from '../data/courses.js';
 import { u } from '../lib/url.js';
 
@@ -27,6 +28,8 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
       </div>
       <p class="pixel quiet tagline">No account · open source · free</p>
   </Dive>
+
+  <section class="wrap" aria-label="Today" style="margin-bottom: 40px"><DailyRow /></section>
 
   <section class="sect band" aria-labelledby="start-title">
   <div class="wrap">

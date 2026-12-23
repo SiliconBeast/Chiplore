@@ -1,0 +1,36 @@
+---
+// The way in to the daily bug, as one row: today's number, and how you did or how long your streak is.
+import { u } from '../lib/url.js';
+---
+<a class="row-link daily-row" href={u('/daily/')}>
+  <span class="num dots" data-daily-num aria-hidden="true">?!</span>
+  <span class="grow"><span class="t">The daily bug</span><span class="s quiet" data-daily-say>One circuit a day, one broken line, six tries. The same for everyone.</span></span>
+  <span class="pads" data-daily-pads aria-hidden="true"></span>
+  <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+</a>
+<script>
+  import { games, today } from '../scripts/daily-store.js';
+  import { TRIES, stage, stats } from '../lib/daily/game.js';
+  const day = today(), all = games(), marks: string = all[day]?.marks ?? '', at = stage(marks), { streak } = stats(all, day);
+  document.querySelectorAll<HTMLElement>('.daily-row').forEach((row) => {
+    row.querySelector('[data-daily-num]')!.textContent = `#${day}`;
+    const say = row.querySelector('[data-daily-say]')!;
+    if (at === 'won') say.textContent = `Fixed in ${marks.length}. ${streak > 1 ? `That's ${streak} days in a row.` : 'A new one comes at midnight.'}`;
+    else if (at === 'lost') say.textContent = 'This one got away. A new one comes at midnight.';
+    else if (marks) say.textContent = `You've started today's. ${TRIES - marks.length} ${TRIES - marks.length === 1 ? 'try' : 'tries'} left.`;
+    else if (streak > 1) say.textContent = `You're on ${streak} days in a row. Today's is waiting.`;
+    if (marks) row.querySelector('[data-daily-pads]')!.replaceChildren(...[...marks].map((m) => Object.assign(document.createElement('i'), { className: m })));
+  });
+</script>
+<style>
+  .num { flex: none; min-width: 52px; font-size: 24px; color: var(--link); }
+  .grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 14px 0; }
+  .t { font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+  .s { font-size: 14px; }
+  .pads { display: flex; gap: 6px; flex: none; }
+  .pads :global(i) { width: 10px; height: 10px; border-radius: 2px; background: var(--line3); }
+  .pads :global(i.p) { background: none; border: 1.5px solid var(--amber); }
+  .pads :global(i.n) { background: var(--amber); }
+  .pads :global(i.f), .pads :global(i.w) { background: var(--accent); }
+  .pads :global(i.x) { background: var(--red); }
+</style>
