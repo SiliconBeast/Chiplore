@@ -73,10 +73,13 @@ export class WaveView {
     new ResizeObserver(() => this.draw()).observe(this.plotWrap);
     const toT = (e) => {
       const r = this.plotWrap.getBoundingClientRect();
-      return Math.max(0, Math.min(this.end, ((e.clientX - r.left) / r.width) * this.end));
+      return Math.max(this.start, Math.min(this.end, this.start + ((e.clientX - r.left) / r.width) * (this.end - this.start)));
     };
     let dragging = false;
-    this.plotWrap.addEventListener('pointerdown', (e) => { if (!this.trace) return; dragging = true; this.plotWrap.setPointerCapture(e.pointerId); this.setCursor(this.#snap(toT(e))); });
+    this.plotWrap.addEventListener('pointerdown', (e) => { if (!this.trace) return; dragging = true; this.plotWrap.setPointerCapture(e.pointerId); this.setCursor(this.#snap(toT(e)));
+      const net = this.view.pickRows && e.target.closest?.('.wv-row')?.dataset.net;
+      if (net) this.link?.select({ net, source: 'waves' });
+    });
     this.plotWrap.addEventListener('pointermove', (e) => { if (dragging) this.setCursor(this.#snap(toT(e))); });
     this.plotWrap.addEventListener('pointerup', () => { dragging = false; });
     this.plotWrap.addEventListener('keydown', (e) => {
@@ -84,8 +87,8 @@ export class WaveView {
       const step = this.trace.period / 2;
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
-        const t = (this.cursor ?? 0) + (e.key === 'ArrowRight' ? step : -step);
-        this.setCursor(Math.max(0, Math.min(this.end - step / 2, t)));
+        const t = (this.cursor ?? this.start) + (e.key === 'ArrowRight' ? step : -step);
+        this.setCursor(Math.max(this.start, Math.min(this.end - step / 2, t)));
       }
     });
     link?.on('select', () => this.#paintSelection());
@@ -103,11 +106,14 @@ export class WaveView {
 
   setTrace(trace, opts = {}) {
     this.trace = trace;
+    this.trail = null;
     this.view = opts;
     const order = opts.order ?? trace.signals.map((s) => s.name);
     this.rows = order.map((name) => trace.signals.find((s) => s.name === name)).filter(Boolean);
-    this.end = trace.steps.length ? Math.max(trace.steps[trace.steps.length - 1].t, trace.cycles.length * trace.period) : 1;
-    this.segs = new Map(this.rows.map((s) => [s.name, segments(trace, s.name, this.end)]));
+    this.full = trace.steps.length ? Math.max(trace.steps[trace.steps.length - 1].t, trace.cycles.length * trace.period) : 1;
+    this.segs = new Map(this.rows.map((s) => [s.name, segments(trace, s.name, this.full)]));
+    this.start = opts.from ?? 0;
+    this.end = Math.min(opts.to ?? this.full, this.full);
     this.names.innerHTML = '';
     this.names.style.paddingTop = opts.marks?.length ? '26px' : '16px';
     this.nameEls = new Map();
@@ -132,6 +138,16 @@ export class WaveView {
     }
   }
 
+  /** Show another stretch of the same trace (ns). */
+  setWindow(from, to) {
+    this.start = from;
+    this.end = Math.min(to, this.full);
+    this.draw();
+  }
+
+  /** Mark where a wrong value was first seen on each signal, joined in order: [{ name, t }]. null clears it. */
+  setTrail(trail) { this.trail = trail; this.draw(); }
+
   #color(s) {
     const c = this.view?.colors?.[s.name];
     if (c) return c;
@@ -148,7 +164,8 @@ export class WaveView {
     svg.setAttribute('width', W);
     svg.setAttribute('height', H);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const x = (t) => (t / this.end) * W;
+    const { start, end } = this;
+    const x = (t) => ((Math.max(start, Math.min(end, t)) - start) / (end - start)) * W;
     this.x = x;
     const top = this.view.marks?.length ? 26 : 16;
 
@@ -157,11 +174,13 @@ export class WaveView {
     if (this.trace.clock) {
       for (let k = 0; k < this.trace.cycles.length; k++) {
         const t = k * this.trace.period + this.trace.period / 2;
+        if (t < start || t > end) continue;
         el('line', { x1: x(t), x2: x(t), y1: top - 4, y2: H, stroke: COLORS.grid }, grid);
       }
     }
     // Mismatch brackets (judge / lab): red, above the rows.
     for (const m of this.view.marks ?? []) {
+      if (m.t1 <= start || m.t0 >= end) continue;
       el('path', { d: `M${x(m.t0)} 18H${x(m.t1)}M${x(m.t0)} 14V22M${x(m.t1)} 14V22`, stroke: COLORS.x, 'stroke-width': 2, fill: 'none' }, svg);
     }
 
@@ -170,7 +189,7 @@ export class WaveView {
       const g = el('g', { class: 'wv-row', transform: `translate(0 ${top + i * (ROW + GAP)})` }, svg);
       g.dataset.net = s.name;
       const color = this.#color(s);
-      const segs = this.segs.get(s.name);
+      const segs = this.segs.get(s.name).filter((g) => g.t1 > start && g.t0 < end);
       if (s.width === 1) {
         let d = '';
         let xd = '';
@@ -205,6 +224,19 @@ export class WaveView {
       this.rowEls.set(s.name, g);
     });
 
+    // The trail: a ring where each signal first went wrong, joined earliest to latest.
+    const stops = (this.trail ?? []).map((p) => ({ ...p, i: this.rows.findIndex((s) => s.name === p.name) })).filter((p) => p.i >= 0 && p.t >= start && p.t < end);
+    const at = (p) => [x(p.t) + 1, top + p.i * (ROW + GAP) + (HI + LO) / 2];
+    stops.forEach((p, i) => {
+      const g = el('g', { class: 'wv-trail', style: `--i:${i}` }, svg);
+      const [px, py] = at(p);
+      if (i) {
+        const [qx, qy] = at(stops[i - 1]);
+        el('path', { d: `M${qx} ${qy}V${py}H${px}`, pathLength: 1, class: 'wv-hop', stroke: '#F2B35A', 'stroke-width': 1.5, fill: 'none' }, g);
+      }
+      el('circle', { cx: px, cy: py, r: 5, stroke: '#F2B35A', 'stroke-width': 2, fill: '#0D131C' }, g);
+    });
+
     this.cursorEl = el('g', { class: 'wv-cursor' }, svg);
     el('line', { y1: 0, y2: H, stroke: '#A9B2C1', 'stroke-width': 1 }, this.cursorEl);
     const lab = el('text', { y: 10, class: 'wv-tlabel', fill: '#A9B2C1' }, this.cursorEl);
@@ -212,7 +244,7 @@ export class WaveView {
 
     // Axis: five ticks in ns.
     const ticks = 4;
-    this.axis.innerHTML = Array.from({ length: ticks + 1 }, (_, i) => `<span>${Math.round((this.end * i) / ticks)}${i === ticks ? ' ns' : ''}</span>`).join('');
+    this.axis.innerHTML = Array.from({ length: ticks + 1 }, (_, i) => `<span>${Math.round(start + ((end - start) * i) / ticks)}${i === ticks ? ' ns' : ''}</span>`).join('');
     this.#paintCursor();
     this.#paintSelection();
   }
@@ -236,7 +268,7 @@ export class WaveView {
     if (!this.cursorEl || !this.trace) return;
     const t = this.cursor;
     const show = t !== null && t !== undefined;
-    this.cursorEl.style.display = show ? '' : 'none';
+    this.cursorEl.style.display = show && t >= this.start && t < this.end ? '' : 'none';
     const vals = this.valuesAt(show ? t : this.end);
     for (const s of this.rows) {
       const v = this.nameEls.get(s.name)?.querySelector('.v');

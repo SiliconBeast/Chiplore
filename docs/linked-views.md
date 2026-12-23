@@ -60,6 +60,10 @@ const api = mountBench(root, cfg, startNetlist, {
 });
 ```
 
+`decorate` can also return `from` and `to` (ns) to open on part of a long run. A second hook, `diagnostics(list, code)`, rewrites the build messages before they're shown.
+
+Two more settings go in `cfg`: `radix` (`{ name: 'bin' | 'dec' | 'hex' }`), and `pickRows`, which makes a click in the plot select that row's signal as well as the time. The wave view itself (`api.waves`) has `setWindow(from, to)` to move along the run and `setTrail([{ name, t }])` to ring the moment each signal went wrong and join the rings in order. The debugging gym uses all of these ([debugging-gym.md](debugging-gym.md)).
+
 `src/pages/lab.astro` is the worked example: the reference answer is compiled at build time (only its netlist ships), both designs run on the same stimulus, and the wave view shows "your pulse" against "expected" with red brackets where they differ.
 
 ## Pieces

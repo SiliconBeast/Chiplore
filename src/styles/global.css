@@ -198,7 +198,7 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 .editor [data-gutter] { margin: 0; padding: 0 14px 0 16px; min-width: 44px; color: #4A5668; text-align: right; user-select: none; font: inherit; }
 .editor .ed { position: relative; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
 .editor [data-hl], .editor textarea { margin: 0; padding: 0 16px 0 0; font: inherit; line-height: 24px; white-space: pre; tab-size: 2; letter-spacing: 0; }
-.editor [data-hl] { color: var(--text); pointer-events: none; }
+.editor [data-hl] { color: var(--text); pointer-events: none; padding-bottom: 4px; } /* as tall as the textarea, so the code can't scroll away from its line numbers */
 .editor textarea { position: absolute; inset: 0; width: 100%; color: transparent; caret-color: var(--text); background: transparent; border: 0; outline: none; resize: none; overflow: hidden; }
 .editor textarea::selection { background: rgba(63,191,134,.28); color: transparent; }
 .editor:focus-within { box-shadow: inset 2px 0 0 var(--accent); }

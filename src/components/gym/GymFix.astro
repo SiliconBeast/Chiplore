@@ -1,0 +1,233 @@
+---
+// "Find the bug": the linked bench (code, waves, schematic) opened on a broken design,
+// with a tracer under the waves. The learner points at the first wrong value; the
+// answer comes from comparing every watched signal with the working design.
+import Verilog from '../sim/Verilog.astro';
+import { elaborate } from '../../sim/index.js';
+import { applyPatch } from '../../lib/gym/patch.js';
+import { prepare } from '../../lib/gym/fix.js';
+import { skillId } from '../../data/courses.js';
+
+interface Props { problem: any; id: string }
+const { problem: d, id } = Astro.props;
+const file = `${d.top}.v`;
+const broken = applyPatch(d.design, d.bug);
+const ref = await elaborate({ files: { [file]: d.design }, top: d.top });
+if (!ref.ok) throw new Error(`${id}: the working design doesn't build`);
+const { sim } = prepare(d);
+// What the page needs to grade a run. The working design ships as a netlist.
+const data = { id, broken, top: d.top, clock: d.clock, seed: d.seed, ports: d.ports, phases: d.phases, compare: d.compare, dontcare: d.dontcare, observe: d.observe, mistakes: d.mistakes, watch: d.watch, radix: d.radix, span: d.span, skills: d.skills.map(skillId), netlist: ref.netlist };
+---
+<div class="gymfix" data-gymfix>
+  <script type="application/json" data-gym-json set:html={JSON.stringify(data).replace(/</g, '\\u003c')}></script>
+  <Verilog variant="lab" manual file={file} code={broken} top={d.top} sim={sim} order={d.watch} extraTab={{ id: 'checks', label: 'Checks' }} label="The broken design">
+    <div slot="pane"><ul class="checks" data-checks></ul><p class="verdict" data-verdict role="status" aria-live="polite"></p></div>
+    <div class="tracer" data-tracer>
+      <div class="pan" role="group" aria-label="Move through the run">
+        <button type="button" class="btn sm" data-pan="-1">← Earlier</button>
+        <button type="button" class="btn sm" data-pan="1">Later →</button>
+        <button type="button" class="linkish" data-pan="0">Back to the first failure</button>
+      </div>
+      <p class="ask"><b>Where does it start?</b> Click the first wrong value in the waves: the right signal, at the right moment. The outputs show what was expected. For the signals inside, you have to work that out.</p>
+      <div class="pick"><button type="button" class="btn sm go" data-here>It starts here</button><span class="mono at" data-at>nothing picked yet</span></div>
+      <p class="say rule" data-say role="status" aria-live="polite" hidden></p>
+    </div>
+  </Verilog>
+</div>
+
+<style>
+  .gymfix { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+  .gymfix :global(.vbench.lab) { flex: 1 1 auto; }
+  .gymfix :global(.wv-row.dim) { opacity: .7; }
+  .checks { list-style: none; margin: 6px 0 0; padding: 0; }
+  .checks :global(li) { display: flex; align-items: flex-start; gap: 14px; min-height: 46px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .checks :global(svg) { flex: none; margin-top: 2px; }
+  .checks :global(.detail) { display: block; margin-top: 4px; font-family: var(--mono); font-size: 13px; line-height: 1.6; color: var(--text2); overflow-wrap: anywhere; }
+  .checks :global(.detail b) { color: var(--red); font-weight: 500; }
+  .checks :global(a) { margin-left: auto; flex: none; font-size: 14px; }
+  .verdict { margin: 16px 0 0; font-size: 16px; min-height: 1.5em; }
+  .tracer { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .pan { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .ask { margin: 16px 0 0; font-size: 15px; line-height: 1.6; color: var(--body); max-width: 640px; }
+  .ask b { color: var(--text); font-weight: 600; }
+  .pick { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .at { font-size: 13px; color: var(--text2); }
+  .say { margin: 14px 0 0; font-size: 15px; max-width: 640px; }
+</style>
+
+<script>
+  import { mountBench } from '../../sim/ui/bench.js';
+  import { formatValue } from '../../sim/ui/waves.js';
+  import { simulate } from '../../sim/index.js';
+  import { gradeRun, prepare, windowFor } from '../../lib/gym/fix.js';
+  import { divergences, judgePick, wrongAt } from '../../lib/gym/trace.js';
+  import { lineDiff, linesChanged } from '../../lib/gym/patch.js';
+  import { explain, lint } from '../../lib/judge/explain.js';
+  import { showValue } from '../../lib/judge/compare.js';
+  import { loadDraft, saveDraft, clearDraft } from '../../scripts/practice-store.js';
+
+  const root = document.querySelector<HTMLElement>('[data-gymfix]');
+  if (root) {
+    const $ = (s: string) => root.querySelector(s) as HTMLElement;
+    const esc = (s: unknown) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const P = JSON.parse($('[data-gym-json]').textContent!);
+    const bench = $('[data-verilog]');
+    const cfg = { ...JSON.parse($('[data-cfg]').textContent!), radix: P.radix, pickRows: true };
+    const { stimulus } = prepare(P);
+    const ref = simulate(P.netlist, { ...cfg.sim, top: P.top });
+    const period = ref.period;
+    const OK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3FBF86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Passed"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+    const BAD = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F0697F" stroke-width="2" stroke-linecap="round" role="img" aria-label="Failed"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    const widthOf = (name: string) => run?.trace.signals.find((s: any) => s.name === name)?.width ?? 1;
+    const show = (name: string, v: string) => formatValue(v, widthOf(name), P.radix[name]);
+
+    let run: { trace: any; graded: any; home: { from: number; to: number } } | null = null;
+    let userRan = false;
+
+    // The tracer belongs to the waves, so it lives (and hides) with that tab.
+    const tracer = $('[data-tracer]');
+    $('[data-pane="waves"]').append(tracer);
+
+    // ---- every run: grade it, add the expected outputs, bracket the moments that differ
+    function decorate(trace: any, netlist: any) {
+      const g = gradeRun({ problem: P, stimulus, netlist, user: trace, ref });
+      const fail = g.phases.find((p: any) => !p.pass)?.fail;
+      const home = windowFor({ failCycle: fail?.cycle ?? null, total: stimulus.cycles, period, span: P.span });
+      run = { trace, graded: g, home };
+      const outs = P.ports.filter((p: any) => p.dir === 'out').map((p: any) => p.name);
+      // Outputs judged by what arrives, not when, have no cycle-by-cycle "expected" to draw.
+      const exact = P.observe ? [] : outs.filter((o: string) => (!P.compare || P.compare.includes(o)) && trace.signals.some((s: any) => s.name === o));
+      const marks: { t0: number; t1: number }[] = [];
+      const wrong = new Set<string>();
+      trace.steps.forEach((s: any, i: number) => {
+        const bad = exact.filter((o: string) => wrongAt(trace, ref, o, i, P.dontcare));
+        if (!bad.length) return;
+        bad.forEach((o: string) => wrong.add(o));
+        const t1 = trace.steps[i + 1]?.t ?? s.t + period / 2;
+        const last = marks[marks.length - 1];
+        if (last && last.t1 === s.t) last.t1 = t1; else marks.push({ t0: s.t, t1 });
+      });
+      const exp = (o: string) => `${o} (expected)`;
+      const merged = Object.create(trace, {
+        signals: { value: [...trace.signals, ...exact.map((o: string) => ({ ...trace.signals.find((s: any) => s.name === o), name: exp(o) }))] },
+        steps: { value: trace.steps.map((s: any, i: number) => ({ t: s.t, values: { ...s.values, ...Object.fromEntries(exact.map((o: string) => [exp(o), ref.steps[i]?.values[o] ?? s.values[o]])) } })) },
+      });
+      const order = P.watch.flatMap((n: string) => (exact.includes(n) ? [n, exp(n)] : [n]));
+      const colors = Object.fromEntries(exact.flatMap((o: string) => [[o, wrong.has(o) ? '#F0697F' : '#62D6A2'], [exp(o), '#62D6A2']]));
+      const radix = Object.fromEntries(exact.map((o: string) => [exp(o), P.radix[o]]));
+      Object.assign(cfg.radix, radix);
+      renderChecks(g);
+      say('');
+      return { trace: merged, marks, order, colors, labels: Object.fromEntries(exact.map((o: string) => [exp(o), 'expected'])), ...home };
+    }
+
+    // Plain-language messages, the same ones the problem bank uses.
+    function diagnostics(list: any[], code: string) {
+      const own = lint(code, { top: P.top }).filter((n: any) => n.severity !== 'info');
+      return [...own, ...explain(list, code)].map((n: any) => ({ severity: n.severity, line: n.line, message: n.raw && n.title.startsWith('Yosys ') ? n.raw : `${n.title}. ${n.detail}` }));
+    }
+
+    function renderChecks(g: any) {
+      const list = $('[data-checks]');
+      if (g.portErrors.length) {
+        list.innerHTML = g.portErrors.map((e: any) => `<li>${BAD}<span>${esc(e.title)}<span class="detail">${esc(e.detail)}</span></span></li>`).join('');
+      } else {
+        list.innerHTML = g.phases.map((ph: any) => {
+          if (ph.pass) return `<li>${OK}<span>${esc(ph.name)}</span></li>`;
+          const f = ph.fail;
+          return `<li>${BAD}<span>${esc(ph.name)}<span class="detail">${f.t} ns: ${f.message ? esc(f.message) : `${esc(f.port)} should be ${esc(showValue(f.want))}, it's <b>${esc(showValue(f.got))}</b>`}</span></span><a href="#" data-to="${f.cycle}">Waves</a></li>`;
+        }).join('');
+        list.querySelectorAll<HTMLElement>('[data-to]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); api.show('waves'); center(+a.dataset.to!); }));
+      }
+      root!.querySelector('[data-extra-label]')!.textContent = `Checks ${g.passed}/${g.total}`;
+    }
+    const verdict = (text: string, color: string) => { const v = $('[data-verdict]'); v.textContent = text; v.style.color = color; };
+
+    const startNet = JSON.parse($('[data-netlist]').textContent!);
+    const api = mountBench(bench, cfg, startNet, { decorate, diagnostics });
+    api.show('waves');
+    verdict('This is the design as it was handed to you.', 'var(--text3)');
+
+    // ---- moving through a long run
+    const center = (cycle: number) => { const w = windowFor({ failCycle: cycle, total: stimulus.cycles, period, span: P.span }); api.waves.setWindow(w.from, w.to); };
+    root.querySelectorAll<HTMLElement>('[data-pan]').forEach((b) => b.addEventListener('click', () => {
+      if (!run) return;
+      const dir = +b.dataset.pan!;
+      if (!dir) { api.waves.setWindow(run.home.from, run.home.to); return; }
+      const w = P.span * period, total = stimulus.cycles * period;
+      const from = Math.max(0, Math.min(total - w, api.waves.start + (dir * w) / 2));
+      api.waves.setWindow(from, Math.min(total, from + w));
+    }));
+
+    // ---- the tracer
+    const picked = () => {
+      const net = P.watch.find((n: string) => api.link.selected.source === 'waves' && api.link.selected.nets.has(n));
+      return net && api.waves.cursor != null ? { name: net, t: api.waves.cursor } : null;
+    };
+    const paintPick = () => {
+      const p = picked();
+      const v = p && api.waves.valuesAt(p.t)[p.name];
+      $('[data-at]').textContent = p && v !== undefined ? `${p.name} is ${show(p.name, v)} at ${p.t} ns` : 'nothing picked yet';
+    };
+    api.link.on('select', paintPick);
+    api.link.on('time', paintPick);
+    function say(html: string, tone = '') {
+      const el = $('[data-say]');
+      el.hidden = !html;
+      el.className = `say rule ${tone}`;
+      el.innerHTML = html;
+    }
+    $('[data-here]').addEventListener('click', () => {
+      if (!run || bench.dataset.stale !== undefined) { say('The code has changed since these waves were drawn. Press Run first.', 'amber'); return; }
+      const p = picked();
+      if (!p) { say('Click a signal in the waves first, at the moment you think it goes wrong.', 'amber'); return; }
+      const { trace } = run;
+      const r = judgePick({ user: trace, ref, names: P.watch, name: p.name, t: p.t, dontcare: P.dontcare });
+      const n = `<span class="mono">${esc(p.name)}</span>`;
+      if (r.id === 'clean') return say('Every signal matches the working design now. There\'s nothing left to find.', 'green');
+      if (r.id === 'healthy') return say(`${n} is right at ${p.t} ns, and so is everything else up to here. The trouble starts later.`, 'amber');
+      if (r.id === 'healthy-late') return say(`${n} is right at ${p.t} ns. Another signal is already wrong by now, so look around, or further left.`, 'amber');
+      if (r.id === 'passenger') return say(`${n} is wrong here, but it isn't the first. It's passing on a mistake from somewhere else. Look at what feeds it, or go back in time.`, 'amber');
+      if (r.id === 'late') return say(`That's the signal. It was already wrong before ${p.t} ns, though. Step back with the left arrow key until it's right.`, 'amber');
+      // Found: show how the wrong value travels from here to the outputs.
+      const f = r.first!;
+      const div = divergences(trace, ref, P.watch, P.dontcare);
+      const { start, end } = api.waves;
+      if (f.t < start || f.t >= end) center(Math.floor(f.t / period) + P.span / 2);
+      const trail = div.filter((x: any) => x.t < api.waves.end);
+      api.waves.setTrail(trail);
+      const rest = trail.filter((x: any) => x.name !== f.name).map((x: any) => `<span class="mono">${esc(x.name)}</span> at ${x.t}`);
+      say(`That's where it starts. At ${f.t} ns ${n} is ${esc(show(p.name, f.got))} and should be ${esc(show(p.name, f.want))}.${rest.length ? ` From there it spreads: ${rest.join(', ')} ns.` : ''} The lines that drive it are marked in the editor. Now fix the cause.`, 'green');
+    });
+
+    // ---- runs, drafts, solving
+    bench.querySelector('[data-run]')!.addEventListener('click', () => { userRan = true; }, true);
+    const ta = bench.querySelector('textarea')!;
+    ta.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') userRan = true; }, true);
+    ta.addEventListener('input', () => saveDraft(P.id, ta.value));
+    bench.querySelector('[data-reset]')!.addEventListener('click', () => { clearDraft(P.id); userRan = false; verdict('Back to the design as it was handed to you.', 'var(--text3)'); });
+    bench.addEventListener('sim:result', (e: any) => {
+      if (!userRan) return;
+      userRan = false;
+      if (!e.detail.ok) {
+        $('[data-checks]').innerHTML = `<li>${BAD}<span>It didn't build, so no checks ran<span class="detail">The messages under the editor say why.</span></span></li>`;
+        root.querySelector('[data-extra-label]')!.textContent = 'Checks';
+        verdict('', '');
+        api.show('checks');
+        return;
+      }
+      const g = run!.graded;
+      const left = g.total - g.passed;
+      if (left || g.portErrors.length) {
+        verdict(g.portErrors.length ? 'The ports have to stay as they are.' : `${left} of ${g.total} check${g.total === 1 ? '' : 's'} still failing.`, 'var(--red)');
+      } else {
+        const mine = linesChanged(lineDiff(P.broken, e.detail.code));
+        verdict(`Fixed. All ${g.total} checks pass, and you changed ${mine} line${mine === 1 ? '' : 's'}. What happened, and our own fix, are on the page now.`, 'var(--link)');
+        root.dispatchEvent(new CustomEvent('gym:solved', { bubbles: true, detail: { skills: P.skills } }));
+      }
+      api.show('checks');
+    });
+    const draft = loadDraft(P.id);
+    if (draft && draft !== P.broken) { api.editor.value = draft; ta.dispatchEvent(new Event('input')); }
+  }
+</script>

@@ -1,0 +1,150 @@
+---
+// One gym problem. The left column is the same for both kinds; the bench on the right
+// is GymFix (broken design, waves, trace it back) or GymTest (testbench against copies).
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import GymFix from '../../components/gym/GymFix.astro';
+import GymTest from '../../components/gym/GymTest.astro';
+import { difficulties } from '../../data/tracks.js';
+import { md, inline } from '../../lib/judge/md.js';
+import { applyPatch, lineDiff } from '../../lib/gym/patch.js';
+import { u, REPO } from '../../lib/url.js';
+
+export async function getStaticPaths() {
+  const all = (await getCollection('gym')).sort((a, b) => (a.data.kind === b.data.kind ? a.data.order - b.data.order : a.data.kind === 'fix' ? -1 : 1));
+  return all.map((entry, i) => ({ params: { slug: entry.id }, props: { entry, next: all[i + 1] } }));
+}
+const { entry, next } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const what = d.kind === 'fix' ? 'Find the bug' : 'Write the test';
+const count = d.kind === 'fix' ? `${d.phases.filter((p) => p.check !== false).length} checks` : `${d.bugs.length} bugs to catch`;
+// Our own fix, as the lines around the change.
+const diff = d.kind === 'fix' ? lineDiff(applyPatch(d.design, d.bug), d.design) : [];
+const near = diff.filter((l, i) => l.kind !== 'same' || diff.slice(Math.max(0, i - 1), i + 2).some((x) => x.kind !== 'same'));
+---
+<Base title={d.title} description={d.summary} active="Practice" footer={false} search={{ kind: 'Problem', group: 'Debugging gym' }}>
+  <div class="lab" data-gym={entry.id}>
+    <section class="problem" aria-labelledby="problem-title">
+      <a class="quiet back" href={u('/gym/')} data-pagefind-ignore>← Debugging gym</a>
+      <p class="kicker" style="font-size: 14px; margin-top: 20px" data-pagefind-ignore>{what}</p>
+      <h1 id="problem-title" class="ptitle">{d.title}<span class="solved-tag mono" data-solved-tag hidden data-pagefind-ignore>SOLVED</span></h1>
+      <p class="caps" style="margin-top: 10px" data-pagefind-ignore>{difficulties[d.difficulty]} · {count}</p>
+
+      {d.kind === 'fix' && (
+        <>
+          <p class="caps" style="margin-top: 24px">The report</p>
+          <blockquote class="rule amber report">{d.report}</blockquote>
+          <p class="caps" style="margin-top: 26px">What it should do</p>
+        </>
+      )}
+      <div class="pbody"><Content /></div>
+
+      <p class="caps" style="margin-top: 28px">Ports of <span class="mono" style="text-transform: none">{d.top}</span></p>
+      <table class="ports">
+        <tbody>
+          {d.ports.map((p) => (
+            <tr>
+              <td class="mono" style={`color: ${/^clk/.test(p.name) ? 'var(--text2)' : p.dir === 'in' ? 'var(--blue)' : 'var(--link)'}`}>{p.name}{p.width > 1 && <span class="quiet"> [{p.width - 1}:0]</span>}</td>
+              <td class="mono quiet">{p.dir === 'in' ? 'IN' : 'OUT'}</td>
+              <td>{p.about}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {d.hints.map((h, i) => (
+        <>
+          <button type="button" class="disclose" aria-expanded="false" data-hint-btn={i + 1}>Hint {i + 1} of {d.hints.length}<span class="quiet">Show</span></button>
+          <p class="rule amber hint" data-hint={i + 1} hidden data-pagefind-ignore set:html={inline(h)}></p>
+        </>
+      ))}
+
+      <div class="debrief" data-debrief hidden data-pagefind-ignore>
+        <p class="caps" style="color: var(--link)">{d.kind === 'fix' ? 'What happened' : 'What made it work'}</p>
+        <div class="rule green" set:html={md(d.debrief ?? '')}></div>
+        <button type="button" class="disclose" aria-expanded="false" data-ref-btn>{d.kind === 'fix' ? 'Our fix' : 'Our testbench'}<span class="quiet">Show</span></button>
+        {d.kind === 'fix'
+          ? <pre class="refsol diff" data-ref hidden>{near.map((l) => <span class={l.kind}>{`${l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '} ${l.text}\n`}</span>)}</pre>
+          : <pre class="refsol" data-ref hidden>{d.solution}</pre>}
+      </div>
+
+      {d.learn && <p class="quiet" style="margin: 28px 0 0; font-size: 14px">Related: <a href={u(d.learn.href)}>{d.learn.title}</a></p>}
+      <p class="quiet" style="margin: 12px 0 0; font-size: 13px"><a class="quiet" href={`${REPO}/edit/main/src/content/gym/${entry.id}.md`}>Suggest an edit on GitHub</a></p>
+    </section>
+
+    <section class="work" aria-label="Editor and results" data-pagefind-ignore>
+      {d.kind === 'fix' ? <GymFix problem={d} id={`gym/${entry.id}`} /> : <GymTest problem={d} id={`gym/${entry.id}`} />}
+      <div class="status mono"><span>REAL VERILOG · YOSYS + CHIPLORE SIM</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span></div>
+    </section>
+  </div>
+  {next && (
+    <div class="next-bar" data-pagefind-ignore>
+      <a class="row-link wrap" href={u(`/gym/${next.id}/`)}>
+        <span class="grow"><span class="quiet" style="font-size: 13px">Next problem</span><span style="font-weight: 600">{next.data.title}</span></span>
+        <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+  )}
+</Base>
+
+<style>
+  .lab { display: grid; grid-template-columns: minmax(340px, 440px) minmax(0, 1fr); min-height: calc(100vh - 77px); }
+  .problem { padding: 28px 32px 44px; border-right: 1px solid var(--line); }
+  .back { display: block; font-size: 14px; }
+  .problem > .kicker { display: flex; }
+  .ptitle { margin-top: 12px; font-size: 30px; letter-spacing: -0.035em; line-height: 1.1; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .solved-tag { font-size: 12px; letter-spacing: .06em; color: var(--accent); font-weight: 500; }
+  .report { margin: 10px 0 0; font-size: 16px; }
+  .pbody { margin-top: 10px; font-size: 16px; line-height: 1.65; color: var(--body); }
+  .pbody :global(p) { margin: 0 0 12px; }
+  .pbody :global(ul) { margin: 0 0 12px; padding-left: 20px; }
+  .pbody :global(li) { margin: 4px 0; }
+  .pbody :global(code), .debrief :global(code), .hint :global(code) { font-size: .9em; color: var(--text); }
+  .ports { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 14px; }
+  .ports td { padding: 9px 8px 9px 0; border-top: 1px solid var(--line); color: var(--text2); vertical-align: top; }
+  .ports tr:last-child td { border-bottom: 1px solid var(--line); }
+  .ports td:first-child { white-space: nowrap; }
+  .ports td.quiet { color: var(--text3); font-size: 12px; padding-top: 11px; }
+  .disclose { margin-top: 20px; width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-weight: 600; font-size: 15px; cursor: pointer; text-align: left; }
+  .disclose + .disclose, .hint + .disclose { margin-top: 6px; }
+  .disclose span { font-weight: 400; font-size: 14px; }
+  .hint { margin: 14px 0 0; font-size: 15px; }
+  .debrief { margin-top: 30px; }
+  .debrief .rule { margin-top: 10px; font-size: 15px; }
+  .debrief .rule :global(p) { margin: 0 0 10px; }
+  .refsol { margin: 14px 0 0; font-size: 13px; line-height: 1.7; color: var(--body); white-space: pre; overflow-x: auto; }
+  .diff .del { color: var(--text3); }
+  .diff .add { color: var(--link); }
+  .diff .same { color: var(--text2); }
+  .work { display: flex; flex-direction: column; min-width: 0; }
+  .status { display: flex; gap: 24px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
+  .next-bar { border-top: 1px solid var(--line); }
+  .next-bar .row-link { min-height: 64px; border-bottom: 0; }
+  .next-bar .grow { flex: 1 1 auto; display: flex; flex-direction: column; }
+  @media (max-width: 1000px) { .lab { grid-template-columns: 1fr; } .problem { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+
+<script>
+  // Hints, debrief and the solved state. The benches dispatch `gym:solved` when a run passes.
+  import { isSolved, markSolved } from '../../scripts/practice-store.js';
+  import { record } from '../../scripts/progress.js';
+
+  const root = document.querySelector<HTMLElement>('[data-gym]')!;
+  const $ = (s: string) => root.querySelector(s) as HTMLElement;
+  const id = `gym/${root.dataset.gym}`;
+  const disclose = (btn: HTMLElement, panel: HTMLElement) => btn.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    btn.setAttribute('aria-expanded', String(!panel.hidden));
+    btn.querySelector('span')!.textContent = panel.hidden ? 'Show' : 'Hide';
+  });
+  root.querySelectorAll<HTMLElement>('[data-hint-btn]').forEach((b) => disclose(b, $(`[data-hint="${b.dataset.hintBtn}"]`)));
+  disclose($('[data-ref-btn]'), $('[data-ref]'));
+  const show = () => { $('[data-debrief]').hidden = false; $('[data-solved-tag]').hidden = false; };
+  if (isSolved(id)) show();
+  root.addEventListener('gym:solved', (e: any) => {
+    markSolved(id);
+    for (const sk of e.detail.skills) record(sk, { kind: 'practice', ok: true });
+    show();
+  });
+</script>

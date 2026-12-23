@@ -56,6 +56,8 @@ export const courses = [
         items: [
           { kind: 'lesson', title: 'What a testbench does', href: '/learn/verification/what-a-testbench-does/', minutes: 7 },
           { kind: 'lesson', title: 'Your first cocotb test', href: '/learn/verification/first-cocotb-test/', minutes: 14 },
+          { kind: 'practice', title: 'Find the bug: the clock that loses time', href: '/gym/slow-tick/' },
+          { kind: 'practice', title: 'Write the test: a counter that stops at both ends', href: '/gym/test-the-counter/' },
         ],
       },
       {
@@ -135,7 +137,10 @@ export const courses = [
       {
         title: 'Debugging a failing regression',
         skills: ['Reading a failure'],
-        items: [{ kind: 'lesson', title: 'From red test to root cause', minutes: 14 }],
+        items: [
+          { kind: 'lesson', title: 'From red test to root cause', minutes: 14 },
+          { kind: 'practice', title: 'The debugging gym', href: '/gym/' },
+        ],
       },
     ],
   },

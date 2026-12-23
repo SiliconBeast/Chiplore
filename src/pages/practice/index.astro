@@ -7,6 +7,7 @@ import { u, REPO } from '../../lib/url.js';
 const all = (await getCollection('problems')).sort((a, b) => a.data.order - b.data.order);
 const byTrack = tracks.map((t) => ({ ...t, items: all.filter((p) => p.data.track === t.id) })).filter((t) => t.items.length);
 const interview = all.filter((p) => p.data.tags.includes('interview')).length;
+const gym = (await getCollection('gym')).length;
 const pad = (n: number) => String(n).padStart(2, '0');
 ---
 <Base title="Practice" description="Graded Verilog problems that run in your browser: FSMs, FIFOs, arbiters, clock crossing and the rest of the interview classics." active="Practice">
@@ -27,6 +28,12 @@ const pad = (n: number) => String(n).padStart(2, '0');
       <span class="idx">00</span>
       <span class="grow"><span class="ptitle">Warm up: draw the waveform</span><span class="psum quiet">No code. Click the clock cycles to predict what a flip-flop does.</span></span>
       <span class="meta mono">WARM-UP</span>
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+    <a class="row-link" href={u('/gym/')}>
+      <span class="idx">{'>>'}</span>
+      <span class="grow"><span class="ptitle">The debugging gym</span><span class="psum quiet">The design is already written, and it's wrong. Trace the waves back to the bug, or write the test that catches it.</span></span>
+      <span class="meta mono">{gym} PROBLEMS</span>
       <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
     </a>
   </section>

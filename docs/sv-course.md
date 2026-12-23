@@ -17,6 +17,8 @@ Verification units 4 to 7. What runs underneath is described in `docs/sv-subset.
 2. If Verilator passes, `runSV()` (`src/lib/sv/sim.js`) runs the testbench against each design the goal names. A `catch` goal runs it twice: on the correct design and on the broken one.
 3. The worker posts back `{ check, runs }`. The client stops a run after 15 s and terminates the worker.
 
+Instead of `designs` (names of JS models), a run can pass `duts`: designs Yosys has already built, as `[{ id, top, clock, netlist }]`, plus their Verilog in `verilog` for the lint. The debugging gym runs a testbench against its broken copies this way ([debugging-gym.md](debugging-gym.md)).
+
 If Verilator can't load (for example an old browser without enough memory), the lab still runs and says the code wasn't checked first.
 
 ## `<SvLab lab="..." skill="..." />`

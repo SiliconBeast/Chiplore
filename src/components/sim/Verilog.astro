@@ -143,6 +143,9 @@ const cfg = { code, file, top: pre.top, mode, sim, order, labels, colors, cursor
   .wv-row.on .wv-line { stroke-width: 2.75; }
   .wv-val { font-family: var(--mono); font-size: 11px; }
   .wv-tlabel { font-family: var(--mono); font-size: 11px; }
+  .wv-trail circle { animation: wvPop var(--base) var(--ease) calc(var(--i) * 450ms) both; transform-box: fill-box; transform-origin: center; }
+  .wv-hop { stroke-dasharray: 1; animation: edgeDraw var(--morph) var(--ease) calc((var(--i) - 1) * 450ms + 120ms) both; }
+  @keyframes wvPop { from { opacity: 0; transform: scale(.3); } }
   .wv-in { animation: wvIn 1.2s var(--ease) both; }
   @keyframes wvIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
   .wv-axis { display: flex; justify-content: space-between; margin-top: 6px; font-family: var(--mono); font-size: 11px; color: var(--text3); }

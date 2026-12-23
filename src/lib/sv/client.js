@@ -1,5 +1,5 @@
 // Main-thread side of the SystemVerilog runner.
-//   run({ code, file, designs, seed }, onStatus) -> Promise<{ check, runs } | { hung: true }>
+//   run({ code, file, designs | duts + verilog, seed }, onStatus) -> Promise<{ check, runs } | { hung: true }>
 // One shared worker per page; thrown away if a run goes over the time limit.
 
 let worker = null;

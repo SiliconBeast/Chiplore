@@ -38,7 +38,8 @@ export function checkPorts(problem, actual) {
   return errs;
 }
 
-function simInputs(problem, stim) {
+/** Input vectors as the runtime wants them: one bit string per cycle. */
+export function simInputs(problem, stim) {
   const ins = problem.ports.filter((p) => p.dir === 'in' && p.name !== problem.clock && !stim.timed[p.name]);
   const inputs = {};
   for (const p of ins) inputs[p.name] = stim.vectors.map((v) => toBits(v[p.name], p.width ?? 1));
