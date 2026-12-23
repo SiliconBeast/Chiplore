@@ -14,6 +14,7 @@ next:
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 import InSilicon from '../../../components/InSilicon.astro';
+import Transistor from '../../../components/explorables/Transistor.astro';
 import GateSwitches from '../../../components/explorables/GateSwitches.astro';
 
 Try to build an inverter from a single switch and you hit a wall. Connect the output to ground through the switch, and closing it gives you a solid 0. But open it, and the output is connected to nothing. It isn't 1. It's a wire left dangling, holding whatever charge it had. You could tie it to the supply through a resistor, and early chips did, but then every closed switch burns current through that resistor for as long as it stays closed. Multiply by a million gates and the chip cooks itself.
@@ -28,6 +29,10 @@ A **transistor** in a digital chip is a switch worked by a voltage. There are tw
 - A **PMOS** closes when its gate is 0. It's good at pulling a wire up to 1.
 
 <Note term="Gate, twice">A transistor's control terminal is called its gate. A circuit that computes AND or OR is also called a gate. The names have nothing to do with each other, and you'll get used to it.</Note>
+
+There are no moving parts. What opens and closes is a layer of charge, pulled into place by the gate through a film of glass it never touches.
+
+<Transistor />
 
 Put a PMOS between the supply ($V_{DD}$) and the output, an NMOS between the output and ground, and drive both from the same input. Whatever the input is, one closes and the other opens. The output is always firmly tied to one rail, and there's never a path straight from supply to ground. That pairing is what the C in **CMOS** stands for: complementary.
 

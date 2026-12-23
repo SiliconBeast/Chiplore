@@ -12,6 +12,7 @@ next:
   href: /learn/chip-design/what-synthesis-does/
 ---
 import FlowStepper from '../../../components/FlowStepper.astro';
+import MaskSteps from '../../../components/explorables/MaskSteps.astro';
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 
@@ -28,6 +29,10 @@ Chip designers call the path from code to layout **the flow**, and every company
 ## What actually gets made
 
 The output of the last step is a **GDS** file. It's not code and it's not a netlist. It's a pile of polygons, each one on a numbered layer, measured in nanometres. The foundry turns each layer into a mask, and each mask into one step of printing on the wafer. Everything the chip does is decided by those shapes.
+
+Here is that printing, cut down to one inverter and six masks. A real run uses many more, and factories differ in the order of the first few steps, but the idea is the same all the way up.
+
+<MaskSteps />
 
 <Note term="PDK">Process design kit. Everything a foundry tells you about its process: the layers, the design rules, transistor models for SPICE, and a library of ready-made standard cells. SkyWater's 130 nm PDK was the first to be fully open source, in 2020.</Note>
 

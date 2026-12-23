@@ -1,0 +1,73 @@
+---
+// One transistor and a gate voltage. The channel appears once the gate is a threshold past the source.
+// Flat drawing from the side; with a GPU, a glass block you can turn (lib/figures3d/transistor.js).
+import './xp.css';
+import Stage3D from '../Stage3D.astro';
+const id = `tr-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-transistor>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Inside the switch</p>
+    <p class="caps quiet">1.8 V supply · threshold 0.5 V</p>
+  </figcaption>
+  <p class="xp-prompt">Raise the gate voltage slowly. Where does the path from source to drain come from?</p>
+  <div class="xp-btns">
+    <div class="xp-seg" role="group" aria-label="Kind of transistor">
+      <button type="button" data-kind="n" aria-pressed="true">NMOS</button>
+      <button type="button" data-kind="p" aria-pressed="false">PMOS</button>
+    </div>
+  </div>
+  <Stage3D label="A transistor made of glass, with the charge inside it." hint="Drag to turn it">
+    <div class="xp-fig"><svg viewBox="0 0 640 300" role="img" aria-labelledby={id}>
+      <rect x="110" y="130" width="420" height="140" fill="#1C2736" stroke="var(--line3)" />
+      <text x="320" y="252" text-anchor="middle" data-t="bulk"></text>
+      <g data-ends><path d="M140 130H260V168Q260 186 242 186H158Q140 186 140 168Z" /><path d="M380 130H500V168Q500 186 482 186H398Q380 186 380 168Z" /></g>
+      <rect x="252" y="131" width="136" height="12" data-film />
+      <rect x="252" y="120" width="136" height="9" fill="#D9FBEA" fill-opacity=".7" />
+      <rect x="256" y="70" width="128" height="50" fill="#F0697F" fill-opacity=".85" />
+      <path d="M200 130V60M440 130V60M320 70V40" stroke="#DCE1EA" stroke-width="10" fill="none" />
+      <text x="320" y="28" text-anchor="middle" class="lbl" data-t="gate"></text>
+      <text x="200" y="48" text-anchor="middle" class="lbl" data-t="source"></text><text x="440" y="48" text-anchor="middle" class="lbl">Drain</text>
+      <text x="320" y="100" text-anchor="middle" style="fill: var(--bg)">gate</text>
+    </svg></div>
+  </Stage3D>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl"><label for={`${id}-v`}>Gate voltage</label><input id={`${id}-v`} type="range" min="0" max="1.8" step="0.05" value="0" data-volts /><output data-out></output></div>
+  </div>
+  <p class="xp-say" {id} aria-live="polite" data-say></p>
+</figure>
+<script>
+  import { mount3d } from '../../lib/figures3d/mount.js';
+  import { VDD, VT, strength } from '../../lib/figures3d/mosfet.js';
+
+  document.querySelectorAll<HTMLElement>('[data-transistor]').forEach((root) => {
+    const $ = (s: string) => root.querySelector(s) as any;
+    const range = $('[data-volts]') as HTMLInputElement;
+    let kind: 'n' | 'p' = 'n', solid: any = null;
+    function draw() {
+      const v = Number(range.value), s = strength(kind, v), n = kind === 'n', what = n ? 'electrons' : 'holes';
+      $('[data-out]').textContent = `${v.toFixed(2)} V`;
+      range.setAttribute('aria-valuetext', `${v.toFixed(2)} volts, switch ${s ? 'closed' : 'open'}`);
+      $('[data-t="bulk"]').textContent = n ? 'p-type silicon' : 'n-type silicon';
+      $('[data-t="gate"]').textContent = `Gate ${v.toFixed(2)} V`; $('[data-t="source"]').textContent = n ? 'Source 0 V' : 'Source 1.8 V';
+      $('[data-ends]').style.fill = n ? '#207A54' : '#8A6520';
+      $('[data-film]').style.fill = n ? '#63D9A4' : '#E7A93A'; $('[data-film]').style.opacity = s ? 0.25 + s * 0.75 : 0;
+      root.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
+      const say = $('[data-say]');
+      say.className = `xp-say ${s ? 'good' : ''}`;
+      const past = n ? `above ${VT} V` : `below ${(VDD - VT).toFixed(1)} V`;
+      say.innerHTML = s
+        ? `<b>Closed.</b> The gate is ${past}, so its field holds a thin sheet of ${what} against the oxide. That sheet is the channel, and it joins source to drain. ${s === 1 ? 'This is as strong as it gets on this supply.' : `Push the gate ${n ? 'higher' : 'lower'} and more ${what} crowd in, so the switch gets better at its job.`}`
+        : `<b>Open.</b> ${n ? 'Source and drain are full of electrons' : 'Source and drain are full of holes'}, but the silicon between them has almost none to spare. The gate has to get ${past} before ${what} gather under it. A real one leaks a little even here.`;
+      solid?.set(kind, v);
+    }
+    range.addEventListener('input', draw);
+    root.querySelectorAll<HTMLElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => {
+      kind = b.dataset.kind as any; range.value = kind === 'n' ? '0' : String(VDD); // start open, either way
+      $('.xp-prompt').textContent = `${kind === 'n' ? 'Raise' : 'Lower'} the gate voltage slowly. Where does the path from source to drain come from?`;
+      draw();
+    }));
+    draw();
+    mount3d(root.querySelector('[data-s3]')!, () => import('../../lib/figures3d/transistor.js'), { onReady(m: any) { solid = m; draw(); } });
+  });
+</script>

@@ -1,0 +1,32 @@
+---
+// The inverter cell from above, flat. Rectangles come from src/data/inverter-cell.js.
+import { CHANNELS, RECTS } from '../../data/inverter-cell.js';
+const PAINT: Record<string, any> = {
+  nwell: { fill: '#16202D', stroke: '#3A4A5E', 'stroke-dasharray': '4 4' },
+  diff: { fill: '#1B5E41', stroke: '#2C9A66' },
+  poly: { fill: '#C3A6FF', 'fill-opacity': 0.85 },
+  li: { fill: '#9DB8FF', 'fill-opacity': 0.55, stroke: '#9DB8FF' },
+  contact: { fill: '#E7EAF0' }, via: { fill: '#E7EAF0' },
+  met1: { fill: '#64708A', 'fill-opacity': 0.9 },
+};
+const box = ([x, y, width, height]: number[]) => ({ x, y, width, height });
+---
+<svg viewBox="0 0 360 420" role="img" aria-label="Top view of an inverter cell: PMOS on top, NMOS below, one poly gate across both">
+  <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
+    {['nwell', 'diff', 'poly', 'li', 'contact', 'met1', 'via'].map((id) => (
+      <g data-l={id === 'via' ? 'met1' : id} {...PAINT[id]}>
+        {RECTS[id as keyof typeof RECTS].map((r) => <rect {...box(r)} />)}
+        {id === 'nwell' && <text x="345" y="196" text-anchor="end" fill="#64708A" stroke="none" font-size="10">nwell</text>}
+        {id === 'diff' && Object.entries(CHANNELS).map(([k, r]) => <rect class="chan" data-chan={k} {...box(r)} />)}
+      </g>
+    ))}
+    <slot />
+  </g>
+</svg>
+<style>
+  [data-l] { transition: opacity var(--base) var(--ease); }
+  svg :global(.off) { opacity: 0; }
+  svg { width: 100%; height: auto; display: block; }
+  .chan { fill: transparent; stroke: none; transition: fill var(--base) var(--ease); }
+  .chan:global(.on) { fill: #3FBF86; }
+</style>
