@@ -1,0 +1,84 @@
+---
+title: Two clocks for a letter
+course: computer-architecture
+unit: 4
+order: 2
+minutes: 11
+art: arch
+level: Advanced
+skill: Bus protocols
+summary: A CPU has one way out and a chip has dozens of things to reach. A bus is an agreement about who's being spoken to, and for how long.
+next:
+  title: AXI is five handshakes
+  href: /learn/computer-architecture/axi-is-five-handshakes/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import BusView from '../../../components/explorables/BusView.astro';
+
+Your little chip is going to have a timer, a serial port and a row of LEDs. Your CPU has one address, one set of data wires and a write signal. It can't have a separate set for each device, and it shouldn't have to know what they are.
+
+So every device gets a few addresses, and everybody listens to the same wires. In our chip:
+
+| Address | What's there |
+| --- | --- |
+| `0x1000` | the serial port. Store a letter, or load to see if there's room |
+| `0x1010` | the timer's count |
+| `0x1014` | the time to ring at |
+| `0x1020` | the LEDs |
+
+To print an H, the CPU stores 72 to `0x1000`. It uses the same `sw` as always. This is called **memory-mapped I/O**, and it needs no new instructions at all.
+
+What it does need is an agreement about time. When is the address good? How does a slow device say that it isn't finished?
+
+## Setup, then access
+
+**APB** is Arm's bus for simple devices, and it's about as small as a bus can be. Every transfer has two phases:
+
+1. **Setup**, one clock. The address and data go out, and `psel` tells one device that it's the one. Nobody does anything yet.
+2. **Access**. `penable` goes to 1. When the device has `pready` at 1 as well, the transfer happens at the end of that clock.
+
+If the device needs longer, it keeps `pready` at 0, and access goes on. Address, data and the rest have to stay exactly as they are.
+
+<BusView bus="apb" prompt="A store to the serial port, then a load from the timer. Click through the clocks, then change how long the serial port takes." />
+
+You know this handshake. `penable` is a kind of valid, and `pready` is ready. The setup clock is an extra present for the device. It has a whole clock to work out whether that address is one of its own, before it matters.
+
+## Who answers
+
+Something has to turn the address into those `psel` wires, and pick whose answer goes back. It's a small decoder. For a chip with a clock at `0x000` and a thermometer at `0x100`, it would be this:
+
+```verilog
+assign sel_clock = psel && !paddr[8];
+assign sel_temp  = psel &&  paddr[8];
+
+assign prdata = sel_temp ? temp_rdata : clock_rdata;
+```
+
+It looks at a single bit of the address. So `0x300` reaches the thermometer as well, and so does `0x500`. Small chips do this all the time. It saves gates, and you only have to promise not to use the other addresses.
+
+## The price
+
+A transfer never takes less than two clocks, so a load or a store to a device makes your CPU stand still for at least one. For a timer that you set a few times a second, nobody will ever notice. For your main memory it'd be awful. Every access would take two clocks, and the next one couldn't start before the last had finished.
+
+That's why most chips have at least two kinds of bus. There's a quick one for memory and a simple one for everything slow, with a **bridge** between them. You're about to build the bridge. It needs exactly one flip-flop.
+
+<Note term="Side effects">Loading from memory changes nothing. Loading from a device can: on many serial ports, reading a letter also removes it from the queue. So a CPU mustn't load from a device "just in case" and throw the answer away. Yours only starts a transfer for an instruction that's really going to happen.</Note>
+
+<InSilicon>
+APB is everywhere, because it costs next to nothing. The PULP group in Zurich publishes an APB library in SystemVerilog, with the decoder you've just seen as `apb_demux`.[^apb] Their timer block for RISC-V, the CLINT, has an APB port for its registers: `mtimecmp` at offset 0x4000 and `mtime` at 0xBFF8.[^clint] The rules for setup and access are in Arm's own document, IHI 0024, which is short enough to read in an evening.[^arm]
+</InSilicon>
+
+<Quiz
+  skill="Bus protocols"
+  question="A device needs 3 clocks more than the minimum for an APB store. For how many clocks does the CPU stand still?"
+  options={['4', '3', '5', '2']}
+  answer={0}
+  right="Right. One clock of setup and four of access make five. The CPU can move on in the last one, so it stands still for four."
+  wrong="Count the clocks of the whole transfer first: setup, then access with 3 extra. The CPU gets to move on in the last one."
+/>
+
+[^apb]: PULP platform, APB. https://github.com/pulp-platform/apb
+[^clint]: PULP platform, CLINT, README. https://github.com/pulp-platform/clint
+[^arm]: Arm, AMBA APB Protocol Specification, IHI 0024. https://developer.arm.com/documentation/ihi0024/latest/

@@ -16,6 +16,7 @@ const STAGES = {
   'riscv-cpu': ['alu', 'registers', 'immediate', 'next-pc', 'control', 'cpu'],
   'riscv-pipeline': ['pipe-reg', 'five-stages', 'forward', 'hazard', 'pipelined-cpu'],
   'riscv-cache': ['tag-store', 'refill', 'cache', 'wait-cpu', 'cached-cpu'],
+  'riscv-soc': ['queue', 'apb-bridge', 'timer', 'trap-regs', 'trap-cpu', 'soc'],
 };
 
 async function solve(page, path) {

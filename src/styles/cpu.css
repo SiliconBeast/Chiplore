@@ -115,3 +115,43 @@
 .cachebench .cb-lines tr td.is-in.is-hot { color: var(--amber); }
 .cachebench .cb-lines i { font-style: normal; color: var(--purple); }
 @media (max-width: 640px) { .cachebench .cb-lines td, .cachebench .cb-lines th { padding-right: 6px; font-size: 12px; } }
+
+/* Unit 4: the little chip. */
+.sb-lanes { --lane: 116px; position: relative; display: grid; grid-template-columns: var(--lane) minmax(0, 1fr); align-items: center; font: 12px var(--mono); color: var(--text3); }
+.sb-lanes > span, .sb-lanes > svg { height: 24px; line-height: 24px; border-bottom: 1px solid var(--line); }
+.sb-lanes > svg { display: block; width: 100%; }
+.sb-lanes .main { fill: var(--accent); }
+.sb-lanes .handler { fill: var(--purple); }
+.sb-lanes .still { fill: var(--amber); }
+.sb-lanes .ask { fill: var(--blue); }
+.sb-lanes .line { fill: var(--text3); }
+.sb-lanes > i { position: absolute; top: 0; bottom: 0; left: calc(var(--lane) + (100% - var(--lane)) * var(--at, 0)); width: 1px; background: var(--text); pointer-events: none; }
+.sb-state { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+.sb-state .cpu-t { align-self: start; }
+.sb-state .cpu-t td { padding: 5px 10px 5px 0; }
+.sb-state .cpu-t td:first-child { width: 116px; padding-left: 10px; color: var(--text3); }
+.sb-state .ask { font-weight: 400; color: var(--blue); }
+.sb-q { display: inline-flex; gap: 14px; }
+.sb-led { display: inline-flex; gap: 8px; }
+.sb-led i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--line3); }
+.sb-led i.on { background: var(--accent); border-color: var(--accent); }
+@media (max-width: 640px) { .sb-state { grid-template-columns: 1fr; } }
+/* Signals against clocks. */
+.bw { display: block; width: 100%; margin-top: 18px; overflow-x: auto; }
+.bw table { border-collapse: collapse; font: 12px var(--mono); color: var(--text3); }
+.bw.bw.bw th { position: sticky; left: 0; z-index: 1; min-width: 78px; padding: 0 12px 0 0; background: var(--bg); text-align: left; font: 12px var(--mono); letter-spacing: 0; text-transform: none; border: 0; white-space: nowrap; }
+.bw.bw.bw td { position: relative; height: 32px; min-width: 40px; padding: 0; border: 0; font: 12px var(--mono); text-align: center; }
+.bw tbody tr { border-top: 1px solid var(--line); }
+.bw td svg { display: block; width: 100%; height: 32px; }
+.bw path { fill: none; stroke: var(--text3); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.bw .out path { stroke: var(--blue); }
+.bw .back path { stroke: var(--link); }
+.bw td span { color: var(--text2); }
+.bw .out td span { color: var(--blue); }
+.bw .back td span { color: var(--link); }
+.bw .is-bad path { stroke: var(--red); }
+.bw .is-bad span { color: var(--red) !important; }
+.bw .is-now { box-shadow: inset 1px 0 0 var(--line3), inset -1px 0 0 var(--line3); }
+.bw .moves { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.bw thead button { width: 100%; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.bw thead button[aria-pressed="true"] { color: var(--text); }

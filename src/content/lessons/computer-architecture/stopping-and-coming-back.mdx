@@ -1,0 +1,83 @@
+---
+title: Stopping mid-program and coming back
+course: computer-architecture
+unit: 4
+order: 4
+minutes: 14
+art: arch
+level: Advanced
+skill: Traps and interrupts
+summary: An interrupt stops a program between two instructions, runs another one, and goes back. If it's done right, the first program never knows.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import SocBench from '../../../components/explorables/SocBench.astro';
+
+A program wants to blink an LED twice a second. It could count clocks in a loop, but then it can't do anything else. It could look at the timer now and then while it works, but then every loop you ever write has to remember to look.
+
+An **interrupt** turns it round. The program does its work, and never looks. When it's time, the timer raises one wire, and the CPU stops what it's doing, runs a few other instructions, and goes back to where it was.
+
+<SocBench program="ticks" prompt="A program that counts to 150. Drag along to the first purple block, then step slowly through it." />
+
+The loop is two instructions long: add one, and go round again. Nothing in it calls anything. Yet every 200 clocks another piece of code runs in the middle of it, the **handler**, and the count still comes out right.
+
+## Where was I?
+
+To come back, the CPU has to write down where it was. RISC-V has a few special registers for this, outside the usual 32. They're called **CSRs**, control and status registers, and they have instructions of their own to read and write them.
+
+- `mtvec` holds the address of the handler. The program sets it once, at the start.
+- `mepc` gets the address of the instruction that didn't happen.
+- `mcause` says why. For the timer it's `0x80000007`.
+- `mstatus` has a bit that switches interrupts on and off.
+- `mie` says which kinds you want to hear about. Bit 7 is the timer.
+
+When the CPU takes an interrupt it does three things in one clock: it saves the address in `mepc`, switches interrupts off, and jumps to `mtvec`. At the end of the handler, the instruction `mret` jumps to `mepc` and puts the switch back.
+
+For your pipeline it's a jump that nobody wrote. The instruction in Execute is thrown out as if it had never been fetched, and so are the ones behind it. Everything in front of it finishes. It takes 3 clocks to get to the handler, and 3 to get back.
+
+In the figure, each interrupt costs 15 clocks. Six of those are the way in and out. The program takes 661 clocks instead of 616.
+
+## Leave no mess
+
+Pick **A handler that leaves a mess**. The main program adds up the numbers from 1 to 100, which is 5050. The handler uses `x10` for a moment, and so does the main program. The answer comes out as 326.
+
+The handler didn't ask to use `x10`, and the main program can't know that it was used. It could happen between any two instructions. Change the program a little, and the interrupt lands somewhere else and the answer is a different wrong one. Bugs like this can hide for years.
+
+So a handler puts back everything it touches. **The same, but it tidies up** saves `x10` in memory first and loads it at the end. 5050. It costs two more instructions each time.
+
+## Say that you've heard
+
+Now try **Nobody moves the alarm**. The main program gets as far as 47, and then it never gets another step.
+
+The timer's wire is 1 as long as the count has reached the alarm, and coming back from the handler doesn't change that. So `mret` goes back, the wire is still up, and the CPU leaves again before a single instruction is done. A handler must always deal with the thing that called it. For a timer, that means setting the next time.
+
+The good handlers here do it by loading the old time and adding 200. They don't add 200 to the time it is *now*. The handler always starts a little late, and with the second way all those little delays would add up.
+
+<Note term="Why switch them off?">On the way in, interrupts go off by themselves. If they didn't, the timer's wire would interrupt the handler's first instruction, mepc would be overwritten, and there'd be no way back to the main program. A handler that wants to be interruptible has to save mepc and mstatus first, and then switch them on again.</Note>
+
+## What it's for
+
+Look at **Print, and wait for the line**. The letters go out through a queue with four places. The program stores them as fast as it can, and then stands still for 336 clocks, because the line is slow. Then it does its real work. 1,028 clocks altogether.
+
+**Print while you work** gives the letters to a handler, one at a time, when there's sure to be room. The same text and the same work take 989 clocks, and only 31 of them are spent standing still. A longer text would make a bigger difference. In a real chip, a serial port would have an interrupt of its own that says "there's room", and nobody would have to guess how often to look.
+
+Every operating system rests on this wire. A timer interrupts whatever program is running, and the handler decides whether to go back to the same one, or to a different one. That's how one CPU runs a hundred programs, each of which believes it has the machine to itself.
+
+<InSilicon>
+The RISC-V specification asks for a 64-bit `mtime` that never stops, and an interrupt that's pending for as long as `mtime` is at or past `mtimecmp`.[^priv] Yours is the 32-bit version. At a billion clocks a second, 32 bits would run over after 4.3 seconds. Ibex has the timer as interrupt 7 like yours, plus one from software, one from outside and 15 fast ones.[^ibex] It always uses the vectored mode, where each kind of interrupt has its own way in: the CPU jumps to the base address plus four times the number.
+</InSilicon>
+
+<Quiz
+  skill="Traps and interrupts"
+  question="A handler for the timer uses x5 and x6 and saves neither. The main program uses x5 all the time and never touches x6. What happens?"
+  options={['The main program gets wrong answers, now and then', 'It works, because interrupts save the registers', 'It works, because x5 is a temporary register', 'The CPU stops at mret']}
+  answer={0}
+  right="Right. The CPU saves the address and nothing else. Whether it goes wrong depends on what x5 was doing at that moment."
+  wrong="Look at the list of what the CPU does when it takes an interrupt. Is saving x5 on it?"
+/>
+
+You've now built a whole small computer: a CPU, a bus, a timer and a way to talk. What it can't do yet is run a program that a C compiler made. That's unit 5.
+
+[^priv]: The RISC-V Instruction Set Manual, Volume II: Privileged Architecture, "Machine Timer (mtime and mtimecmp) Registers". https://github.com/riscv/riscv-isa-manual/blob/main/src/priv/machine.adoc
+[^ibex]: Ibex documentation, Exceptions and Interrupts. https://github.com/lowRISC/ibex/blob/master/doc/03_reference/exception_interrupts.rst

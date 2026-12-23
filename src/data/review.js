@@ -470,6 +470,48 @@ export const cards = {
       why: 'The first load brings in a copy. Every load after that hits, and the flag never seems to change.',
     },
   ],
+  'ready-and-valid': [
+    {
+      q: 'When does data move across a valid/ready pair?',
+      options: ['At a clock edge with both at 1', 'As soon as valid goes to 1', 'One clock after ready', 'When ready falls again'],
+      answer: 0,
+      why: 'Both sides watch the same two wires. An edge with both at 1 is one transfer, and any other edge is none.',
+    },
+    {
+      q: 'Why may a sender not wait for ready before it raises valid?',
+      options: ['The receiver may be waiting for valid, and then nothing ever moves', 'Ready is always late', 'Valid has to fall between two items', 'The data would change'],
+      answer: 0,
+      why: 'The receiver is allowed to wait. If both sides wait for the other, that is a deadlock.',
+    },
+  ],
+  'bus-protocols': [
+    {
+      q: 'What is the shortest an APB transfer can take?',
+      options: ['Two clocks', 'One clock', 'Three clocks', 'It depends on the address'],
+      answer: 0,
+      why: 'One clock of setup, then at least one of access. The device can stretch access by keeping pready at 0.',
+    },
+    {
+      q: 'Why does AXI have separate channels for the address and the data of a read?',
+      options: ['So the next address can go out before the data is back', 'To save wires', 'So the address can be longer', 'To make each read faster'],
+      answer: 0,
+      why: 'Each read still takes as long. But several can be in flight at once, so more arrives per clock.',
+    },
+  ],
+  'traps-and-interrupts': [
+    {
+      q: 'What does a RISC-V CPU save by itself when it takes an interrupt?',
+      options: ['The address to come back to, the cause and the interrupt switch', 'All 32 registers', 'Only the registers the handler uses', 'Nothing'],
+      answer: 0,
+      why: 'mepc, mcause and a bit of mstatus. The other registers are the job of the handler.',
+    },
+    {
+      q: 'A timer handler returns without setting the next time. What happens?',
+      options: ['The interrupt comes again before the program gets anywhere', 'The timer stops', 'The next interrupt comes at the usual time', 'The CPU halts'],
+      answer: 0,
+      why: 'The wire stays at 1 as long as the count is past the alarm, so the CPU leaves again right after mret.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */

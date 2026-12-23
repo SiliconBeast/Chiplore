@@ -32,6 +32,9 @@ Interactive figures that teach by letting you break things. They live in
 | `BranchGuess.astro` | `<BranchGuess />` | Four branch predictors on the branches our programs really run, or on a pattern the learner types. |
 | `WalkView.astro` | `<WalkView />` | 64 numbers added up along the rows or down the columns, with 1, 2, 4 or 8 words fetched at a time. Computer architecture unit 3. |
 | `CacheBench.astro` | `<CacheBench program="pair" ways policy prompt="..." />` | A program and its cache, one load or store at a time. `ways` adds a menu for two ways, `policy` one for write-back. |
+| `HandshakeView.astro` | `<HandshakeView />` | Six letters over a valid/ready pair, with a menu for how each side behaves. Computer architecture unit 4. |
+| `BusView.astro` | `<BusView bus="apb" prompt="..." />` | Transfers signal by signal: `apb` with a device as slow as you like, `axi` with four words read three ways, and a store. |
+| `SocBench.astro` | `<SocBench program="ticks" prompt="..." />` | A program that gets interrupted, one instruction or interrupt at a time. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.

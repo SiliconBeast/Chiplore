@@ -215,3 +215,143 @@ loop: sw   x5, 0(x7)
 end:  j    end`,
   },
 ];
+
+const TURN_ON = `      la   x5, tick
+      csrw mtvec, x5       # where to go
+      li   x20, 0x1000     # the devices
+      li   x5, 200
+      sw   x5, 0x14(x20)   # compare: the first one, at clock 200
+      li   x5, 0x80
+      csrw mie, x5         # the timer may interrupt
+      csrsi mstatus, 8     # and interrupts are on`;
+const NEXT_TICK = `      lw   x29, 0x14(x20)
+      addi x29, x29, 200
+      sw   x29, 0x14(x20)  # the next one, 200 clocks after this one was due`;
+
+/** Unit 4: assemble these with { traps: true }. */
+export const socPrograms = [
+  {
+    id: 'ticks', title: 'Count, and be interrupted', ends: 'x10 got to 150, and the handler ran in between.',
+    src: `# The main program counts. It knows nothing about the handler.
+${TURN_ON}
+      li   x28, 0
+      li   x10, 0
+      li   x11, 150
+work: addi x10, x10, 1
+      bne  x10, x11, work
+      csrci mstatus, 8     # interrupts off, and stop
+end:  j    end
+
+# The handler. Nobody else uses x28 and x29.
+tick: addi x28, x28, 1
+      sw   x28, 0x20(x20)  # show it on the LEDs
+${NEXT_TICK}
+      mret`,
+  },
+  {
+    id: 'mess', title: 'A handler that leaves a mess', ends: 'The sum of 1 to 100 should be 5050. Look at x10.',
+    src: `# Add up 1 to 100 in x10. The handler borrows x10 and doesn't give it back.
+${TURN_ON}
+      li   x10, 0
+      li   x11, 100
+work: add  x10, x10, x11
+      addi x11, x11, -1
+      bnez x11, work
+      csrci mstatus, 8
+end:  j    end
+
+tick: li   x10, 1
+      sw   x10, 0x20(x20)
+${NEXT_TICK}
+      mret`,
+  },
+  {
+    id: 'tidy', title: 'The same, but it tidies up', ends: 'x10 is 5050, as it should be.',
+    src: `# The same sum. This handler puts x10 back the way it found it.
+${TURN_ON}
+      li   x10, 0
+      li   x11, 100
+work: add  x10, x10, x11
+      addi x11, x11, -1
+      bnez x11, work
+      csrci mstatus, 8
+end:  j    end
+
+tick: sw   x10, 0x200(x0)  # keep it safe
+      li   x10, 1
+      sw   x10, 0x20(x20)
+${NEXT_TICK}
+      lw   x10, 0x200(x0)  # and put it back
+      mret`,
+  },
+  {
+    id: 'stuck', title: 'Nobody moves the alarm', ends: '',
+    src: `# The handler forgets to set the next time, so the timer never stops asking.
+${TURN_ON}
+      li   x28, 0
+      li   x10, 0
+      li   x11, 150
+work: addi x10, x10, 1
+      bne  x10, x11, work
+      csrci mstatus, 8
+end:  j    end
+
+tick: addi x28, x28, 1
+      mret`,
+  },
+  {
+    id: 'wait', title: 'Print, and wait for the line', ends: 'All of it was sent.',
+    src: `# Store the letters as fast as they'll go. The queue has room for four.
+      li   x20, 0x1000
+      la   x7, text
+next: lw   x6, 0(x7)
+      beqz x6, count
+      sw   x6, 0(x20)
+      addi x7, x7, 4
+      j    next
+# Now do some work
+count:
+      li   x10, 0
+      li   x11, 150
+work: addi x10, x10, 1
+      bne  x10, x11, work
+end:  j    end
+
+      .data
+text: .word 'H', 'E', 'L', 'L', 'O', ' ', 'C', 'H', 'I', 'P', 0`,
+  },
+  {
+    id: 'both', title: 'Print while you work', ends: 'All of it was sent, and nobody waited for it.',
+    src: `# The same text and the same work. The handler sends a letter every 100 clocks,
+# which is slower than the line, so there's always room.
+      la   x5, tick
+      csrw mtvec, x5
+      li   x20, 0x1000
+      li   x5, 60
+      sw   x5, 0x14(x20)
+      li   x5, 0x80
+      csrw mie, x5
+      la   x28, text
+      csrsi mstatus, 8
+      li   x10, 0
+      li   x11, 150
+work: addi x10, x10, 1
+      bne  x10, x11, work
+last: lw   x12, 0(x28)     # has it sent everything?
+      bnez x12, last
+      csrci mstatus, 8
+end:  j    end
+
+tick: lw   x29, 0(x28)     # the next letter
+      beqz x29, set
+      sw   x29, 0(x20)
+      addi x28, x28, 4
+set:  lw   x29, 0x14(x20)
+      addi x29, x29, 100
+      sw   x29, 0x14(x20)
+      mret
+
+      .data
+text: .word 'H', 'E', 'L', 'L', 'O', ' ', 'C', 'H', 'I', 'P', 0`,
+  },
+];

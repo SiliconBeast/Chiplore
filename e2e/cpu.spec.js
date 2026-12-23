@@ -200,3 +200,75 @@ test('your CPU and your cache sort six numbers in 737 clocks', async ({ page }) 
   await pay.locator('[data-at]').fill('69');
   await expect(pay.locator('[data-say]')).toContainText('737 clocks in all');
 });
+
+test('a handshake loses nothing until the sender gives up, or both wait', async ({ page }) => {
+  await page.goto('learn/computer-architecture/ready-and-valid/');
+  const f = page.locator('[data-handshake]');
+  await expect(f.locator('[data-tally]')).toHaveText('arrived: ABCDEF');
+  await f.locator('[data-sender]').selectOption('quits');
+  await expect(f.locator('[data-tally]')).toContainText('lost: BE');
+  await f.locator('[data-sender]').selectOption('waits');
+  await f.locator('[data-receiver]').selectOption('asks');
+  await expect(f.locator('[data-tally]')).toHaveText('arrived: nothing');
+  await expect(f.locator('[data-say]')).toContainText('stand here forever');
+});
+
+test('the bus figures count the clocks the lessons quote', async ({ page }) => {
+  await page.goto('learn/computer-architecture/two-clocks-for-a-letter/');
+  let f = page.locator('[data-busview]');
+  await expect(f.locator('[data-tally]')).toHaveText('two transfers in 6 clocks');
+  await f.locator('[data-c="1"]').click();
+  await expect(f.locator('[data-say]')).toContainText('isn’t ready');
+  await f.locator('[data-opt]').selectOption('0');
+  await expect(f.locator('[data-tally]')).toHaveText('two transfers in 4 clocks');
+  await page.goto('learn/computer-architecture/axi-is-five-handshakes/');
+  f = page.locator('[data-busview]');
+  await expect(f.locator('[data-tally]')).toHaveText('four words in 24 clocks');
+  for (const how of ['burst', 'flight']) {
+    await f.locator('[data-opt]').selectOption(how);
+    await expect(f.locator('[data-tally]')).toHaveText('four words in 9 clocks');
+  }
+});
+
+test('an interrupt that leaves a mess, and one that does not', async ({ page }) => {
+  await page.goto('learn/computer-architecture/stopping-and-coming-back/');
+  const f = page.locator('[data-socbench]');
+  await f.scrollIntoViewIfNeeded();
+  const end = async () => { const at = f.locator('input[type="range"]'); await at.fill(await at.getAttribute('max')); };
+  await expect(f).toContainText('step 1 of');
+  await end();
+  await expect(f).toContainText('3 interrupts');
+  await f.locator('select').first().selectOption('mess');
+  await end();
+  await expect(f).toContainText('326');
+  await f.locator('select').first().selectOption('tidy');
+  await end();
+  await expect(f).toContainText('5050');
+});
+
+test('a CPU that comes back to the wrong place is stopped at that step', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('capstones/riscv-soc/trap-cpu/');
+  const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
+  await setCode(page.locator('[data-editor]'), solution.replace('.pc(x_pc), .mret(', '.pc(x_plus4), .mret('));
+  await page.locator('[data-run]').click();
+  await expect(page.locator('[data-verdict]')).toContainText(/failing/i, { timeout: 60_000 });
+  await page.locator('[data-tab="payoff"]').click();
+  const pay = page.locator('[data-pane="payoff"]'), at = pay.locator('input[type="range"]');
+  await at.fill(await at.getAttribute('max'));
+  await expect(pay).toContainText('It goes wrong');
+});
+
+test('the whole chip prints while it works', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('capstones/riscv-soc/soc/');
+  const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
+  await setCode(page.locator('[data-editor]'), solution);
+  await page.locator('[data-run]').click();
+  await expect(page.locator('[data-verdict]')).toContainText(/pass/i, { timeout: 60_000 });
+  await page.locator('[data-tab="payoff"]').click();
+  const pay = page.locator('[data-pane="payoff"]'), at = pay.locator('input[type="range"]');
+  await at.fill(await at.getAttribute('max'));
+  await expect(pay).toContainText('HELLO CHIP');
+  await expect(pay).toContainText('10 interrupts');
+});
