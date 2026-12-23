@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Eye from '../components/Eye.astro';
-import RoadBoard from '../components/RoadBoard.astro';
+import RoadClimb from '../components/RoadClimb.astro';
 import { roadmaps, courses, skillId } from '../data/courses.js';
 import { u } from '../lib/url.js';
 // Units that exist as skills in an open course link there.
@@ -21,7 +21,7 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
       ))}
     </div>
 
-    <RoadBoard roles={roadmaps} />
+    <RoadClimb roles={roadmaps} />
 
     {roadmaps.map((r, i) => {
       const all = r.stages.flatMap((s) => s.units);
@@ -33,7 +33,7 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
             <p class="muted" style="margin: 8px 0 0; max-width: 620px; font-size: 17px; line-height: 1.6">{r.what}</p>
             <ol class="route">
               {r.stages.map((s) => (
-                <li data-stage={s.units.map(skillId).join(',')}>
+                <li tabindex="-1" data-stage={s.units.map(skillId).join(',')}>
                   <div class="via-col">
                     <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="9" fill="none" stroke="#3A4A5E" stroke-width="2"></circle><circle cx="14" cy="14" r="3.5" fill="#3A4A5E"></circle></svg>
                     <span class="trace" aria-hidden="true"></span>
@@ -60,7 +60,7 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
             <a class="btn go" href={u(`/courses/${start.slug}/`)} style="margin-top: 20px">Start with {start.title}</a>
             <div style="margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line)">
               <p class="caps">Portfolio projects</p>
-              <ol class="projects">
+              <ol class="projects" tabindex="-1">
                 {r.projects.map((p, j) => <li><span class="mono quiet">{String(j + 1).padStart(2, '0')}</span>{p}</li>)}
               </ol>
             </div>
@@ -87,6 +87,9 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
   .route li.is-done .trace { background: var(--accent); }
   .route li.is-done circle { stroke: var(--accent); fill: var(--accent); }
   .route li.is-done circle + circle { fill: var(--bg); }
+  .route li:focus, .projects:focus { outline: none; }
+  .route li:global(.found) .h3, .projects:global(.found) { animation: found 1.6s var(--ease); }
+  @keyframes found { from { color: var(--gold); } }
   .stage { padding: 2px 0 36px; }
   .stage-units { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px 28px; }
   .unit { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; color: var(--text); font-size: 15px; }
@@ -99,16 +102,17 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
 
 <script>
   import { can3d, mount3d } from '../lib/figures3d/mount.js';
+  import { upNext } from '../lib/figures3d/steps.js';
   import { LEVELS } from '../lib/eye.js';
 
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-role]')];
-  const board = document.querySelector<HTMLElement>('[data-roads]')!;
+  const board = document.querySelector<HTMLElement>('[data-climb]')!;
   const roles = JSON.parse(board.querySelector('[data-roles]')!.textContent!);
   let picked = roles[0].id, solid: any = null;
   function pick(id: string, focus = false) {
     if (picked !== id) solid?.pick(id);
     picked = id;
-    board.querySelectorAll<SVGElement>('[data-road]').forEach((g) => g.classList.toggle('on', g.dataset.road === id));
+    board.querySelectorAll<HTMLElement>('[data-flight]').forEach((f) => (f.hidden = f.dataset.flight !== id));
     tabs.forEach((t) => {
       const on = t.dataset.role === id;
       t.setAttribute('aria-selected', String(on));
@@ -127,7 +131,15 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
       }
     });
   });
-  // What the board shows is what the list below it shows: progress.js has already marked the list.
+  // A step takes you to its stage in the list; the top one, to the projects.
+  function open(step: number) {
+    const panel = document.querySelector(`[data-panel="${picked}"]`)!;
+    const row = panel.querySelectorAll<HTMLElement>('[data-stage]')[step] ?? panel.querySelector<HTMLElement>('.projects')!;
+    row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    row.focus({ preventScroll: true });
+    row.classList.remove('found'); void row.offsetWidth; row.classList.add('found');
+  }
+  // What the climb shows is what the list below it shows: progress.js has already marked the list.
   function progress() {
     const state = Object.fromEntries(roles.map((r: any) => {
       const rows = [...document.querySelectorAll<HTMLElement>(`[data-panel="${r.id}"] [data-stage]`)];
@@ -137,21 +149,24 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
       }];
     }));
     for (const [id, s] of Object.entries(state) as any) {
-      const g = board.querySelector(`[data-road="${id}"]`)!;
-      g.querySelectorAll<SVGElement>('[data-run]').forEach((e) => e.classList.toggle('is-done', s.done[Number(e.dataset.run)] ?? s.done.every(Boolean)));
-      g.querySelectorAll<SVGElement>('[data-lamp]').forEach((e) => { const [a, b] = e.dataset.lamp!.split('.').map(Number); e.style.fill = s.colours[a][b] ?? ''; });
+      const next = upNext(s.done);
+      board.querySelectorAll<HTMLElement>(`[data-flight="${id}"] [data-step]`).forEach((li, i) => {
+        li.classList.toggle('is-done', s.done[i] ?? s.done.every(Boolean));
+        li.classList.toggle('is-next', i === next && i < s.done.length);
+        li.querySelectorAll<HTMLElement>('[data-lamp]').forEach((e, k) => { e.style.background = s.colours[i]?.[k] ?? ''; });
+      });
     }
     solid?.set(state);
   }
-  board.querySelectorAll<SVGElement>('[data-road]').forEach((g) => g.addEventListener('click', () => pick(g.dataset.road!)));
+  board.querySelectorAll<HTMLElement>('[data-step]').forEach((li) => li.addEventListener('click', () => open(Number(li.dataset.step))));
   // Everyone's scripts have run by now, so the list is painted.
   addEventListener('load', progress);
   addEventListener('chiplore:mastery', () => requestAnimationFrame(progress));
   if (can3d()) board.classList.add('solid');
   mount3d(board.querySelector('[data-s3]')!, async () => {
-    const { makeBuild } = await import('../lib/figures3d/roads.js');
+    const { makeBuild } = await import('../lib/figures3d/climb.js');
     return { build: makeBuild(roles, matchMedia('(max-width: 720px)').matches) };
-  }, { onReady(m: any) { solid = m; m.onPick = (id: string) => pick(id); m.pick(picked); progress(); } });
+  }, { onReady(m: any) { solid = m; m.onPick = open; m.pick(picked); progress(); } });
 
   const h = location.hash.slice(1);
   if (tabs.some((t) => t.dataset.role === h)) pick(h);
