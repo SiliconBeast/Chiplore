@@ -4,6 +4,11 @@ import { referenceFiles } from '../scripts/electron/files.mjs';
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
 
+// Drawing in software takes about a second a frame on a slow machine, and the page moves at most 0.1 s per frame. So one
+// test at a time (two would fight over the processor), and waits long enough for a trip of 60 slow frames.
+test.describe.configure({ mode: 'default' });
+const TRIP = { timeout: 150_000 };
+
 const open = async (page) => {
   await page.setViewportSize({ width: 800, height: 640 }); // few pixels: this is drawn on the CPU
   await page.goto('electron/?3d=on');
@@ -30,8 +35,8 @@ test('Run follows the add all the way down in one take, and comes back out with 
     (function look() { seen.back = Math.max(seen.back, last - e.time); seen.fell ||= e.zoom === 5 && document.querySelector('[data-switch]').textContent.includes('falls to 0'); last = e.time; seen.levels.add(document.querySelector('.el-title:not([hidden] *)').textContent); requestAnimationFrame(look); })();
   });
   await page.getByRole('button', { name: /^Run it/ }).click();
-  await expect(page.locator('.el-title:visible')).toHaveText('Two switches in a row', { timeout: 60_000 });
-  await expect(page.locator('[data-note]')).toContainText('c is 42', { timeout: 45_000 });
+  await expect(page.locator('.el-title:visible')).toHaveText('Two switches in a row', TRIP);
+  await expect(page.locator('[data-note]')).toContainText('c is 42', TRIP);
   await expect(page.locator('[data-c]')).toHaveText('// 42');
   const { back, levels } = await page.evaluate(() => ({ back: window.seen.back, levels: [...window.seen.levels] }));
   expect(levels).toEqual(['Follow the electron', 'Five instructions in flight', 'The + is 288 gates', 'One column is nine NANDs', 'One gate, four transistors', 'Two switches in a row']);
@@ -40,11 +45,12 @@ test('Run follows the add all the way down in one take, and comes back out with 
 });
 
 test('letting go of the scroll between two levels finishes the trip', async ({ page }) => {
+  test.slow();
   await open(page);
   await page.mouse.move(400, 300);
   await page.mouse.wheel(0, 260);
-  await expect(page.locator('.el-title:visible')).toHaveText('Five instructions in flight');
-  await expect.poll(() => page.evaluate(() => window.chiploreElectron.zoom)).toBe(1);
+  await expect(page.locator('.el-title:visible')).toHaveText('Five instructions in flight', TRIP);
+  await expect.poll(() => page.evaluate(() => window.chiploreElectron.zoom), TRIP).toBe(1);
 });
 
 test('a slower add, and gates you switch yourself', async ({ page }) => {
@@ -74,6 +80,7 @@ test('a slower add, and gates you switch yourself', async ({ page }) => {
 });
 
 test('your own numbers, a paused moment, and another bit', async ({ page }) => {
+  test.slow();
   await open(page);
   await page.getByLabel('a', { exact: true }).fill('100');
   await page.getByLabel('b', { exact: true }).fill('-58');
@@ -82,7 +89,7 @@ test('your own numbers, a paused moment, and another bit', async ({ page }) => {
   await expect(page.locator('[data-note]')).toContainText('Whole numbers from -2048 to 2047');
   await page.getByLabel('b', { exact: true }).fill('-58');
   await stop(page, 'Adder').click();
-  await expect(page.locator('.el-title:visible')).toHaveText('The + is 288 gates');
+  await expect(page.locator('.el-title:visible')).toHaveText('The + is 288 gates', TRIP);
   await page.getByLabel('Time', { exact: true }).fill('1000');
   await expect(page.locator('[data-sum] .ans')).toContainText('00000000000000000000000000101010 sum');
   await expect(page.locator('[data-play]')).toHaveAttribute('aria-pressed', 'false');

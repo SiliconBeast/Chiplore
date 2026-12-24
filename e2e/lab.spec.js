@@ -137,3 +137,10 @@ test('in 3D: it draws, the same hands work, and losing the GPU falls back withou
   await expect(page.locator('[data-view="flat"]')).toBeVisible();
   await page.mouse.click(...await mid(page, 'a')); await expect.poll(() => input(page, 's', 'a')).toBe(0);
 });
+
+test('on a computer that draws slowly, a quick press still gets you across', async ({ page }) => {
+  await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 400); });
+  await open(page);
+  await page.mouse.click(...await mid(page, 'b'));
+  await expect.poll(() => input(page, 'a', 'a'), { timeout: 10_000 }).toBe(1);
+});

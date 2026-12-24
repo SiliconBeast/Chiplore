@@ -3,10 +3,10 @@
 Three layers, cheapest first. CI runs all three on every pull request (`.github/workflows/ci.yml`); the deploy to GitHub Pages (`.github/workflows/deploy.yml`) runs the first two before it publishes.
 
 ```bash
-npm test             # 1. unit tests, Node only, under a minute
+npm test             # 1. unit tests, Node only, 2-3 min
 npm run build        #    (the build itself is a test: every lesson's Verilog must compile)
 npm run test:links   # 2. every internal link, asset and #fragment in dist/ exists
-npm run test:e2e     # 3. Playwright walks the built site in Chromium, ~1-2 min
+npm run test:e2e     # 3. Playwright walks the built site in Chromium, 12-16 min on GitHub
 npm run test:all     #    all of the above, in order
 ```
 
@@ -62,7 +62,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 |---|---|
 | `pages.spec.js` | opens every page in `dist/`, scrolls through it; the 404 page; course counts come from the data; formulas are drawn once; pages work when the browser refuses to store anything |
 | `place.spec.js` | stops partway through a lesson, finishes it, solves a practice: the home page and course page offer the right next step, and the course page ticks what's finished |
-| `mobile.spec.js` | every page at 320 px wide: nothing scrolls sideways (wide code, waves and tables scroll in their own box); the menu shows where you are; a wide figure scrolls from the keyboard |
+| `mobile.spec.js` | every page at 320 px wide: nothing scrolls sideways (wide code, waves and tables scroll in their own box) and no text runs out of its column; the menu shows where you are; a wide figure scrolls from the keyboard |
 | `roadmaps.spec.js` | the climb in 3D and flat, unit links, project links, the way to interview problems |
 | `digital-logic.spec.js` | edits a lesson's Verilog and runs real Yosys; breaks it and gets the error on the right line; draws the waveform; negates a byte, flips a NAND, a Karnaugh map, a mux, a pair of latches and four flip-flops |
 | `editor.spec.js` | types Verilog and lets the editor indent it, gets an error under its line, undoes a reset, comes back to saved code, resizes the results, leaves with the keyboard |
@@ -73,7 +73,7 @@ Reads every HTML file in `dist/` and fails on any `href`/`src` that points insid
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `capstones.spec.js` | every capstone stage: starter fails, reference passes, payoff opens; the monitor plays live, the sprite moves, the receiver slider, the terminal answers, synthesis counts cells; each newer bench gets driven once, and a finished capstone goes to the board page |
 | `chip.spec.js` | "Your chip": bare silicon points at a first problem; solving it puts a block on the die; a full region says so; the poster downloads with the name on it; a shared link opens as somebody else's chip; all of it in 3D |
-| `lab.spec.js` | the Lab's bench: press, flip and turn parts; drag one from the tray and wire it; rewrite a chip and run it with real Yosys; undo, share and come back; all of it from the keyboard; a phone; the 3D view |
+| `lab.spec.js` | the Lab's bench: press, flip and turn parts; drag one from the tray and wire it; rewrite a chip and run it with real Yosys; undo, share and come back; all of it from the keyboard; a phone; the 3D view; a computer that draws slowly |
 | `mastery.spec.js` | solving a problem stores the skill and puts it in review; a fresh browser has nothing to review; counters move; a review passed when due earns Verified; a skill with no cards goes back to its own exercise; clearing progress clears all of it |
 | `sv.spec.js` | each SV lab: starter says "Not yet", solution passes, Verilator checked it; a syntax error comes from Verilator; the constraint and assertion explorables respond |
 | `cpu.spec.js` | the CPU bench steps, plays, takes the learner's own program and stops a wrong CPU at the right clock; the instruction and clock figures respond; forwarding on and off, a load that waits, the learner's five stages and finished pipeline, the branch guesses, rows against columns, two ways, write-back, and the learner's cache; the handshake and bus figures, a handler that leaves a mess, and the learner's interruptible CPU and chip; compiled C, the stack, byte lanes, the Mandelbrot run, and the official tests on the learner's CPU; two instructions per clock, renaming, and overtaking a slow load |
@@ -99,6 +99,7 @@ On a CI failure, the run uploads `playwright-report/` and `test-results/` as an 
 
 - A new page is covered by `pages.spec.js` and `mobile.spec.js` automatically.
 - A new interactive part gets one test in the spec for its track: do the thing a student would do, then assert on the visible result (a status line, a verdict, a count), not on internals.
+- A test that draws in 3D (`?3d=on`) draws in software: up to a second a frame on GitHub's slower machines, and pages move at most 0.1 s per frame. Keep such tests in one file, run them one at a time (`mode: 'default'`, see `electron.spec.js`) and give their waits minutes, not seconds.
 - If the part loads an engine, wait on its status text with a generous timeout (`{ timeout: 60_000 }`); engines load lazily on first Run.
 - A new problem needs nothing here: `tests/judge/problems.test.js` checks its reference and starter, and the bank test checks it's listed.
 

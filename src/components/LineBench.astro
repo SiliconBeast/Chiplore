@@ -91,7 +91,7 @@ const presets = [['Short', '0'], ['25 Ω', '25'], ['50 Ω', '50'], ['100 Ω', '1
   .probe { border-top: 1px solid var(--line); padding-top: 10px; }
   .probe-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
   .scrub { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
-  .scrub input { flex: 1 1 auto; accent-color: var(--gold); }
+  .scrub input { min-width: 0; flex: 1 1 auto; accent-color: var(--gold); }
   .explain { margin: 14px 0 18px; font-size: 15px; line-height: 1.65; color: var(--text2); max-width: 640px; }
   @media (max-width: 640px) { .knobs { grid-template-columns: 1fr; gap: 16px; } }
 </style>
