@@ -83,7 +83,7 @@ const at = (q, name, k) => q.signals.find((s) => s.name === name).v[k];
 function checkHandshake(q, got) {
   if (!got.length) return { ok: false, blank: true, say: 'Click on the edges in the picture first.' };
   const extra = got.filter((k) => !q.want.includes(k)), missed = q.want.filter((k) => !got.includes(k));
-  if (!extra.length && !missed.length) return { ok: true, say: `${q.want.length} words moved: <b>${q.words.join(', ')}</b>. Each one had to wait until both sides said yes.` };
+  if (!extra.length && !missed.length) return { ok: true, say: `${q.want.length} words moved: <b>${q.words.join(', ')}</b>. Each one went on an edge where both sides said yes.` };
   if (got.length === q.want.length && got.every((k) => q.want.includes(k + 1))) return { ok: false, extra, say: 'You\'re one edge early every time. That\'s where the signals go up. The flip-flops only see it when the next edge comes.' };
   if (extra.length) {
     const k = extra[0], v = at(q, 'valid', k - 1), y = at(q, 'ready', k - 1);
