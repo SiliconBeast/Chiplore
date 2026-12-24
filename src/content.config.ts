@@ -86,6 +86,7 @@ const problems = defineCollection({
     ...graded,
     why: z.string().optional(),
     learn: z.object({ title: z.string(), href: z.string() }).optional(),
+    boardClock: z.enum(['hz2', 'hz10', 'board', 'serial', 'button']).optional(), // the clock "Run it on a real board" starts with
   }),
 });
 

@@ -61,6 +61,7 @@ debrief: |
   On an iCEBreaker the clock ticks 12 million times a second, so half a second is 6,000,000 clocks. That's the only thing you'd change: `HALF` becomes 6000000. It's also why `n` is 23 bits wide. Twenty-two bits stop at 4,194,303, and the LED would never change at all.
 
   Want to see it for real? Press **Run it on a real board**. The board page slows the clock to 10 ticks a second for you, so this exact code blinks once a second there too.
+boardClock: hz10
 learn: { title: "Registers, shift registers and counters", href: "/learn/digital-logic/registers-and-counters/" }
 ---
 

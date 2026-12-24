@@ -8,13 +8,12 @@ art: gate
 skill: Truth tables
 summary: A truth table is the whole specification of a logic block. Boolean algebra is how you make the circuit that meets it smaller.
 next:
-  title: From transistor to gate
-  href: /learn/digital-logic/transistor-to-gate/
+  title: "Practice: fill in the table"
+  href: /practice/fill-in-the-table/
 ---
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 import InSilicon from '../../../components/InSilicon.astro';
-import Hook from '../../../components/Hook.astro';
 
 Satellites get hit by radiation. Sometimes a particle flips a bit in a register, and the computer quietly goes wrong. One old fix: keep three copies of every important bit and let them vote. You need a circuit that outputs whatever at least two of its three inputs say. How do you design it, and how do you know it's right?
 
@@ -78,8 +77,6 @@ M = bc + ac + ab
 $$
 
 Three 2-input ANDs and one 3-input OR. Read it back in English and it's obvious: the output is 1 if any two inputs are both 1. The algebra found the sentence you'd have said in the first place.
-
-<Hook kind="problem" id="majority-truth-table" title="Fill in the truth table for a 3-input XOR, then simplify it" />
 
 ## Why De Morgan matters more than it looks
 
