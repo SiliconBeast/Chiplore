@@ -11,6 +11,7 @@ import { judge } from '../lib/judge/index.js';
 import { record } from './progress.js';
 import { sendCapstone } from './capstone-board.js';
 import { showValue } from '../lib/judge/compare.js';
+import { allPass, someFail } from '../lib/words.js';
 import { disasm } from '../lib/riscv/isa.js';
 import { waveRow, clockRow, mismatchRow, WAVE_DEFS } from '../lib/judge/waves.js';
 
@@ -134,7 +135,7 @@ export function mountWorkbench(root) {
         for (const sk of P.skills ?? []) record(sk, { kind: P.last ? 'lab' : 'practice', ok: true });
         showSolved();
         marks();
-        verdict(`All ${r.total} checks pass. ${first ? (P.last ? 'That finishes the build. The debrief is open on the left.' : 'Passed. Later stages will build on this code.') : 'Still passing.'}`, 'var(--link)');
+        verdict(`${allPass(r.total)} ${first ? (P.last ? 'That finishes the build. The debrief is now under the instructions.' : 'Passed. Later stages will build on this code.') : 'Still passing.'}`, 'var(--link)');
         showTab(P.payoff ? 'payoff' : 'waves');
       } else {
         showTab(r.status === 'compile-error' || r.status === 'port-error' ? 'notes' : 'checks');
@@ -188,7 +189,7 @@ export function mountWorkbench(root) {
     list.querySelectorAll('[data-cycle]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); focusCycle = +a.dataset.cycle; showTab('waves'); }));
     if (r.status !== 'pass') {
       const n = r.total - r.passed;
-      verdict(`${n} of ${r.total} check${r.total === 1 ? '' : 's'} failing. The first failure is usually the one to fix. The ${(P.payoff ? $('[data-tab="payoff"]').textContent : 'waves').toLowerCase()} tab shows what your design does right now.`, 'var(--red)');
+      verdict(`${someFail(n, r.total)} The ${(P.payoff ? $('[data-tab="payoff"]').textContent : 'waves').toLowerCase()} tab shows what your design does right now.`, 'var(--red)');
     }
   }
 

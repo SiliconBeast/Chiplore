@@ -26,6 +26,7 @@ const num = (s) => (isX(s) ? null : parseInt(s, 2));
 /**
  * Look at one output over one phase and guess the shape of the mistake.
  * Returns a pattern id: 'x' | 'late' | 'late2' | 'early' | 'inverted' | 'stuck' | 'reversed' | 'offbyone' | 'swapped' | null
+ * (grade() adds 'crossed', which needs the inputs too)
  */
 export function diagnose({ want, got, start, end, others = {} }) {
   const idx = [];
@@ -76,8 +77,35 @@ export const PATTERN_TEXT = {
   reversed: (p) => `${p} has the right bits in the wrong order. Check the order of a concatenation, or a [0:N] where you meant [N:0].`,
   stuck: (p, d) => `${p} sits at ${d.value} the whole time. Is it actually assigned? Can the condition that updates it ever be true?`,
   offbyone: (p, d) => `${p} is always ${d.d > 0 ? 'one more' : 'one less'} than expected. Classic fencepost: check the start value and the exact cycle it wraps or stops.`,
+  crossed: (p, d) => `${p} would be right with ${d.a} and ${d.b} trading places. Check which one goes where.`,
   swapped: (p, d) => `What you put on ${p} is what we expected on ${d.other}. Are two outputs swapped?`,
 };
+
+/**
+ * Two inputs the wrong way round, like `sel ? a : b` for `sel ? b : a`: every output matches what the
+ * reference gives when those two trade values. Only for designs with no clock, where a cycle depends on
+ * its own inputs and nothing else.
+ */
+export function crossedInputs({ want, got, start, end, vectors, ports }) {
+  const ins = ports.filter((p) => p.dir === 'in');
+  const key = (v, a, b) => ins.map((p) => v[p.name === a ? b : p.name === b ? a : p.name]).join();
+  const at = new Map();
+  for (let t = start; t < end; t++) at.set(key(vectors[t]), t);
+  for (const [i, p] of ins.entries()) {
+    for (const q of ins.slice(i + 1)) {
+      if ((p.width ?? 1) !== (q.width ?? 1)) continue;
+      let seen = 0, ok = true;
+      for (let t = start; t < end && ok; t++) {
+        const twin = at.get(key(vectors[t], p.name, q.name));
+        if (twin === undefined || want[twin] == null || isX(want[twin])) continue;
+        seen++;
+        ok = got[t] === want[twin];
+      }
+      if (ok && seen >= 3 && seen * 2 >= end - start) return { id: 'crossed', a: p.name, b: q.name };
+    }
+  }
+  return { id: null };
+}
 
 /** Compact "a=1 b=0101" view of a vector, for failure messages. */
 export function showInputs(vector, ports) {
@@ -130,7 +158,9 @@ export function grade({ problem, stimulus, ref, user, mistakes = {} }) {
     let pattern = null;
     if (fail && !fail.message) {
       const others = Object.fromEntries(outs.filter((p) => p.name !== fail.port && (p.width ?? 1) === (outs.find((o) => o.name === fail.port).width ?? 1)).map((p) => [p.name, want[p.name]]));
-      const d = diagnose({ want: want[fail.port], got: got[fail.port], start: ph.start, end: ph.end, others });
+      const span = { want: want[fail.port], got: got[fail.port], start: ph.start, end: ph.end };
+      let d = diagnose({ ...span, others });
+      if (!d.id && !problem.ports.some((p) => p.dir === 'in' && /clk/.test(p.name))) d = crossedInputs({ ...span, vectors: stimulus.vectors, ports: problem.ports });
       if (d.id) {
         const custom = mistakes[d.id];
         pattern = { id: d.id, text: custom ?? PATTERN_TEXT[d.id](fail.port, d) };

@@ -49,7 +49,7 @@ const bgs = Object.fromEntries(backgrounds.map((b) => [b.id, b.at]));
         {goals.map((g) => (
           <button type="button" class="row-link choice" data-goal={g.id}>
             <span style="flex: 1 1 auto"><span class="c-t">{g.title}</span><span class="muted c-b">{g.body}</span></span>
-            <span class="caps">{g.route.length} units</span>
+            <span class="caps" style="white-space: nowrap">{g.route.length} units</span>
             <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A94A6" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
           </button>
         ))}

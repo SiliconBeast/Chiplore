@@ -37,6 +37,15 @@ test('rise and fall swapped: "swapped"', async () => {
   assert.ok(patterns(r).includes('swapped'));
 });
 
+test('a mux with its inputs the wrong way round: "crossed"', async () => {
+  const r = await judge(P['two-way-switch'], swap('two-way-switch', 'sel ? b : a', 'sel ? a : b'), sim);
+  assert.deepEqual(patterns(r), ['crossed']);
+  assert.match(r.phases[0].pattern.text, /inputs swapped/);
+  // Something else that's wrong with the same design isn't blamed on swapped inputs.
+  const other = await judge(P['two-way-switch'], swap('two-way-switch', 'sel ? b : a', 'sel ? b : a & b'), sim);
+  assert.deepEqual(patterns(other), [null]);
+});
+
 test('no reset: "x"', async () => {
   const code = swap('register-with-reset', "if (rst)     q <= 8'd0;\n      else if (en) q <= d;", 'if (en) q <= d;');
   const r = await judge(P['register-with-reset'], code, sim);

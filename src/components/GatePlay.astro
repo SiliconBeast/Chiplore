@@ -11,8 +11,8 @@ const gates = [
 <section class="gp" data-gateplay aria-label="Try the gates">
   <div class="inputs">
     <p class="caps">Inputs · click to flip</p>
-    <button type="button" class="bit" data-in="a" aria-pressed="false"><span class="mono">a</span><span class="v dots">0</span></button>
-    <button type="button" class="bit" data-in="b" aria-pressed="false"><span class="mono">b</span><span class="v dots">0</span></button>
+    <button type="button" class="bit" data-in="a" aria-pressed="false"><span class="mono">a</span><span class="v">0</span></button>
+    <button type="button" class="bit" data-in="b" aria-pressed="false"><span class="mono">b</span><span class="v">0</span></button>
   </div>
   <div class="outs">
     <p class="caps">Outputs</p>
@@ -21,7 +21,7 @@ const gates = [
         <span class="led" aria-hidden="true"></span>
         <span class="gname">{g.name}</span>
         <span class="mono quiet expr">{g.expr}</span>
-        <span class="v dots" data-v>0</span>
+        <span class="v" data-v>0</span>
       </div>
     ))}
   </div>
@@ -43,7 +43,9 @@ const gates = [
   .bit { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; margin-top: 10px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 8px; background: none; cursor: pointer; font-size: 16px; }
   .bit:hover { border-color: var(--line3); }
   .bit[aria-pressed="true"] { border-color: var(--accent); }
-  .bit .v { font-size: 24px; }
+  /* Plain mono digits: a lone 0 in the dot font reads as a diamond, and this is the first 0 anyone meets here. */
+  .v { font-family: var(--mono); font-weight: 600; letter-spacing: 0; }
+  .bit .v { font-size: 22px; }
   .bit[aria-pressed="true"] .v { color: var(--link); }
   .out { display: grid; grid-template-columns: 14px 64px 1fr auto; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--line); }
   .out:first-of-type { margin-top: 10px; border-top: 1px solid var(--line); }

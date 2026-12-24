@@ -53,7 +53,7 @@ test('a wrong CPU is stopped at the clock where it goes wrong', async ({ page })
   // Calls save the wrong way back.
   await setCode(page.locator('[data-editor]'), solution.replace('rd_data = plus4;', 'rd_data = y;'));
   await page.locator('[data-run]').click();
-  await expect(page.locator('[data-verdict]')).toContainText(/failing/i, { timeout: 60_000 });
+  await expect(page.locator('[data-verdict]')).toContainText(/fail/i, { timeout: 60_000 });
   await page.locator('[data-tab="payoff"]').click();
   const pay = page.locator('[data-pane="payoff"]');
   await pay.locator('select').selectOption('times');
@@ -176,7 +176,7 @@ test('a wrong cache is stopped at the access where it goes wrong', async ({ page
   const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
   await setCode(page.locator('[data-editor]'), solution.replace('store && hit && mem_ack', "1'b0"));   // the copy goes stale
   await page.locator('[data-run]').click();
-  await expect(page.locator('[data-verdict]')).toContainText(/failing/i, { timeout: 60_000 });
+  await expect(page.locator('[data-verdict]')).toContainText(/fail/i, { timeout: 60_000 });
   await page.locator('[data-tab="payoff"]').click();
   const pay = page.locator('[data-pane="payoff"]');
   await pay.locator('select').first().selectOption('sort');
@@ -252,7 +252,7 @@ test('a CPU that comes back to the wrong place is stopped at that step', async (
   const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
   await setCode(page.locator('[data-editor]'), solution.replace('.pc(x_pc), .mret(', '.pc(x_plus4), .mret('));
   await page.locator('[data-run]').click();
-  await expect(page.locator('[data-verdict]')).toContainText(/failing/i, { timeout: 60_000 });
+  await expect(page.locator('[data-verdict]')).toContainText(/fail/i, { timeout: 60_000 });
   await page.locator('[data-tab="payoff"]').click();
   const pay = page.locator('[data-pane="payoff"]'), at = pay.locator('input[type="range"]');
   await at.fill(await at.getAttribute('max'));

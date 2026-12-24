@@ -31,11 +31,12 @@ solution: |
     assign y = sel ? b : a;
   endmodule
 hints:
+  - "An output like y needs something driving it. `assign y = a;` on the empty line would wire y straight to a. You need something on the right that picks between a and b."
   - "The ternary operator reads like a question: cond ? if_true : if_false."
 phases:
   - { name: "Every combination of sel, a and b", set: { sel: all, a: all, b: all } }
 mistakes:
-  swapped: "y looks like the right idea with the inputs swapped. When sel is 0, a goes through."
+  crossed: "y looks like the right idea with the inputs swapped. When sel is 0, a goes through."
 why: "Muxes are everywhere: every if/else and case you write turns into one. Knowing that is the first step to reading synthesis results."
 debrief: |
   `sel ? b : a` synthesizes to four 2:1 muxes, one per bit. An `always @(*)` with an if/else would give exactly the same hardware. Pick whichever reads better.

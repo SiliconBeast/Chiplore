@@ -110,6 +110,7 @@ The bookmark is separate from mastery, and mastery never reads it. `src/scripts/
 - A lesson is finished when every question on it is answered right, or when you leave it through "Next". One right answer still only earns Simulated.
 - A practice, gym problem, lab or capstone stage is finished when it passes. Ones solved before the bookmark existed count.
 - A page you opened but didn't finish is where you carry on. Otherwise it's the next unfinished page after the last one you opened.
+- A solved practice or gym problem doesn't move the bookmark, because people pick those from the practice page in any order. The last lesson you opened decides. One you opened and didn't solve is still where you carry on.
 - In a course you haven't opened, "Up next" starts where the starting quiz placed you, if that was in this course.
 
 ## Tests

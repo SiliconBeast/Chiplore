@@ -5,6 +5,7 @@ import ChipNote from '../../../components/ChipNote.astro';
 import { capstoneBySlug, refLibrary, stageSlug } from '../../../data/capstones.js';
 import { boardFor } from '../../../data/capstone-boards.js';
 import { md, inline } from '../../../lib/judge/md.js';
+import { count } from '../../../lib/words.js';
 import { u, REPO } from '../../../lib/url.js';
 import { skillId } from '../../../data/courses.js';
 import '../../../styles/payoffs.css';
@@ -53,7 +54,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
       </ol>
       <p class="kicker" style="font-size: 14px; margin-top: 20px" data-pagefind-ignore>Stage {d.stage} of {same.length}</p>
       <h1 id="problem-title" class="ptitle">{d.title}<span class="solved-tag mono" data-solved-tag hidden data-pagefind-ignore>PASSED</span></h1>
-      <p class="caps" style="margin-top: 10px" data-pagefind-ignore>{d.clock ? 'clocked' : 'combinational'} · {checks} checks{d.observe && ' · checks what comes out, not when'}</p>
+      <p class="caps" style="margin-top: 10px" data-pagefind-ignore>{d.clock ? 'clocked' : 'combinational'} · {count(checks, 'check')}{d.observe && ' · checks what comes out, not when'}</p>
       <div class="pbody prose-sm"><Content /></div>
 
       <p class="caps" style="margin-top: 28px">Ports of <span class="mono" style="text-transform: none">{d.top}</span></p>
@@ -105,7 +106,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
     <section class="work split-col" aria-label="Editor and results" data-pagefind-ignore>
       <div class="files">
         <span class="mono active-file">{d.top}.v</span>
-        <span class="mono quiet" style="font-size: 13px">{checks} checks</span>
+        <span class="mono quiet" style="font-size: 13px">{count(checks, 'check')}</span>
         <div style="flex: 1 1 auto"></div>
         <button type="button" class="btn sm" data-reset>Reset</button>
         <button type="button" class="btn go sm" data-run title="Ctrl + Enter">Run checks</button>

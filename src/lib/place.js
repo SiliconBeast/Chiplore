@@ -6,6 +6,9 @@
 /** Pages that can be an item in a course. */
 export const TRACKED = /^\/(learn\/.+|practice\/.+|gym\/|capstones\/.+\/.+|board\/$)/;
 
+/** Pages that are also in the practice bank or the gym, where people pick them in any order. */
+const PROBLEM = /^\/(practice|gym)\/./;
+
 /** Pages with nothing to pass: opening one is all there is to do. */
 const OPEN_IS_DONE = new Set(['/gym/', '/board/']);
 
@@ -28,13 +31,16 @@ export function earlier(solved = {}, stages = {}) {
  *   hrefs: the course's pages, in teaching order
  *   opened: { [href]: time }, done: a Set of hrefs
  *   from: where the starting quiz placed them, used until they open something
+ * A problem that's solved doesn't move the bookmark: the practice page hands them out in any order, and
+ * solving one from unit 1 says nothing about the lessons before it. The last lesson opened decides then.
  * Returns { href, at, resume } or null when the course is finished. `resume` means they were partway
  * through that page; `at` is when they were last in this course (0 if never).
  */
 export function upNext(hrefs, opened, done, from = '') {
   const isDone = (h) => done.has(h) || (OPEN_IS_DONE.has(h) && !!opened[h]);
   let last = '';
-  for (const h of hrefs) if (opened[h] && opened[h] > (opened[last] ?? 0)) last = h;
+  const passing = (h) => PROBLEM.test(h) && isDone(h);
+  for (const h of hrefs) if (opened[h] && !passing(h) && opened[h] > (opened[last] ?? 0)) last = h;
   const at = opened[last] ?? 0;
   if (last && !isDone(last)) return { href: last, at, resume: true };
   const i = Math.max(0, hrefs.indexOf(last || from));

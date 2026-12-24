@@ -20,12 +20,12 @@ for (const slug of ONE_PER_TRACK) {
     await page.goto(`practice/${slug}/`);
     const verdict = page.locator('[data-verdict]');
     await page.locator('[data-run]').click();
-    await expect(verdict).toHaveText(/failing|doesn.t build|port/i, { timeout: 60_000 });
+    await expect(verdict).toHaveText(/fail|doesn.t build|port/i, { timeout: 60_000 });
 
     const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
     await setCode(page.locator('[data-editor]'), solution);
     await page.locator('[data-run]').click();
-    await expect(verdict).toContainText('checks pass');
+    await expect(verdict).toContainText(/checks? pass/);
     await expect(page.locator('[data-solved-tag]')).toBeVisible();
     await expect(page.locator('[data-debrief]')).toBeVisible();
 
