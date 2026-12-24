@@ -42,7 +42,7 @@ test('trace a wrong value to its source, fix it, and read what happened', async 
   await page.locator('[data-here]').click();
   await expect(say).toContainText('Press Run first');
   await run(page);
-  await expect(verdict).toContainText('you changed 1 line.');
+  await expect(verdict).toContainText('You changed 1 line.');
   await expect(page.locator('[data-debrief]')).toBeVisible();
   await expect(page.locator('[data-solved-tag]')).toBeVisible();
 
