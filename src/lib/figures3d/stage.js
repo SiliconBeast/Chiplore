@@ -1,35 +1,20 @@
 // One small 3D figure: renderer, light, a camera you can turn, and part names. It only draws when something moves.
-import {
-  BackSide, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, PMREMGenerator, Scene, SphereGeometry, Vector3, WebGLRenderer,
-} from 'three';
+import { DirectionalLight, HemisphereLight, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { studio } from '../dive/surface.js';
 import { approach, clamp, eye, fit } from './orbit.js';
 
 const FOV = 26;
-
-function room(renderer) {
-  const s = new Scene();
-  s.add(new Mesh(new SphereGeometry(30, 16, 12), new MeshBasicMaterial({ color: '#141c27', side: BackSide })));
-  const panel = (w, h, at, color, power) => {
-    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: 2 }));
-    m.position.set(...at); m.lookAt(0, 0, 0); s.add(m);
-  };
-  panel(16, 9, [-6, 16, -8], '#ffffff', 5); panel(6, 16, [17, 8, 4], '#dfe8ff', 3); panel(18, 4, [0, 6, 18], '#cfe0ff', 2); panel(8, 6, [-18, 5, 6], '#9fe8c6', 1.4);
-  const gen = new PMREMGenerator(renderer), map = gen.fromScene(s, 0.03).texture;
-  gen.dispose();
-  return map;
-}
 
 export function createStage({ canvas, labels: host, still = false, onLost = () => {} }) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
   const scene = new Scene(), camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
-  scene.environment = room(renderer); scene.environmentIntensity = 0.8;
-  const key = new DirectionalLight('#ffffff', 2);
+  scene.environment = studio(renderer); scene.environmentIntensity = 0.8;
+  const key = new DirectionalLight('#FFF6EA', 2.2);
   key.position.set(-5, 11, 4); key.castShadow = true; key.shadow.mapSize.set(1536, 1536);
-  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.015; key.shadow.radius = 3;
-  scene.add(key, new HemisphereLight('#cfe0ff', '#4a6a7a', 0.8));
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.015; key.shadow.radius = 4;
+  scene.add(key, new HemisphereLight('#D4DEF2', '#4C5257', 0.6));
 
   const home = { az: 0.6, pol: 0.95 }, now = { ...home }, want = { ...home };
   let model = null, view = null, tags = [], raf = 0, last = 0, time = 0, until = 0, dirty = true, visible = true, running = false, reach = 0;

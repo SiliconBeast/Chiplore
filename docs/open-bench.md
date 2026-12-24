@@ -42,7 +42,7 @@ What makes the 3D look like hardware, if you add a part:
 - One cell is 0.1 inch. Take sizes from a real part.
 - Build still pieces with `still(key, build, w, d)`: they're merged per material and shared by every copy, so a part is a handful of draw calls. Only what moves or lights up belongs to one part.
 - `moulded()` for plastic packages (they lean in from a seam at the middle), `turned()` for anything round, `leg()` and `fillet()` for pins and their solder.
-- Shared materials are in `materials()`. Metals need something to reflect, which is what `studio()` is: two window panes, a strip light, and a little of the site's green.
+- Shared materials are in `materials()`. Metals need something to reflect, which is what `studio()` is (shared with the other scenes, in `src/lib/dive/surface.js`): two window panes, a strip light, and a little of the site's green.
 - Every part gets a soft dark patch under it (`contact()`). Without it, parts look pasted on.
 - A lit lamp is emissive, plus a `halo()` on the board. No real point lights: they'd cost every material on every frame.
 

@@ -4,7 +4,7 @@ import { BoxGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Sp
 import { C, block, join, material, mesh, ribbon, steel, tube } from '../dive/kit.js';
 import { LOOP, bright, bump, deep, ease, gold, mid, pad, wires } from './models.js';
 
-const ink = (x) => material({ color: '#1D2733', roughness: 0.6, ...x });
+const ink = (x) => material({ color: '#24272C', roughness: 0.64, grain: ['mould', { size: 0.9, bump: 1.4, shade: 0.4 }], ...x });
 const lamp = (color = C.bright) => material({ color, emissive: color, emissiveIntensity: 0, roughness: 0.4 });
 
 /** A panel leaning back like a screen on a stand. Things on it lie in x and z, with y towards you. */
@@ -107,7 +107,7 @@ function floorplan() {
 function passives() {
   const g = new Group();
   const w = wires([['in', [[-1.35, -0.55], [-0.7, -0.55]]], ['mid', [[0.7, -0.55], [1.2, -0.55], [1.2, 0.55], [0.75, 0.55]]], ['gnd', [[-0.1, 0.55], [-1.35, 0.55]]]], [[0.1, 'in', 1], [0.45, 'mid', 1], [0.95, 'in', 0], [1.3, 'mid', 0]], 0.14);
-  const tan = material({ color: '#D8C6A0', roughness: 0.6 }), along = (r, l, x) => new CylinderGeometry(r, r, l, 28).rotateZ(Math.PI / 2).translate(x, 0.44, -0.55);
+  const tan = material({ color: '#D8C6A0', roughness: 0.55, grain: ['ceramic', { size: 0.8 }] }), along = (r, l, x) => new CylinderGeometry(r, r, l, 28).rotateZ(Math.PI / 2).translate(x, 0.44, -0.55);
   g.add(w.m, mesh(join([along(0.27, 1.0, 0), along(0.32, 0.26, -0.42), along(0.32, 0.26, 0.42)]), tan));
   [['#8C5A2B', -0.42, 0.327], ['#1D2733', -0.14, 0.277], ['#D9503F', 0.1, 0.277], [C.gold, 0.42, 0.327]].forEach(([c, x, r]) => g.add(mesh(along(r, 0.1, x), material({ color: c, roughness: 0.5 }))));
   g.add(mesh(join([-1, 1].map((s) => tube([[s * 0.5, 0.42, -0.55], [s * 0.72, 0.42, -0.55], [s * 0.76, 0.34, -0.55], [s * 0.76, 0.02, -0.55]], 0.05))), steel()));

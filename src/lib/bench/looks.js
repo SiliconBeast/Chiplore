@@ -1,9 +1,9 @@
 // Materials, light and basic shapes for the 3D bench. One cell of the board is one unit, a tenth of an inch, so sizes
 // here come from real parts: legs are 0.1 inch apart, a chip body is about a cell high.
 import {
-  AdditiveBlending, BackSide, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry,
+  AdditiveBlending, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry,
   Float32BufferAttribute, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry,
-  PMREMGenerator, RepeatWrapping, Scene, Shape, SphereGeometry, SRGBColorSpace, Vector2,
+  RepeatWrapping, Shape, SphereGeometry, SRGBColorSpace, Vector2,
 } from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../dive/kit.js';
@@ -201,16 +201,4 @@ export function trace(pts, w, h, y, off = 0) {
 }
 
 /* ---------- light ---------- */
-/** What shiny things reflect: a dark room with a big soft window behind, a strip light on the right, and a little of the site's green. */
-export function studio(renderer) {
-  const s = new Scene(); s.add(new Mesh(new SphereGeometry(40, 24, 16), new MeshBasicMaterial({ color: '#121923', side: BackSide })));
-  const panel = (w, h, at, color, k) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(k), side: DoubleSide })); m.position.set(...at); m.lookAt(0, 0, 0); s.add(m); };
-  for (const x of [-9, 0]) panel(8, 9, [x - 4, 17, -15], '#FFFDF6', 4.6); // two panes of a window
-  panel(3, 26, [20, 11, 2], '#DCE8FF', 5);
-  panel(24, 3, [0, 9, 22], '#CFE0FF', 2.4);
-  panel(10, 7, [-22, 7, 6], '#9FE8C6', 1.2);
-  panel(50, 50, [0, -20, 0], '#1B2A2A', 1);
-  const gen = new PMREMGenerator(renderer), map = gen.fromScene(s, 0.02).texture;
-  gen.dispose(); s.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
-  return map;
-}
+export { studio } from '../dive/surface.js';

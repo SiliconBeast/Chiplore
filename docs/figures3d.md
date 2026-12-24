@@ -23,12 +23,14 @@ Use 3D only where depth is part of the idea. If the flat drawing already says it
 - `orbit.js`, `torus.js`, `mosfet.js`: plain math, tested in `tests/figures3d/`.
 - `src/data/inverter-cell.js`: the inverter's rectangles. The flat and 3D drawings are both made from it.
 
-Colours and a few shapes come from the home page dive (`src/lib/dive/kit.js`).
+Colours and a few shapes come from the home page dive (`src/lib/dive/kit.js`), and so do the textures and the light (`surface.js`, see [dive.md](dive.md#materials)). `matte()` and `metal()` in `parts.js` take a `grain`.
 
 ## When you get the flat drawing
 
 No WebGL 2, only a software renderer, data saver on, a failed load, or a lost GPU. `?3d=on` skips the check and `?3d=off` forces the drawing. The Karnaugh map only offers **Roll it up** when it can do it. With reduced motion the figures still turn, but changes are instant and charge holds still.
 
 ## What's simplified
+
+The transistor also shows the block's own charge (holes in p-type silicon). The gate pushes it away first, and the channel forms after that. The number of dots is chosen to be readable, not a density.
 
 Heights are stretched in all of them, and copper, mask and ink are drawn thicker than life. The transistor uses one number: no channel until the gate is a threshold ($V_t$ = 0.5 V) past the source, then charge grows in proportion. Leakage below the threshold is left out, and the figure says so. The six masks are a cut-down run: real processes use many more, and factories differ in the order of the first few.

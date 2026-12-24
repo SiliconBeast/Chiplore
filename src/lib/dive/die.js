@@ -2,7 +2,7 @@
 // The logic block is not drawn here: its surface is level 3, all the way out to its edges.
 import { Group, Mesh, PlaneGeometry } from 'three';
 import { Nets } from './nets.js';
-import { C, block, boxes, gold, join, material, mesh, painted, ribbon, rng, sheen } from './kit.js';
+import { block, boxes, join, material, mesh, painted, ribbon, rng, sheen, steel } from './kit.js';
 
 export const DIE = 6;
 /** The logic block, [x, z, w, d]. Level 3 fills it. */
@@ -14,33 +14,53 @@ const BLOCKS = {
   sramA: [-1.95, -1.55, 1.15, 1.9], sramB: [2.0, -1.55, 1.05, 1.9], adc: [-1.95, 1.45, 1.15, 1.8], pll: [2.0, 1.45, 1.05, 1.8], rom: [0.05, -2.06, 2.5, 0.86], io: [0.05, 2.12, 2.5, 0.7],
 };
 
+// Nothing on a die is painted. The colours in photographs come from thin glass over the wiring, a different one for
+// every thickness and pattern, so each block gets its own cast instead of one green.
+/** Uneven glass: slow washes of colour over a whole block. */
+function wash(g, w, h, seed, tints) {
+  const r = rng(seed);
+  for (let i = 0; i < 9; i++) { const x = r() * w, y = r() * h, s = (0.3 + r() * 0.5) * w, f = g.createRadialGradient(x, y, 0, x, y, s); f.addColorStop(0, tints[i % tints.length]); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(0, 0, w, h); }
+}
+const guard = (g, x, y, w, h) => { g.strokeStyle = 'rgba(206,204,190,.5)'; g.lineWidth = 3; g.strokeRect(x, y, w, h); };
+
 function sram(g, w, h) {
-  g.fillStyle = '#1C6A48'; g.fillRect(0, 0, w, h);
-  const cols = 32, rows = 64, m = 18;
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    g.fillStyle = (x + y) % 2 ? '#2C9A66' : '#237B53';
-    g.fillRect(m + (x * (w - 2 * m)) / cols, m + (y * (h - 2 * m)) / rows, (w - 2 * m) / cols - 2, (h - 2 * m) / rows - 2);
-  }
-  g.fillStyle = C.boardDeep; g.fillRect(w / 2 - 12, 0, 24, h); g.fillRect(0, h / 2 - 9, w, 18);
+  g.fillStyle = '#23413F'; g.fillRect(0, 0, w, h);
+  // Two banks of bit cells each side, the decoder down the middle, sense amplifiers across.
+  const m = 16, mid = 26, bank = (x, y, bw, bh) => {
+    for (let j = 0; j * 5 < bh - 4; j++) for (let i = 0; i * 7 < bw - 6; i++) { g.fillStyle = (i + j) % 2 ? '#4F8C86' : '#3B716F'; g.fillRect(x + i * 7, y + j * 5, 5, 3); }
+    g.fillStyle = 'rgba(214,220,226,.22)'; for (let i = 0; i * 56 < bw; i++) g.fillRect(x + i * 56, y, 3, bh);
+  };
+  const bw = (w - 2 * m - mid) / 2, bh = (h - 2 * m - 54) / 2;
+  for (const x of [m, m + bw + mid]) for (const y of [m, m + bh + 54]) bank(x, y, bw, bh);
+  for (let y = m; y < h - m; y += 7) { g.fillStyle = y % 2 ? '#7C6F55' : '#5B6B5E'; g.fillRect(m + bw + 4, y, mid - 8, 5); }
+  for (let x = m; x < w - m; x += 8) { g.fillStyle = (x / 8) % 2 ? '#8A7C5E' : '#4E6C68'; g.fillRect(x, m + bh + 8, 5, 38); }
+  wash(g, w, h, 4, ['rgba(120,90,170,.16)', 'rgba(60,170,150,.16)']); guard(g, 5, 5, w - 10, h - 10);
 }
 function adc(g, w, h) {
-  g.fillStyle = '#1A5A40'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#2C4038'; g.fillRect(0, 0, w, h);
   // A capacitor array, the biggest thing in most converters: each step doubles.
   const n = 14, c = (w - 40) / n;
   for (let y = 0; y < 13; y++) for (let x = 0; x < n; x++) {
-    const ring = Math.max(Math.abs(x - 6.5), Math.abs(y - 6)) | 0;
-    g.fillStyle = ring % 2 ? '#3A8F6A' : '#A9853D'; g.fillRect(20 + x * c, 20 + y * c, c - 7, c - 7);
+    const ring = Math.max(Math.abs(x - 6.5), Math.abs(y - 6)) | 0, px = 20 + x * c, py = 20 + y * c, s = c - 6;
+    g.fillStyle = ring % 2 ? '#7E9A84' : '#B09A66'; g.fillRect(px, py, s, s);
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(px, py, s, 2); g.fillRect(px, py, 2, s); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px, py + s - 2, s, 2); g.fillRect(px + s * 0.4, py + s, s * 0.2, 6);
   }
-  for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#2C9A66' : '#237B53'; g.fillRect(20, 40 + 13 * c + i * 22, w - 40, 14); }
+  for (let i = 0; i < 9; i++) for (let x = 0; x < 11; x++) { g.fillStyle = (i + x) % 3 ? '#4C7C68' : '#8A8060'; g.fillRect(20 + (x * (w - 40)) / 11, 40 + 13 * c + i * 22, (w - 40) / 11 - 5, 15); }
+  wash(g, w, h, 6, ['rgba(200,150,70,.14)', 'rgba(80,160,130,.14)']); guard(g, 6, 6, w - 12, h - 12);
 }
 function pll(g, w, h) {
-  g.fillStyle = '#174F39'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#237B53' : '#2C9A66'; g.fillRect(24 + (i % 4) * ((w - 48) / 4), h * 0.62 + ((i / 4) | 0) * h * 0.115, (w - 48) / 4 - 10, h * 0.1); }
+  // The ground is kept clear under a coil, except for a comb of small slots.
+  g.fillStyle = '#26433D'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(150,190,176,.16)'; g.lineWidth = 2; for (let i = 10; i < w; i += 12) { g.beginPath(); g.moveTo(i, 14); g.lineTo(i, h * 0.56); g.stroke(); }
+  for (let i = 0; i < 12; i++) { const x = 24 + (i % 4) * ((w - 48) / 4), y = h * 0.62 + ((i / 4) | 0) * h * 0.115, bw = (w - 48) / 4 - 10; g.fillStyle = i % 2 ? '#47756A' : '#6E7F63'; g.fillRect(x, y, bw, h * 0.1); g.fillStyle = 'rgba(214,220,226,.25)'; for (let k = 6; k < bw; k += 12) g.fillRect(x + k, y + 4, 4, h * 0.1 - 8); }
+  wash(g, w, h, 9, ['rgba(90,110,190,.14)', 'rgba(70,170,130,.14)']); guard(g, 6, 6, w - 12, h - 12);
 }
 function rows(seed) {
   return (g, w, h) => {
-    const r = rng(seed); g.fillStyle = '#184F39'; g.fillRect(0, 0, w, h);
-    for (let y = 6; y < h - 6; y += 9) for (let x = 6; x < w - 8;) { const l = 5 + r() * 26; g.fillStyle = ['#237B53', '#2C9A66', '#1E6A48', '#35805F'][(r() * 4) | 0]; g.fillRect(x, y, Math.min(l, w - 8 - x), 6); x += l + 2; }
+    const r = rng(seed); g.fillStyle = '#24413A'; g.fillRect(0, 0, w, h);
+    for (let y = 10; y < h - 10; y += 7) { for (let x = 10; x < w - 12;) { const l = 3 + r() * 16; g.fillStyle = ['#3F7A66', '#54866F', '#365F57', '#77805F', '#4A6F7C'][(r() * 5) | 0]; g.fillRect(x, y, Math.min(l, w - 12 - x), 5); x += l + 2; } }
+    g.fillStyle = 'rgba(206,210,214,.32)'; for (let x = 40; x < w; x += 128) g.fillRect(x, 8, 6, h - 16);
+    wash(g, w, h, seed, ['rgba(140,100,160,.14)', 'rgba(80,170,130,.16)', 'rgba(190,160,80,.12)']); guard(g, 5, 5, w - 10, h - 10);
   };
 }
 
@@ -66,26 +86,28 @@ export function buildDie() {
   }
   const nets = new Nets(buses.map((b) => b.name), 1.6);
 
-  group.add(mesh(block(DIE, 0.95, DIE, 0, -0.96, 0, 0.02), sheen(material({ color: '#23435A', metalness: 0.4, roughness: 0.32 }), 0.07)));
+  group.add(mesh(block(DIE, 0.95, DIE, 0, -0.96, 0, 0.02), sheen(material({ color: '#4A5560', metalness: 0.55, roughness: 0.28, grain: ['polished', { size: 2, bump: 0.4 }] }), 0.05)));
   const paint = { sramA: [sram, 512, 846], sramB: [sram, 512, 926], adc: [adc, 512, 800], pll: [pll, 512, 878], rom: [rows(3), 1024, 352], io: [rows(8), 1024, 287] };
   for (const [id, [x, z, w, d]] of Object.entries(BLOCKS)) {
     const [fn, tw, th] = paint[id];
-    const m = sheen(material({ map: painted(tw, th, fn), metalness: 0.2, roughness: 0.5 }), 0.1);
+    const m = sheen(material({ map: painted(tw, th, fn), metalness: 0.35, roughness: 0.42, grain: ['polished', { size: 1.5, bump: 0.3 }] }), 0.12);
     const top = new Mesh(new PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0.035, z), m);
     top.receiveShadow = true; group.add(top);
   }
-  group.add(boxes(Object.values(BLOCKS).map(([x, z, w, d]) => [w, 0.034, d, x, 0, z]), material({ color: C.boardDeep, metalness: 0.3 })));
+  group.add(boxes(Object.values(BLOCKS).map(([x, z, w, d]) => [w, 0.034, d, x, 0, z]), material({ color: '#2A3D3C', metalness: 0.3 })));
 
   // The PLL's coil: an octagonal spiral, the one part of a chip people recognise from above.
   const coil = [], px = BLOCKS.pll[0], cz = 1.12;
   for (let i = 0; i <= 26; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8, r = 0.4 - i * 0.0105; coil.push([px + Math.cos(a) * r, cz + Math.sin(a) * r]); }
-  group.add(mesh(ribbon(coil, 0.032, 0.03, 0.045), gold({ roughness: 0.3 })));
+  group.add(mesh(ribbon(coil, 0.032, 0.03, 0.045), steel({ color: '#D9D6CE', roughness: 0.3 })));
 
-  group.add(boxes(pads.map(([x, z]) => [0.24, 0.03, 0.24, x, 0, z]), gold({ roughness: 0.38 })));
-  group.add(mesh(join(buses.map((b, i) => ribbon(b.pts, 0.045, 0.02, 0.012, i))), gold({ roughness: 0.4 }, { nets })));
+  // Pads are bare aluminium, a little below the glass that covers the rest. The hole in the glass is the dark rim.
+  group.add(boxes(pads.map(([x, z]) => [0.27, 0.02, 0.27, x, 0, z]), material({ color: '#3B4A4C', roughness: 0.4 })));
+  group.add(boxes(pads.map(([x, z]) => [0.225, 0.028, 0.225, x, 0, z]), steel({ color: '#D3D5D8', roughness: 0.36, grain: ['film', { size: 0.5, bump: 0.5, shade: 0.2 }] })));
+  group.add(mesh(join(buses.map((b, i) => ribbon(b.pts, 0.045, 0.02, 0.012, i))), steel({ color: '#C2C6CB', roughness: 0.4 }, { nets })));
   // Seal ring around the edge.
   const e = 2.92;
-  group.add(mesh(ribbon([[-e, -e], [e, -e], [e, e], [-e, e], [-e, -e]], 0.03, 0.02, 0), gold({ color: '#8C7340' }), { cast: false }));
+  group.add(mesh(ribbon([[-e, -e], [e, -e], [e, e], [-e, e], [-e, -e]], 0.03, 0.02, 0), steel({ color: '#A3A6A8' }), { cast: false }));
 
   return {
     group, nets,

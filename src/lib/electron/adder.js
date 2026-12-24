@@ -4,7 +4,7 @@
 // The wiring is real: every gate is wired to the gates it reads. Wires along the columns are on one layer and wires
 // across them on the layer below, so nothing touches that shouldn't.
 import { BoxGeometry, Group, Matrix4, Mesh, PlaneGeometry } from 'three';
-import { C, boxes, join, material, mesh, painted, ribbon } from '../dive/kit.js';
+import { LAYER, boxes, join, material, mesh, painted, ribbon } from '../dive/kit.js';
 import { ramp } from '../dive/rig.js';
 import { PITCH, ROW } from './place.js';
 import { FA } from './synth.js';
@@ -43,7 +43,7 @@ export function buildAdder(gates, nets, cut) {
     if (bit === 31) { const c = plan.find((n) => n.name === 'cout'); piece(low, [at(c.driver), at([-1.2, c.driver[1]])], LOW, wireOf(31, 'cout'), 0, 3); }
   }
   const upper = new Group();
-  const lowMat = wire({ color: C.metal1, transparent: true }, live, { cut }, column), highMat = wire({ color: C.metal2, transparent: true }, live, { cut }, column), viaMat = material({ color: '#B9C2D0', metalness: 0.7, transparent: true }, { cut });
+  const lowMat = wire({ color: LAYER.metal1, metalness: 0.7, transparent: true }, live, { cut }, column), highMat = wire({ color: LAYER.metal2, metalness: 0.7, transparent: true }, live, { cut }, column), viaMat = material({ color: LAYER.plug, metalness: 0.7, transparent: true }, { cut });
   const posts = boxes(vias, viaMat);
   const strips = [mesh(join(low), lowMat), mesh(join(high), highMat)];
   upper.add(...strips, posts);
@@ -51,7 +51,7 @@ export function buildAdder(gates, nets, cut) {
 
   /* ---------- gates ---------- */
   const spot = (k) => [columnX(Math.floor(k / 9)), rowZ(k % 9)], all = [...Array(288).keys()];
-  const lidMat = lamp({ color: '#22313F', roughness: 0.45, metalness: 0.2, transparent: true }, live, { cut }, { lit: 0.6, glow: 0.1, column });
+  const lidMat = lamp({ color: '#2A333D', roughness: 0.45, metalness: 0.2, transparent: true, grain: ['polished', { close: true, size: 0.6 }] }, live, { cut }, { lit: 0.6, glow: 0.1, column });
   const lids = numbered(new BoxGeometry(um(1.2), um(0.5), um(2.36)), lidMat, all, (mx, k) => { const [x, z] = spot(k); mx.makeTranslation(x, um(0.5), z); });
   const symbol = painted(256, 512, (g) => {
     g.strokeStyle = '#ffffff'; g.lineWidth = 15; g.lineJoin = 'round';
@@ -67,17 +67,17 @@ export function buildAdder(gates, nets, cut) {
   const flesh = [], put = (x, z, w, d, y, h, tint) => flesh.push([um(w), um(h), um(d), x, um(y), z, tint]);
   for (const k of all) {
     const [x, z] = spot(k), at = (dx, dz, ...rest) => put(x + um(dx), z + um(dz), ...rest);
-    at(0, -0.58, 1.2, 0.88, 0.002, 0.012, C.active); at(0, 0.66, 1.2, 0.64, 0.002, 0.012, C.active);
-    for (const s of [-0.23, 0.23]) at(s, 0, 0.15, 2.2, 0.014, 0.18, C.poly);
-    for (const s of [-0.46, 0.46]) at(s, -0.88, 0.18, 0.7, 0.44, 0.12, C.metal1);
-    at(-0.46, 0.9, 0.18, 0.6, 0.44, 0.12, C.metal1); at(0.46, 0.2, 0.18, 1.1, 0.44, 0.12, C.metal1); at(0.23, -0.35, 0.6, 0.18, 0.44, 0.12, C.metal1);
+    at(0, -0.58, 1.2, 0.88, 0.002, 0.012, LAYER.active); at(0, 0.66, 1.2, 0.64, 0.002, 0.012, LAYER.active);
+    for (const s of [-0.23, 0.23]) at(s, 0, 0.15, 2.2, 0.014, 0.18, LAYER.poly);
+    for (const s of [-0.46, 0.46]) at(s, -0.88, 0.18, 0.7, 0.44, 0.12, LAYER.metal1);
+    at(-0.46, 0.9, 0.18, 0.6, 0.44, 0.12, LAYER.metal1); at(0.46, 0.2, 0.18, 1.1, 0.44, 0.12, LAYER.metal1); at(0.23, -0.35, 0.6, 0.18, 0.44, 0.12, LAYER.metal1);
   }
-  const under = new Matrix4(), inner = boxes(flesh, material({ roughness: 0.5, metalness: 0.1 }, { cut })), each = flesh.length / 288;
+  const under = new Matrix4(), inner = boxes(flesh, material({ roughness: 0.45, metalness: 0.3, grain: ['film', { close: true, size: 0.25, bump: 0.4, shade: 0.3 }] }, { cut })), each = flesh.length / 288;
   group.add(inner);
   const rails = [];
-  for (let r = 0; r <= 9; r++) rails.push([um(32 * 3 * PITCH + 0.6), um(0.12), um(0.48), 0, um(0.44), (r - 4.5) * um(ROW), '#8FA6DC']);
+  for (let r = 0; r <= 9; r++) rails.push([um(32 * 3 * PITCH + 0.6), um(0.12), um(0.48), 0, um(0.44), (r - 4.5) * um(ROW), LAYER.metal1]);
   group.add(boxes(rails, material({ metalness: 0.5, roughness: 0.4 }, { cut })));
-  const floor = new Mesh(new PlaneGeometry(um(46.6), um(24.5)).rotateX(-Math.PI / 2).translate(0, um(0.0015), 0), material({ color: '#16322A', roughness: 0.8, metalness: 0 }, { cut }));
+  const floor = new Mesh(new PlaneGeometry(um(46.6), um(24.5)).rotateX(-Math.PI / 2).translate(0, um(0.0015), 0), material({ color: '#2A353E', roughness: 0.8, metalness: 0 }, { cut }));
   floor.receiveShadow = true; group.add(floor);
 
   /* ---------- the sum, as you'd write it ---------- */

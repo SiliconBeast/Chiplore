@@ -7,10 +7,10 @@ import { Nets } from '../dive/nets.js';
 
 export const LOOP = 1.8; // seconds
 
-export const gold = (x, o) => metal({ color: '#F0B64A', metalness: 0.45, roughness: 0.38, ...x }, o);
+export const gold = (x, o) => metal({ color: '#F0B64A', metalness: 0.55, roughness: 0.36, grain: ['plated', { size: 1 }], ...x }, o);
 export const bright = (x, o) => material({ color: C.bright, roughness: 0.45, ...x }, o);
-export const mid = (x, o) => material({ color: C.active, roughness: 0.5, ...x }, o);
-export const deep = (x, o) => material({ color: C.board, roughness: 0.6, ...x }, o);
+export const mid = (x, o) => material({ color: C.active, roughness: 0.46, grain: ['coat', { size: 1.6, bump: 0.6, shade: 0.14 }], ...x }, o);
+export const deep = (x, o) => material({ color: C.board, roughness: 0.55, grain: ['coat', { size: 1.6, bump: 0.6, shade: 0.14 }], ...x }, o);
 export const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 /** Up between a and b, down between c and d, as a share of the loop. */
 export const bump = (t, a, b, c, d) => ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)));
@@ -124,7 +124,7 @@ function fpga() {
 function wafer() {
   const g = new Group(), R = 1.36, disc = new Shape();
   disc.absarc(0, 0, R, -Math.PI / 2 + 0.24, Math.PI * 1.5 - 0.24).closePath();
-  g.add(mesh(solid(disc, 0.14, 0, 0.03), material({ color: '#3C7F78', metalness: 0.65, roughness: 0.25 })));
+  g.add(mesh(solid(disc, 0.14, 0, 0.03), material({ color: '#5E7F86', metalness: 0.7, roughness: 0.24, grain: ['polished', { size: 2 }] })));
   const dies = [], P = 0.44;
   let pick;
   for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
@@ -155,7 +155,7 @@ function board() {
     [[0.1, 'a', 1], [0.45, 'b', 1], [0.6, 'c', 1], [1.0, 'a', 0], [1.3, 'b', 0], [1.4, 'c', 0]], 0.1);
   w.m.position.y = 0.18; w.m.material.color.set(C.gold);
   const led = material({ color: '#D9FBEA', emissive: C.bright, roughness: 0.35 });
-  g.add(mesh(block(2.7, 0.2, 1.96, 0, 0, 0, 0.07), mid({ color: '#23805A' })), w.m, mesh(block(0.86, 0.24, 0.86, 0, 0.19, 0, 0.05), material({ color: '#1A222D' })));
+  g.add(mesh(block(2.7, 0.2, 1.96, 0, 0, 0, 0.07), mid({ color: '#23805A' })), w.m, mesh(block(0.86, 0.24, 0.86, 0, 0.19, 0, 0.05), material({ color: '#1E2023', roughness: 0.66, grain: ['mould', { size: 0.9, bump: 1.4, shade: 0.4 }] })));
   g.add(mesh(join([pad(-0.98, 0.74, 0.12), pad(-1.1, -0.72, 0.12)].map((p) => p.translate(0, 0.14, 0))), gold()), mesh(block(0.34, 0.2, 0.24, 0.98, 0.19, -0.74, 0.04), led));
   g.add(mesh(block(0.4, 0.22, 0.26, 0.92, 0.19, 0.72, 0.03), steel()), mesh(block(0.5, 0.24, 0.42, -0.5, 0.19, -0.72, 0.09), steel()));
   return { g, play(s) { w.play(s); led.emissiveIntensity = 1.5 * bump(s / LOOP, 0.32, 0.4, 0.78, 0.86); } };
@@ -170,7 +170,7 @@ export function packaged(n, size, top) {
 }
 
 function chip() {
-  const g = packaged(5, 2.05, material({ color: '#1D2733', roughness: 0.6 })), die = new Group();
+  const g = packaged(5, 2.05, material({ color: '#24272C', roughness: 0.66, grain: ['mould', { size: 0.9, bump: 1.4, shade: 0.4 }] })), die = new Group();
   const cell = [], tints = [C.bright, C.active, '#2F8F68'];
   for (let i = 0; i < 16; i++) cell.push([0.23, 0.07, 0.23, ((i % 4) - 1.5) * 0.27, 0.1, (((i / 4) | 0) - 1.5) * 0.27, tints[(i * 7) % 3]]);
   const lid = mesh(block(1.3, 0.1, 1.3, 0, 0, 0, 0.03), gold());

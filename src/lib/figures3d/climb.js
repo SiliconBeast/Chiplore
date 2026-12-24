@@ -23,7 +23,7 @@ export function makeBuild(roles, narrow) {
       if (made.has(id)) return made.get(id);
       const role = roles.find((r) => r.id === id), plan = climb[id], names = [...plan.steps, plan.top], spots = steps(names.length, narrow), root = new Group();
       const list = spots.map((s, i) => {
-        const g = new Group(), body = matte(slab, { roughness: 0.7 }), rim = matte(edge, { emissiveIntensity: 0 });
+        const g = new Group(), body = matte(slab, { roughness: 0.62, grain: ['ceramic', { size: 1.6, shade: 0.35 }] }), rim = matte(edge, { emissiveIntensity: 0 });
         const base = solid(block(s.w, STEP.h, s.d, 0, -STEP.h, 0, 0.12), body);
         g.add(base, solid(block(s.w + 0.06, 0.07, s.d + 0.06, 0, -STEP.h - 0.02, 0, 0.03), rim, { cast: false }));
         const units = role.stages[i]?.units ?? [], lamps = units.map((_, u) => {
@@ -37,7 +37,7 @@ export function makeBuild(roles, narrow) {
         return { ...s, g, base, body, rim, lamps, model, rest, run: Infinity, lift: 0 };
       });
       const wires = list.slice(1).map((s, i) => {
-        const path = wire(list[i], s, narrow), m = metal('#5B6B82', { emissiveIntensity: 0 });
+        const path = wire(list[i], s, narrow), m = metal('#5B6B82', { emissiveIntensity: 0, metalness: 0.7, grain: ['brushed', { size: 1, bump: 0.4 }] });
         const ends = [path[0], path.at(-1)].map(([x, y, z]) => new CylinderGeometry(0.15, 0.15, 0.06, 24).translate(x, y + 0.02, z));
         root.add(solid(tube(path, 0.055, 0, 10), m), solid(join(ends), m, { cast: false }));
         return { path, m };

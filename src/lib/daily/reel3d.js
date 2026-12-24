@@ -11,7 +11,7 @@ const PITCH = 3, SIDE = 7, LONG = PITCH * (SIDE * 2 + 3), DEEP = 0.62;
 /** The top of a chip: its day, laser-marked. */
 function face(day, on, blank) {
   return painted(320, 400, (g, w, h) => {
-    g.fillStyle = '#1B2430'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#222428'; g.fillRect(0, 0, w, h);
     if (blank) return;
     g.fillStyle = on ? '#E7EAF0' : '#8A94A6'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = `900 ${day > 99 ? 130 : 176}px "Doto Variable", monospace`; g.fillText(String(day), w / 2, h * 0.58);
@@ -31,7 +31,7 @@ function film() {
 
 export async function build(stage) {
   await document.fonts.load('900 40px "Doto Variable"', '0123456789').catch(() => {});
-  const group = new Group(), tape = matte('#222D3B', { roughness: 0.5 }), dark = new MeshBasicMaterial({ color: '#0A0F16' });
+  const group = new Group(), tape = matte('#26282C', { roughness: 0.48, grain: ['mould', { size: 2.4, bump: 0.7, shade: 0.25 }] }), dark = new MeshBasicMaterial({ color: '#0A0F16' });
   // What doesn't change as it moves: the floor and the two edges.
   group.add(solid(join([block(LONG, 0.1, 2.7, 0, -DEEP - 0.1, 0, 0.02), block(LONG, DEEP + 0.1, 1.1, 0, -DEEP - 0.1, -1.85, 0.05), block(LONG, DEEP + 0.1, 0.45, 0, -DEEP - 0.1, 1.55, 0.05)]), tape));
 
@@ -39,13 +39,13 @@ export async function build(stage) {
   for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / 1.5 + 0.5, 0.5 - at.getZ(i) / 1.95);
   const legs = join([-1, 1].flatMap((s) => [-0.66, -0.22, 0.22, 0.66].flatMap((z) => [block(0.16, 0.06, 0.2, s * 0.82, 0.16, z, 0.01), block(0.06, 0.24, 0.2, s * 0.91, -0.02, z, 0.01), block(0.18, 0.06, 0.2, s * 1.0, -0.04, z, 0.01)])));
   const rib = block(0.62, DEEP, 2.7, PITCH / 2, -DEEP, 0, 0.04), hole = new CylinderGeometry(0.27, 0.27, 0.012, 28), dot = new SphereGeometry(0.11, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-  const tin = metal('#C9D0DB', { metalness: 0.8, roughness: 0.3 });
+  const tin = metal('#CDD0D3', { metalness: 0.88, roughness: 0.32, grain: ['plated', { size: 0.8 }] });
 
   const slots = [...Array(SIDE * 2 + 1)].map(() => {
     const g = new Group(), chip = new Group();
     g.add(solid(rib, tape));
     for (const x of [-PITCH / 4, PITCH / 4]) { const h = solid(hole, dark, { cast: false, receive: false }); h.position.set(x, 0.002, -1.9); g.add(h); }
-    const top = matte('#ffffff', { roughness: 0.7 }), lamp = matte('#3A4A5E', { emissiveIntensity: 0 }), light = solid(dot, lamp, { cast: false });
+    const top = matte('#ffffff', { roughness: 0.66, grain: ['mould', { size: 1.6, bump: 1.6, shade: 0.4 }] }), lamp = matte('#3A4A5E', { emissiveIntensity: 0 }), light = solid(dot, lamp, { cast: false });
     light.position.set(-0.52, 0.415, -0.74);
     chip.add(solid(body, top), solid(legs, tin), light); chip.position.y = -DEEP + 0.04;
     g.add(chip); group.add(g);

@@ -2,7 +2,7 @@
 // the floorplan, a finished region gets its wires and bond wires, and the name is written in the top metal.
 // Runs on the lesson figures' stage (src/lib/figures3d/stage.js). 1 unit = 1 unit of plan.js.
 import { BufferAttribute, CanvasTexture, Color, Group, InstancedMesh, BoxGeometry, Matrix4, PlaneGeometry, Plane, Raycaster, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from 'three';
-import { C, block, boxes, gold, join, material, mesh, ribbon, sheen, tube } from '../dive/kit.js';
+import { C, block, boxes, gold, join, material, mesh, ribbon, sheen, steel, tube } from '../dive/kit.js';
 import { Nets } from '../dive/nets.js';
 import { eye, fit } from '../figures3d/orbit.js';
 import { DIE, PADS, padAt } from './plan.js';
@@ -25,26 +25,26 @@ export async function build(stage, plan) {
   const group = new Group(), nets = new Nets(plan.map((r) => r.id), 4);
 
   /* ---------- the package ---------- */
-  const ceramic = material({ color: '#1B2431', roughness: 0.8 }), lid = 4.2, ledge = 3.96, well = 3.16;
+  const ceramic = material({ color: '#2A2A2F', roughness: 0.72, grain: ['ceramic', { size: 1.1, bump: 1.4, shade: 0.45 }] }), lid = 4.2, ledge = 3.96, well = 3.16;
   const frame = (o, i, y0, y1) => [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([sx, sz]) => { const m = (o + i) / 2, t = o - i; return sx ? [t, y1 - y0, 2 * o, sx * m, y0, 0] : [2 * i, y1 - y0, t, 0, y0, sz * m]; });
   group.add(mesh(block(2 * lid, 0.3, 2 * lid, 0, -0.78, 0, 0.08), ceramic));
-  group.add(boxes(frame(lid - 0.01, ledge, -0.5, 0.16), ceramic), boxes(frame(ledge + 0.01, well, -0.5, -0.12), material({ color: '#151D28', roughness: 0.85 })));
-  group.add(mesh(block(2 * well, 0.05, 2 * well, 0, -0.45, 0, 0.01), gold({ color: '#8A6A30', roughness: 0.55 })));
+  group.add(boxes(frame(lid - 0.01, ledge, -0.5, 0.16), ceramic), boxes(frame(ledge + 0.01, well, -0.5, -0.12), material({ color: '#222227', roughness: 0.78, grain: ['ceramic', { size: 1.1, bump: 1.4, shade: 0.45 }] })));
+  group.add(mesh(block(2 * well, 0.05, 2 * well, 0, -0.45, 0, 0.01), gold({ color: '#C79A4A', roughness: 0.42, grain: ['plated', { size: 1.4 }] })));
   const fingers = [], lands = [];
   for (let s = 0; s < 4; s++) for (let i = 0; i < PADS; i++) {
     const [x, z] = padAt(s, i), side = s % 2, k = 3.58 / 2.76, along = (side ? z : x) * 1.26, far = (side ? x : z) * k;
     lands.push(side ? [far * 0.97, along] : [along, far * 0.97]);
     fingers.push(side ? [0.56, 0.03, 0.12, far, -0.12, along] : [0.12, 0.03, 0.56, along, -0.12, far]);
   }
-  group.add(boxes(fingers, gold({ color: '#C08F3C', roughness: 0.4 })));
+  group.add(boxes(fingers, gold({ color: '#D9A94E', roughness: 0.36, grain: ['plated', { size: 0.8 }] })));
 
   /* ---------- the bare die ---------- */
-  group.add(mesh(block(DIE, 0.4, DIE, 0, -0.402, 0, 0.02), sheen(material({ color: '#23435A', metalness: 0.4, roughness: 0.32 }), 0.07)));
+  group.add(mesh(block(DIE, 0.4, DIE, 0, -0.402, 0, 0.02), sheen(material({ color: '#4A5560', metalness: 0.55, roughness: 0.28 }), 0.05)));
   const map = new CanvasTexture(scribed(plan, 2048)); map.colorSpace = SRGBColorSpace; map.anisotropy = 8;
   group.add(mesh(new PlaneGeometry(DIE - 0.04, DIE - 0.04).rotateX(-Math.PI / 2).translate(0, 0.001, 0), sheen(material({ map, metalness: 0.35, roughness: 0.36 }), 0.06), { cast: false }));
-  const e = 2.94; group.add(mesh(ribbon([[-e, -e], [e, -e], [e, e], [-e, e], [-e, -e]], 0.03, 0.015, 0), gold({ color: '#8C7340' }), { cast: false }));
-  const pads = new InstancedMesh(new BoxGeometry(0.2, 0.025, 0.2).translate(0, 0.0125, 0), gold({ color: '#ffffff', roughness: 0.4 }), 4 * PADS);
-  const mx = new Matrix4(), dull = new Color('#5F5A48'), bright = new Color(C.gold);
+  const e = 2.94; group.add(mesh(ribbon([[-e, -e], [e, -e], [e, e], [-e, e], [-e, -e]], 0.03, 0.015, 0), steel({ color: '#A3A6A8' }), { cast: false }));
+  const pads = new InstancedMesh(new BoxGeometry(0.2, 0.025, 0.2).translate(0, 0.0125, 0), steel({ color: '#ffffff', roughness: 0.38, grain: ['film', { size: 0.5, bump: 0.5, shade: 0.2 }] }), 4 * PADS);
+  const mx = new Matrix4(), dull = new Color('#6A6E74'), bright = new Color('#A9ADB3');
   for (let s = 0; s < 4; s++) for (let i = 0; i < PADS; i++) { const [x, z] = padAt(s, i); pads.setMatrixAt(s * PADS + i, mx.makeTranslation(x, 0, z)); pads.setColorAt(s * PADS + i, dull); }
   pads.receiveShadow = true; group.add(pads);
 
@@ -52,14 +52,14 @@ export async function build(stage, plan) {
   const skins = new Map();
   const skin = (look, tint) => {
     const k = look + tint;
-    if (!skins.has(k)) { const t = new CanvasTexture(tile(look)); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; skins.set(k, sheen(material({ map: t, color: tint, vertexColors: true, metalness: 0.25, roughness: 0.46 }), 0.07)); }
+    if (!skins.has(k)) { const t = new CanvasTexture(tile(look)); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; skins.set(k, sheen(material({ map: t, color: tint, vertexColors: true, metalness: 0.35, roughness: 0.4, grain: ['polished', { size: 1.2, bump: 0.3 }] }), 0.1)); }
     return skins.get(k);
   };
   const parts = new Map();
   plan.forEach((r, i) => r.blocks.forEach((b) => { const m = mesh(chunk(b.rect, HEIGHT[b.look]), skin(b.look, TINTS[i % TINTS.length])); m.visible = false; group.add(m); parts.set(b.id, { m, region: r, on: false, from: 0, down: false }); }));
 
   /* ---------- wires: over the top to the pads, then across to the package ---------- */
-  const lead = gold({ roughness: 0.36 }, { nets }), bond = gold({ roughness: 0.28 });
+  const lead = steel({ color: '#8F959D', roughness: 0.36 }, { nets }), stud = steel({ color: '#8F959D', roughness: 0.36 }), bond = gold({ roughness: 0.28 });
   const arc = (s, i) => { const [x, z] = padAt(s, i), [X, Z] = lands[s * PADS + i]; return tube(Array.from({ length: 15 }, (_, k) => { const t = k / 14; return [x + (X - x) * t, 0.03 + (-0.12 + 0.03) * t + Math.sin(Math.PI * t ** 0.75) * 0.42, z + (Z - z) * t]; }), 0.018); };
   const looms = new Map(plan.map((r, n) => {
     const g = new Group(); g.visible = false;
@@ -68,7 +68,7 @@ export async function build(stage, plan) {
         const back = [to[0] + Math.sign(from[0] - to[0]) * 0.001, to[1] + Math.sign(from[1] - to[1]) * 0.001];
         return [ribbon([back, from], 0.05, 0.022, WIRE, n)];
       })), lead));
-      g.add(boxes(r.wires.flatMap(({ from, to }) => [[0.07, WIRE - 0.02, 0.07, from[0], 0.02, from[1]], [0.07, WIRE - 0.06, 0.07, to[0], 0.06, to[1]]]), bond));
+      g.add(boxes(r.wires.flatMap(({ from, to }) => [[0.07, WIRE - 0.02, 0.07, from[0], 0.02, from[1]], [0.07, WIRE - 0.06, 0.07, to[0], 0.06, to[1]]]), stud));
       g.add(mesh(join(r.wires.map((w) => arc(w.side, w.pad))), bond));
     }
     group.add(g); return [r.id, g];

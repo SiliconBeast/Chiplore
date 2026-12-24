@@ -20,11 +20,26 @@ It is a teaching drawing, not a layout you could tape out: heights are stretched
   Follow the electron ([electron.md](electron.md)) flies along its own path with the same math.
 - `src/lib/dive/nets.js`: the signals on the wires.
 - `src/lib/dive/kit.js`: palette, materials, wires, boxes.
+- `surface.js`: what things are made of (textures) and what they reflect. Every 3D scene on the site uses it.
+- `section.js`: a transistor sliced open, shared with Follow the electron.
 - `board.js`, `package.js`, `die.js`, `cells.js`, `inverter.js`: one builder per level. Everything is made in code. There are no model files or textures to download.
 
 ## How the scale works
 
 The trip covers four and a half powers of ten, too much for the GPU's 32-bit numbers in one coordinate system. So each level is modelled in its own units, and every frame `placeLevels()` rescales the world so that the camera is always 10 units from what it's looking at. To add a level, add it to `LEVELS` (its scale, its place in the level above, its resting camera) and give `scene.js` a builder and a range in `SHOWN`.
+
+## Materials
+
+`material({ color, grain: ['mould', { size: 2, bump: 1, rough: 0.3, shade: 0.25 }] })` gives a part a surface. `size` is how much of the model one tile covers. The kinds are `mould` (black epoxy), `brushed`, `plated`, `film` (crystals in metal and polysilicon), `weave` (bare board), `coat` (solder mask), `polished` and `ceramic`.
+
+- Each kind is one 256-pixel tile, worked out in the browser the first time it's needed. It holds height, roughness and shade, so a surface costs one texture read per pixel.
+- It's laid on from the side a face points to, so shapes need no UVs. That suits boxes and wires. On a ball you'd see the seams.
+- The bumps fade out when they'd be smaller than a pixel, and when you're so close they'd be a blur.
+- Keep `bump` near 1. Much more and metal looks like cracked rock.
+
+What's true to life: copper runs under the solder mask, so traces are green and only pads are bare. The lead frame is copper with silver-plated tips. Pads on the die are aluminium, and gold wire lands on them as a ball. A transistor has spacers, shallow extensions under them, silicide, and trenches of glass beside it. Die colours vary by block because real ones come from thin glass over different patterns.
+
+What isn't, and the page says so: metals and polysilicon are all silvery, and the tints (`LAYER` in `kit.js`) are layout colours toned down. The glass between the layers is left out. Heights aren't to scale: in SkyWater's 130 nm process the first wiring layer starts 0.94 µm up, and here it's 0.44 µm. The gate oxide and plug liners are thicker than life.
 
 ## Signals
 

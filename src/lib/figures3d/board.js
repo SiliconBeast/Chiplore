@@ -40,20 +40,20 @@ function core() {
 }
 
 function parts() {
-  const g = new Group(), tin = metal('#C9D0DB', { metalness: 0.75, roughness: 0.32 }), black = matte('#141A22', { roughness: 0.5 });
+  const g = new Group(), tin = metal('#CDD0D3', { metalness: 0.85, roughness: 0.34, grain: ['plated', { size: 3 }] }), black = matte('#1E2023', { roughness: 0.66, grain: ['mould', { size: 3, bump: 1.4, shade: 0.4 }] }), clay = ['ceramic', { size: 2.5 }];
   const at = (x, y, turn, ...m) => { const p = new Group(); p.add(...m); p.position.set(X(x), 0, Z(y)); p.rotation.y = turn; g.add(p); };
   // ATtiny85, SOIC-8, with its name on top.
   const pins = [-1, 1].flatMap((s) => [-1.905, -0.635, 0.635, 1.905].flatMap((z) => [block(0.75, 0.2, 0.42, s * 2.65, 0, z, 0.03), block(0.24, 0.85, 0.42, s * 2.25, 0, z, 0.03), block(0.4, 0.2, 0.42, s * 2.05, 0.72, z, 0.03)]));
-  const name = painted(512, 640, (c, w, h) => { c.fillStyle = '#141A22'; c.fillRect(0, 0, w, h); c.fillStyle = '#AEB8C6'; c.font = '600 74px "Geist Mono Variable", monospace'; c.textAlign = 'center'; c.fillText('ATTINY85', w / 2, h / 2 - 10); c.font = '500 52px "Geist Mono Variable", monospace'; c.fillText('20SU', w / 2, h / 2 + 70); c.beginPath(); c.arc(80, 84, 26, 0, 7); c.fillStyle = '#0B0F15'; c.fill(); });
-  const top = solid(new PlaneGeometry(3.6, 4.6).rotateX(-Math.PI / 2).translate(0, 1.652, 0), matte('#ffffff', { map: name }), { cast: false });
+  const name = painted(512, 640, (c, w, h) => { c.fillStyle = '#1E2023'; c.fillRect(0, 0, w, h); c.fillStyle = '#A9ACAE'; c.font = '600 74px "Geist Mono Variable", monospace'; c.textAlign = 'center'; c.fillText('ATTINY85', w / 2, h / 2 - 10); c.font = '500 52px "Geist Mono Variable", monospace'; c.fillText('20SU', w / 2, h / 2 + 70); c.beginPath(); c.arc(80, 84, 26, 0, 7); c.fillStyle = '#131416'; c.fill(); });
+  const top = solid(new PlaneGeometry(3.6, 4.6).rotateX(-Math.PI / 2).translate(0, 1.652, 0), matte('#ffffff', { map: name, roughness: 0.66, grain: ['mould', { size: 3, bump: 1.4, shade: 0.4 }] }), { cast: false });
   at(18, 11, 0, solid(block(3.9, 1.5, 4.9, 0, 0.15, 0, 0.12), black), solid(join(pins), tin), top);
   // 0805 parts: two metal ends and a body.
-  const chip = (x, y, turn, color, h = 0.55, extra = []) => at(x, y, turn, solid(join([-0.82, 0.82].map((s) => block(0.4, h + 0.04, 1.28, s, 0, 0, 0.05))), tin), solid(block(1.3, h, 1.25, 0, 0.02, 0, 0.04), matte(color)), ...extra);
+  const chip = (x, y, turn, color, h = 0.55, extra = []) => at(x, y, turn, solid(join([-0.82, 0.82].map((s) => block(0.4, h + 0.04, 1.28, s, 0, 0, 0.05))), tin), solid(block(1.3, h, 1.25, 0, 0.02, 0, 0.04), matte(color, { grain: clay })), ...extra);
   chip(24, 10, Math.PI / 2, '#A98A62', 0.85); chip(26, 14, 0, '#10151C'); chip(12, 5, 0, '#10151C');
   const lamp = matte('#7FF0B4', { emissive: '#37E08C', emissiveIntensity: 0 });
   chip(30.5, 14, 0, '#D9DED2', 0.4, [solid(new SphereGeometry(0.55, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1).translate(0, 0.4, 0), lamp)]);
   // The 5 V header.
-  at(4, 9.27, 0, solid(join([-1.27, 1.27].map((z) => block(2.4, 2.5, 2.5, 0, 0, z, 0.25))), matte('#161C25')), solid(join([-1.27, 1.27].map((z) => block(0.64, 11, 0.64, 0, -2.6, z, 0.08))), metal(C.gold, { metalness: 0.8, roughness: 0.3 })));
+  at(4, 9.27, 0, solid(join([-1.27, 1.27].map((z) => block(2.4, 2.5, 2.5, 0, 0, z, 0.25))), matte('#1A1B1D', { roughness: 0.6, grain: ['mould', { size: 3 }] })), solid(join([-1.27, 1.27].map((z) => block(0.64, 11, 0.64, 0, -2.6, z, 0.08))), metal('#E3B253', { metalness: 0.9, roughness: 0.3, grain: ['plated', { size: 3 }] })));
   return { group: g, lamp };
 }
 
@@ -62,12 +62,12 @@ export async function build(stage) {
   await document.fonts.load('600 20px "Geist Mono Variable"', 'ATTINY').catch(() => {});
   const pic = Object.fromEntries(await Promise.all(['B.Mask', 'B.Cu', 'F.Cu', 'F.Mask', 'F.Silkscreen'].map(async (l) => [l, await art(data.layers[l], data.viewBox, l.endsWith('Mask'))])));
   const cut = { alphaTest: 0.35, side: 2 };
-  const copper = (l) => metal('#E3A23A', { map: pic[l], ...cut, metalness: 0.8, roughness: 0.34 });
-  const mask = (l) => matte('#14704A', { map: pic[l], alphaTest: 0.3, side: 2, transparent: true, opacity: 0.74, roughness: 0.28 });
+  const copper = (l) => metal('#CF9A7E', { map: pic[l], ...cut, metalness: 0.9, roughness: 0.4, grain: ['plated', { size: 6, bump: 0.6 }] });
+  const mask = (l) => matte('#14704A', { map: pic[l], alphaTest: 0.3, side: 2, transparent: true, opacity: 0.74, roughness: 0.3, grain: ['coat', { size: 9, bump: 0.6, shade: 0.12 }] });
   const populated = parts();
   const make = {
     'B.Mask': thick(mask('B.Mask'), 0.05, 1), 'B.Cu': thick(copper('B.Cu'), 0.13, 3),
-    Core: solid(core(), matte('#77774F', { roughness: 0.7 })),
+    Core: solid(core(), matte('#A3A06C', { roughness: 0.72, grain: ['weave', { size: 7, bump: 0.8, shade: 0.45 }] })),
     'F.Cu': thick(copper('F.Cu'), 0.13, 3), 'F.Mask': thick(mask('F.Mask'), 0.05, 1),
     'F.Silkscreen': thick(matte('#F2F5F8', { map: pic['F.Silkscreen'], ...cut }), 0.03, 1), parts: populated.group,
   };
@@ -76,7 +76,7 @@ export async function build(stage) {
   group.scale.setScalar(S);
   for (const [id, m] of Object.entries(make)) { layers[id] = new Layer(0); layers[id].add(m); group.add(layers[id]); }
   // Vias are plated holes, so they stretch with the board and always join the two coppers.
-  const plate = metal('#F0B24A', { metalness: 0.8, roughness: 0.3, side: 2 });
+  const plate = metal('#D6A084', { metalness: 0.9, roughness: 0.34, side: 2 });
   const tubes = VIAS.map(([x, y]) => { const m = solid(new CylinderGeometry(0.22, 0.22, 1, 20, 1, true), plate); m.position.set(X(x), 0, Z(y)); group.add(m); return m; });
 
   let apart = 0, goal = 0, picked = null, lit = 0;
