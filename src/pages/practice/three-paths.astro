@@ -1,0 +1,101 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+---
+<Drill id="three-paths">
+  <div class="dr-fig tp"><svg role="img" aria-label="" data-svg></svg></div>
+  <label class="dr-num" data-num hidden><span data-what></span><input type="text" inputmode="text" autocomplete="off" spellcheck="false" data-answer /><span>ns</span></label>
+  <div data-options hidden></div>
+</Drill>
+
+<style>
+  .tp :global(.t) { font-size: 15px; fill: var(--text); }
+  @media (max-width: 640px) { .tp svg { min-width: 460px; } }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { choices } from '../../scripts/drill-choices.js';
+  import { el } from '../../lib/explorables/kit.js';
+  import { makers, check, parse, ns } from '../../lib/drills/timing.js';
+
+  const svg = document.querySelector<SVGSVGElement>('[data-svg]')!, num = document.querySelector<HTMLElement>('[data-num]')!, input = document.querySelector<HTMLInputElement>('[data-answer]')!;
+  const what = document.querySelector<HTMLElement>('[data-what]')!, box = document.querySelector<HTMLElement>('[data-options]')!;
+  let q: any, pick: any;
+  const text = (x: number, y: number, s: string, at: any = {}) => { const t = el('text', { x, y, ...at }, svg); t.textContent = s; return t; };
+
+  /** Two flip-flops with the paths between them, every delay written on. */
+  function circuit() {
+    const n = q.paths.length, h = n * 58 + 22, mid = h / 2 + 8, hold = q.kind === 'hold' || q.kind === 'repair';
+    svg.replaceChildren();
+    svg.setAttribute('viewBox', `0 0 640 ${h + 54}`);
+    for (const [x, d, out] of [[56, 'D', 'Q'], [516, 'D', 'Q']] as const) {
+      el('path', { d: `M${x} 14h68v${h - 6}h-68z`, fill: 'none', stroke: 'var(--text2)', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, svg);
+      el('path', { d: `M${x} ${h - 14}l10 6l-10 6`, fill: 'none', stroke: 'var(--text2)', 'stroke-width': 1.5 }, svg);
+      if (n === 1) { text(x + 9, mid + 5, d); text(x + 59, mid + 5, out, { 'text-anchor': 'end' }); }
+    }
+    q.paths.forEach((p: any, i: number) => {
+      const y = n === 1 ? mid : 44 + i * 58, w = 176;
+      el('path', { d: `M124 ${y}H232M${232 + w} ${y}H516`, stroke: 'var(--text2)', 'stroke-width': 1.8 }, svg);
+      if (p.t) el('path', { d: `M244 ${y - 19}h${w - 24}q12 0 12 12v14q0 12 -12 12h${-(w - 24)}q-12 0 -12 -12v-14q0 -12 12 -12z`, fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.5 }, svg);
+      else el('path', { d: `M232 ${y}h${w}`, stroke: 'var(--text2)', 'stroke-width': 1.8 }, svg);
+      text(320, p.t ? y + 5 : y - 12, p.t ? `${p.name} ${ns(p.t)} ns` : p.name, { 'text-anchor': 'middle', class: 't' });
+    });
+    text(90, h + 32, `clock to Q ${ns(q.tcq)}`, { 'text-anchor': 'middle', class: 't' });
+    text(550, h + 32, hold ? `hold ${ns(q.th)}` : `setup ${ns(q.tsu)}`, { 'text-anchor': 'middle', class: 't' });
+    svg.setAttribute('aria-label', `Two flip-flops. Clock to Q ${ns(q.tcq)} ns. ${q.paths.map((p: any) => `${p.name}, ${ns(p.t)} ns`).join('. ')}. ${hold ? `Hold time ${ns(q.th)}` : `Setup time ${ns(q.tsu)}`} ns.`);
+  }
+
+  /** The same thing to scale, once there's been an answer. It shows where the time goes without giving the number away. */
+  function timeline(ok: boolean, extra = 0) {
+    circuit();
+    const top = q.paths.length * 58 + 22 + 74, hold = q.kind === 'hold' || q.kind === 'repair';
+    const trips = q.paths.map((p: any) => q.tcq + p.t + extra), end = Math.max(...trips) + (hold ? 0 : q.tsu);
+    const span = hold ? Math.max(end, q.th) + 1 : Math.max(q.T ?? 0, end), X = (t: number) => 56 + (t / span) * 528;
+    const bar = (a: number, b: number, y: number, c: string) => el('rect', { x: X(a), y, width: Math.max(0, X(b) - X(a) - 2), height: 10, rx: 2, style: `fill: ${c}` }, svg);
+    let y = top + 28;
+    const edge = (t: number, s: string, to: number) => { el('path', { d: `M${X(t)} ${top + 8}V${to}`, stroke: 'var(--text3)', 'stroke-width': 1.2, 'stroke-dasharray': '3 4' }, svg); text(X(t), top, s, { 'text-anchor': t ? 'end' : 'start' }); };
+    const rows = trips.length + (hold ? 1 : 0), foot = y + rows * 26;
+    edge(0, 'clock edge', foot);
+    if (!hold && (q.T || ok)) edge(q.T ?? q.want, 'next edge', foot);
+    trips.forEach((t: number, i: number) => {
+      bar(0, q.tcq, y, 'var(--blue)');
+      bar(q.tcq, t, y, 'var(--text3)');
+      if (!hold) {
+        const need = q.kind === 'period' ? t : q.T - q.tsu;
+        if (q.kind === 'setup') bar(Math.min(t, need), Math.max(t, need), y, t > need ? 'var(--red)' : 'var(--accent)');
+        bar(need, need + q.tsu, q.kind === 'setup' && t > need ? y + 13 : y, 'var(--amber)');
+      }
+      y += 26;
+    });
+    if (hold) { bar(0, q.th, y, 'var(--amber)'); y += 26; }
+    let x = 56;
+    for (const [c, s] of [['var(--blue)', 'clock to Q'], ['var(--text3)', extra ? 'logic and the buffer' : q.paths[0].t || !hold ? 'logic' : ''], ['var(--amber)', hold ? 'old value has to stay' : 'setup'], ...(q.kind !== 'setup' ? [] : trips[0] > q.T - q.tsu ? [['var(--red)', 'late']] : [['var(--accent)', 'to spare']])]) {
+      if (!s) continue;
+      el('rect', { x, y: y + 13, width: 10, height: 10, rx: 2, style: `fill: ${c}` }, svg);
+      text(x + 17, y + 23, s);
+      x += 17 + s.length * 8 + 26;
+    }
+    svg.setAttribute('viewBox', `0 0 640 ${y + 36}`);
+  }
+
+  const drill = mountDrill({
+    makers, check, again: true,
+    show(round: any) {
+      q = round;
+      const choose = q.kind === 'repair';
+      num.hidden = choose; box.hidden = !choose;
+      input.value = '';
+      what.textContent = q.kind === 'period' ? 'Period' : 'Slack';
+      if (choose) pick = choices(box, q.options.map((o: any) => o.say), () => drill.touched(), 'Ways to fix it');
+      circuit();
+      if (!choose && matchMedia('(pointer: fine)').matches) setTimeout(() => input.focus({ preventScroll: true }));
+    },
+    read: () => (q.kind === 'repair' ? pick.picked() : parse(input.value)),
+    mark(_q: any, res: any) {
+      if (res.blank) return;
+      if (q.kind === 'repair') pick.mark(pick.picked(), res.ok);
+      timeline(res.ok, q.kind === 'repair' && res.ok ? q.short + 1 : 0);
+    },
+  });
+  input.addEventListener('input', () => drill.touched());
+</script>

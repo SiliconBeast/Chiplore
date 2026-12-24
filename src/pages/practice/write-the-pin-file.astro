@@ -1,0 +1,61 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+---
+<Drill id="write-the-pin-file" wide>
+  <div class="pf">
+    <div class="edit">
+      <p class="caps" id="pf-name">pins.pcf</p>
+      <div class="paper">
+        <pre class="nos" aria-hidden="true" data-nos></pre>
+        <textarea data-file aria-labelledby="pf-name" spellcheck="false" autocomplete="off" autocapitalize="off" rows="8" wrap="off"></textarea>
+      </div>
+      <p class="caps mod">The module</p>
+      <pre class="src" data-code tabindex="0" aria-label="The module's ports"></pre>
+    </div>
+    <table class="dr-table" data-board></table>
+  </div>
+</Drill>
+
+<style>
+  .pf { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px 56px; align-items: start; margin-top: 28px; }
+  .paper { display: grid; grid-template-columns: 40px minmax(0, 1fr); margin-top: 8px; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+  .paper:focus-within { border-color: var(--accent); }
+  .nos, textarea { margin: 0; padding: 10px 0; border: 0; background: none; font-family: var(--mono); font-size: 16px; line-height: 26px; }
+  .nos { color: var(--text3); overflow: hidden; }
+  .nos :global(b) { color: var(--red); font-weight: 600; }
+  textarea { width: 100%; resize: none; color: var(--text); outline: none; }
+  .mod { margin-top: 24px; }
+  .src { margin: 8px 0 0; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: 15px; line-height: 1.6; color: var(--text2); white-space: pre; overflow-x: auto; }
+  .pf :global(td:first-child), .pf :global(th:first-child) { padding-left: 0; text-align: left; }
+  .pf :global(td:first-child) { font-family: var(--sans, inherit); font-size: 15px; }
+  :global(.dr-say) :global(.said) { display: block; margin-bottom: 8px; padding: 0; background: none; color: var(--text2); overflow-wrap: anywhere; }
+  @media (max-width: 760px) { .pf { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { makers, check } from '../../lib/drills/pins.js';
+
+  const file = document.querySelector<HTMLTextAreaElement>('[data-file]')!, nos = document.querySelector<HTMLElement>('[data-nos]')!;
+  const code = document.querySelector<HTMLElement>('[data-code]')!, board = document.querySelector<HTMLElement>('[data-board]')!;
+
+  function number(bad?: number) {
+    const n = Math.max(8, file.value.split('\n').length);
+    file.rows = n;
+    nos.innerHTML = Array.from({ length: n }, (_, i) => (i + 1 === bad ? `<b>${i + 1}</b>` : i + 1)).join('\n');
+  }
+  const drill = mountDrill({
+    makers, check,
+    show(q: any) {
+      code.textContent = q.code;
+      file.value = q.given;
+      file.readOnly = false;
+      board.innerHTML = `<caption class="sr-only">What's on the iCEBreaker board</caption><thead><tr><th>On the board</th><th>pin</th></tr></thead><tbody>${q.board.map((p: any) => `<tr><td>${p.label}</td><td>${p.loc}</td></tr>`).join('')}</tbody>`;
+      number();
+      if (matchMedia('(pointer: fine)').matches) setTimeout(() => { file.focus({ preventScroll: true }); file.setSelectionRange(file.value.length, file.value.length); });
+    },
+    read: () => file.value,
+    mark(_q: any, res: any) { number(res.line); file.readOnly = res.ok; },
+  });
+  file.addEventListener('input', () => { number(); drill.touched(); });
+</script>

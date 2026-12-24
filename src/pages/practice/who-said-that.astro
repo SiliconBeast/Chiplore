@@ -1,0 +1,100 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+import { ORDER, TOOLS } from '../../lib/drills/toolchain.js';
+---
+<Drill id="who-said-that">
+  <div data-order hidden>
+    <ol class="line">
+      {ORDER.map((t, i) => { const tool = (TOOLS as any)[t]; return (
+        <li>
+          <span class="file">{tool.from}{tool.and && <><br />{tool.and}</>}</span>
+          <button type="button" data-slot={i}></button>
+          <span class="file">{tool.to}</span>
+        </li>
+      ); })}
+    </ol>
+    <div class="dr-tray tools" role="group" aria-label="Tools" data-tray></div>
+  </div>
+  <div data-said hidden>
+    <pre class="src" data-code tabindex="0" aria-label="The file it was given"></pre>
+    <pre class="msg" data-msg></pre>
+    <div data-options></div>
+  </div>
+</Drill>
+
+<style>
+  .line { margin: 28px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line2); }
+  .line li { display: grid; grid-template-columns: 1fr minmax(150px, 220px) 1fr; align-items: center; gap: 20px; min-height: 60px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 15px; line-height: 1.5; }
+  .file { color: var(--text2); }
+  .file:first-child { text-align: right; }
+  .line button { height: 44px; border: 1.5px dashed var(--line3); border-radius: 7px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+  .line button:hover { border-color: var(--text3); }
+  .line button.full { border-style: solid; border-color: var(--line3); }
+  .line button.here { border-style: solid; border-color: var(--accent); }
+  .line button.bad { border-style: solid; border-color: var(--red); }
+  .line button:empty::before { content: 'empty'; color: var(--text3); }
+  .line button.here:empty::before { content: 'pick a tool'; }
+  .tools :global(button) { min-height: 56px; font-size: 14px; flex: 1 1 130px; }
+  :global([data-state="right"]) .line button { pointer-events: none; }
+  .msg, .src { margin: 24px 0 0; padding: 0 0 0 18px; border: 0; border-left: 2px solid var(--line3); background: none; font-family: var(--mono); font-size: 15px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+  .src { border: 0; padding: 0; color: var(--text2); white-space: pre; overflow-x: auto; }
+  .src :global(i) { display: inline-block; width: 34px; font-style: normal; color: var(--text3); user-select: none; }
+  @media (max-width: 640px) {
+    .line li { grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr); gap: 10px; font-size: 13px; }
+    .file { overflow-wrap: anywhere; }
+    .msg, .src { font-size: 13px; }
+  }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { choices } from '../../scripts/drill-choices.js';
+  import { ORDER, TOOLS, makers, check } from '../../lib/drills/toolchain.js';
+
+  const order = document.querySelector<HTMLElement>('[data-order]')!, said = document.querySelector<HTMLElement>('[data-said]')!;
+  const slots = [...document.querySelectorAll<HTMLButtonElement>('[data-slot]')], tray = document.querySelector<HTMLElement>('[data-tray]')!;
+  const code = document.querySelector<HTMLElement>('[data-code]')!, msg = document.querySelector<HTMLElement>('[data-msg]')!, box = document.querySelector<HTMLElement>('[data-options]')!;
+  let q: any, placed: (string | null)[] = [], here = 0, pick: any;
+
+  function draw(bad: number[] = []) {
+    slots.forEach((s, i) => {
+      const name = placed[i] ? (TOOLS as any)[placed[i]!].name : '';
+      s.textContent = name;
+      s.className = bad.includes(i) ? 'bad' : i === here ? 'here' : name ? 'full' : '';
+      s.setAttribute('aria-label', `Step ${i + 1}, from ${(TOOLS as any)[ORDER[i]].from} to ${(TOOLS as any)[ORDER[i]].to}: ${name || 'empty'}`);
+      s.setAttribute('aria-pressed', String(i === here));
+    });
+    tray.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(placed[here] === b.dataset.tool)));
+  }
+  slots.forEach((s, i) => s.addEventListener('click', () => { here = i; draw(); }));
+  tray.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-tool]');
+    if (!b) return;
+    placed = placed.map((t) => (t === b.dataset.tool ? null : t)); // there's one of each
+    placed[here] = b.dataset.tool!;
+    const next = placed.findIndex((t) => !t);
+    if (next >= 0) here = next;
+    drill.touched();
+    draw();
+  });
+
+  const drill = mountDrill({
+    makers, check, again: true,
+    show(round: any) {
+      q = round;
+      order.hidden = q.kind !== 'order'; said.hidden = q.kind === 'order';
+      if (q.kind === 'order') {
+        placed = [null, null, null, null]; here = 0;
+        tray.innerHTML = q.tray.map((t: string) => `<button type="button" data-tool="${t}">${(TOOLS as any)[t].name}</button>`).join('');
+        draw();
+        return;
+      }
+      code.hidden = !q.show;
+      code.replaceChildren(...(q.show ?? '').split('\n').flatMap((line: string, i: number) => { const n = document.createElement('i'); n.textContent = String(i + 1); return [n, `${line}\n`]; }));
+      msg.textContent = q.said.text;
+      pick = choices(box, q.options, () => drill.touched());
+    },
+    read: () => (q.kind === 'order' ? placed : pick.picked()),
+    mark(_q: any, res: any) { if (res.blank) return; if (q.kind === 'order') { if (res.bad.length) here = res.bad[0]; else here = -1; draw(res.bad); } else pick.mark(pick.picked(), res.ok); },
+  });
+</script>
