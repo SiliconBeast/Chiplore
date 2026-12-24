@@ -229,3 +229,36 @@ test('clock-switch never makes a short pulse, and a plain mux does', async () =>
   const mux = rows.map((v) => ({ clk_out: v.sel ? v.clk_b : v.clk_a }));
   assert.ok(highs(mux).some((n) => n === 1), 'a plain mux glitches on this stimulus');
 });
+
+test('two-digits lights the segments that draw each digit, and drops a zero in front', async () => {
+  // Which of a (top) to g (middle) are lit, read off the shape of the digit.
+  const lit = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg', 'abcefg', 'cdefg', 'adef', 'bcdeg', 'adefg', 'aefg'];
+  const seg = (d) => [...lit[d]].reduce((s, c) => s | (1 << (c.charCodeAt(0) - 97)), 0);
+  for (const v of (await run('two-digits')).rows) {
+    assert.equal(v.hi, v.value < 16 ? 0 : seg(v.value >> 4), `value ${v.value}`);
+    assert.equal(v.lo, seg(v.value & 15), `value ${v.value}`);
+  }
+});
+
+test('swap-registers trades, loads and holds', async () => {
+  const { rows } = await run('swap-registers');
+  let s = null, trades = 0;
+  for (const [c, v] of rows.entries()) {
+    if (s) assert.deepEqual([v.a, v.b], s, `cycle ${c}`);
+    if (v.load) s = [v.a_in, v.b_in]; else if (s && v.swap) { s = [s[1], s[0]]; trades++; }
+  }
+  assert.ok(trades > 30);
+});
+
+test('fan-control decides now and remembers one clock later', async () => {
+  const want = (v) => (v.mode === 1 || (v.mode === 2 && v.temp > 30) ? 1 : 0);
+  await follow('fan-control', 0, (fan, v) => ({ fan, want: want(v) }), (_, v) => (v.rst ? 0 : want(v)));
+});
+
+test('three-speeds ticks on every Nth clock since reset', async () => {
+  await follow('three-speeds', 1, (n) => ({ by3: +(n % 3 === 0), by5: +(n % 5 === 0), by12: +(n % 12 === 0) }), (n, v) => (v.rst ? 1 : n + 1));
+});
+
+test('blinky is dark for five clocks, then lit for five', async () => {
+  await follow('blinky', 0, (n) => ({ led: Math.floor(n / 5) % 2 }), (n, v) => (v.rst ? 0 : n + 1));
+});

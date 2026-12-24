@@ -120,5 +120,11 @@
  "riscv-c/01-load-bytes": 171,
  "riscv-c/02-store-bytes": 68,
  "riscv-c/03-cause-regs": 560,
- "riscv-c/04-rv32i-cpu": 852
+ "riscv-c/04-rv32i-cpu": 852,
+ "combinational/two-digits": 50,
+ "sequential/blinky": 92,
+ "sequential/fan-control": 11,
+ "sequential/swap-registers": 33,
+ "sequential/three-speeds": 29,
+ "gym/test-the-meter": 54
 }
