@@ -1,0 +1,105 @@
+/* The no-code exercises. One question on screen at a time, the answer button always in reach. */
+.drill { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.dr-head { display: flex; align-items: center; gap: 20px; min-height: 64px; padding: 6px 24px; border-bottom: 1px solid var(--line); }
+.dr-close { flex: none; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--text2); }
+.dr-close:hover { color: var(--text); }
+.dr-name { min-width: 0; }
+.dr-name .kicker { font-size: 14px; white-space: nowrap; }
+.dr-name h1 { margin: 2px 0 0; font-size: 17px; font-weight: 600; }
+.dr-rounds { margin-left: auto; flex: none; max-width: 36vw; height: auto; overflow: visible; }
+.dr-rounds path { fill: none; stroke: var(--line3); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; transition: stroke var(--base) var(--ease); }
+.dr-rounds path.now { stroke: var(--text); }
+.dr-rounds path.done { stroke: var(--accent); }
+
+.dr-main { flex: 1 1 auto; padding: 56px 24px 40px; }
+.dr-in { width: 100%; max-width: 760px; margin: 0 auto; }
+.dr-in.wide { max-width: 920px; }
+.dr-ask { margin: 0; font-size: 20px; line-height: 1.6; outline: none; }
+.dr-ask b { font-weight: 600; }
+.dr-ask code, .dr-say code, .dr-hint code, .dr-after code { font-size: .92em; }
+.dr-say { margin: 28px 0 0; padding-left: 16px; border-left: 2px solid transparent; min-height: 3.3em; line-height: 1.65; color: var(--body); scroll-margin: 96px; }
+.dr-say b, .dr-hint b, .dr-after b { color: var(--text); font-weight: 600; }
+.dr-say.good { border-color: var(--accent); }
+.dr-say.bad { border-color: var(--red); }
+.dr-say.todo { border-color: var(--line3); }
+.dr-hint { margin: 16px 0 0; }
+.dr-learn { margin: 40px 0 0; font-size: 14px; }
+
+.dr-foot { position: sticky; bottom: 0; z-index: 5; padding: 14px 24px; border-top: 1px solid var(--line); background: var(--bg); }
+.dr-foot .dr-in { display: flex; justify-content: flex-end; gap: 16px; }
+.dr-foot .btn.go { min-width: 108px; }
+
+.dr-end { padding-top: 24px; outline: none; }
+.dr-end .eye { margin-left: -4px; }
+.dr-end h2 { margin-top: 24px; font-size: 28px; letter-spacing: -0.03em; line-height: 1.2; }
+.dr-after { margin: 14px 0 0; max-width: 620px; font-size: 17px; line-height: 1.65; color: var(--body); }
+.dr-go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+
+/* A letter with a bar over it: one bar per letter, or one over a whole group. */
+.drill .n { display: inline-block; line-height: 1.12; border-top: 1.5px solid currentColor; }
+.drill .n + .n { margin-left: 3px; }
+.drill .ex { font-family: var(--mono); font-size: 1.02em; letter-spacing: .02em; white-space: nowrap; }
+.drill .a { color: var(--blue); } .drill .y { color: var(--link); }
+
+/* Tables you fill in */
+.dr-table { border-collapse: collapse; font-family: var(--mono); font-size: 16px; }
+.dr-table th { padding: 6px 14px; border-bottom: 1px solid var(--line2); font-size: 13px; font-weight: 500; color: var(--text3); text-align: center; }
+.dr-table td { padding: 0 14px; height: 34px; border-bottom: 1px solid var(--line); color: var(--text2); text-align: center; }
+.dr-table .y { color: var(--link); }
+.dr-table tr.at td { color: var(--text); box-shadow: inset 0 -1px 0 var(--accent); }
+.dr-table tr.bad td { box-shadow: inset 0 -1px 0 var(--red); }
+.dr-table tr.bad td.got { color: var(--red); }
+
+/* Figures keep a readable size on a phone and scroll in their own box. */
+.dr-fig { margin-top: 28px; }
+.dr-fig svg { display: block; width: 100%; height: auto; }
+.dr-fig text { font-family: var(--mono); font-size: 13px; fill: var(--text3); }
+
+@media (max-width: 640px) {
+  .dr-head { gap: 12px; padding: 6px 12px; }
+  .dr-name .kicker { font-size: 12px; letter-spacing: .02em; }
+  .dr-main { padding: 28px 20px 28px; }
+  .dr-ask { font-size: 18px; }
+  .dr-foot { padding: 10px 20px; }
+  .dr-foot .btn { flex: 1 1 0; }
+  .dr-fig { overflow-x: auto; margin-left: -20px; margin-right: -20px; padding: 0 20px; }
+}
+
+@media (max-width: 380px) { .dr-name .kicker { display: none; } }
+
+/* Circuits (src/scripts/drill-circuit.js) */
+.dr-circuit .nm { font-size: 16px; }
+.dr-circuit .hot { cursor: pointer; outline: none; }
+.dr-circuit .hot:hover .edge { stroke: var(--text3); }
+.dr-circuit .hot:focus-visible .edge { stroke: var(--link); stroke-width: 2.5; stroke-dasharray: none; }
+[data-state="right"] .dr-circuit .socket, [data-state="right"] .dr-tray { pointer-events: none; }
+
+/* A row of parts to pick from */
+.dr-tray { display: flex; flex-wrap: wrap; margin-top: 20px; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+.dr-tray button { flex: 1 1 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 76px; padding: 10px 6px; border: 0; background: none; color: var(--text2); font-family: var(--mono); font-size: 13px; cursor: pointer; transition: color var(--fast) var(--ease), box-shadow var(--base) var(--ease); }
+.dr-tray button + button { border-left: 1px solid var(--line); }
+.dr-tray button:hover { color: var(--text); }
+.dr-tray button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.dr-tray svg { overflow: visible; }
+@media (max-width: 380px) { .dr-tray button { padding-left: 2px; padding-right: 2px; } } /* five gates in one row */
+
+/* Figure on the left, table on the right */
+.dr-two { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 48px; align-items: start; margin-top: 28px; }
+.dr-two .dr-fig { margin-top: 0; }
+@media (max-width: 860px) { .dr-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .dr-circuit svg { min-width: 280px; } .dr-table { width: 100%; } .dr-table td { height: 38px; } }
+@media (max-width: 480px) { .dr-table th, .dr-table td { padding-left: 4px; padding-right: 4px; } }
+
+/* Pick one (src/scripts/drill-choices.js) */
+.dr-opts { margin-top: 28px; border-top: 1px solid var(--line); }
+.dr-opts label { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 17px; line-height: 1.5; cursor: pointer; }
+.dr-opts label:hover { color: var(--text); }
+.dr-opts input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.dr-opts .right span { color: var(--link); }
+.dr-opts .wrong span { color: var(--red); }
+[data-state="right"] .dr-opts { pointer-events: none; }
+
+/* A number to type in */
+.dr-num { display: flex; align-items: center; gap: 14px; margin-top: 28px; font-family: var(--mono); font-size: 18px; color: var(--text2); }
+.dr-num input { flex: 0 1 150px; min-width: 70px; width: 150px; height: 52px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 8px; background: none; color: var(--text); font-family: var(--mono); font-size: 22px; }
+.dr-num input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }

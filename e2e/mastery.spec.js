@@ -46,6 +46,19 @@ test('the counters count what you passed, and a skill that holds up in review is
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('chiplore:mastery:v2'))['the-d-flip-flop'].level)).toBe(3);
 });
 
+test('a skill with no cards goes back to its own exercise, and a missed card to the lesson', async ({ page }) => {
+  await seed(page, { 'setup-and-hold': passed(3), 'logic-gates': passed(3) });
+  await page.goto('review/');
+  await expect(page.locator('.rv-row', { hasText: 'Setup and hold' }).getByRole('link', { name: 'Revisit it' })).toHaveAttribute('href', /\/practice\/three-paths\/$/);
+  await page.locator('[data-start]').click();
+  const q = await page.locator('[data-sess-q]').textContent();
+  const { answer } = cards['logic-gates'].find((c) => c.q === q);
+  await page.locator('[data-sess-opts] input').nth(answer ? 0 : 1).check();
+  await page.locator('[data-check]').click();
+  await page.locator('[data-next]').click();
+  await expect(page.getByRole('link', { name: 'Open the lesson' })).toHaveAttribute('href', /\/learn\/digital-logic\/logic-gates\/$/);
+});
+
 test('clearing progress clears all of it, and leaves how you set up the page', async ({ page }) => {
   await seed(page, { counters: passed(1) });
   await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries({ 'solved:v1': '{"combinational/two-way-switch":{"at":1}}', 'capstones:v1': '{"video/01-sync-timing":{"code":"x","at":1}}', 'draft:v1:combinational/decoder': '"mine"', 'split:v1': '0.4' })) localStorage.setItem(`chiplore:${k}`, v); } });

@@ -1,0 +1,65 @@
+// The no-code exercises: short rounds, new numbers every time, graded in the page. See docs/drills.md.
+// Each one is a page at /practice/<id>/ and passes one skill. `skill` is a name from courses.js.
+//   learn: the lesson that teaches it.   after: one or two sentences for the end, once it's passed.
+
+export const drills = [
+  {
+    id: 'fill-the-sockets', title: 'Fill the sockets', skill: 'Logic gates', unit: 1,
+    summary: 'The wires are in and the gates are missing. Pick the ones that make the lamp behave.',
+    learn: { title: 'What a logic gate really is', href: '/learn/digital-logic/logic-gates/' },
+    after: 'The last one has a name. Two bits in, their sum out on two wires: that is a <b>half adder</b>, and a 64-bit adder is a long row of circuits not much bigger than it.',
+  },
+  {
+    id: 'set-the-switches', title: 'Set the switches', skill: 'Binary and bits', unit: 1,
+    summary: 'Put a number on eight wires, then read one back. Some of them are negative.',
+    learn: { title: 'Binary numbers', href: '/learn/digital-logic/binary-numbers/' },
+    after: 'The wires never knew which numbers were negative. You did. That is why a design has to say <b>signed</b> somewhere, and why forgetting it is such a common bug.',
+  },
+  {
+    id: 'fill-in-the-table', title: 'Fill in the table', skill: 'Truth tables', unit: 1,
+    summary: 'A sentence, an expression and a circuit. Work out all eight rows of each.',
+    learn: { title: 'Truth tables and Boolean algebra', href: '/learn/digital-logic/truth-tables/' },
+    after: 'Three ways of describing a circuit, and one way to check them all. When two people disagree about what a block does, writing the table usually ends the argument.',
+  },
+  {
+    id: 'wire-up-a-gate', title: 'Wire up a gate', skill: 'CMOS gates', unit: 1,
+    summary: 'Place the transistors so the output always reaches one rail, and never both.',
+    learn: { title: 'From transistor to gate', href: '/learn/digital-logic/transistor-to-gate/' },
+    after: 'That last gate does an AND and an OR in one go with six transistors. Made from a NAND, an inverter and a NOR it would take ten. Real libraries are full of cells like it.',
+  },
+  {
+    id: 'make-it-smaller', title: 'Make it smaller', skill: 'Boolean algebra', unit: 1,
+    summary: 'Same truth table, fewer letters. Three expressions to shrink.',
+    learn: { title: 'Karnaugh maps', href: '/learn/digital-logic/karnaugh-maps/' },
+    after: 'Synthesis tools make these moves millions of times a minute. You still need them to read what the tool built, and to see that two expressions are the same one.',
+  },
+  {
+    id: 'draw-the-waveform', title: 'Draw the waveform', skill: 'The D flip-flop', unit: 2,
+    summary: 'Click the clock cycles to predict what a flip-flop does.',
+    learn: { title: 'The D flip-flop', href: '/learn/digital-logic/d-flip-flop/' },
+  },
+  {
+    id: 'three-paths', title: 'Three paths, one clock', skill: 'Setup and hold', unit: 2,
+    summary: 'Find the slack, fix a path that is too fast, then set the quickest clock that still works.',
+    learn: { title: 'Setup and hold, gently', href: '/learn/digital-logic/setup-and-hold/' },
+    after: 'A timing tool does these same sums for every path in the chip, millions of them, and prints the worst first. The timing course shows you <a href="/learn/timing/reading-a-timing-report/">what that report looks like</a>.',
+  },
+  {
+    id: 'read-the-waves', title: 'Read the waves', skill: 'Reading waveforms', unit: 5,
+    summary: 'Measure a delay, follow a handshake, and find the clock where a counter goes wrong.',
+    learn: { title: 'Registers, shift registers and counters', href: '/learn/digital-logic/registers-and-counters/' },
+    after: 'You looked at the edges and ignored the rest. That is most of reading waves. The <a href="/gym/">debugging gym</a> has bigger ones, with the code beside them.',
+  },
+  {
+    id: 'who-said-that', title: 'Who said that?', skill: 'Open toolchain', unit: 7,
+    summary: 'Four tools stand between your Verilog and a lit LED. Put them in order, then work out which one is complaining.',
+    learn: { title: 'What synthesis turns your code into', href: '/learn/chip-design/what-synthesis-does/' },
+    after: 'Every one of those messages is real: we broke a small design on purpose and copied what the tools printed. The <a href="/board/">board page</a> runs the same tools on your own code, in this browser.',
+  },
+  {
+    id: 'write-the-pin-file', title: 'Write the pin file', skill: 'Pin constraints', unit: 7,
+    summary: 'Tell the tools which pin is the button and which is the LED. Then fix somebody else\'s file.',
+    learn: { title: 'What synthesis turns your code into', href: '/learn/chip-design/what-synthesis-does/' },
+    after: 'Other chips write it differently. Gowin parts, like the one on the Tang Nano 9K, say <code>IO_LOC "led" 10;</code>. The job is the same: one line per wire that leaves the chip.',
+  },
+];

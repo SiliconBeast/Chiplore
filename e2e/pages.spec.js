@@ -26,6 +26,12 @@ test('the courses page counts the open courses from the course data', async ({ p
   await expect(page.locator('.lead')).toContainText(new RegExp(`^${words[open]} courses have lessons`, 'i'));
 });
 
+test('a long unit list opens at the lesson you are on', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await page.goto('learn/digital-logic/multiplexers-and-decoders/');
+  await expect(page.locator('.side [aria-current]')).toBeInViewport({ ratio: 1 });
+});
+
 test('formulas are drawn once: the copy for screen readers stays hidden', async ({ page }) => {
   for (const path of ['learn/timing/the-timing-equation/', 'capstones/audio-filter/fir-filter/']) {
     await page.goto(path);
@@ -36,7 +42,7 @@ test('formulas are drawn once: the copy for screen readers stays hidden', async 
 
 test('pages work when the browser refuses to store anything', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }));
-  for (const path of ['', 'board/', 'practice/', 'review/', 'chip/', 'courses/digital-logic/']) {
+  for (const path of ['', 'board/', 'practice/', 'review/', 'chip/', 'courses/digital-logic/', 'practice/set-the-switches/']) {
     await page.goto(path);
     await expect(page.locator('h1').first()).toBeVisible();
   }

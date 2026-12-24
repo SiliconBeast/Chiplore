@@ -1,5 +1,6 @@
 // Site-wide search: a student presses / or Cmd-K, types, and lands on the page.
 // The index is built by Pagefind after `astro build` (scripts/search-index.mjs).
+import { existsSync, readFileSync } from 'node:fs';
 import { test, expect } from './helpers.js';
 
 const dialog = (page) => page.getByRole('dialog', { name: 'Search Chiplore' });
@@ -70,7 +71,10 @@ test('no spoilers: hints, reference solutions and editors stay out of the index'
   expect(fifo, 'the FIFO problem is searchable').toBeTruthy();
   expect(lab.content).not.toContain('endmodule');                               // the editor
   for (const p of pages.filter((p) => p.url.includes('/practice/'))) {
-    expect(p.content, p.url).not.toContain('endmodule');                        // reference solution / starter
+    const file = new URL(`../src/content/problems/${p.url.split('/practice/')[1].slice(0, -1)}.md`, import.meta.url);
+    const top = existsSync(file) && readFileSync(file, 'utf8').match(/^top: (\w+)$/m)[1];
+    // The reference solution and the starter are the module you're asked for. A statement may show another one as an example.
+    expect(p.content, p.url).not.toMatch(top ? new RegExp(`module ${top}\\b`) : /endmodule/);
     expect(p.content, p.url).not.toMatch(/Hint \d of \d|SOLVED/);
   }
 });

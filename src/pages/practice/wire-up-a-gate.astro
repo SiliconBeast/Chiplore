@@ -1,0 +1,128 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+---
+<Drill id="wire-up-a-gate" wide>
+  <div class="dr-two">
+    <div class="dr-fig dr-circuit fet"><svg viewBox="0 0 490 356" role="group" aria-label="The gate, drawn as switches" data-svg></svg></div>
+    <div class="side">
+      <div class="dr-tray" role="group" aria-label="Parts" data-tray></div>
+      <table class="dr-table" data-table></table>
+    </div>
+  </div>
+</Drill>
+
+<style>
+  .fet :global(.lbl) { fill: var(--text); }
+  .side { min-width: 250px; }
+  @media (max-width: 640px) { .fet svg { min-width: 320px; } }
+  .fet svg { max-width: 600px; }
+  .side .dr-tray { margin: 0 0 20px; }
+  .side :global(.dr-tray button) { flex: 1 1 56px; min-height: 64px; font-size: 14px; }
+  .side .dr-table { width: 100%; }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { el } from '../../lib/explorables/kit.js';
+  import { GATES, SLOTS, makers, check, look } from '../../lib/drills/wiregate.js';
+
+  const svg = document.querySelector<SVGSVGElement>('[data-svg]')!, tray = document.querySelector<HTMLElement>('[data-tray]')!, tt = document.querySelector<HTMLElement>('[data-table]')!;
+  const VDD = 24, Y = 178, GND = 332, H = 26, COL = { l: 178, r: 318 }, OUT = 400;
+  const ROW: Record<string, number> = { pt: 64, pb: 132, nt: 224, nb: 292 }, MID: Record<string, number> = { p: 98, n: 258 };
+  let q: any, fill: Record<string, string> = {}, inputs: Record<string, number> = {}, brush = 'a', graded: any = null;
+
+  const colour = (v: any) => (v === 1 ? 'var(--link)' : v === 0 ? 'var(--text2)' : v === 'short' ? 'var(--red)' : 'var(--line3)');
+  const word = (v: any) => (v === 'z' ? 'floats' : v === 'short' ? 'short' : String(v));
+  const xy = (id: string) => [id[2] === 'l' ? COL.l : COL.r, ROW[id[0] + id[1]]];
+
+  function draw() {
+    const all = { ...q.given, ...fill }, { on, nodes } = look(all, inputs) as any;
+    const keep = svg.contains(document.activeElement) ? (document.activeElement as any).dataset.id : null;
+    const line = (d: string, node: string) => el('path', { d, fill: 'none', stroke: colour(nodes[node]), 'stroke-width': 2, 'stroke-dasharray': nodes[node] === 'z' ? '3 4' : null }, svg);
+    svg.replaceChildren();
+    for (const [y, name, c] of [[VDD, 'VDD', 'var(--link)'], [GND, 'GND', 'var(--text2)']] as const) {
+      el('path', { d: `M150 ${y}H346`, stroke: c, 'stroke-width': 2 }, svg);
+      el('text', { x: 142, y: y + 4, 'text-anchor': 'end' }, svg).textContent = name;
+    }
+    const used = (h: string, side: string) => !Object.keys(q.given).some((id) => id[0] === h) || q.given[`${h}t${side}`];
+    for (const [side, s] of [['l', '1'], ['r', '2']] as const) {
+      const x = COL[side];
+      if (used('p', side)) { line(`M${x} ${VDD}V${ROW.pt - H}`, 'vdd'); line(`M${x} ${ROW.pt + H}V${ROW.pb - H}`, `p${s}`); line(`M${x} ${ROW.pb + H}V${Y}`, 'y'); }
+      if (used('n', side)) { line(`M${x} ${Y}V${ROW.nt - H}`, 'y'); line(`M${x} ${ROW.nt + H}V${ROW.nb - H}`, `n${s}`); line(`M${x} ${ROW.nb + H}V${GND}`, 'gnd'); }
+    }
+    line(`M${COL.l} ${Y}H${OUT}`, 'y');
+
+    const hot = (id: string, box: number[], what: string) => {
+      const g = el('g', { class: 'hot socket', role: 'button', tabindex: 0, 'data-id': id, 'aria-label': what }, svg);
+      const act = () => { if (fill[id] === (id[1] === 'x' ? 'wire' : brush)) delete fill[id]; else fill[id] = id[1] === 'x' ? 'wire' : brush; touched(); };
+      g.addEventListener('click', act);
+      g.addEventListener('keydown', (e: any) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); act(); } });
+      el('rect', { x: box[0], y: box[1], width: box[2], height: box[3], rx: 6, fill: fill[id] ? 'transparent' : 'var(--bg)', stroke: fill[id] ? 'transparent' : 'var(--line3)', 'stroke-width': 1.5, 'stroke-dasharray': '4 5', class: 'edge' }, g);
+      return g;
+    };
+    for (const h of ['p', 'n']) {
+      const kind = h === 'p' ? 'PMOS' : 'NMOS', locked = Object.keys(q.given).some((id) => id[0] === h);
+      for (const s of SLOTS) {
+        const id = h + s, part = all[id], [x, y] = xy(id), where = `${h === 'p' ? 'Top' : 'Bottom'} half, ${s[1] === 'l' ? 'left' : 'right'} column, ${s[0] === 't' ? 'upper' : 'lower'} slot`;
+        const g = locked ? el('g', {}, svg) : hot(id, [x - 72, y - H - 3, 98, H * 2 + 6], `${where}: ${!part ? 'empty' : part === 'wire' ? 'a wire' : `${kind} on ${part}`}`);
+        if (!part) continue;
+        const n1 = s[0] === 't' ? (h === 'p' ? 'vdd' : 'y') : h + (s[1] === 'l' ? '1' : '2');
+        const live = on[id], c = live ? colour(nodes[n1]) : 'var(--line3)';
+        if (part === 'wire') { el('path', { d: `M${x} ${y - H}V${y + H}`, stroke: c, 'stroke-width': 2 }, g); continue; }
+        el('path', { d: `M${x} ${y - H}v8M${x} ${y + H}v-8`, stroke: c, 'stroke-width': 2 }, g);
+        el('path', { d: live ? `M${x} ${y - H + 8}V${y + H - 8}` : `M${x} ${y + H - 8}L${x + 17} ${y - H + 12}`, stroke: c, 'stroke-width': live ? 3.5 : 2, 'stroke-linecap': 'round' }, g);
+        for (const k of [-1, 1]) el('circle', { cx: x, cy: y + k * (H - 8), r: 2.6, style: `fill: ${c}` }, g);
+        const gx = x - 14, v = inputs[part];
+        el('path', { d: `M${gx} ${y - 12}V${y + 12}`, stroke: colour(v), 'stroke-width': 2 }, g);
+        if (h === 'p') el('circle', { cx: gx - 5, cy: y, r: 4, fill: 'none', stroke: colour(v), 'stroke-width': 1.5 }, g);
+        el('path', { d: `M${gx - (h === 'p' ? 9 : 0)} ${y}H${gx - 24}`, stroke: colour(v), 'stroke-width': 1.5 }, g);
+        el('text', { x: gx - 28, y: y + 4, 'text-anchor': 'end', class: 'lbl' }, g).textContent = `${part}=${v}`;
+      }
+      if (q.bridge) {
+        const y = MID[h], id = `${h}x`, g = hot(id, [COL.l + 30, y - 15, COL.r - COL.l - 106, 30], `${h === 'p' ? 'Top' : 'Bottom'} half, gap between the columns: ${fill[id] ? 'a wire' : 'open'}`);
+        if (fill[id]) el('path', { d: `M${COL.l} ${y}H${COL.r}`, stroke: colour(nodes[`${h}1`]), 'stroke-width': 2, 'stroke-dasharray': nodes[`${h}1`] === 'z' ? '3 4' : null }, g);
+      }
+      el('text', { x: 354, y: MID[h] + 4 }, svg).textContent = kind;
+    }
+    for (const n of ['y'] as const) for (const x of [COL.l, COL.r]) el('circle', { cx: x, cy: Y, r: 3.5, style: `fill: ${colour(nodes[n])}` }, svg);
+    el('circle', { cx: OUT, cy: Y, r: 4, style: `fill: ${colour(nodes.y)}` }, svg);
+    el('text', { x: OUT + 12, y: Y + 6, class: 'nm', style: `fill: ${nodes.y === 'z' ? 'var(--text3)' : colour(nodes.y)}` }, svg).textContent = typeof nodes.y === 'number' ? `y=${nodes.y}` : nodes.y === 'z' ? 'y floats' : 'short!';
+
+    q.in.forEach((name: string, i: number) => {
+      const y = q.in.length === 2 ? [128, 228][i] : [98, 178, 258][i], v = inputs[name];
+      const g = el('g', { class: 'hot', role: 'button', tabindex: 0, 'data-id': `in-${name}`, 'aria-pressed': String(!!v), 'aria-label': `Input ${name}: ${v}` }, svg);
+      const flip = () => { inputs[name] ^= 1; draw(); };
+      g.addEventListener('click', flip);
+      g.addEventListener('keydown', (e: any) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); } });
+      el('rect', { x: 0, y: y - 24, width: 84, height: 48, fill: 'transparent' }, g);
+      el('text', { x: 8, y: y + 5, class: 'nm', style: 'fill: var(--blue)' }, g).textContent = name;
+      el('rect', { x: 28, y: y - 12, width: 46, height: 24, rx: 5, fill: 'var(--bg)', stroke: v ? 'var(--accent)' : 'var(--line3)', 'stroke-width': 1.5, class: 'edge' }, g);
+      el('rect', { x: v ? 52 : 32, y: y - 8, width: 18, height: 16, rx: 2, style: `fill: ${v ? 'var(--accent)' : 'var(--line3)'}` }, g);
+    });
+    if (keep) svg.querySelector<SVGElement>(`[data-id="${keep}"]`)?.focus();
+
+    tray.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.part === brush)));
+    tt.innerHTML = `<caption class="sr-only">What y should be${graded ? ', and what yours is' : ''}</caption><thead><tr>${q.in.map((n: string) => `<th class="a">${n}</th>`).join('')}<th class="y">y</th>${graded ? '<th>yours</th>' : ''}</tr></thead><tbody>${q.want.map((row: any, i: number) => {
+      const bad = graded?.bad?.includes(i), at = Object.entries(row.in).every(([k, v]) => inputs[k] === v);
+      return `<tr class="${bad ? 'bad' : at ? 'at' : ''}">${Object.values(row.in).map((v) => `<td>${v}</td>`).join('')}<td class="y">${row.y}</td>${graded ? `<td class="${bad ? 'got' : ''}">${word(graded.got[i])}</td>` : ''}</tr>`;
+    }).join('')}</tbody>`;
+  }
+  function touched() { graded = null; drill.touched(); draw(); }
+
+  const glyph = (part: string) => (part === 'wire'
+    ? '<svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M20 2v26" stroke="currentColor" stroke-width="2" fill="none"/></svg>'
+    : '<svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M20 2v5M20 28v-5M20 23l9-13M12 8v14M12 15H3" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>');
+
+  const drill = mountDrill({
+    makers, check,
+    show(round: any) {
+      q = round; fill = {}; graded = null; brush = 'a';
+      inputs = Object.fromEntries(q.in.map((n: string) => [n, 0]));
+      tray.innerHTML = [...q.in, 'wire'].map((p: string) => `<button type="button" data-part="${p}" aria-label="${p === 'wire' ? 'A plain wire' : `A switch on ${p}`}">${glyph(p)}${p}</button>`).join('');
+      draw();
+    },
+    read: () => fill,
+    mark(_q: any, res: any) { if (res.blank) return; graded = res; if (res.row) inputs = { ...res.row }; draw(); },
+  });
+  tray.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLButtonElement>('[data-part]'); if (b) { brush = b.dataset.part!; draw(); } });
+</script>

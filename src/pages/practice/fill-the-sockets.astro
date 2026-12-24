@@ -1,0 +1,65 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+---
+<Drill id="fill-the-sockets" wide>
+  <div class="dr-two">
+    <div>
+      <div class="dr-fig dr-circuit"><svg role="group" aria-label="The circuit" data-svg></svg></div>
+      <div class="dr-tray" role="group" aria-label="Gates to put in the selected socket" data-tray></div>
+    </div>
+    <table class="dr-table" data-table></table>
+  </div>
+</Drill>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { drawCircuit, drawSymbol } from '../../scripts/drill-circuit.js';
+  import { el } from '../../lib/explorables/kit.js';
+  import { GATES, SHAPES, TRAY, makers, check, table } from '../../lib/drills/gates.js';
+
+  const svg = document.querySelector<SVGSVGElement>('[data-svg]')!, tray = document.querySelector<HTMLElement>('[data-tray]')!, tt = document.querySelector<HTMLElement>('[data-table]')!;
+  let q: any, fill: Record<string, string> = {}, inputs: Record<string, number> = {}, picked = '', graded: any = null;
+
+  for (const kind of TRAY) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.gate = kind;
+    const s = el('svg', { width: 50, height: 28, viewBox: '0 0 50 28', 'aria-hidden': 'true' }) as SVGSVGElement;
+    drawSymbol(el('g', { transform: 'translate(6 1)' }, s), kind, { stroke: 'currentColor', 'stroke-width': 1.5 }, 38, 26);
+    b.append(s, (GATES as any)[kind].name);
+    b.addEventListener('click', () => {
+      fill[picked] = kind;
+      picked = Object.keys(q.net.sockets).find((id) => !fill[id]) ?? picked;
+      touched();
+    });
+    tray.append(b);
+  }
+
+  function draw() {
+    drawCircuit(svg, q.shape, {
+      fill, inputs, picked,
+      onInput: (n: string) => { inputs[n] ^= 1; draw(); },
+      onSocket: (id: string) => { picked = id; draw(); },
+    });
+    tray.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(fill[picked] === b.dataset.gate)));
+    const lamps = Object.keys(q.net.out), mine = graded ? table(q.net, fill) : null;
+    tt.innerHTML = `<caption class="sr-only">What the circuit should do${mine ? ', and what yours does' : ''}</caption><thead><tr>${q.net.in.map((n: string) => `<th class="a">${n}</th>`).join('')}${lamps.map((l) => `<th class="y">${l}</th>${mine ? '<th>yours</th>' : ''}`).join('')}</tr></thead><tbody>${q.want.map((row: any, i: number) => {
+      const at = Object.entries(row.in).every(([k, v]) => inputs[k] === v), bad = graded?.bad?.includes(i);
+      return `<tr class="${bad ? 'bad' : at ? 'at' : ''}">${Object.values(row.in).map((v) => `<td>${v}</td>`).join('')}${lamps.map((l) => `<td class="y">${row.out[l]}</td>${mine ? `<td class="${mine[i].out[l] !== row.out[l] ? 'got' : ''}">${mine[i].out[l]}</td>` : ''}`).join('')}</tr>`;
+    }).join('')}</tbody>`;
+  }
+  function touched() { graded = null; drill.touched(); draw(); }
+
+  const drill = mountDrill({
+    makers, check,
+    show(round: any) {
+      q = { ...round, net: (SHAPES as any)[round.shape] };
+      fill = {}; graded = null;
+      inputs = Object.fromEntries(q.net.in.map((n: string) => [n, 0]));
+      picked = Object.keys(q.net.sockets)[0];
+      draw();
+    },
+    read: () => fill,
+    mark(_q: any, res: any) { if (res.blank) return; graded = res; if (res.row) inputs = { ...res.row }; draw(); },
+  });
+</script>

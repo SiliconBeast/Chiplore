@@ -99,7 +99,7 @@ Flip-flops with no reset or initial value start at X, so a missing reset shows u
 
 `set()` only stores the new value; nothing propagates until `settle()`. `getInt()` returns `null` if any bit is X. The cocotb backend (`src/lib/coco/sim-backend.js`) relies on both, and a test pins them.
 
-`settle()` propagates changes and fires every flip-flop whose clock moved in its active direction since the last settle, then repeats until nothing new fires. That handles gated and divided clocks (a ripple counter works). All flip-flops that fire together sample D before any of them update.
+`settle()` propagates changes and fires every flip-flop whose clock moved in its active direction since the last settle, then repeats until nothing new fires. That handles gated and divided clocks (a ripple counter works). All flip-flops that fire together sample D before any of them update. Latches wait until the rest of the logic has settled, so one that closes in the same instant its data changes keeps the old data.
 
 ## Semantics
 

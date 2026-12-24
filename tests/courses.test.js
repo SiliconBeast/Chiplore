@@ -6,6 +6,7 @@ import { courses, roadmaps, skillId } from '../src/data/courses.js';
 import { capstones } from '../src/data/capstones.js';
 import { tracks } from '../src/data/tracks.js';
 import { cards } from '../src/data/review.js';
+import { drills } from '../src/data/drills.js';
 
 const root = new URL('../src/', import.meta.url);
 const files = (dir) => readdirSync(new URL(dir, root), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.mdx?$/.test(f.name)).map((f) => `${f.parentPath}/${f.name}`);
@@ -46,4 +47,43 @@ test('roadmap projects point at capstones and lessons that exist', () => {
     if (kind === 'capstones') assert.ok(capstones.some((c) => c.slug === a), p.href);
     else assert.ok(existsSync(new URL(`content/lessons/${a}/${b}.mdx`, root)), p.href);
   }
+});
+
+/** Skills with something to pass: a no-code exercise, a graded problem, a gym problem or a capstone stage. */
+function earnable() {
+  const out = new Set(drills.map((d) => d.skill));
+  const list = (text) => JSON.parse((text.match(/^skills: (\[.*\])$/m)?.[1] ?? '[]').replace(/'/g, '"'));
+  for (const f of ['content/problems', 'content/gym', 'content/capstones'].flatMap(files)) {
+    const text = readFileSync(f, 'utf8'), own = list(text);
+    const track = tracks.find((t) => t.id === text.match(/^track: (\S+)$/m)?.[1]);
+    for (const s of own.length ? own : track?.skills ?? []) out.add(s);
+  }
+  for (const s of capstones.flatMap((c) => c.skills ?? [])) out.add(s);
+  return out;
+}
+
+test('every digital logic skill has an exercise that can earn it', () => {
+  const can = earnable(), skills = courses.find((c) => c.slug === 'digital-logic').units.flatMap((un) => un.skills);
+  assert.deepEqual(skills.filter((s) => !can.has(s)), []);
+});
+
+test('each no-code exercise has a page, and is in the unit that teaches its skill', () => {
+  const units = courses.find((c) => c.slug === 'digital-logic').units;
+  for (const d of drills) {
+    assert.ok(existsSync(new URL(`pages/practice/${d.id}.astro`, root)), d.id);
+    const un = units[d.unit - 1];
+    assert.ok(un.skills.includes(d.skill), `${d.id}: ${d.skill} isn't in unit ${d.unit}`);
+    assert.equal(un.items.find((it) => it.href === `/practice/${d.id}/`)?.title, d.title);
+  }
+});
+
+test('course pages link to lessons, problems and gym problems that exist', () => {
+  const missing = courses.flatMap((c) => c.units ?? []).flatMap((un) => un.items).filter((it) => {
+    const [, kind, ...rest] = (it.href ?? '').split('/').filter((x, i) => x || !i);
+    if (kind === 'learn') return !existsSync(new URL(`content/lessons/${rest.join('/')}.mdx`, root));
+    if (kind === 'gym' && rest.length) return !existsSync(new URL(`content/gym/${rest[0]}.md`, root));
+    if (kind === 'practice') return !(existsSync(new URL(`content/problems/${rest.join('/')}.md`, root)) || drills.some((d) => d.id === rest[0]));
+    return false;
+  });
+  assert.deepEqual(missing.map((it) => it.href), []);
 });

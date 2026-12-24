@@ -81,6 +81,7 @@ const lock = glyph(2);
 
 <script>
   import { record } from '../../scripts/progress.js';
+  import { markSolved } from '../../scripts/practice-store.js';
   const root = document.querySelector<HTMLElement>('[data-practice]')!;
   const ANSWER = [0, 1, 1, 0, 0, 0, 1, 0];
   const q = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -112,6 +113,7 @@ const lock = glyph(2);
     checked = true;
     const n = render();
     record('the-d-flip-flop', { kind: 'practice', ok: n === 0 });
+    if (n === 0) markSolved('draw-the-waveform');
   });
   const hintBtn = root.querySelector<HTMLButtonElement>('[data-hint-btn]')!;
   hintBtn.addEventListener('click', () => {

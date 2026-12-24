@@ -46,6 +46,11 @@ test('a mux with its inputs the wrong way round: "crossed"', async () => {
   assert.deepEqual(patterns(other), [null]);
 });
 
+test('a missing case: the note says latch, and the check that fails is the unused mode', async () => {
+  const r = await judge(P['fan-control'], swap('fan-control', "always @(*) begin want = 1'b0; case (mode)", "always @(*) begin case (mode) 2'd0: want = 1'b0;"), sim);
+  assert.match(titles(r), /latch/);
+});
+
 test('no reset: "x"', async () => {
   const code = swap('register-with-reset', "if (rst)     q <= 8'd0;\n      else if (en) q <= d;", 'if (en) q <= d;');
   const r = await judge(P['register-with-reset'], code, sim);
@@ -123,6 +128,19 @@ test('extra output port is reported', async () => {
 // ---- the interview set: one classic wrong answer (or two) per problem.
 // [slug, what's wrong, from, to, the check that must fail, pattern the judge should name (optional)]
 const WRONG = [
+  ['two-digits', 'digits the wrong way round', '.digit (value[7:4]), .blank (value[7:4] == 4\'d0), .seg (hi) ); hex7 right ( .digit (value[3:0]), .blank (1\'b0), .seg (lo)', '.digit(value[7:4]), .blank(1\'b0), .seg(lo) ); hex7 right ( .digit(value[3:0]), .blank(1\'b0), .seg(hi)', 'Both digits', 'swapped'],
+  ['two-digits', 'leading zero stays lit', "value[7:4] == 4'd0", "1'b0", 'No zero in front'],
+  ['two-digits', 'a port left out', ".blank (1'b0), .seg (lo)", '.seg(lo)', 'Both digits', 'x'],
+  ['swap-registers', 'blocking assignments', 'a <= b; b <= a;', 'a = b; b = a;', 'Trades places', 'stuck'],
+  ['swap-registers', 'swap beats load', 'if (load) begin', 'if (load && !swap) begin', 'load wins'],
+  ['fan-control', 'no answer for mode 3', "always @(*) begin want = 1'b0; case (mode)", "always @(*) begin case (mode) 2'd0: want = 1'b0;", 'Mode 3'],
+  ['fan-control', 'fan without a flip-flop', "always @(posedge clk) if (rst) fan <= 1'b0; else fan <= want;", 'always @(*) fan = want & ~rst;', 'Mode 0', 'early'],
+  ['fan-control', 'on at 30', "temp > 7'd30", "temp >= 7'd30", 'Mode 2'],
+  ['three-speeds', 'counter too narrow', '$clog2(N)-1:0', '1:0', 'The first ticks', 'stuck'],
+  ['three-speeds', 'one copy keeps the default', '#(.N(12))', '', 'The first ticks'],
+  ['blinky', 'flips once a second', 'HALF = 5', 'HALF = 10', 'Dark for the first', 'stuck'],
+  ['blinky', 'counts one too far', 'n == HALF - 1', 'n == HALF', 'Dark for the first', 'late'],
+  ['blinky', 'led is never reset', "n <= 0; led <= 1'b0;", 'n <= 0;', 'Reset keeps it dark', 'x'],
   ['barrel-rotate', 'shifts in zeros', '{s2[6:0], s2[7]}', "{s2[6:0], 1'b0}", 'Rotate left'],
   ['barrel-rotate', 'ignores the direction', 'right ? -amt : amt', 'amt', 'Rotate right'],
   ['saturating-add', 'wraps', '!sat ? s[7:0] : (s[8] ? -8\'sd128 : 8\'sd127)', 's[7:0]', 'Too big'],

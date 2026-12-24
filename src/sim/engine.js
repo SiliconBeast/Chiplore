@@ -67,6 +67,7 @@ export class Simulator {
     this.v = new Uint8Array(this.nbits).fill(X);
     this.fanout = Array.from({ length: this.nbits }, () => []);
     this.nodes = [];
+    this.latches = []; // the queue for latches; the one for everything else is this.queue
     this.ffs = [];
     this.nets = namedNets(netlist, name);
     this.byName = new Map(this.nets.map((n) => [n.name, n]));
@@ -103,8 +104,10 @@ export class Simulator {
     }
   }
 
+  // Latches wait until the logic in front of them has settled. When one closes at the same moment its data
+  // changes, it has to keep the old data, and which gate happens to be worked out first mustn't decide that.
   #schedule(node) {
-    if (!node.queued) { node.queued = true; this.queue.push(node); }
+    if (!node.queued) { node.queued = true; (node.latch ? this.latches : this.queue).push(node); }
   }
 
   #listen(node, idxs) {
@@ -202,7 +205,7 @@ export class Simulator {
     };
     for (const b of ff.q) if (b >= 0) this.driven[b] = 1;
     // The output node: state, overridden by async controls; latches pass D while open.
-    const node = { name: cname, type: cell.type, src, queued: false, ff: true, eval: () => [[ff.q, this.#ffOut(ff)]] };
+    const node = { name: cname, type: cell.type, src, queued: false, ff: true, latch: d.latch, eval: () => [[ff.q, this.#ffOut(ff)]] };
     const sens = [ff.arst, ff.aload].filter((x) => x !== null).map((b) => Int32Array.of(b));
     if (ff.set) sens.push(ff.set);
     if (ff.clr) sens.push(ff.clr);
@@ -273,7 +276,8 @@ export class Simulator {
   #drain() {
     let count = 0;
     const q = this.queue;
-    for (let head = 0; head < q.length; head++) {
+    for (let head = 0; head < q.length || this.latches.length; head++) {
+      if (head === q.length) q.push(this.latches.shift());
       const node = q[head];
       node.queued = false;
       if (++count > this.maxEvents) {

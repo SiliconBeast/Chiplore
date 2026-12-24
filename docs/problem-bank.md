@@ -45,7 +45,7 @@ Copy an existing file in the same track. Everything except the statement lives i
 ---
 title: Decade counter              # what the learner sees
 track: sequential                  # combinational | sequential | fsm | arbiters | memory | cdc
-order: 2                           # position in the track
+order: 2                           # position in the track. 2.5 fits between 2 and 3
 difficulty: easy                   # warmup | easy | medium | hard
 tags: [interview, counter]         # 'interview' puts it in the interview filter
 top: dec_count                     # module name the learner must keep
@@ -73,6 +73,7 @@ debrief: |                         # shown after solving, with the reference
   What the solution teaches, in a paragraph or two.
 learn: { title: "The D flip-flop", href: "/learn/digital-logic/d-flip-flop/" }
 skills: ["Counters"]                # signal-lock skills a solve counts towards (default: the track's)
+boardClock: hz10                   # optional: the clock "Run it on a real board" starts with, from clockModes() in src/fpga/boards.js
 ---
 
 The statement, in Markdown. Say exactly what happens on reset, when outputs are checked, and what is not checked.

@@ -8,13 +8,12 @@ skill: Blocking vs non-blocking
 art: flipflop
 summary: "= and <= look almost the same and build different hardware. One rule keeps you safe, and here's why it works."
 next:
-  title: What a testbench does
-  href: /learn/verification/what-a-testbench-does/
+  title: "Practice: swap without a spare"
+  href: /practice/sequential/swap-registers/
 ---
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 import InSilicon from '../../../components/InSilicon.astro';
-import Hook from '../../../components/Hook.astro';
 import Verilog from '../../../components/sim/Verilog.astro';
 
 Here's a three-stage shift register: each clock, a bit moves one flop further along. Every serial link, delay line and synchronizer is one of these. Below are two versions that differ by one character per line. One builds three flip-flops in a chain. The other builds one flip-flop, and neither the compiler nor the simulator will warn you.
@@ -95,8 +94,6 @@ end
 ```
 
 Every right side is read before anything changes, so line order is irrelevant. That's what hardware is like: the three flops don't run "in order", they all exist at once. With `=`, line order changes the circuit, which is a sign you're describing steps rather than structure.
-
-<Hook kind="problem" id="nb-swap" title="Swap two registers every clock without a temporary variable" />
 
 <InSilicon>
 The SystemVerilog standard defines this precisely as **scheduling regions**. In each time step, the simulator first runs every process that's ready, evaluating right-hand sides of non-blocking assignments and storing the results. Only when nothing is left to run does it move to the NBA region and apply all those stored updates.[^ieee1800] Every simulator, from Icarus to the commercial ones, follows the same order, which is why `<=` behaves the same everywhere.

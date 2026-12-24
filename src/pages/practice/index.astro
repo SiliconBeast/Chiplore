@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import DailyRow from '../../components/DailyRow.astro';
 import { tracks, difficulties, topics } from '../../data/tracks.js';
+import { drills } from '../../data/drills.js';
 import { u, REPO } from '../../lib/url.js';
 
 const all = (await getCollection('problems')).sort((a, b) => a.data.order - b.data.order);
@@ -31,18 +32,34 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
   <section class="wrap" aria-label="Before you start">
     <DailyRow />
-    <a class="row-link warm" href={u('/practice/draw-the-waveform/')}>
-      <span class="idx">00</span>
-      <span class="grow"><span class="ptitle">Warm up: draw the waveform</span><span class="psum quiet">No code. Click the clock cycles to predict what a flip-flop does.</span></span>
-      <span class="meta mono">WARM-UP</span>
-      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-    </a>
     <a class="row-link" href={u('/gym/')}>
       <span class="idx">{'>>'}</span>
       <span class="grow"><span class="ptitle">The debugging gym</span><span class="psum quiet">The design is already written, and it's wrong. Trace the waves back to the bug, or write the test that catches it.</span></span>
       <span class="meta mono">{gym} PROBLEMS</span>
       <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
     </a>
+  </section>
+
+  <section class="wrap track" data-drills aria-labelledby="t-drills">
+    <div class="track-head">
+      <span class="sec-num"><b>00</b> / {pad(byTrack.length)}</span>
+      <h2 class="h2" id="t-drills">No code yet</h2>
+      <p class="muted" style="margin: 8px 0 0; max-width: 560px">Switches, sockets, transistors and waves. A few short rounds each, and nearly all of them deal new numbers every time. Start here if you've never written Verilog.</p>
+    </div>
+    <ol class="plist">
+      {drills.map((d, i) => (
+        <li>
+          <a class="row-link" href={u(`/practice/${d.id}/`)}>
+            <span class="idx">{pad(i + 1)}</span>
+            <span class="grow"><span class="ptitle">{d.title}</span><span class="psum quiet">{d.summary}</span></span>
+            <span class="meta mono">WARM-UP</span>
+            <span class="mark" role="img" data-solved-mark={d.id} aria-label="Not solved yet">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
   </section>
 
   {byTrack.map((t, ti) => (
@@ -92,7 +109,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
   .lvl:hover { color: var(--text); }
   .lvl[aria-pressed="true"] { color: var(--link); }
   .shown { margin-left: auto; }
-  .warm { margin-top: 8px; }
   .track { margin-top: 64px; }
   .track-head { margin-bottom: 14px; }
   .plist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
@@ -143,6 +159,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
       total += shown;
     });
     const on = !!(picked.topic || picked.level);
+    document.querySelector<HTMLElement>('[data-drills]')!.hidden = on; // they have no topic or level of their own
     note.textContent = on ? `Showing ${total} of ${document.querySelectorAll('li[data-tags]').length}` : '';
     none.hidden = total > 0;
   }

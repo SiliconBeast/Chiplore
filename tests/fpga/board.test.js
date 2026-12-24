@@ -3,6 +3,7 @@
 // a real build for each board with the same tools the browser uses.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { elaborate, simulate } from '../../src/sim/index.js';
 import { BOARDS } from '../../src/fpga/boards.js';
 import { autoMap, makeWrapper, findClock } from '../../src/fpga/wrap.js';
@@ -73,10 +74,15 @@ test('build script: writes every file and the same tool flags', () => {
   const sh = buildScript({ files: { 'counter.v': COUNTER, ...w.files }, board: BOARDS.icebreaker, constraints: 'chiplore.pcf' });
   assert.match(sh, /cat > counter\.v <<'CHIPLORE_EOF'/);
   assert.match(sh, /nextpnr-ice40 --up5k --package sg48 --json chiplore\.json --pcf chiplore\.pcf/);
-  assert.match(sh, /openFPGALoader -b icebreaker -f chiplore\.bin/);
+  assert.match(sh, /openFPGALoader -b ice40_generic -f chiplore\.bin/);
   const tricky = buildScript({ files: { 'a.v': '// CHIPLORE_EOF\nmodule a; endmodule' }, board: BOARDS.tangnano9k, constraints: 'chiplore.cst' });
   assert.match(tricky, /<<'CHIPLORE_EOF_'/);
   assert.match(tricky, /gowin_pack -d GW1N-9C -o chiplore\.fs/);
+});
+
+test('openFPGALoader knows both boards by the name we give it', () => {
+  const wasm = fs.readFileSync(new URL('../../node_modules/@yowasp/openfpgaloader/gen/openFPGALoader.wasm', import.meta.url));
+  for (const b of Object.values(BOARDS)) assert.ok(wasm.includes(`\0${b.loader.board}\0`), `${b.loader.board} is not a board in openFPGALoader`);
 });
 
 test('filterTar keeps only the chip databases we ship', () => {

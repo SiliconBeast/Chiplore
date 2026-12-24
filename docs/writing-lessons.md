@@ -10,7 +10,7 @@ How lessons should read, look and cite. CONTRIBUTING.md has the mechanics (front
    `$t_{cq} + t_{logic} + t_{su} \le T_{clk}$`. Put each display equation on its own lines with `$$`. Define every symbol right after.
 4. **A worked number.** Plug in realistic values and get an answer in ns, mW or MHz. Learners trust a rule once they've seen it give a number.
 5. **In real silicon.** An `<InSilicon>` block: how shipping chips, tools or teams actually handle this. It must be specific and cited.
-6. **Do something.** At least one `<Quiz>`. Add `<Hook kind="problem">` or `<Hook kind="sim">` where a graded problem or real simulation belongs.
+6. **Do something.** At least one `<Quiz>`. Add `<Hook kind="problem">` or `<Hook kind="sim">` where a graded problem or real simulation belongs. If the lesson's skill has its own exercise, make it the `next` page.
 7. **Sources.** Markdown footnotes (`[^1]`) render as a Sources list at the bottom.
 
 ### Verilog inside a lesson
