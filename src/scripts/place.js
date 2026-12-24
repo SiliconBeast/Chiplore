@@ -33,15 +33,15 @@ export function track() {
   document.querySelector('[data-lesson-next]')?.addEventListener('click', () => mark('done', path));
 }
 
+const finished = (done) => new Set([...Object.keys(done), ...earlier(solved(), passed())]);
+
+/** Every page finished so far, as paths ('/learn/x/y/'). */
+export const donePages = () => finished(load().done);
+
 /** What to offer next in a course, given its pages in order. See upNext() in src/lib/place.js. */
 export function next(hrefs) {
   const { opened, done } = load();
   let from = '';
   try { from = local(JSON.parse(localStorage.getItem('chiplore:placement:v1') || 'null')?.href || '/'); } catch { /* no quiz taken */ }
-  return upNext(hrefs, opened, new Set([...Object.keys(done), ...earlier(solved(), passed())]), from);
-}
-
-/** Forget everything (the "Clear it" link on the review page). */
-export function clearPlace() {
-  try { localStorage.removeItem(KEY); } catch { /* nothing to do */ }
+  return upNext(hrefs, opened, finished(done), from);
 }

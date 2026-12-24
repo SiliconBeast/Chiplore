@@ -44,7 +44,7 @@ phases:
   - { name: "Neither", cycles: 6, set: { wgray: { seq: [1, 3, 2, 6, 8, 12] }, rgray: { seq: [0, 0, 1, 3, 24, 0] } } }
   - { name: "Random pointers", cycles: 2000, set: { wgray: random, rgray: random } }
 payoff: { kind: fifo, show: flags }
-skills: ["Async FIFOs", "Clock-domain crossing"]
+skills: ["Async FIFOs", "Multi-bit crossings"]
 debrief: |
   This is the comparison at the heart of the classic async FIFO design, and the reason it's worth learning to see through Gray code instead of converting back. Converting a Gray pointer to binary takes a chain of XORs as long as the pointer, sitting right in the path that decides whether the writer may write. Comparing in Gray is one equality check.
 

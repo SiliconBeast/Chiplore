@@ -6,7 +6,7 @@ difficulty: hard
 tags: [interview, cache, memory]
 top: lru4
 clock: clk
-skills: ["Registers"]
+skills: ["Associativity"]
 summary: Four cache ways, and the job of knowing which one to throw out.
 ports:
   - { name: clk, dir: in, about: "Clock" }

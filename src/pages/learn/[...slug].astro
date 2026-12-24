@@ -73,7 +73,7 @@ const here = `/learn/${entry.id}/`;
   .side-list a, .side-list .planned { display: flex; flex-direction: column; gap: 2px; padding: 10px 0 10px 12px; border-bottom: 1px solid var(--line); color: var(--text2); font-size: 15px; }
   .side-list a:hover { color: var(--text); text-decoration: none; }
   .side-list a[aria-current="page"] { color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
-  .side-list .planned { color: #5E6A7D; }
+  .side-list .planned { color: var(--text3); }
   .side-list span.quiet { font-size: 12px; text-transform: capitalize; }
   .side-skill { margin-top: 28px; }
   .lesson { max-width: 740px; }
@@ -96,6 +96,7 @@ const here = `/learn/${entry.id}/`;
   .prose :global(table) { margin: 20px 0 0; border-collapse: collapse; font-size: 16px; }
   .prose :global(th) { font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); text-align: left; padding: 8px 18px 8px 0; border-bottom: 1px solid var(--line2); }
   .prose :global(td) { padding: 8px 18px 8px 0; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 15px; }
+  @media (max-width: 640px) { .prose > :global(table) { display: block; overflow-x: auto; } }
   /* Citations: GFM footnotes become a "Sources" list at the end. */
   .prose :global(sup a) { font-family: var(--mono); font-size: 12px; text-decoration: none; padding: 0 1px; }
   .prose :global(.footnotes) { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.6; color: var(--text2); }

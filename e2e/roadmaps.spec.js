@@ -41,3 +41,13 @@ test('the climb stands up in 3D, follows the tabs, and a step opens its stage', 
   await page.mouse.click(box.x + 40, box.y - 30); // the step just above its name
   await expect(page.locator('#panel-hw [data-stage]', { hasText: 'Schematics' })).toBeFocused();
 });
+
+test('projects open the build they describe, and interview prep opens those problems', async ({ page }) => {
+  await page.goto('roadmaps/');
+  const panel = page.locator('#panel-rtl');
+  await expect(panel.locator('.unit.planned')).toHaveText(/Low power/);
+  await expect(panel.locator('.projects a').first()).toHaveAttribute('href', /\/capstones\/serial-console\/$/);
+  await panel.getByRole('link', { name: /interview problems/ }).click();
+  await expect(page).toHaveURL(/practice\/#interview$/);
+  await expect(page.getByRole('button', { name: 'Interview prep' })).toHaveAttribute('aria-pressed', 'true');
+});

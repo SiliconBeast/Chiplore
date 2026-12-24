@@ -6,6 +6,7 @@ difficulty: easy
 tags: [interview, handshake, counter, flow-control]
 top: credits
 clock: clk
+skills: ["Ready and valid", "Counters"]
 summary: When ready takes too long to arrive, count the free slots on your own side instead.
 ports:
   - { name: clk, dir: in, about: "Clock" }

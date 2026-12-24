@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from 'astro:content';
+import 'katex/dist/katex.min.css';
 import Base from '../../../layouts/Base.astro';
 import ChipNote from '../../../components/ChipNote.astro';
 import { capstoneBySlug, refLibrary, stageSlug } from '../../../data/capstones.js';
@@ -49,7 +50,7 @@ const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id
       <a class="quiet back" href={u(`/capstones/${d.capstone}/`)} data-pagefind-ignore>← {cap.title}</a>
       <ol class="stages" aria-label="Stages" data-pagefind-ignore>
         {same.map((s) => (
-          <li><a href={href(s)} data-stage-mark={s.id} aria-current={s.id === entry.id ? 'step' : undefined} aria-label={`Stage ${s.data.stage}: ${s.data.title}`}>{String(s.data.stage).padStart(2, '0')}</a></li>
+          <li><a href={href(s)} data-stage-mark={s.id} aria-current={s.id === entry.id ? 'step' : undefined} aria-label={`${String(s.data.stage).padStart(2, '0')}, ${s.data.title}`}>{String(s.data.stage).padStart(2, '0')}</a></li>
         ))}
       </ol>
       <p class="kicker" style="font-size: 14px; margin-top: 20px" data-pagefind-ignore>Stage {d.stage} of {same.length}</p>

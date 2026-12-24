@@ -5,8 +5,8 @@ export const tracks = [
   { id: 'combinational', skills: ['Combinational circuits'], title: 'Combinational logic', blurb: 'No clock, no memory. Inputs in, outputs out, settled before you blink.' },
   { id: 'sequential', skills: ['Registers'], title: 'Registers and counters', blurb: 'Flip-flops, resets and enables. Everything that remembers starts here.' },
   { id: 'fsm', skills: ['States and transitions'], title: 'State machines', blurb: 'Detectors, controllers and a serial port. Name your states well and the rest follows.' },
-  { id: 'arbiters', skills: [], title: 'Arbiters and handshakes', blurb: 'Who goes next, and how data moves between blocks without getting lost.' },
-  { id: 'memory', skills: [], title: 'Memories and FIFOs', blurb: 'Register files, caches and the FIFO every interviewer asks about.' },
+  { id: 'arbiters', skills: ['Ready and valid'], title: 'Arbiters and handshakes', blurb: 'Who goes next, and how data moves between blocks without getting lost.' },
+  { id: 'memory', skills: ['Registers'], title: 'Memories and FIFOs', blurb: 'Register files, caches and the FIFO every interviewer asks about.' },
   { id: 'cdc', skills: ['Synchronizers'], title: 'Crossing clock domains', blurb: 'Synchronizers, Gray code and an async FIFO, some of them on two real clocks.' },
 ];
 

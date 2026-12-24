@@ -7,6 +7,19 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 export const solved = () => read(SOLVED, {});
 export const isSolved = (id) => !!solved()[id];
+/** Tick the solved problems in a list, and count them. Runs again when the back button brings the list back from memory. */
+export function markList() {
+  window.addEventListener('pageshow', () => {
+    const s = solved();
+    const marks = [...document.querySelectorAll('[data-solved-mark]')];
+    for (const el of marks) {
+      const done = !!s[el.dataset.solvedMark];
+      el.classList.toggle('is-solved', done);
+      el.setAttribute('aria-label', done ? 'Solved' : 'Not solved yet');
+    }
+    document.querySelector('[data-solved-count]').textContent = String(marks.filter((el) => el.classList.contains('is-solved')).length);
+  });
+}
 export function markSolved(id) {
   const s = solved();
   const first = !s[id];

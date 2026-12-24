@@ -13,7 +13,7 @@ const presets = [['Short', '0'], ['25 Ω', '25'], ['50 Ω', '50'], ['100 Ω', '1
     <span class="status mono" data-status role="status">ideal model · ngspice not loaded</span>
   </div>
 
-  <svg class="scene" viewBox="0 0 640 150" role="img" aria-label="Voltage along the line over time" data-scene>
+  <div class="wide-fig"><svg class="scene" viewBox="0 0 640 150" role="img" aria-label="Voltage along the line over time" data-scene>
     <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="11" fill="#8A94A6">
       <path d="M80 110H560" stroke="#3A4A5E" stroke-width="1.5" />
       <path d="M80 126H560" stroke="#273242" stroke-width="1.5" />
@@ -31,7 +31,7 @@ const presets = [['Short', '0'], ['25 Ω', '25'], ['50 Ω', '50'], ['100 Ω', '1
       <circle r="3.5" fill="#9DB8FF" cx="80" cy="110" data-dot-a />
       <circle r="3.5" fill="#62D6A2" cx="560" cy="110" data-dot-b />
     </g>
-  </svg>
+  </svg></div>
 
   <div class="knobs">
     <div class="knob">
@@ -53,7 +53,7 @@ const presets = [['Short', '0'], ['25 Ω', '25'], ['50 Ω', '50'], ['100 Ω', '1
       <p class="caps"><span style="color: var(--blue)">near end</span> · <span style="color: var(--link)">far end</span> · from ngspice</p>
       <button type="button" class="btn go sm" data-sim>Simulate in ngspice</button>
     </div>
-    <svg class="plot" viewBox="0 0 640 170" role="img" aria-label="Voltage at both ends of the line against time, from ngspice" data-plot>
+    <div class="wide-fig"><svg class="plot" viewBox="0 0 640 170" role="img" aria-label="Voltage at both ends of the line against time, from ngspice" data-plot>
       <g data-grid stroke="#1F2937"></g>
       <g data-yl font-family="Geist Mono Variable, Geist Mono, monospace" font-size="10" fill="#8A94A6"></g>
       <path data-va fill="none" stroke="#9DB8FF" stroke-width="1.8" />
@@ -61,9 +61,9 @@ const presets = [['Short', '0'], ['25 Ω', '25'], ['50 Ω', '50'], ['100 Ω', '1
       <path data-cursor d="M40 6V150" stroke="#E7A93A" stroke-width="1" />
       <text data-empty x="340" y="84" text-anchor="middle" font-family="Geist Variable, Geist, sans-serif" font-size="13" fill="#8A94A6">Runs the real circuit in ngspice, compiled to WebAssembly. About 6 MB, once.</text>
       <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="10" fill="#8A94A6">
-        {[0, 2, 4, 6, 8, 10].map((n) => <text x={40 + n * 59} y="166" text-anchor="middle">{n}{n === 10 ? ' ns' : ''}</text>)}
+        {[0, 2, 4, 6, 8, 10].map((n) => <text x={n === 10 ? 640 : 40 + n * 59} y="166" text-anchor={n === 10 ? 'end' : 'middle'}>{n}{n === 10 ? ' ns' : ''}</text>)}
       </g>
-    </svg>
+    </svg></div>
     <div class="scrub">
       <button type="button" class="btn sm" data-play aria-pressed="true">Pause</button>
       <label class="sr-only" for="t-range">Time</label>

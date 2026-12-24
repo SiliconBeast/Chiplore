@@ -17,11 +17,14 @@ export const KINDS = {
   check: SIMULATED, //  a quick in-lesson question
   practice: SYNTHESIZED, // an exercise (draw the waveform, build a mux)
   lab: SYNTHESIZED, //  a lab with tests
-  quiz: VERIFIED, //    the unit quiz
-  test: VERIFIED, //    the unit test (also a step toward Taped out, see below)
+  quiz: VERIFIED, //    a unit quiz (none yet)
+  test: VERIFIED, //    a unit test (none yet; also a step toward Taped out, see below)
   placement: SYNTHESIZED, // the starting quiz (/start/): counts like a practice, so review checks it soon after
-  review: NONE, //      a spaced review: refreshes the lock, can complete Taped out
+  review: NONE, //      a spaced review: refreshes the lock, and is how most skills reach Verified and Taped out
 };
+
+/** Results that say you still have it, when they land at review time. A one-question check and the starting quiz are too easy to guess. */
+const PROVES = new Set(['practice', 'lab', 'quiz', 'test', 'review']);
 
 /** Review gaps in days. A clean review climbs one rung; a miss drops two. */
 export const LADDER = [2, 5, 12, 21, 45, 90, 180];
@@ -29,12 +32,12 @@ export const LADDER = [2, 5, 12, 21, 45, 90, 180];
 /** The eye blurs after three weeks, or after the current gap if that's longer (a skill that has stuck earns some slack). */
 export const DRIFT_DAYS = 21;
 
-/** Taped out needs the unit test passed, then a clean review at least this long after it. */
+/** Taped out needs one pass that held up at review time, then another at least this long after it. */
 export const TAPE_GAP_DAYS = 7;
 
 const HISTORY = 24;
 
-/** A blank record. */
+/** A blank record. `tested` is when the skill was Verified, or a unit test passed: the Taped out clock starts there. */
 export function blank() {
   return { level: NONE, step: 0, last: 0, due: 0, tested: 0, lapses: 0, reviews: 0, log: [] };
 }
@@ -128,11 +131,15 @@ export function apply(raw, result, now = Date.now()) {
       // Reviewing early is fine, it just doesn't climb.
       const counts = wasDue || wasDrifting;
       if (counts && s.last) s.step = Math.min(LADDER.length - 1, s.step + 1);
+      // Verified: you passed it, left it alone, and passed it again. Taped out: the same again a week or more later.
+      if (counts && PROVES.has(kind)) {
+        if (s.level === SYNTHESIZED) s.level = VERIFIED;
+        else if (s.level === VERIFIED && s.tested && now - s.tested >= TAPE_GAP_DAYS * DAY) s.level = TAPED;
+        if (!s.tested) s.tested = now;
+      }
       if (kind === 'review') s.reviews += 1;
       s.last = now;
       s.due = now + LADDER[s.step] * DAY;
-      // Taped out: unit test passed, and a clean review a week or more after it.
-      if (kind === 'review' && s.tested && now - s.tested >= TAPE_GAP_DAYS * DAY && s.level >= VERIFIED) s.level = TAPED;
     } else if (s.last && (kind === 'review' || wasDue || wasDrifting)) {
       // A miss at review time pulls the next review closer. The colour stays; the lock doesn't refresh.
       // Failing while you're still practising (not due yet) is just learning, so it isn't counted.

@@ -11,7 +11,7 @@ const x50 = X0 + Math.LN2 * SX;
 const y50 = Y0 - SY / 2;
 ---
 <figure class="fig">
-  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Output voltage rising towards VDD along an exponential curve. It crosses half of VDD at 0.69 RC, which is the gate's delay.">
+  <div class="wide-fig"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Output voltage rising towards VDD along an exponential curve. It crosses half of VDD at 0.69 RC, which is the gate's delay.">
     <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
       <path d={`M${X0} ${Y0}H${W - 10}M${X0} ${Y0}V12`} stroke="#3A4A5E" stroke-width="1"></path>
       <path d={`M${X0} ${Y0 - SY}H${W - 10}`} stroke="#273242" stroke-width="1" stroke-dasharray="3 4"></path>
@@ -24,7 +24,7 @@ const y50 = Y0 - SY / 2;
       <circle cx={x50} cy={y50} r="4" fill="#F2B35A"></circle>
       <text x={x50 + 10} y={y50 + 22} fill="#F2B35A">t = 0.69 RC · the gate's delay</text>
     </g>
-  </svg>
+  </svg></div>
   <figcaption>The output of a gate is a capacitor filling through a resistor. Downstream gates flip near the halfway mark, so that's where we measure delay.</figcaption>
 </figure>
 <style>

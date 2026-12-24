@@ -6,6 +6,7 @@ difficulty: hard
 tags: [interview, arbiter, fairness]
 top: rr_arb
 clock: clk
+skills: ["Combinational circuits", "Registers"]
 summary: Same four requesters, but everyone gets a turn.
 ports:
   - { name: clk, dir: in, about: "Clock" }

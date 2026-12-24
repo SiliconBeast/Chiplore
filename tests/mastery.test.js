@@ -74,6 +74,24 @@ test('Taped out needs the unit test, then a clean review a week later', () => {
   assert.equal(r.level, TAPED);
 });
 
+test('Verified is a pass that still holds when the review comes due, on a card or on the practice itself', () => {
+  const fresh = run([['practice', true, 0], ['practice', true, 0.5], ['review', true, 1]]);
+  assert.equal(fresh.level, SYNTHESIZED); // early: nothing proved yet
+  for (const kind of ['review', 'practice', 'lab']) assert.equal(run([['practice', true, 0], [kind, true, 3]]).level, VERIFIED, kind);
+  // Guesses and shortcuts don't count: a quick in-lesson question, or the starting quiz taken again.
+  for (const kind of ['check', 'placement']) assert.equal(run([['practice', true, 0], [kind, true, 3]]).level, SYNTHESIZED, kind);
+  assert.equal(run([['practice', true, 0], ['review', false, 3]]).level, SYNTHESIZED);
+});
+
+test('Taped out is holding it again a week or more later, with no quiz or test involved', () => {
+  let r = run([['practice', true, 0], ['review', true, 3]]);
+  r = apply(r, { kind: 'review', ok: true }, T0 + 8 * DAY).record; // due, but only five days on
+  assert.equal(r.level, VERIFIED);
+  const out = apply(r, { kind: 'practice', ok: true }, T0 + 20 * DAY);
+  assert.equal(out.record.level, TAPED);
+  assert.equal(out.levelUp, true);
+});
+
 test('v1 records migrate', () => {
   const r = normalize({ level: 3, at: T0 });
   assert.equal(r.last, T0);

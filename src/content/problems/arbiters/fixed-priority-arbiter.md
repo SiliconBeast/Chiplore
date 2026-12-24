@@ -5,6 +5,7 @@ order: 1
 difficulty: easy
 tags: [interview, arbiter, one-hot]
 top: fp_arb
+skills: ["Combinational circuits"]
 summary: Four requesters, one shared resource, and a strict pecking order.
 ports:
   - { name: req, dir: in, width: 4, about: "Requests. Bit 0 has the highest priority" }

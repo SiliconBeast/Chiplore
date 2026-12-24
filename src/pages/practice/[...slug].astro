@@ -190,7 +190,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   .next-bar { border-top: 1px solid var(--line); }
   .next-bar .row-link { min-height: 64px; border-bottom: 0; }
   .next-bar .grow { flex: 1 1 auto; display: flex; flex-direction: column; }
-  @media (max-width: 1000px) { .lab { grid-template-columns: 1fr; } .problem { border-right: 0; border-bottom: 1px solid var(--line); } }
+  @media (max-width: 1000px) { .lab { grid-template-columns: minmax(0, 1fr); } .problem { border-right: 0; border-bottom: 1px solid var(--line); } }
 </style>
 
 <script>

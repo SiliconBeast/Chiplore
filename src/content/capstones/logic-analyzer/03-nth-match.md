@@ -95,7 +95,7 @@ phases:
   - { name: "Arming halfway through starts the count again", cycles: 80, set: { arm: { at: [0, 9] }, skip: 3, probe: { seq: [0, 1, 2, 4, 5, 6, 8] } } }
   - { name: "Random soak", cycles: 3000, set: { arm: { p: 0.02 }, probe: random, rd_addr: random, mask: { pick: [1, 2, 4, 8, 3, 12] }, value: 15, skip: { pick: [0, 1, 2, 3, 7] } } }
 payoff: { kind: analyzer, show: skip }
-skills: ["Rising-edge detector", "Counters"]
+skills: ["Clocks and edges", "Counters"]
 debrief: |
   This is how you catch the bug that only shows up on the 200th packet. A plain trigger stops at the first packet, every time, and the buffer is far too small to record all 200. Counting costs a few flip-flops, and it lets a tiny memory look at any moment you can describe. Bench analyzers take the same idea further with a list of steps: wait for this, then count that, then trigger on something else.
 

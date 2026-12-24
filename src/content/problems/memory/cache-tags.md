@@ -6,7 +6,7 @@ difficulty: medium
 tags: [interview, cache, memory]
 top: tags
 clock: clk
-skills: ["Registers"]
+skills: ["Direct-mapped caches", "Write policies"]
 summary: The part of a cache that decides. Eight lines, and three questions to ask on every access.
 ports:
   - { name: clk, dir: in, about: "Clock" }

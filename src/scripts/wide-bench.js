@@ -60,7 +60,7 @@ export function mountWideBench(root, { program = 'apart', cpu = 'two', knobs = [
     const done = run.insts.filter((i) => i.r <= at), started = new Map();
     for (const i of run.insts) if (i.x <= at) started.set(i.x, (started.get(i.x) ?? 0) + 1);
     const many = [...started.values()].filter((n) => n > 1).length;
-    tally.textContent = [`${en(done.length)} finished`, `${en(at + 1)} clocks`, now === 'one' ? '' : `${en(many)} ${many === 1 ? 'clock' : 'clocks'} started more than one`, `${(done.length / (at + 1)).toFixed(2)} per clock`].filter(Boolean).join('   ');
+    tally.textContent = [`${en(done.length)} finished`, `${en(at + 1)} ${at ? 'clocks' : 'clock'}`, now === 'one' ? '' : `${en(many)} ${many === 1 ? 'clock' : 'clocks'} started more than one`, `${(done.length / (at + 1)).toFixed(2)} per clock`].filter(Boolean).join('   ');
     let text = narrateWide(run, at, { order: now.endsWith('out') ? 'out' : 'in', slow: set.slow }), tone = '';
     if (at === last) {
       text = `${ran.done ? ends : 'That’s 1,500 instructions, so I stopped it there.'} ${en(run.clocks)} clocks${now === 'one' ? '' : `, and ${en(one.clocks)} one at a time`}.`;

@@ -59,3 +59,35 @@ test('two-clock problems say so and are not offered to a one-clock board', async
   await expect(page.locator('.problem')).toContainText('· clocked');
   await expect(page.locator('[data-send-board]')).toHaveCount(1);
 });
+
+test('the bank filters by topic and level, and the address remembers', async ({ page }) => {
+  await page.goto('practice/');
+  const rows = page.locator('li[data-tags]:visible');
+  const all = await rows.count();
+  await page.getByRole('button', { name: 'Hard', exact: true }).click();
+  await expect(page).toHaveURL(/#hard$/);
+  const hard = await rows.count();
+  expect(hard).toBeGreaterThan(0);
+  expect(hard).toBeLessThan(all);
+  await expect(page.locator('li[data-tags]:visible:not([data-difficulty="hard"])')).toHaveCount(0);
+  await page.getByRole('button', { name: 'CDC', exact: true }).click();
+  await expect(page).toHaveURL(/#cdc,hard$/);
+  const both = await rows.count();
+  await expect(page.locator('[data-shown]')).toHaveText(`Showing ${both} of ${all}`);
+  await page.reload();
+  await expect(rows).toHaveCount(both);
+  await page.goto('practice/#counter,warmup');
+  await expect(page.getByText('No problem is both of those.')).toBeVisible();
+  await page.getByRole('button', { name: 'Show them all' }).click();
+  await expect(rows).toHaveCount(all);
+});
+
+test('arrow keys move between the result tabs', async ({ page }) => {
+  await page.goto('practice/combinational/decoder/');
+  await page.getByRole('tab', { name: 'Checks' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Waves' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Waves' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true');
+});

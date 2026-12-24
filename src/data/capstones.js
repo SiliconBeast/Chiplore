@@ -69,7 +69,7 @@ export const capstones = [
     blurb: 'A trigger that fires on the first cycle of a pattern, then a capture buffer that keeps what happened before it, and a way to skip to the match you actually want.',
     builds: 'A 4-channel logic analyzer: arm it, set a pattern, and read back 16 samples centred on the moment it matched, or on the third time it matched, or the tenth.',
     payoff: 'Aim your analyzer at a misbehaving bus on the page. It fires, and draws the glitch it caught along with everything that led up to it.',
-    skills: ['Rising-edge detector', 'Counters'],
+    skills: ['Clocks and edges', 'Counters'],
     level: 'Intermediate',
     hours: 2.5,
     board: {
@@ -103,7 +103,7 @@ export const capstones = [
     blurb: 'Gray-code pointers that are safe to send between clocks, full and empty flags worked out from them, a synchronizer, and then the whole FIFO.',
     builds: 'A 16-entry FIFO that carries bytes between two clocks with nothing in common, without losing or doubling one.',
     payoff: 'Two clocks run side by side on the page, each at a speed you set, and bytes travel through your FIFO from one to the other.',
-    skills: ['Async FIFOs', 'Clock-domain crossing'],
+    skills: ['Async FIFOs', 'Multi-bit crossings'],
     level: 'Advanced',
     hours: 3.5,
     board: {

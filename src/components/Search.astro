@@ -5,7 +5,7 @@
 import { u } from '../lib/url.js';
 const kinds = [['', 'All'], ['Lesson', 'Lessons'], ['Problem', 'Problems'], ['Course', 'Courses']];
 ---
-<button type="button" class="search-open" data-search-open aria-haspopup="dialog" aria-keyshortcuts="/ Control+K Meta+K">
+<button type="button" class="search-open" data-search-open aria-label="Search" aria-haspopup="dialog" aria-keyshortcuts="/ Control+K Meta+K">
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5L21 21"></path></svg>
   <span class="search-label">Search</span>
   <kbd>/</kbd>
@@ -86,6 +86,9 @@ const kinds = [['', 'All'], ['Lesson', 'Lessons'], ['Problem', 'Problems'], ['Co
       if (res === null || mine !== seq) return; // a newer keystroke took over
       let data = await Promise.all(res.results.slice(0, LIMIT).map((r) => r.data()));
       if (mine !== seq) return;
+      // A page called exactly what they typed comes first: "your chip" is that page, not the capstones that mention one.
+      const plain = (s: string) => s.toLowerCase().replace(/^the /, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      data.sort((a, b) => Number(plain(b.meta.title ?? '') === plain(q)) - Number(plain(a.meta.title ?? '') === plain(q)));
       // Pagefind shortens a word it doesn't know until something matches, down to one letter:
       // "zzqxv" would find a page about 'z'. If that's all there is, nothing was found.
       const marks = data.map((d) => [...d.excerpt.matchAll(/<mark>(.*?)<\/mark>/g)].map((m) => m[1].replace(/&\w+;|[^\p{L}\p{N}]/gu, '')));
@@ -158,7 +161,7 @@ const kinds = [['', 'All'], ['Lesson', 'Lessons'], ['Problem', 'Problems'], ['Co
 <style is:global>
   .search-open { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px 0 12px; border: 1px solid var(--line2); border-radius: 8px; background: transparent; color: var(--text2); font-size: 14px; cursor: pointer; transition: border-color var(--fast) var(--ease), color var(--fast) var(--ease); }
   .search-open:hover { color: var(--text); border-color: var(--line3); }
-  .search-open + .header-gh { margin-left: 0; }
+  .search-open ~ .header-gh { margin-left: 0; }
   html:not(.js) .search-open { display: none; }
   .search kbd, .search-open kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px solid var(--line2); border-radius: 4px; font-size: 11px; line-height: 16px; text-align: center; color: var(--text3); text-transform: none; }
 
@@ -194,7 +197,7 @@ const kinds = [['', 'All'], ['Lesson', 'Lessons'], ['Problem', 'Problems'], ['Co
   .search-foot kbd { margin-right: 4px; }
 
   @media (max-width: 760px) {
-    .search-open { padding: 0 10px; }
+    .search-open { height: 44px; padding: 0 13px; }
     .search-open .search-label, .search-open kbd { display: none; }
     dialog.search { margin-top: 12px; max-height: calc(100dvh - 24px); }
     .search-foot { display: none; }

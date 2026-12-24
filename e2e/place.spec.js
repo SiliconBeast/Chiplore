@@ -72,3 +72,22 @@ test('solving a practice first leaves the lessons before it up next, and clearin
   await page.goto('');
   await expect(carry(page)).toContainText('Start learning');
 });
+
+test('looking at the gym or the board page is not a place to carry on from', async ({ page }) => {
+  await page.goto('gym/');
+  await page.goto('board/');
+  await page.goto('');
+  await expect(carry(page)).toContainText('Start learning');
+  await expect(page.locator('[data-carry-where]')).toBeHidden();
+});
+
+test('a course page ticks what you have finished', async ({ page }) => {
+  await page.goto('courses/digital-logic/');
+  await expect(page.locator('[data-done]:visible')).toHaveCount(0);
+  await page.goto('learn/digital-logic/logic-gates/');
+  await page.locator('[data-lesson-next]').click();
+  await expect(page).toHaveURL(/binary-numbers\/$/);
+  await page.goto('courses/digital-logic/');
+  await expect(page.locator('[data-done]:visible')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /What a logic gate really is.*Done/ })).toBeVisible();
+});

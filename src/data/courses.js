@@ -294,7 +294,7 @@ export const courses = [
       {
         title: 'Sign-off',
         skills: ['Static timing', 'DRC and LVS'],
-        items: [{ kind: 'lesson', title: 'Reading a timing report', href: '/learn/timing/reading-a-timing-report/', minutes: 14 }],
+        items: [{ kind: 'lesson', title: 'Reading a timing report', href: '/learn/timing/reading-a-timing-report/', minutes: 15 }],
       },
     ],
   },
@@ -329,7 +329,7 @@ export const courses = [
       {
         title: 'Synthesis',
         skills: ['What synthesis does', 'Standard cells', 'Area, timing, power'],
-        items: [{ kind: 'lesson', title: 'What synthesis does to your Verilog', href: '/learn/chip-design/what-synthesis-does/', minutes: 14 }],
+        items: [{ kind: 'lesson', title: 'What synthesis turns your code into', href: '/learn/chip-design/what-synthesis-does/', minutes: 12 }],
       },
       {
         title: 'Metastability and clock domains',
@@ -374,7 +374,7 @@ export const courses = [
       },
       {
         title: 'Layout',
-        skills: ['Placement', 'Routing', 'Power and decoupling'],
+        skills: ['Placing parts', 'Routing a board', 'Power and decoupling'],
         items: [{ kind: 'lesson', title: 'Where decoupling capacitors go, and why', minutes: 12 }],
       },
       {
@@ -437,73 +437,75 @@ export const courses = [
   },
 ];
 
+// units: skill names from the courses above, so each one links to where it's taught and fills in as you pass it.
+// planned: the ones no course teaches yet. They're shown, but not counted. (tests/courses.test.js)
 export const roadmaps = [
   {
-    id: 'rtl', name: 'RTL design', what: 'Writes the logic inside chips and FPGAs: datapaths, state machines, interfaces.',
-    projects: ['UART transmitter and receiver', 'A 5-stage RISC-V core on FPGA', 'Your own Tiny Tapeout design'],
+    id: 'rtl', name: 'RTL design', planned: ['Low power'], what: 'Writes the logic inside chips and FPGAs: datapaths, state machines, interfaces.',
+    projects: [{ name: 'UART transmitter and receiver', href: '/capstones/serial-console/' }, { name: 'A 5-stage RISC-V core', href: '/capstones/riscv-pipeline/' }, { name: 'Your own Tiny Tapeout design' }],
     interview: 'FIFOs, clock-domain crossing, FSM coding and timing questions come up most.',
     stages: [
       { name: 'Foundations', units: ['Logic gates', 'Truth tables', 'Combinational circuits'] },
-      { name: 'Memory and state', units: ['The D flip-flop', 'Counters', 'State machines'] },
+      { name: 'Memory and state', units: ['The D flip-flop', 'Counters', 'States and transitions'] },
       { name: 'Verilog for design', units: ['Modules and ports', 'always blocks', 'Parameters'] },
-      { name: 'Making it real', units: ['Synthesis', 'Static timing', 'Clock-domain crossing'] },
-      { name: 'Systems', units: ['Bus protocols: APB, AXI', 'Computer architecture', 'Low power'] },
+      { name: 'Making it real', units: ['What synthesis does', 'The timing equation', 'Synchronizers'] },
+      { name: 'Systems', units: ['Bus protocols', 'CPU pipelines', 'Low power'] },
     ],
   },
   {
     id: 'dv', name: 'Verification', what: 'Proves a design works before it is built, using testbenches, coverage and formal tools.',
-    projects: ['cocotb testbench for a FIFO', 'UVM environment for an APB slave', 'Formal proof of an arbiter'],
+    projects: [{ name: 'A scoreboard testbench for a FIFO', href: '/learn/verification/scoreboard-a-fifo/' }, { name: 'UVM environment for an APB slave' }, { name: 'Formal proof of an arbiter' }],
     interview: 'SystemVerilog OOP, constrained random, coverage and debugging a failing test.',
     stages: [
       { name: 'Foundations', units: ['Logic gates', 'The D flip-flop'] },
-      { name: 'Testbench basics', units: ['Self-checking tests', 'cocotb'] },
-      { name: 'SystemVerilog', units: ['Classes', 'Constrained random', 'Assertions'] },
-      { name: 'UVM', units: ['Agents and sequences', 'Scoreboards', 'Coverage'] },
-      { name: 'Formal', units: ['SymbiYosys', 'Proving properties'] },
+      { name: 'Testbench basics', units: ['Self-checking tests', 'cocotb basics'] },
+      { name: 'SystemVerilog', units: ['Classes', 'Constrained random', 'SVA basics'] },
+      { name: 'UVM', units: ['Sequences and agents', 'Reference models', 'Covergroups and bins'] },
+      { name: 'Formal', units: ['Properties', 'SymbiYosys'] },
     ],
   },
   {
     id: 'pd', name: 'Physical design', what: 'Turns a netlist into a real layout: placement, routing and timing closure.',
-    projects: ['Run RTL to GDS with OpenLane', 'Close timing on a small core'],
+    projects: [{ name: 'Run RTL to GDS with OpenLane' }, { name: 'Close timing on a small core' }],
     interview: 'Setup and hold, clock trees, congestion and reading timing reports.',
     stages: [
-      { name: 'Foundations', units: ['Logic gates', 'CMOS basics'] },
-      { name: 'Synthesis', units: ['Standard cells', 'Yosys'] },
-      { name: 'Layout', units: ['Floorplanning', 'Place and route'] },
+      { name: 'Foundations', units: ['Logic gates', 'CMOS gates'] },
+      { name: 'Synthesis', units: ['Standard cells', 'Synthesis'] },
+      { name: 'Layout', units: ['Floorplanning', 'Placement', 'Routing'] },
       { name: 'Sign-off', units: ['Static timing', 'DRC and LVS'] },
     ],
   },
   {
     id: 'fpga', name: 'FPGA', what: 'Builds systems on programmable chips, from video pipelines to soft CPUs.',
-    projects: ['HDMI output on a Tang Nano', 'RISC-V soft core with peripherals'],
+    projects: [{ name: 'A picture on a screen, from your own logic', href: '/capstones/video/' }, { name: 'RISC-V soft core with peripherals', href: '/capstones/riscv-soc/' }],
     interview: 'Resource usage, timing constraints and debugging on real hardware.',
     stages: [
       { name: 'Foundations', units: ['Logic gates', 'The D flip-flop'] },
       { name: 'Verilog', units: ['Modules and ports', 'always blocks'] },
       { name: 'Toolchain', units: ['Open toolchain', 'Pin constraints'] },
-      { name: 'Systems', units: ['UART transmitter', 'Video', 'Soft CPUs'] },
+      { name: 'Systems', units: ['UART transmitter', 'Video timing', 'Soft CPUs'] },
     ],
   },
   {
-    id: 'hw', name: 'Hardware (PCB)', what: 'Designs the boards chips live on: schematics, layout, power and bring-up.',
-    projects: ['A USB-powered microcontroller board', 'RF front-end with a bias tee'],
+    id: 'hw', name: 'Hardware (PCB)', planned: ['Ohm and Kirchhoff'], what: 'Designs the boards chips live on: schematics, layout, power and bring-up.',
+    projects: [{ name: 'A USB-powered microcontroller board' }, { name: 'RF front-end with a bias tee' }],
     interview: 'Decoupling, impedance, power budgets and how you debug a dead board.',
     stages: [
-      { name: 'Circuits', units: ['Ohm and Kirchhoff', 'Passives'] },
-      { name: 'Schematics', units: ['KiCad basics', 'Reading datasheets'] },
-      { name: 'Layout', units: ['Layout rules', 'Power and decoupling'] },
-      { name: 'Advanced', units: ['RF basics', 'Bring-up'] },
+      { name: 'Circuits', units: ['Ohm and Kirchhoff', 'RC and LC filters'] },
+      { name: 'Schematics', units: ['Symbols and nets', 'Reading datasheets'] },
+      { name: 'Layout', units: ['Traces and vias', 'Power and decoupling'] },
+      { name: 'Advanced', units: ['Characteristic impedance', 'Bring-up'] },
     ],
   },
   {
-    id: 'fw', name: 'Embedded', what: 'Writes the code that runs directly on microcontrollers and talks to hardware.',
-    projects: ['Bare-metal drivers for UART, SPI, I2C', 'A small RTOS-based sensor node'],
+    id: 'fw', name: 'Embedded', planned: ['RTOS basics', 'Low power'], what: 'Writes the code that runs directly on microcontrollers and talks to hardware.',
+    projects: [{ name: 'Bare-metal drivers for UART, SPI, I2C' }, { name: 'A small RTOS-based sensor node' }],
     interview: 'Pointers, volatile, interrupts and memory-mapped registers.',
     stages: [
-      { name: 'C for hardware', units: ['Bits and pointers'] },
+      { name: 'C for hardware', units: ['Bits and masks'] },
       { name: 'Bare metal', units: ['Memory-mapped I/O', 'Interrupts'] },
       { name: 'Drivers', units: ['UART', 'SPI', 'I2C'] },
-      { name: 'Systems', units: ['RTOS basics', 'Low power'] },
+      { name: 'Systems', units: ['DMA', 'RTOS basics', 'Low power'] },
     ],
   },
 ];

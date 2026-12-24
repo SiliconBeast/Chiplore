@@ -106,6 +106,8 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
     .role-row > span:first-child { flex: 1 1 calc(100% - 40px) !important; }
     .role-row > span.muted { flex: 1 1 calc(100% - 40px) !important; order: 3; }
   }
+  .two-col .row-link { padding: 12px 0; }
+  .two-col .row-link svg { flex: none; }
   .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); column-gap: 48px; margin-top: 24px; }
   .sect { border-top: 1px solid var(--line); padding: 80px 0; }
   .sect-title .sec-num { margin-bottom: 14px; }
@@ -117,6 +119,7 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
   .tagline { margin: 24px 0 0; font-size: 14px; letter-spacing: .06em; }
   .course-grid { margin-top: 48px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); gap: 40px 48px; }
   .course-card { display: flex; gap: 22px; align-items: flex-start; color: var(--text); text-decoration: none; }
+  .course-card > span { min-width: 0; }
   .course-card:hover { text-decoration: none; }
   .course-card:hover .course-name { text-decoration: underline; text-decoration-color: var(--line3); text-underline-offset: 4px; }
   .course-name { display: block; width: max-content; max-width: 100%; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }

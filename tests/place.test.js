@@ -32,6 +32,12 @@ test('a problem solved from the practice page does not skip the lessons before i
   assert.deepEqual(next({ [L[2]]: 9 }, [L[2]]), { href: L[0], at: 0, resume: false });
 });
 
+test('pages with nothing to pass never move the bookmark', () => {
+  const V = ['/learn/v/1/', '/gym/', '/board/', '/learn/v/2/'];
+  assert.deepEqual(upNext(V, { '/gym/': 9 }, new Set()), { href: V[0], at: 0, resume: false });
+  assert.deepEqual(upNext(V, { [V[0]]: 5, '/board/': 9 }, new Set([V[0]])), { href: '/gym/', at: 5, resume: false });
+});
+
 test('lessons finish on their questions, everything else on a pass', () => {
   assert.equal(finishes(L[0], { kind: 'check', ok: true }), true);
   assert.equal(finishes(L[0], { kind: 'check', ok: true }, false), false);

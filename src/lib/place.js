@@ -33,13 +33,14 @@ export function earlier(solved = {}, stages = {}) {
  *   from: where the starting quiz placed them, used until they open something
  * A problem that's solved doesn't move the bookmark: the practice page hands them out in any order, and
  * solving one from unit 1 says nothing about the lessons before it. The last lesson opened decides then.
+ * Nor does looking at the gym's list or the board page, which people reach from all over the site.
  * Returns { href, at, resume } or null when the course is finished. `resume` means they were partway
  * through that page; `at` is when they were last in this course (0 if never).
  */
 export function upNext(hrefs, opened, done, from = '') {
   const isDone = (h) => done.has(h) || (OPEN_IS_DONE.has(h) && !!opened[h]);
   let last = '';
-  const passing = (h) => PROBLEM.test(h) && isDone(h);
+  const passing = (h) => (PROBLEM.test(h) || OPEN_IS_DONE.has(h)) && isDone(h);
   for (const h of hrefs) if (opened[h] && !passing(h) && opened[h] > (opened[last] ?? 0)) last = h;
   const at = opened[last] ?? 0;
   if (last && !isDone(last)) return { href: last, at, resume: true };

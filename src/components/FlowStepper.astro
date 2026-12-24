@@ -24,7 +24,7 @@ const scatter = [[330, 40], [380, 70], [345, 110], [400, 30], [430, 95], [360, 1
     ))}
   </ol>
 
-  <svg class="pic" viewBox="0 0 520 260" role="img" aria-label="Drawing of the current step" data-pic data-s="0">
+  <div class="wide-fig"><svg class="pic" viewBox="0 0 520 260" role="img" aria-label="Drawing of the current step" data-pic data-s="0">
     <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="11">
       <!-- 0: code -->
       <g class="s-code" data-show="0-1">
@@ -79,7 +79,7 @@ const scatter = [[330, 40], [380, 70], [345, 110], [400, 30], [430, 95], [360, 1
         <text x="425" y="238" text-anchor="middle" fill="#8A94A6">one shared chip</text>
       </g>
     </g>
-  </svg>
+  </svg></div>
 
   <div class="caption">
     <p class="caps" data-tool></p>
@@ -112,7 +112,12 @@ const scatter = [[330, 40], [380, 70], [345, 110], [400, 30], [430, 95], [360, 1
   .caption .caps { grid-column: 1 / -1; color: var(--link); }
   .what { margin: 0; font-size: 16px; line-height: 1.6; color: var(--body); max-width: 560px; min-height: 3.2em; }
   .nav { display: flex; gap: 10px; }
-  @media (max-width: 640px) { .caption { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) {
+    .caption { grid-template-columns: 1fr; }
+    .steps { flex-wrap: nowrap; gap: 18px; overflow-x: auto; scrollbar-width: none; }
+    .steps li { flex: none; margin: 0; }
+    .step:focus-visible { outline-offset: -2px; }
+  }
   @media (prefers-reduced-motion: reduce) { .c, .draw { transition: opacity var(--fast) linear; } }
 </style>
 
@@ -130,7 +135,12 @@ const scatter = [[330, 40], [380, 70], [345, 110], [400, 30], [430, 95], [360, 1
       root.querySelectorAll('.c').forEach((c) => c.classList.toggle('placed', cur >= 3));
       root.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => {
         const i = Number(b.dataset.go);
-        if (i === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+        if (i === cur) {
+          b.setAttribute('aria-current', 'step');
+          // On a phone the steps are one row that scrolls: bring the current one along.
+          const row = b.closest('ol')!, a = row.getBoundingClientRect(), c = b.getBoundingClientRect();
+          row.scrollLeft += c.left - a.left - (a.width - c.width) / 2;
+        } else b.removeAttribute('aria-current');
         b.classList.toggle('done', i < cur);
       });
       $('[data-tool]').textContent = `Step ${cur + 1} of ${stages.length} · ${stages[cur].tool}`;
