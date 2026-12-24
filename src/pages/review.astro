@@ -23,7 +23,7 @@ const grat = [
   ...Array.from({ length: 5 }, (_, i) => `M0 ${(i + 1) * 4}H40`),
 ].join('');
 ---
-<Base title="Review" active="Review" description="Spaced review for the skills you've earned. Drifting signals first.">
+<Base title="Review" active="Review" search={{ kind: 'Page' }} description="Spaced review for the skills you've earned. Drifting signals first.">
   <div class="wrap rv" data-review>
     <script type="application/json" data-skill-map set:html={JSON.stringify(skills)} />
 
@@ -154,8 +154,6 @@ const grat = [
   .slider .caps { grid-column: 1 / -1; }
   .slider input { width: 100%; accent-color: var(--accent); }
   .slider .mono { font-size: 14px; color: var(--text2); min-width: 64px; text-align: right; }
-  .linkish { background: none; border: 0; padding: 0; color: var(--link); font: inherit; cursor: pointer; }
-  .linkish:hover { text-decoration: underline; }
 
   @media (max-width: 820px) {
     .rv-head { flex-direction: column; align-items: flex-start; }
@@ -169,8 +167,7 @@ const grat = [
 
 <script>
   import { reviewQueue, record, get, all, onChange, overview, reset } from '../scripts/progress.js';
-  import { clearPlace } from '../scripts/place.js';
-  import { lock as lockOf, normalize, DAY, SYNTHESIZED } from '../lib/mastery.js';
+  import { lock as lockOf, normalize, DAY, SYNTHESIZED, TAPED } from '../lib/mastery.js';
   import { glyph, eyeParams, eyePath, LEVELS } from '../lib/eye.js';
   import { cards, pick } from '../data/review.js';
 
@@ -184,7 +181,7 @@ const grat = [
   const days = (ms: number) => Math.round(ms / DAY);
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-  const name = (id: string) => map[id]?.name ?? id.replace(/-/g, ' ');
+  const name = (id: string) => map[id]?.name ?? id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
   function eyeSvg(level: number, lk: number, w = 48, h = 28) {
     const g = glyph(level, lk);
@@ -337,7 +334,7 @@ const grat = [
     if (ok) {
       openEye({ level: before.level, lk: before.lock }, { level: after.level, lk: after.lock });
       const next = plural(Math.max(1, days(after.dueAt - Date.now())), 'day');
-      const head = out.levelUp ? `Taped out. That one's yours.` : out.relocked ? 'Locked again.' : 'Still sharp.';
+      const head = out.levelUp ? (out.to === TAPED ? `Taped out. That one's yours.` : 'Verified. It stuck.') : out.relocked ? 'Locked again.' : 'Still sharp.';
       fb.innerHTML = `<strong>${head}</strong> ${esc(it.card.why)} <span class="quiet">Next check in ${next}.</span>`;
       fb.className = 'fb rule green';
     } else {
@@ -361,7 +358,7 @@ const grat = [
       : 'The ones you missed keep their colour and come back in a couple of days. A quick look at the lesson before then helps a lot.';
     $('[data-done-rows]').innerHTML = results.map((r) => {
       const s = get(r.id);
-      const st = r.ok ? { cls: r.levelUp ? 'taped' : 'ok', text: r.levelUp ? 'Taped out' : 'Locked' } : { cls: 'miss', text: 'Back in 2 days' };
+      const st = r.ok ? { cls: r.levelUp && s.level === TAPED ? 'taped' : 'ok', text: r.levelUp ? LEVELS[s.level].name : 'Locked' } : { cls: 'miss', text: 'Back in 2 days' };
       const act = r.ok ? '' : `<a class="btn sm" href="${map[r.id]?.href ?? '#'}">Open the lesson</a>`;
       return `<li class="rv-row">${eyeSvg(s.level, s.lock)}<div><div class="nm">${esc(name(r.id))}</div><div class="sub st ${st.cls}">${st.text}</div></div>${act}</li>`;
     }).join('');
@@ -375,9 +372,9 @@ const grat = [
   $('[data-back]').addEventListener('click', () => { show('list'); renderList(); });
   $('[data-reset]').addEventListener('click', () => {
     const b = $<HTMLButtonElement>('[data-reset]');
-    if (b.dataset.armed) { reset(); clearPlace(); delete b.dataset.armed; b.textContent = 'Cleared'; renderList(); return; }
+    if (b.dataset.armed) { reset(); delete b.dataset.armed; b.textContent = 'Cleared'; renderList(); return; }
     b.dataset.armed = '1';
-    b.textContent = 'Click again to clear everything';
+    b.textContent = 'Click again to clear all progress and saved code. There is no undo.';
   });
   onChange(() => { renderReadout(); if (!$('[data-list]').hidden) renderList(); });
   renderList();

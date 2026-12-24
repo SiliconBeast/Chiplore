@@ -124,7 +124,7 @@ const regs = [
   .regs th[scope="row"] { display: flex; flex-direction: column; gap: 0; }
   .regs th .mono { color: var(--text); font-size: 13px; }
   .note { font-size: 11px; }
-  .regs tr.dim { opacity: .45; }
+  .regs tr.dim :is(.mono, .bit, .hex) { color: var(--text3); }
   .bit { display: inline-grid; place-items: center; width: 26px; height: 28px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--text3); font-family: var(--mono); font-size: 15px; padding: 0; }
   button.bit:not([disabled]) { border-color: var(--line2); cursor: pointer; }
   button.bit:not([disabled]):hover { border-color: var(--line3); }

@@ -6,6 +6,7 @@ difficulty: hard
 tags: [interview, fifo, memory]
 top: fifo
 clock: clk
+skills: ["Registers", "Counters"]
 summary: Eight slots, first in, first out, and two flags that must never lie.
 ports:
   - { name: clk, dir: in, about: "Clock" }

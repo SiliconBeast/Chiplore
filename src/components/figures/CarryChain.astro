@@ -12,7 +12,7 @@ for (let l = 0; l < 3; l++) {
 }
 ---
 <figure class="fig">
-  <svg viewBox="0 0 640 330" role="img" aria-label="Top: an 8-bit ripple-carry adder, where the carry passes through all eight stages one after another. Bottom: a prefix carry network, where every carry is known after three levels because each level combines signals twice as far apart as the last.">
+  <div class="wide-fig"><svg viewBox="0 0 640 330" role="img" aria-label="Top: an 8-bit ripple-carry adder, where the carry passes through all eight stages one after another. Bottom: a prefix carry network, where every carry is known after three levels because each level combines signals twice as far apart as the last.">
     <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
       <text x="0" y="18" fill="#8A94A6">RIPPLE · 8 STAGES IN A ROW</text>
       {Array.from({ length: N }, (_, i) => (
@@ -33,7 +33,7 @@ for (let l = 0; l < 3; l++) {
       <text x={col(N - 1) - 14} y={LY[3] + 4} text-anchor="end" fill="#62D6A2" font-size="11">carries</text>
       {[0, 1, 2].map((l) => <text x="626" y={(LY[l] + LY[l + 1]) / 2 + 4} text-anchor="end" fill="#8A94A6" font-size="11">reach {1 << l}</text>)}
     </g>
-  </svg>
+  </svg></div>
   <figcaption>Ripple: delay grows with every bit. Prefix: each level combines groups twice as wide, so 8 bits take 3 levels, 64 bits take 6.</figcaption>
 </figure>
 <style>

@@ -12,7 +12,7 @@ const W = {
 };
 ---
 <figure class="tbf" data-tbf>
-  <svg viewBox="0 0 720 270" role="img" aria-labelledby="tbf-cap">
+  <div class="wide-fig"><svg viewBox="0 0 720 270" role="img" aria-labelledby="tbf-cap">
     <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
       <g class="wires" fill="none" stroke="#3A4A5E" stroke-width="1.5">
         {Object.entries(W).map(([k, d]) => <path data-w={k} d={d}></path>)}
@@ -32,7 +32,7 @@ const W = {
       <g data-layer></g>
       <g data-verdict transform="translate(636 216)"></g>
     </g>
-  </svg>
+  </svg></div>
   <figcaption id="tbf-cap">
     <div class="ctl">
       <button type="button" class="btn go sm" data-play>Run it</button>

@@ -6,6 +6,7 @@ difficulty: hard
 tags: [interview, arbiter, fairness]
 top: wrr_arb
 clock: clk
+skills: ["Combinational circuits", "Registers"]
 summary: Everyone gets a turn, but some turns are longer.
 ports:
   - { name: clk, dir: in, about: "Clock" }

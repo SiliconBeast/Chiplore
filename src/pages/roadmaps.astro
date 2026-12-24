@@ -1,4 +1,5 @@
 ---
+import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Eye from '../components/Eye.astro';
 import RoadClimb from '../components/RoadClimb.astro';
@@ -9,6 +10,7 @@ const teaches = courses.map((c: any) => ({ slug: c.slug, title: c.title, skills:
 // Some skills are taught in two courses. Prefer the one closest to the job.
 const HOME: Record<string, string> = { rtl: 'digital-logic', dv: 'verification', pd: 'chip-design', fpga: 'fpga', hw: 'pcb', fw: 'firmware' };
 const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug === HOME[role] && c.skills.has(skill)) ?? teaches.find((c) => c.skills.has(skill));
+const interview = (await getCollection('problems')).filter((p) => p.data.tags.includes('interview')).length;
 ---
 <Base title="Roadmaps" active="Roadmaps" search={{ kind: 'Page' }}>
   <div class="wrap" style="padding-top: 56px">
@@ -24,7 +26,9 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
     <RoadClimb roles={roadmaps} />
 
     {roadmaps.map((r, i) => {
-      const all = r.stages.flatMap((s) => s.units);
+      const planned: string[] = r.planned ?? [];
+      const written = (units: string[]) => units.filter((n) => !planned.includes(n));
+      const all = written(r.stages.flatMap((s) => s.units));
       const start = all.map((n) => courseFor(n, r.id)).find(Boolean)!;
       return (
         <section class="panel" role="tabpanel" id={`panel-${r.id}`} aria-labelledby={`tab-${r.id}`} hidden={i !== 0} data-panel={r.id}>
@@ -33,7 +37,7 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
             <p class="muted" style="margin: 8px 0 0; max-width: 620px; font-size: 17px; line-height: 1.6">{r.what}</p>
             <ol class="route">
               {r.stages.map((s) => (
-                <li tabindex="-1" data-stage={s.units.map(skillId).join(',')}>
+                <li tabindex="-1" data-stage={written(s.units).map(skillId).join(',')}>
                   <div class="via-col">
                     <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="9" fill="none" stroke="#3A4A5E" stroke-width="2"></circle><circle cx="14" cy="14" r="3.5" fill="#3A4A5E"></circle></svg>
                     <span class="trace" aria-hidden="true"></span>
@@ -45,7 +49,7 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
                         const c = courseFor(name, r.id);
                         return c
                           ? <a class="unit" href={u(`/courses/${c.slug}/`)}><Eye skill={name} />{name}</a>
-                          : <span class="unit planned"><Eye skill={name} />{name}</span>;
+                          : <span class="unit planned"><Eye skill={name} />{name}<span class="quiet">not written yet</span></span>;
                       })}
                     </div>
                   </div>
@@ -56,18 +60,18 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
           <aside>
             <p class="caps">Your progress</p>
             <p class="dots" style="margin: 8px 0 0; font-size: 40px" data-skill-count={all.map(skillId).join(',')}>0/{all.length}</p>
-            <p class="quiet" style="margin: 2px 0 0; font-size: 14px">units verified for this role</p>
+            <p class="quiet" style="margin: 2px 0 0; font-size: 14px">units passed for this role</p>
             <a class="btn go" href={u(`/courses/${start.slug}/`)} style="margin-top: 20px">Start with {start.title}</a>
             <div style="margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line)">
               <p class="caps">Portfolio projects</p>
               <ol class="projects" tabindex="-1">
-                {r.projects.map((p, j) => <li><span class="mono quiet">{String(j + 1).padStart(2, '0')}</span>{p}</li>)}
+                {r.projects.map((p: any, j) => <li><span class="mono quiet">{String(j + 1).padStart(2, '0')}</span>{p.href ? <a href={u(p.href)}>{p.name}</a> : p.name}</li>)}
               </ol>
             </div>
             <div class="rule amber" style="margin-top: 32px">
               <p class="caps" style="color: var(--amber)">Interview prep</p>
               <p style="margin: 8px 0 0; font-size: 15px">{r.interview}</p>
-              <a href={u('/practice/')} style="display: inline-block; margin-top: 10px; font-size: 15px">Practise the interview problems →</a>
+              <a href={u('/practice/#interview')} style="display: inline-block; margin-top: 10px; font-size: 15px">Practise {interview} interview problems →</a>
             </div>
           </aside>
         </section>
@@ -109,7 +113,7 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
   const board = document.querySelector<HTMLElement>('[data-climb]')!;
   const roles = JSON.parse(board.querySelector('[data-roles]')!.textContent!);
   let picked = roles[0].id, solid: any = null;
-  function pick(id: string, focus = false) {
+  function pick(id: string) {
     if (picked !== id) solid?.pick(id);
     picked = id;
     board.querySelectorAll<HTMLElement>('[data-flight]').forEach((f) => (f.hidden = f.dataset.flight !== id));
@@ -117,20 +121,11 @@ const courseFor = (skill: string, role: string) => teaches.find((c) => c.slug ==
       const on = t.dataset.role === id;
       t.setAttribute('aria-selected', String(on));
       t.tabIndex = on ? 0 : -1;
-      if (on && focus) t.focus();
     });
     document.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== id));
     history.replaceState(null, '', `#${id}`);
   }
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => pick(t.dataset.role!));
-    t.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-        pick(n.dataset.role!, true);
-      }
-    });
-  });
+  tabs.forEach((t) => t.addEventListener('click', () => pick(t.dataset.role!)));
   // A step takes you to its stage in the list; the top one, to the projects.
   function open(step: number) {
     const panel = document.querySelector(`[data-panel="${picked}"]`)!;

@@ -26,7 +26,7 @@
 .xp-ctrls { margin-top: 14px; border-top: 1px solid var(--line); }
 .xp-ctrl { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) 104px; align-items: center; gap: 0 18px; min-height: 46px; border-bottom: 1px solid var(--line); }
 .xp-ctrl label, .xp-k { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--text3); }
-.xp-ctrl output, .xp-v { font-family: var(--dots); font-weight: 900; font-size: 19px; letter-spacing: .03em; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.xp-ctrl output, .xp-v { font-family: var(--dots); font-weight: 900; font-size: 19px; letter-spacing: .03em; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .xp input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; }
 .xp input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--line3); }
 .xp input[type="range"]::-moz-range-track { height: 2px; background: var(--line3); }
@@ -38,15 +38,16 @@
 .xp input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--link); }
 
 /* Readouts: label over a dot-matrix number, split by hairlines. */
-.xp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-top: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.xp-stat { padding: 10px 14px 10px 0; }
-.xp-stat + .xp-stat { padding-left: 14px; border-left: 1px solid var(--line); }
+/* Each cell draws the line on its left and above it, and the frame clips the ones on the outside, so a cell that wraps lines up with the first column. */
+.xp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); column-gap: 28px; margin-top: 14px; border-bottom: 1px solid var(--line); overflow: clip; }
+.xp-stat { position: relative; padding: 10px 0; }
+.xp-stat::before { content: ''; position: absolute; inset: 0 -14px 0 -15px; border: 0 solid var(--line); border-width: 1px 0 0 1px; pointer-events: none; }
 .xp-stat .xp-v { display: block; text-align: left; margin-top: 2px; transition: color var(--base) var(--ease); }
 .xp-v.good { color: var(--link); } .xp-v.warn { color: var(--amber); } .xp-v.bad { color: var(--red); }
 
 .xp-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
 .xp-seg { display: inline-flex; gap: 22px; border-bottom: 1px solid var(--line); }
-.xp-seg button { height: 38px; padding: 0 2px; border: 0; background: none; color: var(--text3); font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: inset 0 0 0 var(--accent); transition: color var(--fast) var(--ease), box-shadow var(--base) var(--ease); }
+.xp-seg button { height: 38px; min-width: 26px; padding: 0 2px; border: 0; background: none; color: var(--text3); font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: inset 0 0 0 var(--accent); transition: color var(--fast) var(--ease), box-shadow var(--base) var(--ease); }
 .xp-seg button:hover { color: var(--text); }
 .xp-seg button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 
@@ -59,7 +60,7 @@
 .xp-report .good { color: var(--link); } .xp-report .bad { color: var(--red); } .xp-report .dim { color: var(--text3); }
 
 @media (max-width: 640px) {
-  .xp-ctrl { grid-template-columns: 1fr 84px; padding: 6px 0; }
+  .xp-ctrl { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 0; }
   .xp-ctrl input { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -70,4 +71,7 @@
 @media (max-width: 640px) {
   .xp-fig { overflow-x: auto; margin-left: -20px; margin-right: -20px; padding: 0 20px; }
   .xp-fig svg { min-width: 620px; }
+  .xp-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .xp-seg button { flex: none; white-space: nowrap; }
+  .xp-seg button:focus-visible { outline-offset: -2px; }
 }

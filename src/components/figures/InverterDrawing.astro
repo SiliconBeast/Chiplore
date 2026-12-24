@@ -1,6 +1,7 @@
 ---
 // The inverter cell from above, flat. Rectangles come from src/data/inverter-cell.js.
 import { CHANNELS, RECTS } from '../../data/inverter-cell.js';
+const { bare = false } = Astro.props; // draw the slice of silicon it's all printed on
 const PAINT: Record<string, any> = {
   nwell: { fill: '#16202D', stroke: '#3A4A5E', 'stroke-dasharray': '4 4' },
   diff: { fill: '#1B5E41', stroke: '#2C9A66' },
@@ -13,6 +14,7 @@ const box = ([x, y, width, height]: number[]) => ({ x, y, width, height });
 ---
 <svg viewBox="0 0 360 420" role="img" aria-label="Top view of an inverter cell: PMOS on top, NMOS below, one poly gate across both">
   <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
+    {bare && <rect x="8" y="4" width="344" height="412" rx="2" fill="#111A25" stroke="#273242" />}
     {['nwell', 'diff', 'poly', 'li', 'contact', 'met1', 'via'].map((id) => (
       <g data-l={id === 'via' ? 'met1' : id} {...PAINT[id]}>
         {RECTS[id as keyof typeof RECTS].map((r) => <rect {...box(r)} />)}

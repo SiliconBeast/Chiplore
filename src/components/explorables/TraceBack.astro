@@ -22,7 +22,7 @@ const id = `tb-${Math.random().toString(36).slice(2, 8)}`;
   </figcaption>
   <p class="xp-prompt">The test says a total is wrong. Walk back to the line that caused it.</p>
   <pre class="xp-report tb-log" data-log></pre>
-  <div class="xp-fig"><svg viewBox="0 0 720 318" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <div class="xp-fig tb-fig"><svg viewBox="0 0 720 318" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
   <div class="xp-stats">
     <div class="xp-stat"><span class="xp-k">Test failed at</span><span class="xp-v bad" data-failed></span></div>
     <div class="xp-stat"><span class="xp-k">You're at</span><span class="xp-v" data-clock></span></div>
@@ -36,6 +36,8 @@ const id = `tb-${Math.random().toString(36).slice(2, 8)}`;
 <style is:global>
   .xp pre.xp-report.tb-log { white-space: pre-wrap; }
   .xp .tb-name { text-transform: none; }
+  .tb-fig[data-more="left"] { mask-image: none; }
+  .tb-fig[data-more="left right"] { mask-image: linear-gradient(to left, transparent, #000 36px); }
   .xp .tb-q { margin-top: 14px; color: var(--text); font-weight: 500; }
   .xp .tb-q code, .xp .xp-say code { font-size: .9em; }
   .xp .tb-v { fill: var(--text2); text-anchor: middle; }
@@ -86,7 +88,6 @@ const id = `tb-${Math.random().toString(36).slice(2, 8)}`;
     for (const n of names) {
       const y = cy(n);
       el('path', { d: `M0 ${y + RH / 2}H${L + N * TW}`, stroke: 'var(--line)' }, svg);
-      el('text', { x: L - 8, y: y + 4, 'text-anchor': 'end', class: 'lbl' }, svg).textContent = n;
       cells[n] = got[n].map((v: number | null, k: number) => {
         const idle = !got.valid[k] && (n === 'data' || n === 'sum');
         const t = el('text', { x: cx(k), y: y + 4, class: `tb-v${idle || v === null || v === 0 ? ' quiet' : ''}` }, svg);
@@ -95,6 +96,11 @@ const id = `tb-${Math.random().toString(36).slice(2, 8)}`;
       });
     }
     const rings = el('g', {}, svg), asks = el('g', {}, svg);
+    // The names stay put when the figure scrolls sideways on a phone, or the rows would be anonymous.
+    const side = el('g', { class: 'tb-side' }, svg), fig = svg.parentElement!;
+    el('path', { d: `M-30 ${TOP}H${L - 2}V${cy(names.at(-1)!) + RH / 2}H-30z`, fill: 'var(--bg)' }, side);
+    for (const n of names) el('text', { x: L - 8, y: cy(n) + 4, 'text-anchor': 'end', class: 'lbl' }, side).textContent = n;
+    fig.addEventListener('scroll', () => side.setAttribute('transform', `translate(${(fig.scrollLeft / svg.clientWidth) * 720} 0)`), { passive: true });
 
     let i = 0, cursor = fail, phase: 'when' | 'which' | 'done' = 'which', stop = () => {};
     const say = (html: string, tone = '') => { const s = $('[data-say]'); s.className = `xp-say ${tone}`; s.innerHTML = html; };
@@ -126,7 +132,6 @@ const id = `tb-${Math.random().toString(36).slice(2, 8)}`;
       $('[data-clock]').textContent = `clock ${cursor}`;
       $('[data-name]').textContent = path[i].name;
       // On a phone the figure scrolls sideways: keep the clock being discussed in view.
-      const fig = svg.parentElement!;
       if (fig.scrollWidth > fig.clientWidth) fig.scrollLeft = (cx(cursor) / 720) * svg.clientWidth - fig.clientWidth / 2;
     };
 

@@ -1,4 +1,4 @@
-// On a phone, no page scrolls sideways. Wide things (code, waves, tables) scroll inside their own box.
+// On a phone, no page scrolls sideways, down to the narrowest screens (320 px). Wide things (code, waves, tables) scroll inside their own box.
 import { test, expect, sitePages, setCode } from './helpers.js';
 
 for (const path of sitePages()) {
@@ -37,4 +37,22 @@ test('an error note in the editor fits the screen', async ({ page }) => {
   await expect(note).toBeVisible({ timeout: 60_000 });
   const box = await note.boundingBox();
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
+});
+
+test('the menu shows where you are, and fades where there is more', async ({ page }) => {
+  await page.goto('chip/');
+  await expect(page.locator('.main-nav [aria-current]')).toBeInViewport({ ratio: 0.9 });
+  await expect(page.locator('.main-nav')).toHaveAttribute('data-more', 'left');
+  await page.goto('courses/');
+  await expect(page.locator('.main-nav')).toHaveAttribute('data-more', 'right');
+  await expect(page.getByRole('button', { name: 'Search' })).toBeVisible();
+});
+
+test('a wide figure can be scrolled from the keyboard, and its row names stay', async ({ page }) => {
+  await page.goto('learn/verification/red-test-to-root-cause/');
+  const fig = page.locator('.tb-fig');
+  await fig.scrollIntoViewIfNeeded();
+  await expect(fig).toHaveAttribute('tabindex', '0');
+  await expect(fig).toHaveAttribute('data-more', /left/);
+  await expect(fig.locator('.tb-side text', { hasText: 'total' })).toBeInViewport({ ratio: 1 });
 });

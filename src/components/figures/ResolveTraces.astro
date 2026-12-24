@@ -14,7 +14,7 @@ const trace = (d0: number) => {
 };
 ---
 <figure class="fig">
-  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Seven output traces start near the middle voltage. Each one drifts away and snaps to either 0 or 1. Traces that start closer to the middle take longer to leave it.">
+  <div class="wide-fig"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Seven output traces start near the middle voltage. Each one drifts away and snaps to either 0 or 1. Traces that start closer to the middle take longer to leave it.">
     <g font-family="Geist Mono Variable, Geist Mono, monospace" font-size="12">
       <path d={`M${X0 - 30} ${MID - HALF}H${W - 20}M${X0 - 30} ${MID + HALF}H${W - 20}`} stroke="#273242" stroke-width="1" stroke-dasharray="3 4"></path>
       <path d={`M${X0 - 30} ${MID}H${W - 20}`} stroke="#3A4A5E" stroke-width="1"></path>
@@ -28,7 +28,7 @@ const trace = (d0: number) => {
       {offsets.map((d) => <path class="reveal" pathLength="1" d={trace(d)} fill="none" stroke={Math.abs(d) < 1 ? '#F0697F' : '#62D6A2'} stroke-width="1.6" opacity={Math.abs(d) < 1 ? 1 : 0.8}></path>)}
       <text x={W - 20} y={H - 2} text-anchor="end" fill="#8A94A6">time →</text>
     </g>
-  </svg>
+  </svg></div>
   <figcaption>Each trace is one capture where d changed inside the window. The closer it starts to the middle, the longer it hesitates. Red traces are the ones still undecided when the next flip-flop looks.</figcaption>
 </figure>
 <style>

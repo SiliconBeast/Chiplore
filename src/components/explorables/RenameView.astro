@@ -24,7 +24,7 @@ const { program = 'cols', prompt = 'Press Next. Each result gets a register nobo
 <style is:global>
   .rn { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
   .rn .dst { color: var(--text); } .rn tr.is-on .dst { color: var(--link); } .rn tr.is-on .src { color: var(--blue); }
-  .rn tr.is-next td { color: var(--text3); opacity: .55; }
+  .rn tr.is-next td { color: var(--text3); }
   .rn td { white-space: nowrap; }
   @media (max-width: 640px) { .rn { grid-template-columns: minmax(0, 1fr); } }
 </style>

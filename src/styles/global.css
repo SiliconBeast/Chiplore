@@ -37,9 +37,11 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 img, svg { display: block; }
 a { color: var(--link); text-decoration: none; }
+p a:not([class]) { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line3); }
 a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line3); }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
 button { font: inherit; color: inherit; }
+select { min-width: 0; max-width: 100%; }
 code, kbd, pre { font-family: var(--mono); }
 ::selection { background: #1B5E41; }
 
@@ -87,11 +89,26 @@ h1, h2, h3 { font-weight: 600; margin: 0; }
 .btn.sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
 .btn[disabled] { opacity: .5; cursor: not-allowed; }
 
+/* A button that reads as a link */
+.linkish { background: none; border: 0; padding: 0; color: var(--link); font: inherit; text-align: left; cursor: pointer; }
+.linkish:hover { text-decoration: underline; text-underline-offset: 4px; }
+
 /* Underline tabs */
 .tabs { display: flex; gap: 28px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .tab { height: 46px; padding: 0 2px; border: 0; background: none; color: var(--text3); font-weight: 600; font-size: 15px; cursor: pointer; box-shadow: inset 0 0 0 var(--accent); transition: color var(--fast) var(--ease), box-shadow var(--base) var(--ease); }
 .tab:hover { color: var(--text); }
 .tab[aria-selected="true"], .tab[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* A drawing with words in it keeps a readable size on a phone and scrolls sideways, rather than shrinking to 6px type. */
+@media (max-width: 640px) {
+  .wide-fig { overflow-x: auto; margin-left: -20px; margin-right: -20px; padding: 0 20px; }
+  .wide-fig > svg { min-width: 560px; }
+}
+
+/* A box with more to see sideways fades out on that side (src/scripts/reach.js). */
+[data-more*="right"] { mask-image: linear-gradient(to left, transparent, #000 36px); }
+[data-more*="left"] { mask-image: linear-gradient(to right, transparent, #000 36px); }
+[data-more="left right"] { mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 
 /* Callout: a coloured rule, never a tinted box */
 .rule { padding-left: 16px; border-left: 2px solid var(--line3); color: var(--body); line-height: 1.65; }
@@ -145,7 +162,7 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 .site-footer { border-top: 1px solid var(--line); margin-top: 72px; }
 .site-footer .wrap { padding-top: 40px; padding-bottom: 56px; display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
 .footer-links { display: flex; gap: 24px; flex-wrap: wrap; font-size: 15px; }
-.footer-links a { color: var(--text2); }
+.footer-links a { padding: 4px 0; color: var(--text2); }
 .footer-mark { display: block; margin-top: 0; font-family: var(--dots); font-weight: 300; font-size: clamp(64px, 15.5vw, 196px); line-height: .8; letter-spacing: .02em; color: var(--line2); user-select: none; transition: font-weight var(--slow) var(--ease), color var(--slow) var(--ease); }
 .footer-mark:hover { font-weight: 900; color: var(--accent); }
 
@@ -157,7 +174,7 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 
 /* Code */
 .code { display: flex; font-family: var(--mono); font-size: 14px; line-height: 24px; }
-.code .gutter { margin: 0; padding: 0 14px 0 16px; color: #4A5668; text-align: right; user-select: none; }
+.code .gutter { margin: 0; padding: 0 14px 0 16px; color: #7C879A; text-align: right; user-select: none; }
 .code textarea, .code pre { flex: 1 1 auto; margin: 0; padding: 0 16px 0 0; font: inherit; color: var(--text); background: transparent; border: 0; resize: none; outline: none; overflow: auto; white-space: pre; tab-size: 2; }
 .code textarea:focus-visible { outline: none; }
 .code-wrap:focus-within { box-shadow: inset 0 0 0 1px var(--line3); }
@@ -176,6 +193,7 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 
 @media (max-width: 1099px) {
   .header-gh span { display: none; }
+  .header-gh { justify-content: center; min-width: 44px; min-height: 44px; margin-right: -13px; }
   .main-nav { gap: 18px; }
 }
 
@@ -188,6 +206,10 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 @media (max-width: 720px) {
   .wrap { padding: 0 20px; }
   .h2 { font-size: 25px; }
+  /* One row of tabs that scrolls, instead of two or three uneven ones. */
+  .tabs { flex-wrap: nowrap; gap: 22px; overflow-x: auto; scrollbar-width: none; }
+  .tab { flex: none; white-space: nowrap; }
+  .tab:focus-visible { outline-offset: -2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -208,7 +230,7 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 .editor .cm-scroller { font-family: inherit; line-height: inherit; overflow: auto; }
 .editor .cm-content { padding: 0 0 4px; caret-color: var(--text); }
 .editor .cm-line { padding: 0 16px 0 2px; }
-.editor .cm-gutters { background: var(--bg); color: #4A5668; border: 0; }
+.editor .cm-gutters { background: var(--bg); color: #7C879A; border: 0; }
 .editor .cm-lineNumbers .cm-gutterElement { min-width: 44px; padding: 0 12px 0 16px; }
 .editor .cm-activeLine { background: transparent; }
 .editor .cm-activeLineGutter { background: transparent; }

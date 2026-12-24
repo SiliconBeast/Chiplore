@@ -38,7 +38,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
                 <span class="psum quiet">{p.data.summary}</span>
               </span>
               <span class="meta mono">{p.data.kind === 'test' && `${p.data.bugs.length} BUGS · `}{difficulties[p.data.difficulty].toUpperCase()}</span>
-              <span class="mark" data-solved-mark={`gym/${p.id}`} aria-label="Not solved yet">
+              <span class="mark" role="img" data-solved-mark={`gym/${p.id}`} aria-label="Not solved yet">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
               </span>
             </a>
@@ -66,15 +66,16 @@ const pad = (n: number) => String(n).padStart(2, '0');
   .mark svg { stroke: var(--line2); transition: stroke var(--base) var(--ease); }
   .mark.is-solved svg { stroke: var(--accent); }
   .row-link .idx { width: 32px; flex: none; }
-  @media (max-width: 720px) { .meta { display: none; } .head { padding-top: 24px; } }
+  @media (max-width: 720px) {
+    .head { padding-top: 24px; }
+    .plist .row-link { display: grid; grid-template-columns: 32px minmax(0, 1fr) 18px; gap: 0 18px; }
+    .plist .grow { padding-bottom: 4px; }
+    .plist .meta { grid-column: 2; grid-row: 2; padding-bottom: 14px; }
+    .plist .mark { grid-column: 3; grid-row: 1; }
+  }
 </style>
 
 <script>
-  import { solved } from '../../scripts/practice-store.js';
-  const s: Record<string, unknown> = solved();
-  let n = 0;
-  document.querySelectorAll<HTMLElement>('[data-solved-mark]').forEach((el) => {
-    if (s[el.dataset.solvedMark!]) { el.classList.add('is-solved'); el.setAttribute('aria-label', 'Solved'); n++; }
-  });
-  document.querySelector('[data-solved-count]')!.textContent = String(n);
+  import { markList } from '../../scripts/practice-store.js';
+  markList();
 </script>

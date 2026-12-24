@@ -12,11 +12,15 @@ Every skill on Chiplore is drawn as a tiny eye diagram. It has two readings, and
 | Level | Colour | Earned by |
 |---|---|---|
 | Simulated | grey `#8A94A6` | Any attempt, right or wrong |
-| Synthesized | dark green `#2C9A66` | Passing a practice or a lab |
-| Verified | green `#3FBF86` | Passing the unit quiz or unit test |
-| Taped out | gold `#E7A93A` | Passing the unit test, then a clean review **7+ days later** |
+| Synthesized | dark green `#2C9A66` | Passing a practice or a lab, or clearing its unit on the starting quiz |
+| Verified | green `#3FBF86` | Passing it **again once its review has come due** (2 days later at the earliest) |
+| Taped out | gold `#E7A93A` | Passing it once more at review time, **7+ days after** it was Verified |
 
-Taped out needs a delay on purpose: it's the only level that proves you *kept* something.
+The top two need a delay on purpose: they're the levels that prove you *kept* something. "Passing it again" is a review card or the practice itself, whichever the skill has. An in-lesson question and the starting quiz are too easy to guess, so they never lift a skill past Synthesized.
+
+Until December 2026 Verified could only come from a unit quiz or unit test. The site has neither, so no skill could pass Synthesized, and every counter that waited for Verified sat at 0. A `quiz` or `test` still earns Verified at once if we write one.
+
+The counters on course pages, the home page and the roadmaps count skills at Synthesized or higher, which is what "passed" means on the site.
 
 ## Lock, drift and the schedule
 
@@ -58,10 +62,12 @@ record('logic-gates', { kind: 'quiz', score: 0.85 }); // score >= 0.8 counts as 
 | `check` | Simulated (in-lesson question) |
 | `practice` | Synthesized |
 | `lab` | Synthesized |
-| `quiz` | Verified |
-| `test` | Verified, and starts the Taped out clock |
+| `quiz` | Verified (no unit quizzes exist yet) |
+| `test` | Verified (no unit tests exist yet) |
 | `placement` | Synthesized (a unit cleared on the starting quiz, see [placement.md](placement.md)) |
-| `review` | Nothing new by itself; refreshes the lock and can finish Taped out |
+| `review` | Nothing new by itself; refreshes the lock |
+
+On top of that, any of these but `check` and `placement` lifts the skill a level when it passes at review time: Synthesized to Verified, then Verified to Taped out.
 
 It returns `{ id, levelUp, from, to, relocked, status }`, redraws every glyph on the page (animating the one that changed), and fires a `chiplore:mastery` event on `window`.
 
@@ -74,7 +80,7 @@ Other exports from `src/scripts/progress.js`:
 - `onChange(fn)` → runs on every change, including from other tabs; returns an unsubscribe function
 - `raise(id, level)` → old v0.1 call, still works, maps onto `record()`
 
-**Skill ids** are `skillId(name)` from `src/data/courses.js` (e.g. "The D flip-flop" → `the-d-flip-flop`). Use the same names as the course's `skills` list or the glyphs won't light up.
+**Skill ids** are `skillId(name)` from `src/data/courses.js` (e.g. "The D flip-flop" → `the-d-flip-flop`). Use the same names as the course's `skills` list or the glyphs won't light up (`tests/courses.test.js` fails if a problem, lesson or capstone records a skill no course lists). Two courses that list the same name share one skill, so a name that means something else in another course needs its own wording: PCB says "Placing parts", chip design says "Placement".
 
 To show a glyph anywhere: `<Eye skill="The D flip-flop" />`. `paint()` fills it in on load.
 
@@ -99,9 +105,9 @@ Cards live in `src/data/review.js`, keyed by skill id:
 ## Storage
 
 - Key `chiplore:mastery:v2` in `localStorage`. One record per skill: `{ level, step, last, due, tested, lapses, reviews, log }`. `log` keeps the last 24 results.
-- v0.1 data (`chiplore:progress:v1`, `{ level, at }`) is moved over on first load. The old key is left in place.
+- v0.1 data (`chiplore:progress:v1`, `{ level, at }`) is moved over on first load. The old key is left in place. If a skill is ever renamed, add it to `RENAMED` in `src/scripts/progress.js` so its record moves along.
 - `chiplore:review:last` remembers the last card shown per skill.
-- Nothing is ever sent anywhere. The review page has a "Clear it" link (two clicks) that wipes both keys, and the bookmark below.
+- Nothing is ever sent anywhere. The review page has a "Clear it" link (two clicks) that removes every `chiplore:` key: skills, solved problems, saved code, the bookmark, the daily bug. It keeps how you set up the page (split position, chosen board, what is saved for offline), listed in `KEEP`.
 
 ## Where you stopped
 
@@ -111,6 +117,8 @@ The bookmark is separate from mastery, and mastery never reads it. `src/scripts/
 - A practice, gym problem, lab or capstone stage is finished when it passes. Ones solved before the bookmark existed count.
 - A page you opened but didn't finish is where you carry on. Otherwise it's the next unfinished page after the last one you opened.
 - A solved practice or gym problem doesn't move the bookmark, because people pick those from the practice page in any order. The last lesson you opened decides. One you opened and didn't solve is still where you carry on.
+- The gym's list and the board page are never the bookmark. They have no end to carry on to.
+- A course page ticks every lesson, lab and practice you've finished, by the same rules.
 - In a course you haven't opened, "Up next" starts where the starting quiz placed you, if that was in this course.
 
 ## Tests

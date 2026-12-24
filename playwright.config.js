@@ -24,7 +24,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', testIgnore: /mobile\.spec/ },
-    { name: 'phone', testMatch: /mobile\.spec/, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+    { name: 'phone', testMatch: /mobile\.spec/, use: { viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true } },
   ],
   webServer: {
     command: `npx astro preview --port ${PORT} --ignore-lock`,

@@ -18,7 +18,7 @@ A page is in the index only if it passes `search` to `Base`:
 <Base title={d.title} search={{ kind: 'Lesson', group: course.title }}>
 ```
 
-`Base` then puts `data-pagefind-body` on `<main>` and adds hidden metadata: `title` (the page title), `kind` (shown in the result and used by the Lessons / Problems / Courses tabs, which filter on it) and `group` (the course or problem track). Pages without `search` (home, course list, practice list, review, 404) are left out, since they only repeat titles that have their own pages.
+`Base` then puts `data-pagefind-body` on `<main>` and adds hidden metadata: `title` (the page title), `kind` (shown in the result and used by the Lessons / Problems / Courses tabs, which filter on it) and `group` (the course or problem track). Pages without `search` (home, course list, practice list, 404) are left out, since they only repeat titles that have their own pages.
 
 Inside an indexed page, mark anything that should not be searchable with `data-pagefind-ignore`. Today that is:
 
@@ -29,6 +29,10 @@ Inside an indexed page, mark anything that should not be searchable with `data-p
 `includeCharacters: '_$'` keeps Verilog names whole, so `always_ff` and `$display` are words.
 
 A new kind of page needs only the `search` prop. If you add a new `kind`, add a tab for it in `Search.astro` only if there will be many of them; everything is under **All** anyway.
+
+## Order
+
+Pagefind ranks the results. We change one thing: a page whose title is exactly what the student typed comes first (ignoring case and punctuation), so "your chip" finds that page and not a capstone that mentions it.
 
 ## Keyboard
 
@@ -48,7 +52,7 @@ The index only exists after a build, so in `npm run dev` the dialog says search 
 
 ## Tests
 
-`e2e/search.spec.js`: `/` and Enter land on a lesson; Cmd-K from inside an editor (and `/` there does not open it); arrows and Esc; the Problems and Courses tabs filter; `always_ff` is found; hints, solutions and editor text are not in the index; no-results message; nothing is fetched until search is used.
+`e2e/search.spec.js`: `/` and Enter land on a lesson; Cmd-K from inside an editor (and `/` there does not open it); arrows and Esc; the Problems and Courses tabs filter; a page typed by name comes first; `always_ff` is found; hints, solutions and editor text are not in the index; no-results message; nothing is fetched until search is used.
 
 ## Nonsense words
 

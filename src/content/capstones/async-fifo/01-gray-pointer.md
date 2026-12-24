@@ -58,7 +58,7 @@ phases:
   - { name: "Holding still", cycles: 10, set: { inc: 0 } }
   - { name: "Random increments", cycles: 1000, set: { inc: random } }
 payoff: { kind: fifo, show: gray }
-skills: ["Async FIFOs", "Clock-domain crossing"]
+skills: ["Async FIFOs", "Multi-bit crossings"]
 debrief: |
   Gray code exists for exactly this. When a binary counter goes from 0111 to 1000, four bits change, and they never change at quite the same instant. A flip-flop on another clock that samples during that moment can catch any mix of old and new bits: 0000, 1111, anything. Catch a Gray count mid-change and you get either the old value or the new one, because only one bit was moving. Off by one at worst, never off by eight.
 

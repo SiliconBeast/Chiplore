@@ -1,7 +1,7 @@
 /* The CPU bench, the datapath and the instruction-bit figure. The markup is built in
    src/scripts/cpu-*.js, so Astro can't scope these. */
 .cpu-top, .cpu-ctl { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
-.cpu-pick { display: inline-flex; gap: 12px; align-items: center; }
+.cpu-pick { display: inline-flex; gap: 12px; align-items: center; min-width: 0; max-width: 100%; }
 .cpu select, .bits-fig select { min-height: 36px; max-width: 100%; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
 .cpu-ctl input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1 1 140px; min-width: 100px; height: 28px; margin: 0; background: transparent; cursor: pointer; }
 .cpu-ctl input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--line3); }
@@ -72,9 +72,10 @@
 .cpu-t tr.is-on td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .cpu-t td:first-child { padding-left: 10px; }
 .cpu-t td.wrong { color: var(--red); }
+@media (max-width: 480px) { .cpu-t { display: block; overflow-x: auto; } }
 .cpu-t button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .cpu-in { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; margin-top: 16px; }
-.cpu-in label { display: inline-flex; gap: 10px; align-items: center; font-size: 14px; color: var(--text2); }
+.cpu-in label { display: inline-flex; gap: 10px; align-items: center; min-width: 0; max-width: 100%; font-size: 14px; color: var(--text2); }
 .cpu-in input[type="text"] { width: 128px; height: 36px; padding: 0 2px; background: transparent; border: 0; border-bottom: 1px solid var(--line3); color: var(--text); font-family: var(--mono); font-size: 15px; }
 .cpu-in input[type="text"]:focus { outline: none; border-color: var(--accent); }
 .cpu-in input[aria-invalid="true"] { border-color: var(--red); }
@@ -91,7 +92,7 @@
 .pv text.pv-held { fill: var(--amber); }
 .pv text.pv-x { fill: var(--link); }
 .pv text.pv-wait, .pv text.pv-miss { fill: var(--amber); }
-.pv text.pv-dead { fill: var(--text3); opacity: .6; }
+.pv text.pv-dead { fill: var(--text3); opacity: .85; }
 .pv text.pv-struck { text-decoration: line-through; }
 .pv text.pv-bad { fill: var(--red); }
 .pv path { fill: none; }
@@ -162,7 +163,7 @@
 .bl-at { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .bl-at button { font-family: var(--mono); font-size: 13px; }
 .bl-at button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
-.bits-svg.bl text.dim { fill: var(--text3); opacity: .6; }
+.bits-svg.bl text.dim { fill: var(--text3); opacity: .85; }
 .bits-svg.bl path.f-none { stroke: none; }
 .cpu .cb-c li { padding: 0; }
 .cpu .cb-c li > * { display: block; width: 100%; padding: 3px 8px 3px 10px; font: inherit; color: inherit; text-align: left; }

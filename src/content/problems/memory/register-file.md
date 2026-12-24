@@ -6,6 +6,7 @@ difficulty: easy
 tags: [memory, cpu]
 top: regfile
 clock: clk
+skills: ["The register file"]
 summary: Eight registers, two read ports, one write port. The heart of a CPU.
 ports:
   - { name: clk, dir: in, about: "Clock" }

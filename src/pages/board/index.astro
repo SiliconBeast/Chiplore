@@ -156,8 +156,7 @@ const WHAT = {
   .small { font-size: 13px; line-height: 1.6; margin: 10px 0 0; }
   .from { margin: 12px 0 0; font-size: 14px; }
   .examples { display: flex; gap: 18px; align-items: baseline; flex-wrap: wrap; margin: 14px 0 10px; }
-  .linkish { background: none; border: 0; padding: 0; color: var(--link); font: inherit; font-size: 14px; cursor: pointer; }
-  .linkish:hover { text-decoration: underline; }
+  .linkish { font-size: 14px; }
   .code-frame { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 240px; }
   .about { margin: 16px 0 0; max-width: 680px; font-size: 15px; line-height: 1.6; }
   .files { margin-top: 18px; column-gap: 22px; }
@@ -166,12 +165,14 @@ const WHAT = {
   .files[hidden] + .code-frame { border-top: 1px solid var(--line); }
   .engine { margin-top: 10px; }
   .boards { margin-top: 12px; }
-  .board-row { display: flex; gap: 14px; align-items: center; min-height: 56px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .board-row { display: flex; gap: 14px; align-items: center; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
   .board-row .grow { display: flex; flex-direction: column; gap: 2px; }
   .board-row .quiet { font-size: 13px; }
   .bname { font-weight: 600; }
+  .board-row input { flex: none; }
   input[type="radio"], .pins :global(input[type="checkbox"]) { accent-color: var(--accent); width: 16px; height: 16px; }
   .note { margin: 14px 0 0; font-size: 14px; }
+  .clock-row select { flex: 0 1 auto; }
   .clock-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
   select, .pins :global(select) { min-height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
   .pins { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: 14px; }
@@ -202,7 +203,7 @@ const WHAT = {
   .warnings :global(p) { margin: 18px 0 0; font-size: 14px; }
   .verdict { margin: 18px 0 0; font-size: 16px; min-height: 1em; }
   .log { margin: 14px 0 0; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.7; color: var(--body); white-space: pre-wrap; max-height: 360px; overflow: auto; }
-  .disclose { margin-top: 22px; width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-weight: 600; font-size: 15px; cursor: pointer; color: var(--text); }
+  .disclose { margin-top: 22px; width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; font-weight: 600; font-size: 15px; text-align: left; cursor: pointer; color: var(--text); }
   .disclose span { font-weight: 400; font-size: 14px; }
   @media (max-width: 720px) {
     .flow { grid-template-columns: 1fr; gap: 18px; padding-left: 26px; }
@@ -281,13 +282,14 @@ const WHAT = {
 
   // ---- board
   let board = BOARDS[0];
+  const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
   const radios = root.querySelectorAll<HTMLInputElement>('input[name="board"]');
-  const savedBoard = localStorage.getItem('chiplore:board');
+  const savedBoard = read('chiplore:board');
   if (savedBoard && BOARDS.some((b) => b.id === savedBoard)) radios.forEach((r) => (r.checked = r.value === savedBoard));
   radios.forEach((r) => r.addEventListener('change', () => { if (r.checked) setBoard(r.value); }));
   function setBoard(id: string) {
     board = BOARDS.find((b) => b.id === id);
-    localStorage.setItem('chiplore:board', id);
+    try { localStorage.setItem('chiplore:board', id); } catch { /* private mode */ }
     $('[data-board-note]').textContent = board.note;
     $('[data-build]').textContent = `Build for the ${board.name}`;
     mapping = null;

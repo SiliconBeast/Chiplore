@@ -92,7 +92,7 @@ phases:
   - { name: "Reader faster than writer", cycles: 400, set: { rclk: { clock: 7.4 }, wr_en: { p: 0.8 }, wdata: random, rd_en: 1 } }
   - { name: "Clocks almost the same, random traffic", cycles: 1500, set: { rclk: { clock: 10.3 }, wr_en: random, wdata: random, rd_en: random } }
 payoff: { kind: fifo, show: bridge }
-skills: ["Async FIFOs", "Clock-domain crossing"]
+skills: ["Async FIFOs", "Multi-bit crossings"]
 debrief: |
   Notice what does not cross: the data. The bytes sit in a memory that one side writes and the other side reads, and they are left alone long enough to be stable. All that crosses is news about them, one Gray bit at a time. Most safe clock crossings come down to that: hold the data still and synchronize one small signal that says it's ready.
 

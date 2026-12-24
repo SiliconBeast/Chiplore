@@ -17,7 +17,7 @@ const id = `xt-${Math.random().toString(36).slice(2, 8)}`;
   </div>
   <div class="xp-btns">
     <div class="xp-seg" role="group" aria-label="Spacing between the traces">
-      {Object.entries(SPACING).map(([k, v]) => <button type="button" aria-pressed={String(k === 'normal')} data-sp={k} title={v.label}>{k}</button>)}
+      {Object.entries(SPACING).map(([k, v]) => <button type="button" aria-pressed={String(k === 'normal')} data-sp={k} title={v.label}>{k[0].toUpperCase() + k.slice(1)}</button>)}
     </div>
     <div class="xp-seg" role="group" aria-label="Board construction">
       <button type="button" aria-pressed="true" data-kind="micro">Outer layer</button>
@@ -54,7 +54,6 @@ const id = `xt-${Math.random().toString(36).slice(2, 8)}`;
   .netlist summary { cursor: pointer; color: var(--text3); }
   .netlist pre { max-height: 280px; overflow: auto; }
   [data-status].bad { color: var(--red); }
-  .xp-seg button { text-transform: capitalize; }
 </style>
 
 <script>

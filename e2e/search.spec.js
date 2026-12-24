@@ -108,3 +108,10 @@ test('search is loaded only when asked for', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
 });
+
+test('typing the name of a page puts that page first', async ({ page }) => {
+  for (const [q, title] of [['your chip', 'Your chip'], ['review', 'Review'], ['the d flip flop', 'The D flip-flop']]) {
+    await page.goto(`?q=${encodeURIComponent(q)}`);
+    await expect(hits(page).first().locator('.search-title')).toHaveText(title);
+  }
+});

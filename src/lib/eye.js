@@ -5,8 +5,8 @@ export const LEVELS = [
   { id: 0, key: 'none', name: 'Not started', rule: 'Nothing yet.', dx: 0, dy: -1, color: '#3A4A5E', opacity: 1 },
   { id: 1, key: 'simulated', name: 'Simulated', rule: 'You tried the practice.', dx: 64, dy: 76, color: '#8A94A6', opacity: 1 },
   { id: 2, key: 'synthesized', name: 'Synthesized', rule: 'You passed the practice.', dx: 34, dy: 40, color: '#2C9A66', opacity: 1 },
-  { id: 3, key: 'verified', name: 'Verified', rule: 'You passed the unit quiz.', dx: 8, dy: 9, color: '#3FBF86', opacity: 1 },
-  { id: 4, key: 'taped', name: 'Taped out', rule: 'You passed the unit test and a later review.', dx: 2, dy: 2, color: '#E7A93A', opacity: 1 },
+  { id: 3, key: 'verified', name: 'Verified', rule: 'You passed it again when its review came due.', dx: 8, dy: 9, color: '#3FBF86', opacity: 1 },
+  { id: 4, key: 'taped', name: 'Taped out', rule: 'You passed it once more, a week or more after that.', dx: 2, dy: 2, color: '#E7A93A', opacity: 1 },
 ];
 
 const NOISE = (() => {
