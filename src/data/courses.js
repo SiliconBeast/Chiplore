@@ -21,7 +21,7 @@ export const courses = [
           { kind: 'lesson', title: 'From transistor to gate', href: '/learn/digital-logic/transistor-to-gate/', minutes: 12 },
           { kind: 'lesson', title: 'Karnaugh maps', href: '/learn/digital-logic/karnaugh-maps/', minutes: 11 },
           { kind: 'lesson', title: 'Multiplexers, decoders and encoders', href: '/learn/digital-logic/multiplexers-and-decoders/', minutes: 12 },
-          { kind: 'practice', title: 'Build a 2-to-1 multiplexer', href: '/practice/combinational/two-way-switch/' },
+          { kind: 'practice', title: 'Two-way switch', href: '/practice/combinational/two-way-switch/' },
         ],
       },
       {

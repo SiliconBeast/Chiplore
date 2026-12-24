@@ -63,7 +63,7 @@ Short refreshers a learner can jump into from any course.
 4. From transistor to gate: CMOS inverter, NAND, NOR, why NAND is cheap — live
 5. Karnaugh maps and why tools do this for you now — live
 6. Multiplexers, decoders, encoders — live
-7. Practice: build a 2-to-1 multiplexer — live (the problem bank's "Two-way switch")
+7. Practice: Two-way switch, a 2-to-1 multiplexer (from the problem bank) — live
 
 **Unit 2. Flip-flops and clocks**
 1. Clocks and edges — live

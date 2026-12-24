@@ -91,7 +91,17 @@ const pad = (n: number) => String(n).padStart(2, '0');
   .mark svg { stroke: var(--line2); transition: stroke var(--base) var(--ease); }
   .mark.is-solved svg { stroke: var(--accent); }
   .row-link .idx { width: 32px; flex: none; }
-  @media (max-width: 720px) { .meta { display: none; } .bank-head { padding-top: 36px; } }
+  @media (max-width: 720px) {
+    .bank-head { padding-top: 36px; }
+    /* One row of topics that scrolls sideways, and how hard each problem is under its name. */
+    .filters { flex-wrap: nowrap; gap: 22px; margin-right: -20px; padding-right: 20px; overflow-x: auto; scrollbar-width: none; }
+    .filters .tab { flex: none; }
+    .plist .row-link { display: grid; grid-template-columns: 32px minmax(0, 1fr) 18px; gap: 0 18px; }
+    .plist .grow { padding-bottom: 4px; }
+    .plist .meta { grid-column: 2; grid-row: 2; padding-bottom: 14px; }
+    .plist .mark { grid-column: 3; grid-row: 1; }
+    .row-link:not(.plist *) > .meta { display: none; }
+  }
 </style>
 
 <script>

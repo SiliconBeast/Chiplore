@@ -52,14 +52,19 @@ test('leaving a lesson through Next finishes it', async ({ page }) => {
   await expect(upnext(page)).toContainText('Binary numbers');
 });
 
-test('solving a practice moves the course on, and clearing progress starts over', async ({ page }) => {
+test('solving a practice first leaves the lessons before it up next, and clearing progress starts over', async ({ page }) => {
+  await page.goto('learn/digital-logic/logic-gates/');
+  await page.locator('[data-lesson-next]').click();
+  await page.goto('learn/digital-logic/logic-gates/');
   await page.goto('practice/combinational/two-way-switch/');
   const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
   await setCode(page.locator('[data-editor]'), solution);
   await page.locator('[data-run]').click();
   await expect(page.locator('main')).toContainText('Solved. The debrief', { timeout: 60_000 });
   await page.goto('courses/digital-logic/');
-  await expect(upnext(page)).toHaveAttribute('href', /clocks-and-edges\/$/);
+  await expect(upnext(page)).toHaveAttribute('href', /binary-numbers\/$/);
+  await page.goto('');
+  await expect(page.locator('[data-carry-where]')).toContainText('Next up: Binary numbers');
 
   await page.goto('review/');
   await page.locator('[data-reset]').click();

@@ -6,6 +6,7 @@ import { tracks, difficulties } from '../../data/tracks.js';
 import { md, inline } from '../../lib/judge/md.js';
 import { u, REPO } from '../../lib/url.js';
 import { skillId } from '../../data/courses.js';
+import { count } from '../../lib/words.js';
 
 export async function getStaticPaths() {
   const all = (await getCollection('problems')).sort((a, b) => a.data.order - b.data.order);
@@ -35,8 +36,9 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
       <a class="quiet back" href={u('/practice/')} data-pagefind-ignore>← All problems</a>
       <p class="kicker" style="font-size: 14px; margin-top: 20px" data-pagefind-ignore>{track.title}</p>
       <h1 id="problem-title" class="ptitle">{d.title}<span class="solved-tag mono" data-solved-tag hidden data-pagefind-ignore>SOLVED</span></h1>
-      <p class="caps" style="margin-top: 10px" data-pagefind-ignore>{difficulties[d.difficulty]}{interview && <span style="color: var(--amber)"> · interview</span>} · {clocking} · {checks} checks</p>
+      <p class="caps" style="margin-top: 10px" data-pagefind-ignore>{difficulties[d.difficulty]}{interview && <span style="color: var(--amber)"> · interview</span>} · {clocking} · {count(checks, 'check')}</p>
       <div class="pbody prose-sm"><Content /></div>
+      {d.learn && <p class="quiet" style="margin: 14px 0 0; font-size: 14px">New to this? Learn it first: <a href={u(d.learn.href)}>{d.learn.title}</a></p>}
 
       <p class="caps" style="margin-top: 28px">Ports of <span class="mono" style="text-transform: none">{d.top}</span></p>
       <table class="ports">
@@ -73,14 +75,13 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
         {clocks < 2 && <p class="to-board"><button type="button" class="btn sm" data-send-board>Run it on a real board</button><span class="quiet">Build your solution for an FPGA board and watch it on LEDs.</span></p>}
       </div>
 
-      {d.learn && <p class="quiet" style="margin: 28px 0 0; font-size: 14px">Learn it first: <a href={u(d.learn.href)}>{d.learn.title}</a></p>}
       <p class="quiet" style="margin: 12px 0 0; font-size: 13px"><a class="quiet" href={`${REPO}/edit/main/src/content/problems/${entry.id}.md`}>Suggest an edit on GitHub</a></p>
     </section>
 
     <section class="work split-col" aria-label="Editor and results" data-pagefind-ignore>
       <div class="files">
         <span class="mono active-file">{d.top}.v</span>
-        <span class="mono quiet" style="font-size: 13px">{checks} checks</span>
+        <span class="mono quiet" style="font-size: 13px">{count(checks, 'check')}</span>
         <div style="flex: 1 1 auto"></div>
         <button type="button" class="btn sm" data-reset>Reset</button>
         <button type="button" class="btn go sm" data-run title="Ctrl + Enter">Run checks</button>
@@ -201,12 +202,14 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
   import { record } from '../../scripts/progress.js';
   import { sendToBoard } from '../../fpga/handoff.js';
   import { showValue } from '../../lib/judge/compare.js';
+  import { allPass, someFail } from '../../lib/words.js';
   import { waveRow, clockRow, mismatchRow, WAVE_DEFS } from '../../lib/judge/waves.js';
 
   const root = document.querySelector<HTMLElement>('[data-problem]')!;
   const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
   const P = JSON.parse($('[data-problem-json]').textContent!);
   const id: string = P.slug;
+  const clocked = P.ports.some((p: any) => p.dir === 'in' && /clk/.test(p.name));
   const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
   const ed = mountEditor($('[data-editor]'), {
@@ -285,7 +288,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
         const first = markSolved(id);
         for (const sk of P.skills ?? []) record(sk, { kind: 'practice', ok: true });
         showSolved();
-        verdict(`All ${r.total} checks pass. ${first ? 'Solved. The debrief is open on the left, along with our reference.' : 'Still solved.'}`, 'var(--link)');
+        verdict(`${allPass(r.total)} ${first ? 'Solved. The debrief and our reference are now under the problem.' : 'Still solved.'}`, 'var(--link)');
       }
       showTab(r.status === 'compile-error' || r.status === 'port-error' ? 'notes' : 'checks');
       ed.setNotes(r.notes);
@@ -323,7 +326,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
       else {
         const f = ph.fail;
         li.innerHTML = `${ICON.fail}<span style="flex: 1 1 auto">${esc(ph.name)}
-          <span class="detail">cycle ${f.cycle} (${f.t} ns): ${f.message ? esc(f.message) : `${esc(f.port)} should be ${esc(showValue(f.want))}, yours is <b>${esc(showValue(f.got))}</b>`}<br>inputs: ${esc(f.inputs || 'none')}</span>
+          <span class="detail">${clocked ? `cycle ${f.cycle} (${f.t} ns)` : `at ${f.t} ns`}: ${f.message ? esc(f.message) : `${esc(f.port)} should be ${esc(showValue(f.want))}, yours is <b>${esc(showValue(f.got))}</b>`}<br>inputs: ${esc(f.inputs || 'none')}</span>
           ${ph.pattern ? `<span class="rule amber why-wrong" style="display:block">${esc(ph.pattern.text)}</span>` : ''}</span>
           <a href="#" data-cycle="${f.cycle}">Waves</a>`;
       }
@@ -331,8 +334,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
     }
     list.querySelectorAll<HTMLElement>('[data-cycle]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); focusCycle = +a.dataset.cycle!; showTab('waves'); }));
     if (r.status !== 'pass') {
-      const n = r.total - r.passed;
-      verdict(`${n} of ${r.total} check${r.total === 1 ? '' : 's'} failing. The first failure is usually the one to fix.`, 'var(--red)');
+      verdict(someFail(r.total - r.passed, r.total), 'var(--red)');
     }
   }
 

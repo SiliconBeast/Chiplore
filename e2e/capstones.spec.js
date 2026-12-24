@@ -25,7 +25,7 @@ async function solve(page, path) {
   const { solution } = JSON.parse(await page.locator('[data-problem-json]').textContent());
   await setCode(page.locator('[data-editor]'), solution);
   await page.locator('[data-run]').click();
-  await expect(page.locator('[data-verdict]')).toContainText('checks pass', { timeout: 60_000 });
+  await expect(page.locator('[data-verdict]')).toContainText(/checks? pass/, { timeout: 60_000 });
 }
 
 for (const [cap, stages] of Object.entries(STAGES)) {
@@ -33,12 +33,12 @@ for (const [cap, stages] of Object.entries(STAGES)) {
     test(`capstone ${cap}/${stage}: starter fails, reference passes, payoff opens`, async ({ page }) => {
       await page.goto(`capstones/${cap}/${stage}/`);
       await page.locator('[data-run]').click();
-      await expect(page.locator('[data-verdict]')).toHaveText(/failing|doesn.t build|port/i, { timeout: 60_000 });
+      await expect(page.locator('[data-verdict]')).toHaveText(/fail|doesn.t build|port/i, { timeout: 60_000 });
 
       const { solution, id } = JSON.parse(await page.locator('[data-problem-json]').textContent());
       await setCode(page.locator('[data-editor]'), solution);
       await page.locator('[data-run]').click();
-      await expect(page.locator('[data-verdict]')).toContainText('checks pass', { timeout: 60_000 });
+      await expect(page.locator('[data-verdict]')).toContainText(/checks? pass/, { timeout: 60_000 });
       await expect(page.locator('[data-solved-tag]')).toBeVisible();
       // Passing opens the payoff tab, and it shows something other than the placeholder.
       const pay = page.locator('[data-pane="payoff"]');

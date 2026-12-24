@@ -22,7 +22,7 @@ const here = `/learn/${entry.id}/`;
 <Base title={d.title} description={d.summary} active="Courses" search={{ kind: 'Lesson', group: course.title }}>
   <div class="wrap lesson-grid">
     <aside class="side" aria-label="This unit" data-pagefind-ignore>
-      <a class="quiet" href={u(`/courses/${course.slug}/`)} style="font-size: 14px">← {course.title}</a>
+      <a class="quiet back" href={u(`/courses/${course.slug}/`)} style="font-size: 14px">← {course.title}</a>
       <p class="caps" style="margin-top: 20px">Unit {d.unit} · {unit?.title}</p>
       <ol class="side-list">
         {items.map((it: any) => (
@@ -110,5 +110,12 @@ const here = `/learn/${entry.id}/`;
   .lesson-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); }
   .next { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
   .next:hover { text-decoration: none; }
-  @media (max-width: 900px) { .lesson-grid { grid-template-columns: minmax(0, 1fr); } .side { position: static; } }
+  /* One column: the lesson first, the rest of the unit after it. */
+  @media (max-width: 900px) {
+    .lesson-grid { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 28px; }
+    .side { display: contents; }
+    .side > * { order: 1; }
+    .side > .back { order: 0; margin-bottom: 24px; }
+    .side > .caps { margin-top: 56px !important; }
+  }
 </style>

@@ -33,7 +33,7 @@ The judge doesn't own a simulator. It calls the shared runtime in `src/sim/` (se
 3. **Check ports** against the problem's table: missing, extra, wrong direction, wrong width, each with the fix spelled out.
 4. **Simulate** both designs with identical inputs. Grading uses `trace.cycles` (one sample per cycle, just before the clock edge, HDLBits convention).
 5. **Compare** each checked phase. An `x` in the reference is a don't-care. The first mismatch is reported with its cycle, time, expected and actual value, and the inputs at that moment.
-6. **Diagnose** the failing output over the whole phase: all-`x`, one or two cycles late, one cycle early, inverted, bit-reversed, stuck, off by one, or matching a different output (swapped). Each has a default sentence; a problem can override it with its own (`mistakes:`).
+6. **Diagnose** the failing output over the whole phase: all-`x`, one or two cycles late, one cycle early, inverted, bit-reversed, stuck, off by one, matching a different output (swapped), or, with no clock, two inputs the wrong way round (crossed). Each has a default sentence; a problem can override it with its own (`mistakes:`).
 
 The reference runs in the learner's browser, so a determined person can read it. That's fine for an open-source site; the debrief shows it anyway once you've solved the problem.
 

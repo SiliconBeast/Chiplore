@@ -25,6 +25,13 @@ test('the last page opened decides, and skipped pages come back at the end', () 
   assert.equal(next({ [L[3]]: 5 }, L), null);
 });
 
+test('a problem solved from the practice page does not skip the lessons before it', () => {
+  assert.equal(next({ [L[0]]: 5, [L[2]]: 9 }, [L[0], L[2]]).href, L[1]);
+  assert.equal(next({ [L[1]]: 5, [L[2]]: 9 }, [L[0], L[1], L[2]]).href, L[3]); // in course order it still moves on
+  assert.deepEqual(next({ [L[0]]: 5, [L[2]]: 9 }, [L[0]]), { href: L[2], at: 9, resume: true }); // not solved: that's where you stopped
+  assert.deepEqual(next({ [L[2]]: 9 }, [L[2]]), { href: L[0], at: 0, resume: false });
+});
+
 test('lessons finish on their questions, everything else on a pass', () => {
   assert.equal(finishes(L[0], { kind: 'check', ok: true }), true);
   assert.equal(finishes(L[0], { kind: 'check', ok: true }, false), false);

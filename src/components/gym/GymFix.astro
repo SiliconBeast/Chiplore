@@ -65,6 +65,7 @@ const data = { id, broken, top: d.top, clock: d.clock, seed: d.seed, ports: d.po
   import { lineDiff, linesChanged } from '../../lib/gym/patch.js';
   import { explain, lint } from '../../lib/judge/explain.js';
   import { showValue } from '../../lib/judge/compare.js';
+  import { allPass } from '../../lib/words.js';
   import { loadDraft, saveDraft, clearDraft } from '../../scripts/practice-store.js';
   import { mountSplit } from '../../scripts/workbench.js';
 
@@ -225,7 +226,7 @@ const data = { id, broken, top: d.top, clock: d.clock, seed: d.seed, ports: d.po
         verdict(g.portErrors.length ? 'The ports have to stay as they are.' : `${left} of ${g.total} check${g.total === 1 ? '' : 's'} still failing.`, 'var(--red)');
       } else {
         const mine = linesChanged(lineDiff(P.broken, e.detail.code));
-        verdict(`Fixed. All ${g.total} checks pass, and you changed ${mine} line${mine === 1 ? '' : 's'}. What happened, and our own fix, are on the page now.`, 'var(--link)');
+        verdict(`Fixed. ${allPass(g.total)} You changed ${mine} line${mine === 1 ? '' : 's'}. What happened, and our own fix, are on the page now.`, 'var(--link)');
         root.dispatchEvent(new CustomEvent('gym:solved', { bubbles: true, detail: { skills: P.skills } }));
       }
       api.show('checks');

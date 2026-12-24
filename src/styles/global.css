@@ -183,7 +183,7 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 @media (max-width: 980px) {
   .main-nav { gap: 16px; order: 3; width: 100%; margin-top: -8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .main-nav a { flex: none; padding: 12px 0; }
-  .site-header .wrap { gap: 0 20px; min-height: 56px; }
+  .site-header .wrap { gap: 0 20px; min-height: 56px; padding-top: 8px; }
 }
 @media (max-width: 720px) {
   .wrap { padding: 0 20px; }
@@ -227,7 +227,9 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 .ed-note { padding: 2px 16px 2px 12px; border-left: 2px solid var(--red); font-family: var(--sans); font-size: 14px; line-height: 1.55; color: var(--text2); white-space: normal; max-width: 640px; }
 .ed-note.warning { border-color: var(--amber); }
 .ed-note b { color: var(--text); font-weight: 600; }
-.cm-content .ed-notes { padding: 6px 0 10px 2px; position: sticky; left: 60px; width: fit-content; max-width: min(640px, 100%); }
+.editor .cm-scroller { container-type: inline-size; }
+/* As wide as what you can see, not as the longest line of code, or a phone cuts the message off. */
+.cm-content .ed-notes { padding: 6px 0 10px 2px; position: sticky; left: 60px; width: fit-content; max-width: min(640px, calc(100cqw - 64px)); }
 .editor .cm-tooltip { background: var(--raised); border: 1px solid var(--line2); border-radius: 6px; color: var(--body); overflow: hidden; }
 .cm-tooltip .ed-notes { padding: 8px 0; max-width: min(460px, 90vw); }
 .editor .cm-tooltip.cm-tooltip-autocomplete > ul { font-family: var(--mono); font-size: 13px; max-height: 220px; }
@@ -252,7 +254,7 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 .ed-keys { display: none; }
 @media (pointer: coarse) {
   .editor { font-size: 16px; } /* below 16px, iPhones zoom the page when you tap in */
-  .editor:focus-within .ed-keys { position: sticky; top: 86px; z-index: 6; display: flex; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .editor:focus-within .ed-keys { position: sticky; top: 94px; z-index: 6; display: flex; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--line); scrollbar-width: none; }
   .ed-keys button { flex: none; min-width: 44px; height: 44px; padding: 0 12px; border: 0; background: none; color: var(--body); font: 16px var(--mono); }
 }
 
@@ -260,7 +262,7 @@ a:hover > .art, .lift:hover .art { transform: translateY(-3px); }
 
 /* Problem pages: statement on the left, editor over results on the right, all of it on screen. */
 .split { display: none; }
-.split-out { scroll-margin-top: 100px; } /* clear of the sticky header */
+.split-out { scroll-margin-top: 108px; } /* clear of the sticky header */
 @media (min-width: 1001px) and (min-height: 560px) {
   .bench-page { --below: 0px; height: calc(100vh - 77px - var(--below)); min-height: 0 !important; grid-template-rows: minmax(0, 1fr); }
   .bench-page:has(+ .next-bar) { --below: 49px; }
