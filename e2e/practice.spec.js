@@ -82,6 +82,16 @@ test('the bank filters by topic and level, and the address remembers', async ({ 
   await expect(rows).toHaveCount(all);
 });
 
+test('the no-code list steps aside while a filter is on', async ({ page }) => {
+  await page.goto('practice/');
+  const drills = page.locator('[data-drills]');
+  await expect(drills).toBeVisible();
+  await page.getByRole('button', { name: 'Hard', exact: true }).click();
+  await expect(drills).toBeHidden();
+  await page.getByRole('button', { name: 'Any level' }).click();
+  await expect(drills).toBeVisible();
+});
+
 test('arrow keys move between the result tabs', async ({ page }) => {
   await page.goto('practice/combinational/decoder/');
   await page.getByRole('tab', { name: 'Checks' }).focus();

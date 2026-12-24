@@ -9,7 +9,6 @@ import Drill from '../../components/drills/Drill.astro';
 
 <style>
   .tp :global(.t) { font-size: 15px; fill: var(--text); }
-  @media (max-width: 640px) { .tp svg { min-width: 460px; } }
 </style>
 
 <script>
@@ -23,25 +22,31 @@ import Drill from '../../components/drills/Drill.astro';
   let q: any, pick: any;
   const text = (x: number, y: number, s: string, at: any = {}) => { const t = el('text', { x, y, ...at }, svg); t.textContent = s; return t; };
 
+  // Where things go: the two flip-flops (a, b, and how wide), the logic between them, and the time axis below.
+  const WIDE = { w: 640, a: 56, b: 516, flop: 68, logic: 232, lw: 176, t0: 56, tw: 528 }, SLIM = { w: 320, a: 4, b: 260, flop: 56, logic: 84, lw: 152, t0: 4, tw: 308 };
+  let g = WIDE;
+
   /** Two flip-flops with the paths between them, every delay written on. */
   function circuit() {
     const n = q.paths.length, h = n * 58 + 22, mid = h / 2 + 8, hold = q.kind === 'hold' || q.kind === 'repair';
+    g = matchMedia('(max-width: 640px)').matches ? SLIM : WIDE;
     svg.replaceChildren();
-    svg.setAttribute('viewBox', `0 0 640 ${h + 54}`);
-    for (const [x, d, out] of [[56, 'D', 'Q'], [516, 'D', 'Q']] as const) {
-      el('path', { d: `M${x} 14h68v${h - 6}h-68z`, fill: 'none', stroke: 'var(--text2)', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, svg);
+    svg.setAttribute('viewBox', `0 0 ${g.w} ${h + 54}`);
+    for (const x of [g.a, g.b]) {
+      el('path', { d: `M${x} 14h${g.flop}v${h - 6}h${-g.flop}z`, fill: 'none', stroke: 'var(--text2)', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, svg);
       el('path', { d: `M${x} ${h - 14}l10 6l-10 6`, fill: 'none', stroke: 'var(--text2)', 'stroke-width': 1.5 }, svg);
-      if (n === 1) { text(x + 9, mid + 5, d); text(x + 59, mid + 5, out, { 'text-anchor': 'end' }); }
+      if (n === 1) { text(x + 9, mid + 5, 'D'); text(x + g.flop - 9, mid + 5, 'Q', { 'text-anchor': 'end' }); }
     }
     q.paths.forEach((p: any, i: number) => {
-      const y = n === 1 ? mid : 44 + i * 58, w = 176;
-      el('path', { d: `M124 ${y}H232M${232 + w} ${y}H516`, stroke: 'var(--text2)', 'stroke-width': 1.8 }, svg);
-      if (p.t) el('path', { d: `M244 ${y - 19}h${w - 24}q12 0 12 12v14q0 12 -12 12h${-(w - 24)}q-12 0 -12 -12v-14q0 -12 12 -12z`, fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.5 }, svg);
-      else el('path', { d: `M232 ${y}h${w}`, stroke: 'var(--text2)', 'stroke-width': 1.8 }, svg);
-      text(320, p.t ? y + 5 : y - 12, p.t ? `${p.name} ${ns(p.t)} ns` : p.name, { 'text-anchor': 'middle', class: 't' });
+      const y = n === 1 ? mid : 44 + i * 58, x = g.logic, w = g.lw;
+      el('path', { d: `M${g.a + g.flop} ${y}H${x}M${x + w} ${y}H${g.b}`, stroke: 'var(--text2)', 'stroke-width': 1.8 }, svg);
+      if (p.t) el('path', { d: `M${x + 12} ${y - 19}h${w - 24}q12 0 12 12v14q0 12 -12 12h${-(w - 24)}q-12 0 -12 -12v-14q0 -12 12 -12z`, fill: 'none', stroke: 'var(--line3)', 'stroke-width': 1.5 }, svg);
+      else el('path', { d: `M${x} ${y}h${w}`, stroke: 'var(--text2)', 'stroke-width': 1.8 }, svg);
+      text(x + w / 2, p.t ? y + 5 : y - 12, p.t ? `${p.name} ${ns(p.t)} ns` : p.name, { 'text-anchor': 'middle', class: 't' });
     });
-    text(90, h + 32, `clock to Q ${ns(q.tcq)}`, { 'text-anchor': 'middle', class: 't' });
-    text(550, h + 32, hold ? `hold ${ns(q.th)}` : `setup ${ns(q.tsu)}`, { 'text-anchor': 'middle', class: 't' });
+    const ends = [`clock to Q ${ns(q.tcq)}`, hold ? `hold ${ns(q.th)}` : `setup ${ns(q.tsu)}`];
+    if (g === SLIM) { text(4, h + 32, ends[0], { class: 't' }); text(316, h + 32, ends[1], { 'text-anchor': 'end', class: 't' }); }
+    else [g.a, g.b].forEach((x, i) => text(x + g.flop / 2, h + 32, ends[i], { 'text-anchor': 'middle', class: 't' }));
     svg.setAttribute('aria-label', `Two flip-flops. Clock to Q ${ns(q.tcq)} ns. ${q.paths.map((p: any) => `${p.name}, ${ns(p.t)} ns`).join('. ')}. ${hold ? `Hold time ${ns(q.th)}` : `Setup time ${ns(q.tsu)}`} ns.`);
   }
 
@@ -50,7 +55,7 @@ import Drill from '../../components/drills/Drill.astro';
     circuit();
     const top = q.paths.length * 58 + 22 + 74, hold = q.kind === 'hold' || q.kind === 'repair';
     const trips = q.paths.map((p: any) => q.tcq + p.t + extra), end = Math.max(...trips) + (hold ? 0 : q.tsu);
-    const span = hold ? Math.max(end, q.th) + 1 : Math.max(q.T ?? 0, end), X = (t: number) => 56 + (t / span) * 528;
+    const span = hold ? Math.max(end, q.th) + 1 : Math.max(q.T ?? 0, end), X = (t: number) => g.t0 + (t / span) * g.tw;
     const bar = (a: number, b: number, y: number, c: string) => el('rect', { x: X(a), y, width: Math.max(0, X(b) - X(a) - 2), height: 10, rx: 2, style: `fill: ${c}` }, svg);
     let y = top + 28;
     const edge = (t: number, s: string, to: number) => { el('path', { d: `M${X(t)} ${top + 8}V${to}`, stroke: 'var(--text3)', 'stroke-width': 1.2, 'stroke-dasharray': '3 4' }, svg); text(X(t), top, s, { 'text-anchor': t ? 'end' : 'start' }); };
@@ -68,14 +73,15 @@ import Drill from '../../components/drills/Drill.astro';
       y += 26;
     });
     if (hold) { bar(0, q.th, y, 'var(--amber)'); y += 26; }
-    let x = 56;
+    let x = g.t0;
     for (const [c, s] of [['var(--blue)', 'clock to Q'], ['var(--text3)', extra ? 'logic and the buffer' : q.paths[0].t || !hold ? 'logic' : ''], ['var(--amber)', hold ? 'old value has to stay' : 'setup'], ...(q.kind !== 'setup' ? [] : trips[0] > q.T - q.tsu ? [['var(--red)', 'late']] : [['var(--accent)', 'to spare']])]) {
       if (!s) continue;
+      if (x + 17 + s.length * 8 > g.w) { x = g.t0; y += 20; }
       el('rect', { x, y: y + 13, width: 10, height: 10, rx: 2, style: `fill: ${c}` }, svg);
       text(x + 17, y + 23, s);
       x += 17 + s.length * 8 + 26;
     }
-    svg.setAttribute('viewBox', `0 0 640 ${y + 36}`);
+    svg.setAttribute('viewBox', `0 0 ${g.w} ${y + 36}`);
   }
 
   const drill = mountDrill({

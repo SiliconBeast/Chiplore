@@ -81,12 +81,14 @@
 .dr-tray button:hover { color: var(--text); }
 .dr-tray button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 .dr-tray svg { overflow: visible; }
+@media (max-width: 380px) { .dr-tray button { padding-left: 2px; padding-right: 2px; } } /* five gates in one row */
 
 /* Figure on the left, table on the right */
 .dr-two { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 48px; align-items: start; margin-top: 28px; }
 .dr-two .dr-fig { margin-top: 0; }
 @media (max-width: 860px) { .dr-two { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) { .dr-circuit svg { min-width: 320px; } .dr-table { width: 100%; } .dr-table td { height: 38px; } }
+@media (max-width: 640px) { .dr-circuit svg { min-width: 280px; } .dr-table { width: 100%; } .dr-table td { height: 38px; } }
+@media (max-width: 480px) { .dr-table th, .dr-table td { padding-left: 4px; padding-right: 4px; } }
 
 /* Pick one (src/scripts/drill-choices.js) */
 .dr-opts { margin-top: 28px; border-top: 1px solid var(--line); }
@@ -99,5 +101,5 @@
 
 /* A number to type in */
 .dr-num { display: flex; align-items: center; gap: 14px; margin-top: 28px; font-family: var(--mono); font-size: 18px; color: var(--text2); }
-.dr-num input { width: 150px; height: 52px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 8px; background: none; color: var(--text); font-family: var(--mono); font-size: 22px; }
+.dr-num input { flex: 0 1 150px; min-width: 70px; width: 150px; height: 52px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 8px; background: none; color: var(--text); font-family: var(--mono); font-size: 22px; }
 .dr-num input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }

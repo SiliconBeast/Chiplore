@@ -14,6 +14,7 @@ import Drill from '../../components/drills/Drill.astro';
 <style>
   .fet :global(.lbl) { fill: var(--text); }
   .side { min-width: 250px; }
+  @media (max-width: 640px) { .fet svg { min-width: 320px; } }
   .fet svg { max-width: 600px; }
   .side .dr-tray { margin: 0 0 20px; }
   .side :global(.dr-tray button) { flex: 1 1 56px; min-height: 64px; font-size: 14px; }

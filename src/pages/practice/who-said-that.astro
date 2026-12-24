@@ -44,6 +44,8 @@ import { ORDER, TOOLS } from '../../lib/drills/toolchain.js';
     .file { overflow-wrap: anywhere; }
     .msg, .src { font-size: 13px; }
   }
+  /* Just wide enough for blinky.json in one piece. */
+  @media (max-width: 380px) { .line li { grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr); gap: 6px; font-size: 11px; } }
 </style>
 
 <script>
