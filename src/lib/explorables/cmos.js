@@ -1,6 +1,7 @@
 // Switch-level CMOS: which transistors are on, and which nodes they tie to a rail.
 // A PMOS conducts when its gate is 0, an NMOS when its gate is 1. Nothing else is modelled.
 // Transistors are { id, type: 'p' | 'n', gate: input name, a: node, b: node }.
+// A plain wire is type 'w': no gate, always on. Only the "Wire up a gate" exercise uses it.
 
 export const gates = {
   inv: {
@@ -36,7 +37,7 @@ export const gates = {
  */
 export function solve(gate, inputs) {
   const on = {};
-  for (const f of gate.fets) on[f.id] = f.type === 'p' ? !inputs[f.gate] : !!inputs[f.gate];
+  for (const f of gate.fets) on[f.id] = f.type === 'w' || (f.type === 'p' ? !inputs[f.gate] : !!inputs[f.gate]);
   const reach = (rail) => {
     const seen = new Set([rail]);
     for (let grew = true; grew;) {

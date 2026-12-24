@@ -1,0 +1,72 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+---
+<Drill id="set-the-switches">
+  <div class="sw" data-switches role="group" aria-label="Eight wires, biggest first">
+    {[7, 6, 5, 4, 3, 2, 1, 0].map((i) => (
+      <button type="button" class="wire" data-bit={i} aria-pressed="false">
+        <span class="lever" aria-hidden="true"></span>
+        <span class="v dots" data-v>0</span>
+        <span class="worth" data-worth></span>
+      </button>
+    ))}
+  </div>
+  <label class="dr-num" data-num hidden><span class="caps">Your answer</span><input type="text" inputmode="text" autocomplete="off" spellcheck="false" data-read /></label>
+</Drill>
+
+<style>
+  .sw { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); margin-top: 36px; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+  .wire { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; padding: 22px 0 14px; border: 0; background: none; cursor: pointer; }
+  .wire:nth-child(n + 2) { border-left: 1px solid var(--line); }
+  .wire:nth-child(5) { border-left-color: var(--line3); }
+  /* A slide switch: the lever goes up for 1. */
+  .lever { position: relative; width: 22px; height: 52px; border: 1.5px solid var(--line3); border-radius: 5px; transition: border-color var(--base) var(--ease); }
+  .lever::after { content: ''; position: absolute; left: 3px; right: 3px; bottom: 3px; height: 20px; border-radius: 2px; background: var(--line3); transition: transform var(--base) var(--ease), background var(--base) var(--ease); }
+  .wire:hover .lever { border-color: var(--text3); }
+  .wire[aria-pressed="true"] .lever { border-color: var(--accent); }
+  .wire[aria-pressed="true"] .lever::after { transform: translateY(-23px); background: var(--accent); }
+  .v { font-family: var(--mono); font-weight: 600; font-size: 24px; letter-spacing: 0; color: var(--text3); }
+  .wire[aria-pressed="true"] .v { color: var(--link); }
+  .worth { min-height: 18px; font-family: var(--mono); font-size: 13px; color: var(--text3); }
+  .sw.fixed .wire { pointer-events: none; }
+  @media (max-width: 640px) { .worth { font-size: 11px; } .v { font-size: 20px; } }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { makers, check, show as minus } from '../../lib/drills/binary.js';
+  import { weight } from '../../lib/explorables/binary.js';
+
+  const wires = [...document.querySelectorAll<HTMLButtonElement>('[data-bit]')];
+  const box = document.querySelector<HTMLElement>('[data-switches]')!;
+  const num = document.querySelector<HTMLElement>('[data-num]')!, input = document.querySelector<HTMLInputElement>('[data-read]')!;
+  let q: any, byte = 0;
+
+  function draw(worth: boolean) {
+    for (const w of wires) {
+      const i = Number(w.dataset.bit), on = (byte >> i) & 1;
+      w.setAttribute('aria-pressed', String(!!on));
+      w.setAttribute('aria-label', `Wire ${i}${worth ? `, worth ${weight(i, q.signed)}` : ''}: ${on}`);
+      w.querySelector('[data-v]')!.textContent = String(on);
+      // Unsigned rounds print what each wire is worth. After that you know, so it only shows once you've checked.
+      w.querySelector('[data-worth]')!.textContent = worth ? minus(weight(i, q.signed)) : '';
+    }
+  }
+  const drill = mountDrill({
+    makers, check, again: true,
+    show(round: any) {
+      q = round;
+      byte = q.do === 'read' ? q.want : 0;
+      box.classList.toggle('fixed', q.do === 'read');
+      wires.forEach((w) => (w.disabled = q.do === 'read'));
+      num.hidden = q.do !== 'read';
+      input.value = '';
+      draw(!!q.places);
+      if (q.do === 'read' && matchMedia('(pointer: fine)').matches) setTimeout(() => input.focus({ preventScroll: true }));
+    },
+    read: () => (q.do === 'read' ? (input.value.trim() === '' ? NaN : Number(input.value.trim().replace(/^[−–]/, '-'))) : byte),
+    mark: (_q: any, res: any) => draw(!!q.places || (res.ok && !q.hex)),
+  });
+  wires.forEach((w) => w.addEventListener('click', () => { byte ^= 1 << Number(w.dataset.bit); draw(!!q.places); drill.touched(); }));
+  input.addEventListener('input', () => drill.touched());
+</script>

@@ -1,0 +1,104 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+---
+<Drill id="read-the-waves" wide>
+  <div class="dr-fig rw"><svg role="group" aria-label="Waveform" data-svg></svg></div>
+  <label class="dr-num" data-num hidden><span>That's</span><input type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-answer aria-label="Number of clocks" /><span>clocks</span></label>
+</Drill>
+
+<style>
+  .rw :global(.edge-no) { font-size: 14px; }
+  .rw :global(.hot) { cursor: pointer; outline: none; }
+  .rw :global(.hot .cur) { opacity: 0; transition: opacity var(--fast) var(--ease); }
+  .rw :global(.hot:hover .cur), .rw :global(.hot:focus-visible .cur) { opacity: .6; }
+  .rw :global(.hot[aria-pressed="true"] .cur) { opacity: 1; }
+  .rw :global(.hot:focus-visible .edge-no) { text-decoration: underline; }
+  .rw :global(.hot[aria-pressed="true"] .edge-no) { fill: var(--link); font-weight: 600; }
+  .rw :global(.hot.off .edge-no) { fill: var(--red); }
+  :global([data-state="right"]) .rw :global(.hot) { pointer-events: none; }
+  @media (max-width: 640px) { .rw svg { min-width: 620px; } }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { el } from '../../lib/explorables/kit.js';
+  import { makers, check } from '../../lib/drills/waves.js';
+
+  const svg = document.querySelector<SVGSVGElement>('[data-svg]')!, num = document.querySelector<HTMLElement>('[data-num]')!, input = document.querySelector<HTMLInputElement>('[data-answer]')!;
+  const X0 = 96, H = 26, GAP = 52, SLOPE = 5;
+  let q: any, marked = new Set<number>();
+
+  function draw(extra: number[] = [], seen: number[] = []) {
+    const keep = svg.contains(document.activeElement) ? (document.activeElement as any).dataset.id : null;
+    const W = 900, cw = (W - X0 - 30) / q.n, X = (k: number) => X0 + (k - 0.5) * cw; // edge k, from 1
+    const top = 62, h = top + (q.signals.length + 1) * GAP;
+    svg.setAttribute('viewBox', `0 0 ${W} ${h}`);
+    svg.replaceChildren();
+    const text = (x: number, y: number, s: string, at: any = {}, into: Element = svg) => { el('text', { x, y, ...at }, into).textContent = s; };
+
+    // The clock, then a faint line down from every rising edge.
+    const clk = (k: number) => `V${top - 4}h${cw / 2}V${top + H - 4}h${cw / 2}`;
+    for (let k = 1; k <= q.n; k++) el('path', { d: `M${X(k)} ${top + H + 6}V${h - 14}`, stroke: 'var(--line)', 'stroke-width': 1 }, svg);
+    el('path', { d: `M${X0 - 20} ${top + H - 4}H${X(1)}${Array.from({ length: q.n }, (_, i) => clk(i + 1)).join('')}`, fill: 'none', stroke: 'var(--text3)', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, svg);
+    text(8, top + 14, 'clk');
+
+    q.signals.forEach((s: any, i: number) => {
+      const y = top + (i + 1) * GAP, hi = y - 4, lo = y + H - 4, end = X0 + q.n * cw + 20;
+      text(8, y + 14, s.name, { style: 'fill: var(--text)', class: 'nm' });
+      if (!s.bus) {
+        let d = `M${X0 - 20} ${s.v[0] ? hi : lo}`;
+        for (let k = 1; k <= q.n; k++) if (s.v[k] !== s.v[k - 1]) d += `H${X(k) + 4}L${X(k) + 4 + SLOPE} ${s.v[k] ? hi : lo}`;
+        el('path', { d: `${d}H${end}`, fill: 'none', stroke: 'var(--link)', 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+        return;
+      }
+      for (let k = 0; k <= q.n;) {
+        let to = k; while (to < q.n && s.v[to + 1] === s.v[k]) to++;
+        const a = k ? X(k) + 4 : X0 - 20, b = to < q.n ? X(to + 1) + 4 : end, m = (hi + lo) / 2;
+        if (s.v[k] == null) el('path', { d: `M${a + SLOPE / 2} ${m}H${b + SLOPE / 2}`, stroke: 'var(--line3)', 'stroke-width': 2 }, svg);
+        else {
+          el('path', { d: `M${k ? a + SLOPE / 2 : a} ${k ? m : hi}${k ? `L${a + SLOPE} ${hi}` : ''}H${b}L${b + SLOPE / 2} ${m}L${b} ${lo}H${k ? a + SLOPE : a}${k ? 'Z' : ''}`, fill: 'none', stroke: 'var(--blue)', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, svg);
+          text((Math.max(a, X0 - 20) + b + SLOPE) / 2, m + 5, String(s.v[k]), { 'text-anchor': 'middle', style: 'fill: var(--text)', class: 'edge-no' });
+        }
+        k = to + 1;
+      }
+    });
+
+    for (let k = 1; k <= q.n; k++) {
+      const click = q.kind !== 'latency', on = marked.has(k) || seen.includes(k), bad = extra.includes(k);
+      const g = el('g', click ? { class: `hot ${bad ? 'off' : ''}`, role: 'button', tabindex: 0, 'data-id': k, 'aria-pressed': String(on), 'aria-label': `Edge ${k}. Just before it: ${q.signals.map((s: any) => `${s.name} ${s.v[k - 1] ?? 'idle'}`).join(', ')}` } : {}, svg);
+      if (click) el('rect', { x: X(k) - cw / 2, y: 0, width: cw, height: h, fill: 'transparent' }, g);
+      if (click || on) el('path', { d: `M${X(k)} 30V${h - 14}`, stroke: bad ? 'var(--red)' : 'var(--accent)', 'stroke-width': 2, class: 'cur' }, g);
+      text(X(k), 20, String(k), { 'text-anchor': 'middle', class: 'edge-no', ...(on && !click ? { style: 'fill: var(--link)' } : {}) }, g);
+      if (!click) continue;
+      const act = () => {
+        const had = marked.has(k);
+        if (q.kind === 'counter') marked.clear();
+        if (had) marked.delete(k); else marked.add(k);
+        draw(); drill.touched();
+      };
+      g.addEventListener('click', act);
+      g.addEventListener('keydown', (e: any) => {
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); act(); }
+        const go = e.key === 'ArrowRight' ? k + 1 : e.key === 'ArrowLeft' ? k - 1 : 0;
+        if (go) { e.preventDefault(); svg.querySelector<SVGElement>(`[data-id="${go}"]`)?.focus(); }
+      });
+    }
+    if (q.kind === 'latency') svg.setAttribute('aria-label', `Waveform, value before each edge. ${q.signals.map((s: any) => `${s.name}: ${s.v.slice(0, q.n).join(' ')}`).join('. ')}`);
+    else svg.setAttribute('aria-label', 'Waveform. Each clock edge is a button.');
+    if (keep) svg.querySelector<SVGElement>(`[data-id="${keep}"]`)?.focus();
+  }
+
+  const drill = mountDrill({
+    makers, check, again: true,
+    show(round: any) {
+      q = round; marked = new Set();
+      num.hidden = q.kind !== 'latency';
+      input.value = '';
+      draw();
+      if (q.kind === 'latency' && matchMedia('(pointer: fine)').matches) setTimeout(() => input.focus({ preventScroll: true }));
+    },
+    read: () => (q.kind === 'latency' ? (/^\d+$/.test(input.value.trim()) ? Number(input.value) : NaN) : q.kind === 'counter' ? [...marked][0] : [...marked].sort((a, b) => a - b)),
+    mark: (_q: any, res: any) => draw(res.extra ?? [], res.ok && q.kind === 'latency' ? [q.from, q.to] : []),
+  });
+  input.addEventListener('input', () => drill.touched());
+</script>

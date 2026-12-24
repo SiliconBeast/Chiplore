@@ -31,10 +31,10 @@ test('stopping partway comes back to the same lesson, finishing it moves on', as
   await quiz.locator('input').nth(right).check();
   await quiz.locator('[data-check]').click();
   await page.goto('');
-  await expect(carry(page)).toHaveAttribute('href', /binary-numbers\/$/);
-  await expect(page.locator('[data-carry-where]')).toContainText('Next up: Binary numbers');
+  await expect(carry(page)).toHaveAttribute('href', /fill-the-sockets\/$/);
+  await expect(page.locator('[data-carry-where]')).toContainText('Next up: Fill the sockets');
   await page.goto('courses/digital-logic/');
-  await expect(upnext(page)).toContainText('Binary numbers');
+  await expect(upnext(page)).toContainText('Fill the sockets');
 
   // It's a bookmark, not a grade: one right answer is still only Simulated.
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('chiplore:mastery:v2')));
@@ -44,12 +44,12 @@ test('stopping partway comes back to the same lesson, finishing it moves on', as
 test('leaving a lesson through Next finishes it', async ({ page }) => {
   await page.goto('learn/digital-logic/logic-gates/');
   await page.locator('[data-lesson-next]').click();
-  await expect(page).toHaveURL(/binary-numbers\/$/);
+  await expect(page).toHaveURL(/fill-the-sockets\/$/);
   // The address changes before the page has run its script. Nobody reads a lesson that fast.
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('chiplore:place:v1') ?? '')).toContain('binary-numbers');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('chiplore:place:v1') ?? '')).toContain('fill-the-sockets');
   await page.goto('courses/digital-logic/');
   await expect(upnext(page)).toContainText('Carry on where you stopped');
-  await expect(upnext(page)).toContainText('Binary numbers');
+  await expect(upnext(page)).toContainText('Fill the sockets');
 });
 
 test('solving a practice first leaves the lessons before it up next, and clearing progress starts over', async ({ page }) => {
@@ -62,9 +62,9 @@ test('solving a practice first leaves the lessons before it up next, and clearin
   await page.locator('[data-run]').click();
   await expect(page.locator('main')).toContainText('Solved. The debrief', { timeout: 60_000 });
   await page.goto('courses/digital-logic/');
-  await expect(upnext(page)).toHaveAttribute('href', /binary-numbers\/$/);
+  await expect(upnext(page)).toHaveAttribute('href', /fill-the-sockets\/$/);
   await page.goto('');
-  await expect(page.locator('[data-carry-where]')).toContainText('Next up: Binary numbers');
+  await expect(page.locator('[data-carry-where]')).toContainText('Next up: Fill the sockets');
 
   await page.goto('review/');
   await page.locator('[data-reset]').click();
@@ -86,7 +86,7 @@ test('a course page ticks what you have finished', async ({ page }) => {
   await expect(page.locator('[data-done]:visible')).toHaveCount(0);
   await page.goto('learn/digital-logic/logic-gates/');
   await page.locator('[data-lesson-next]').click();
-  await expect(page).toHaveURL(/binary-numbers\/$/);
+  await expect(page).toHaveURL(/fill-the-sockets\/$/);
   await page.goto('courses/digital-logic/');
   await expect(page.locator('[data-done]:visible')).toHaveCount(1);
   await expect(page.getByRole('link', { name: /What a logic gate really is.*Done/ })).toBeVisible();

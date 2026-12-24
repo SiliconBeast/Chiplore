@@ -40,7 +40,7 @@ The ladder is a fixed Leitner-style schedule rather than SM-2 or FSRS. Those nee
 
 - Lists drifting skills first (most blurred first), then due ones (most overdue first). If nothing is waiting, it shows what's coming up in the next 7 days.
 - A session asks one card per skill that has cards. The scope on the left shows that skill's eye at its current lock; a right answer opens it over 450 ms (the `--morph` token) before the colour settles.
-- Skills without cards link back to their practice or lesson. Passing that practice when it's due counts as the review.
+- Skills without cards link back to their own exercise: the no-code one if there is one, else the easiest problem that lists the skill. Passing that when it's due counts as the review. The [no-code exercises](drills.md) deal new numbers each time, so it can't be done from memory.
 - The header nav shows the waiting count in gold (`data-review-count`).
 - "Why an eye diagram?" is a small explorable: drag days forward and watch the eye close using the real `lock()` curve.
 

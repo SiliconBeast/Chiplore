@@ -59,6 +59,15 @@ test('latch, enable flop and case statement', async () => {
   assert.equal(col(trace, 'l'), '0011 0011 0011 1100 1000');
 });
 
+test('a latch that closes keeps the old data, even when its data changes at the same moment', async () => {
+  // Nothing is said for mode 3, so y holds. The order the lines are written in mustn't matter.
+  for (const lines of ['0: y = 0; 1: y = 1; 2: y = a;', '1: y = 1; 2: y = a; 0: y = 0;', '2: y = a; 0: y = 0; 1: y = 1;']) {
+    const { trace } = await run(`module m(input [1:0] mode, input a, output reg y); always @* case (mode) ${lines} endcase endmodule`,
+      { inputs: { mode: [1, 3, 0, 3, 2, 3, 3], a: [0, 0, 0, 1, 1, 0, 1] } });
+    assert.equal(col(trace, 'y'), '1 1 0 0 1 1 1', lines);
+  }
+});
+
 test('memory: register file writes and reads back', async () => {
   const { trace } = await run(`module rf(input clk, input we, input [1:0] wa, ra, input [7:0] wd, output [7:0] rd);
     reg [7:0] mem [0:3];

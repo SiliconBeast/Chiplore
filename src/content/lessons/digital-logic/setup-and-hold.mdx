@@ -8,13 +8,12 @@ art: clock
 skill: Setup and hold
 summary: A flip-flop needs its input to sit still for a moment around the clock edge. That one rule sets how fast every chip can run.
 next:
-  title: Latches vs flip-flops
-  href: /learn/digital-logic/latches-vs-flip-flops/
+  title: "Practice: three paths, one clock"
+  href: /practice/three-paths/
 ---
 import Note from '../../../components/Note.astro';
 import Quiz from '../../../components/Quiz.astro';
 import InSilicon from '../../../components/InSilicon.astro';
-import Hook from '../../../components/Hook.astro';
 import SetupHold from '../../../components/explorables/SetupHold.astro';
 import SetupHoldWindow from '../../../components/figures/SetupHoldWindow.astro';
 
@@ -83,8 +82,6 @@ This is why hold violations are feared. A setup bug found in silicon costs you s
 
 So timing tools check hold with the fastest corner (cold, high voltage, fast transistors) and setup with the slowest (hot, low voltage, slow transistors), on every path in the design. When hold fails, the fix in physical design is to insert small delay cells on the fast path. In open-source flows, OpenROAD's repair step does exactly this after clock tree synthesis.[^openroad]
 </InSilicon>
-
-<Hook kind="problem" id="setup-slack-basic" title="Find the slack and the fastest clock for three paths" />
 
 <Quiz
   skill="Setup and hold"

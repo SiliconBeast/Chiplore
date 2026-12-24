@@ -1,0 +1,53 @@
+---
+// The frame every no-code exercise shares: the way out, the rounds, the question, what the check said, and the end.
+// The page puts its figure in the slot and runs mountDrill() from src/scripts/drill.js. Guide: docs/drills.md
+import Base from '../../layouts/Base.astro';
+import Eye from '../Eye.astro';
+import { drills } from '../../data/drills.js';
+import { courses, skillId } from '../../data/courses.js';
+import { u } from '../../lib/url.js';
+import './drill.css';
+interface Props { id: string; wide?: boolean }
+const { id, wide = false } = Astro.props;
+const d = drills.find((x) => x.id === id)!;
+const course = courses[0] as any;
+const items = course.units.flatMap((un: any) => un.items).filter((it: any) => it.href);
+const next = items[items.findIndex((it: any) => it.href === `/practice/${id}/`) + 1];
+---
+<Base title={`Practice: ${d.title}`} description={d.summary} active="Practice" footer={false} header={false} search={{ kind: 'Practice', group: course.title }}>
+  <div class="drill" data-drill={id} data-skill={skillId(d.skill)} data-skill-name={d.skill}>
+    <header class="dr-head">
+      <a href={u('/courses/digital-logic/')} aria-label="Leave practice" class="dr-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+      <div class="dr-name"><p class="kicker" data-pagefind-ignore>Practice · unit {d.unit}</p><h1>{d.title}</h1></div>
+      <svg class="dr-rounds" data-rounds height="22" role="img" aria-label="Round 1" data-pagefind-ignore></svg>
+    </header>
+
+    <div class="dr-main">
+      <div class:list={['dr-in', { wide }]} data-round>
+        <p class="sr-only">{d.summary}</p>
+        <p class="dr-ask" data-ask tabindex="-1" data-pagefind-ignore></p>
+        <div data-pagefind-ignore><slot /></div>
+        <p class="dr-say" data-say aria-live="polite" data-pagefind-ignore></p>
+        <p class="rule amber dr-hint" data-hint hidden data-pagefind-ignore></p>
+        <p class="quiet dr-learn">New to this? Learn it first: <a href={u(d.learn.href)}>{d.learn.title}</a></p>
+      </div>
+
+      <div class="dr-in dr-end" data-end hidden tabindex="-1" data-pagefind-ignore>
+        <Eye skill={d.skill} width={150} height={90} />
+        <h2 data-end-title></h2>
+        <p class="dr-after" set:html={(d.after ?? '').replace(/href="\//g, `href="${u('/')}`)}></p>
+        <div class="dr-go">
+          {next && <a class="btn go" href={u(next.href)}>Next: {next.title}</a>}
+          <button type="button" class="btn" data-again>Go again with new ones</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="dr-foot" data-foot data-pagefind-ignore>
+      <div class:list={['dr-in', { wide }]}>
+        <button type="button" class="btn" data-hint-btn aria-expanded="false">Get a hint</button>
+        <button type="button" class="btn go" data-check>Check</button>
+      </div>
+    </footer>
+  </div>
+</Base>

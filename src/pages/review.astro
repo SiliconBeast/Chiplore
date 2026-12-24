@@ -5,15 +5,28 @@ import Base from '../layouts/Base.astro';
 import { u } from '../lib/url.js';
 import { courses, skillId } from '../data/courses.js';
 import { cards } from '../data/review.js';
+import { drills } from '../data/drills.js';
+import { tracks, difficulties } from '../data/tracks.js';
+import { getCollection } from 'astro:content';
+
+// The exercise that earns a skill, the easiest one there is. A skill with none gets its unit's first exercise.
+const own: Record<string, string> = {};
+for (const d of drills) own[d.skill] ??= `/practice/${d.id}/`;
+const level = (p: any) => Object.keys(difficulties).indexOf(p.data.difficulty), track = (p: any) => tracks.findIndex((t) => t.id === p.data.track);
+const byLevel = (a: any, b: any) => level(a) - level(b) || track(a) - track(b) || a.data.order - b.data.order;
+for (const p of (await getCollection('problems')).sort(byLevel)) for (const s of p.data.skills ?? tracks[track(p)].skills) own[s] ??= `/practice/${p.id}/`;
+for (const p of (await getCollection('gym')).sort(byLevel)) for (const s of p.data.skills) own[s] ??= `/gym/${p.id}/`;
+const lessons: Record<string, string> = {};
+for (const l of await getCollection('lessons')) lessons[l.data.skill] ??= `/learn/${l.id}/`;
 
 // id -> where the skill lives, so a row can link back to its lesson or practice.
-const skills: Record<string, { name: string; course: string; unit: string; href: string; cards: number }> = {};
+const skills: Record<string, { name: string; course: string; unit: string; href: string; lesson: string; cards: number }> = {};
 for (const c of courses) {
   for (const un of (c as any).units ?? []) {
     const href = un.items.find((it: any) => it.href && it.kind !== 'lesson')?.href ?? un.items.find((it: any) => it.href)?.href ?? `/courses/${c.slug}/`;
     for (const name of un.skills) {
       const id = skillId(name);
-      skills[id] = { name, course: c.title, unit: un.title, href: u(href), cards: cards[id]?.length ?? 0 };
+      skills[id] = { name, course: c.title, unit: un.title, href: u(own[name] ?? href), lesson: u(lessons[name] ?? href), cards: cards[id]?.length ?? 0 };
     }
   }
 }
@@ -171,7 +184,7 @@ const grat = [
   import { glyph, eyeParams, eyePath, LEVELS } from '../lib/eye.js';
   import { cards, pick } from '../data/review.js';
 
-  type Skill = { name: string; course: string; unit: string; href: string; cards: number };
+  type Skill = { name: string; course: string; unit: string; href: string; lesson: string; cards: number };
   const root = document.querySelector<HTMLElement>('[data-review]')!;
   const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const map: Record<string, Skill> = JSON.parse($('[data-skill-map]').textContent || '{}');
@@ -359,7 +372,7 @@ const grat = [
     $('[data-done-rows]').innerHTML = results.map((r) => {
       const s = get(r.id);
       const st = r.ok ? { cls: r.levelUp && s.level === TAPED ? 'taped' : 'ok', text: r.levelUp ? LEVELS[s.level].name : 'Locked' } : { cls: 'miss', text: 'Back in 2 days' };
-      const act = r.ok ? '' : `<a class="btn sm" href="${map[r.id]?.href ?? '#'}">Open the lesson</a>`;
+      const act = r.ok ? '' : `<a class="btn sm" href="${map[r.id]?.lesson ?? '#'}">Open the lesson</a>`;
       return `<li class="rv-row">${eyeSvg(s.level, s.lock)}<div><div class="nm">${esc(name(r.id))}</div><div class="sub st ${st.cls}">${st.text}</div></div>${act}</li>`;
     }).join('');
     show('done');

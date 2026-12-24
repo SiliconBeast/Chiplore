@@ -1,0 +1,87 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+---
+<Drill id="fill-in-the-table">
+  <div class="fit">
+    <table class="dr-table" data-table>
+      <caption class="sr-only">Truth table. Fill in the y column.</caption>
+      <thead><tr><th class="a">a</th><th class="a">b</th><th class="a">c</th><th class="y">y</th></tr></thead>
+      <tbody>
+        {[...Array(8).keys()].map((m) => (
+          <tr><td>{(m >> 2) & 1}</td><td>{(m >> 1) & 1}</td><td>{m & 1}</td><td class="cell"><button type="button" data-row={m}></button></td></tr>
+        ))}
+      </tbody>
+    </table>
+    <div class="shown">
+      <p class="big" data-expr hidden></p>
+      <div class="dr-fig dr-circuit" data-fig hidden><svg role="img" aria-label="" data-svg></svg></div>
+    </div>
+  </div>
+</Drill>
+
+<style>
+  .fit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px 56px; align-items: center; margin-top: 28px; }
+  .cell { padding: 0; }
+  .cell button { display: block; width: 76px; height: 38px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+  .cell button:empty::after { content: ''; display: block; width: 18px; height: 1px; margin: 12px auto 0; background: var(--text3); }
+  .cell button:hover { background: var(--panel); }
+  .cell button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+  :global(.dr-table) tr.bad .cell button { color: var(--red); }
+  :global([data-state="right"]) .cell button { pointer-events: none; }
+  .big { margin: 0; font-size: 30px; }
+  .shown :global(.dr-fig) { margin: 0; }
+  @media (max-width: 760px) {
+    .fit { grid-template-columns: minmax(0, 1fr); }
+    .shown { order: -1; }
+    .shown:not(:has(> :not([hidden]))) { display: none; }
+    .big { font-size: 24px; }
+    .cell button { width: 100%; height: 44px; }
+  }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { drawCircuit } from '../../scripts/drill-circuit.js';
+  import { GATES } from '../../lib/drills/gates.js';
+  import { makers, check } from '../../lib/drills/tables.js';
+
+  const cells = [...document.querySelectorAll<HTMLButtonElement>('[data-row]')];
+  const expr = document.querySelector<HTMLElement>('[data-expr]')!, fig = document.querySelector<HTMLElement>('[data-fig]')!, svg = document.querySelector<SVGSVGElement>('[data-svg]')!;
+  let got: (number | null)[] = [];
+
+  function draw(bad: number[] = []) {
+    cells.forEach((c, i) => {
+      c.textContent = got[i] == null ? '' : String(got[i]);
+      c.setAttribute('aria-label', `a = ${(i >> 2) & 1}, b = ${(i >> 1) & 1}, c = ${i & 1}: y is ${got[i] ?? 'blank'}`);
+      c.closest('tr')!.classList.toggle('bad', bad.includes(i));
+    });
+  }
+  function set(i: number, v: number) { got[i] = v; draw(); drill.touched(); }
+
+  const drill = mountDrill({
+    makers, check,
+    show(q: any) {
+      got = Array(8).fill(null);
+      expr.hidden = q.kind !== 'expression';
+      fig.hidden = q.kind !== 'circuit';
+      if (q.shown) expr.innerHTML = q.shown;
+      if (q.fill) {
+        svg.setAttribute('aria-label', `a and b go into ${(GATES as any)[q.fill.s1].name}. Its output and c go into ${(GATES as any)[q.fill.s2].name}, which drives y.`);
+        drawCircuit(svg, 'chain', { fill: q.fill } as any);
+      }
+      draw();
+    },
+    read: () => got,
+    mark: (_q: any, res: any) => draw(res.bad),
+  });
+  cells.forEach((c, i) => {
+    c.addEventListener('click', () => set(i, got[i] === 1 ? 0 : 1));
+    // Type 0 or 1 and it moves down, so the whole column takes eight keys.
+    c.addEventListener('keydown', (e) => {
+      const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === '0' || e.key === '1' ? (set(i, Number(e.key)), i + 1) : null;
+      if (to == null) return;
+      e.preventDefault();
+      cells[to]?.focus();
+    });
+  });
+</script>

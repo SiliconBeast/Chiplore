@@ -90,7 +90,7 @@ Offline (docs/offline.md): the board tools are their own `fpga` cache group in `
 
 ## What we could not test here
 
-The cloud test machine has no USB. The build is tested end to end (unit tests build both boards in Node; `e2e/board.spec.js` builds both in Chromium and checks the loader tab is isolated and ready), and the wrapper is simulated with Chiplore's simulator. The USB load itself still needs a first run on a real iCEBreaker and Tang Nano 9K. Known rough edges on real machines, which `explainFlashError()` turns into advice:
+The cloud test machine has no USB. The build is tested end to end (unit tests build both boards in Node; `e2e/board.spec.js` builds both in Chromium and checks the loader tab is isolated and ready), and the wrapper is simulated with Chiplore's simulator. The loader page has been run in Chromium without a board: openFPGALoader starts, accepts the board name, and stops at "unable to open ftdi device". It knows the iCEBreaker only as `ice40_generic`, so `loader.board` in `boards.js` is that name, and a test looks both boards' names up in the shipped engine. The USB load itself still needs a first run on a real iCEBreaker and Tang Nano 9K. Known rough edges on real machines, which `explainFlashError()` turns into advice:
 
 - Linux: the `ftdi_sio` kernel driver holds the FTDI interface; `sudo rmmod ftdi_sio` or a udev rule.
 - Windows: WebUSB needs the WinUSB driver on interface 0 (Zadig).

@@ -23,8 +23,9 @@ export const BOARDS = {
     clock: { pin: 'CLK', loc: '35', hz: 12_000_000 },
     bitstream: { file: 'chiplore.bin', mime: 'application/octet-stream' },
     // openFPGALoader board name and the USB id of the on-board FT2232H.
+    // It has no board called icebreaker: its own docs list the iCEBreaker under ice40_generic.
     // iCE40 boards load from their SPI flash, so a flash write is the only option and it stays after power-off.
-    loader: { board: 'icebreaker', usb: [{ vendorId: 0x0403, productId: 0x6010 }], args: ['-f'], keepArgs: null },
+    loader: { board: 'ice40_generic', usb: [{ vendorId: 0x0403, productId: 0x6010 }], args: ['-f'], keepArgs: null },
     resources: [
       { id: 'led1', label: 'Snap-off LED 1', kind: 'led', pin: 'LED1', loc: '26' },
       { id: 'led2', label: 'Snap-off LED 2', kind: 'led', pin: 'LED2', loc: '27' },

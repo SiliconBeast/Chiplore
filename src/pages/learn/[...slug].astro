@@ -66,9 +66,16 @@ const here = `/learn/${entry.id}/`;
   </div>
 </Base>
 
+<script>
+  // Open the unit list at this lesson when the list is too long to show it.
+  const side = document.querySelector<HTMLElement>('.side')!, here = side.querySelector<HTMLElement>('[aria-current]');
+  if (here && here.offsetTop + here.offsetHeight > side.clientHeight) side.scrollTop = here.offsetTop - side.clientHeight / 2;
+</script>
+
 <style>
   .lesson-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 64px; padding-top: 48px; }
-  .side { position: sticky; top: 112px; align-self: start; }
+  /* A long unit is taller than a laptop screen, so the list scrolls on its own. The 4px keeps focus rings whole. */
+  .side { position: sticky; top: 108px; align-self: start; max-height: calc(100vh - 124px); margin: -4px; padding: 4px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
   .side-list { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
   .side-list a, .side-list .planned { display: flex; flex-direction: column; gap: 2px; padding: 10px 0 10px 12px; border-bottom: 1px solid var(--line); color: var(--text2); font-size: 15px; }
   .side-list a:hover { color: var(--text); text-decoration: none; }
