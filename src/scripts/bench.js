@@ -94,7 +94,10 @@ export async function start(root) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000)); last = ms;
     circuit.tick(paused ? 0 : dt);
-    for (const p of circuit.board.p) if (p.t === 'speaker') sing(circuit.run(p));
+    for (const p of circuit.board.p) {
+      if (p.t === 'speaker') sing(circuit.run(p));
+      if (p.t === 'button') { const m = circuit.run(p).mem; if (m.down && (m.held += dt) >= 0.55 && m.up) m.down = false; }
+    }
     const fault = circuit.board.p.map((p) => p.t === 'verilog' && circuit.run(p).fault).find(Boolean);
     const s = circuit.looping ? 'Something here feeds straight back into itself, so it never settles. A flip-flop in the loop will fix it.' : fault || note;
     if (s !== words) $('[data-say]').textContent = words = s;
@@ -266,9 +269,9 @@ export async function start(root) {
     return best;
   }
   const middle = (e, p) => { const q = view.at(e.clientX, e.clientY, 0.9), [w, h] = circuit.def(p).size; return Math.hypot(q.x - p.x - w / 2, q.y - p.y - h / 2); };
-  /** A press lasts long enough for a slow clock to notice it. */
-  function press(p) { const m = circuit.run(p).mem; clearTimeout(m.timer); m.down = true; m.since = performance.now(); }
-  function release(p) { const m = circuit.run(p).mem; m.timer = setTimeout(() => { m.down = false; }, Math.max(0, 550 - (performance.now() - m.since))); }
+  /** A press lasts long enough for a slow clock to notice it: frame() lets go. It counts in board time, which falls behind on a slow computer. */
+  function press(p) { Object.assign(circuit.run(p).mem, { down: true, held: 0, up: false }); }
+  function release(p) { circuit.run(p).mem.up = true; }
   const flip = (p) => { p.v = p.v ? 0 : 1; later(); };
 
   board.addEventListener('pointerdown', (e) => {

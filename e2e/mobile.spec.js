@@ -13,6 +13,9 @@ for (const path of sitePages()) {
         .slice(-3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}`);
     });
     expect(wide, 'elements wider than the screen').toEqual([]);
+    // Text that runs out of its own column is off the screen on the next machine, whose letters are a hair wider.
+    const spills = await page.evaluate(() => [...document.querySelectorAll('.prose > p, .prose > ul li, .prose > ol li, .prose > h2')].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim().slice(0, 60)));
+    expect(spills, 'text wider than its column').toEqual([]);
   });
 }
 

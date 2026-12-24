@@ -43,6 +43,8 @@ a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoratio
 button { font: inherit; color: inherit; }
 select { min-width: 0; max-width: 100%; }
 code, kbd, pre { font-family: var(--mono); }
+/* A long path wraps instead of leaving its column on a phone. */
+:not(pre) > code { overflow-wrap: break-word; }
 ::selection { background: #1B5E41; }
 
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
