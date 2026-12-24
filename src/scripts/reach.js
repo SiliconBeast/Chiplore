@@ -12,13 +12,12 @@ export function scrollers() {
     const more = room > 1 ? `${el.scrollLeft > 1 ? 'left ' : ''}${el.scrollLeft < room - 1 ? 'right' : ''}`.trim() : '';
     if (el.dataset.more !== more) el.dataset.more = more;
     // Tabs and links inside are already reachable. Anything else needs the box itself to take focus.
-    if ((room > 1 || el.scrollHeight > el.clientHeight + 1) && !el.hasAttribute('tabindex') && !el.querySelector('a[href], button, input, select, textarea, [tabindex]')) el.tabIndex = 0;
+    if ((room > 1 || el.scrollHeight > el.clientHeight + 1) && !el.hasAttribute('tabindex') && !el.querySelector('a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, [tabindex="0"]')) el.tabIndex = 0;
   };
   const sizes = new ResizeObserver((entries) => {
     for (const el of new Set(entries.map((e) => (found.has(e.target) ? e.target : e.target.parentElement)))) if (found.has(el)) update(el);
   });
   const add = (el) => {
-    if (found.has(el)) return;
     found.add(el);
     el.addEventListener('scroll', () => update(el), { passive: true });
     sizes.observe(el);
@@ -26,11 +25,12 @@ export function scrollers() {
     update(el);
   };
   const scan = () => {
-    for (const el of document.querySelectorAll('.site-header nav, main :is(div, pre, ol, ul, figure, nav, section, p)')) {
-      const wide = el.scrollWidth > el.clientWidth + 1, tall = el.scrollHeight > el.clientHeight + 1;
-      if ((!wide && !tall) || el.closest('.cm-editor')) continue;
+    for (const el of document.querySelectorAll('.site-header nav, main :is(div, pre, ol, ul, figure, nav, section, p, table, .katex-display)')) {
+      if (el.closest('.cm-editor')) continue;
+      if (found.has(el)) { update(el); continue; }
+      // Ones that fit now are watched too: a schematic or a log fills up later.
       const css = getComputedStyle(el);
-      if ((wide && /auto|scroll/.test(css.overflowX)) || (tall && /auto|scroll/.test(css.overflowY))) add(el);
+      if (/auto|scroll/.test(css.overflowX + css.overflowY)) add(el);
     }
   };
   // Where you are comes first: on a phone the last links of the main menu start off screen.
