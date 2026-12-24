@@ -1,12 +1,15 @@
 // Small shared pieces for the lesson figures.
 import { Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry } from 'three';
-import { C, block, join } from '../dive/kit.js';
+import { C, LAYER, block, join } from '../dive/kit.js';
+import { surface } from '../dive/surface.js';
 import { alongPath, approach } from './orbit.js';
 
-export { C, block, join };
+export { C, LAYER, block, join };
 
-export const matte = (color, x) => new MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...x });
-export const metal = (color, x) => new MeshStandardMaterial({ color, roughness: 0.36, metalness: 0.45, ...x });
+// `grain` is what the surface is like: ['mould', { size: 2 }]. See src/lib/dive/surface.js.
+const made = ({ grain, ...x }) => { const m = new MeshStandardMaterial(x); return grain ? surface(m, ...grain) : m; };
+export const matte = (color, x) => made({ color, roughness: 0.55, metalness: 0, ...x });
+export const metal = (color, x) => made({ color, roughness: 0.36, metalness: 0.45, ...x });
 /** Clear plastic: you see what's inside it. */
 export const glass = (color, opacity, x) => matte(color, { transparent: true, opacity, depthWrite: false, roughness: 0.25, ...x });
 

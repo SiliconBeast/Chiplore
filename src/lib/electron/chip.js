@@ -19,7 +19,7 @@ const TINT = { R: '#23413F', F: '#2B4A63', D: '#33506B', X: '#2C5560', M: '#3B4C
 export function buildChip(gates, plan, cut) {
   const group = new Group(), r = rng(5), color = new Color();
   const w = plan.width / U, d = plan.depth / U, front = d / 2 + 0.12;
-  group.add(mesh(block(w + 0.36, 0.3, d + 0.36, 0, -0.303, 0, 0.02), sheen(material({ color: '#1B2F3A', metalness: 0.1, roughness: 0.8 }, { cut }), 0.05)));
+  group.add(mesh(block(w + 0.36, 0.3, d + 0.36, 0, -0.303, 0, 0.02), sheen(material({ color: '#2B353E', metalness: 0.3, roughness: 0.55, grain: ['polished', { close: true, size: 1 }] }, { cut }), 0.05)));
   const crowd = new Crowd(gates.kind.length), [ax, az] = plan.regions.A;
   // Nearest to the adder first. Close up, the light only reaches the first few, and the rest needn't be drawn.
   const away = (i) => Math.hypot(plan.x[i] - ax, plan.z[i] - az) / U, ids = [...gates.kind.keys()].filter((i) => gates.adder[i] < 0).sort((i, j) => away(i) - away(j)), far = ids.map(away);

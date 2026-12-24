@@ -3,7 +3,7 @@
 import { DirectionalLight, HemisphereLight, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { VIEW, clamp, fieldOfView, placeLevels, poseAt, ramp } from '../dive/rig.js';
 import { C, focus } from '../dive/kit.js';
-import { studio } from '../dive/scene.js';
+import { studio } from '../dive/surface.js';
 import { LAST, SUM, adderNets, aimAt, columnX, depthOf, flightTime, makeLevels, rowZ, windowOf, zoomOf } from './path.js';
 import { bench, columnCells } from './bench.js';
 import { buildProgram } from './program.js';
@@ -36,12 +36,12 @@ export async function createElectron({ canvas, labels: host, gates, plan, onView
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.localClippingEnabled = true; renderer.setClearColor(C.bg);
   const scene = new Scene();
-  scene.environment = studio(renderer); scene.environmentIntensity = 0.75;
-  const key = new DirectionalLight('#ffffff', 1.9);
+  scene.environment = studio(renderer); scene.environmentIntensity = 0.8;
+  const key = new DirectionalLight('#FFF6EA', 2.2);
   key.position.set(-5, 11, -3.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
-  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012; key.shadow.radius = 3;
-  scene.add(key, new HemisphereLight('#cfe0ff', '#4a6a7a', 0.9));
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012; key.shadow.radius = 4;
+  scene.add(key, new HemisphereLight('#D4DEF2', '#4C5257', 0.6));
   const camera = new PerspectiveCamera(FOV, 1, 0.3, 80);
 
   const levels = makeLevels(), nets = adderNets(gates);

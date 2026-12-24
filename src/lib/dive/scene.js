@@ -1,11 +1,11 @@
 // Runs the dive: one renderer, five levels, one camera. The page (Dive.astro) tells it where to be.
 // docs/dive.md explains the parts and how a simulation can drive the wires.
 import {
-  Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry,
-  PMREMGenerator, Scene, SphereGeometry, BackSide, Vector2, Vector3, WebGLRenderer,
+  DirectionalLight, HemisphereLight, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Scene, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { LAST, LEVELS, VIEW, clamp, fieldOfView, placeLevels, poseAt, smooth } from './rig.js';
 import { C, focus, rng } from './kit.js';
+import { studio } from './surface.js';
 import { buildBoard } from './board.js';
 import { buildPackage } from './package.js';
 import { buildDie } from './die.js';
@@ -17,20 +17,6 @@ const NEED = 7.9, TALL = 4.3; // world units the subject needs across, and up an
 const INTRO = 1.9;          // seconds from the flat plan view to the tilted one
 /** Zoom range in which each level is worth drawing. */
 const SHOWN = [[-1, 1.02], [-1, 2.15], [0.2, 2.92], [1.35, 9], [2.1, 9]];
-
-export function studio(renderer) {
-  // Reflections come from a made-up photo studio: a dark room, soft panels, a little green from the side.
-  const s = new Scene();
-  s.add(new Mesh(new SphereGeometry(30, 16, 12), new MeshBasicMaterial({ color: '#0b1017', side: BackSide })));
-  const panel = (w, h, x, y, z, color, power) => {
-    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: 2 }));
-    m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
-  };
-  panel(14, 8, -6, 16, -8, '#ffffff', 5); panel(5, 16, 17, 8, 3, '#dfe8ff', 3.2); panel(16, 3, 0, 5, 18, '#cfe0ff', 1.6); panel(8, 6, -18, 5, 6, '#7fe0b4', 1.6);
-  const gen = new PMREMGenerator(renderer), map = gen.fromScene(s, 0.03).texture;
-  gen.dispose();
-  return map;
-}
 
 /**
  * canvas    where to draw
@@ -50,12 +36,12 @@ export async function createDive({ canvas, labels: labelHost, onView = () => {},
   renderer.setClearColor(C.bg);
 
   const scene = new Scene();
-  scene.environment = studio(renderer); scene.environmentIntensity = 0.75;
-  const key = new DirectionalLight('#ffffff', 1.9);
+  scene.environment = studio(renderer); scene.environmentIntensity = 0.8;
+  const key = new DirectionalLight('#FFF6EA', 2.2);
   key.position.set(-5, 11, -3.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
-  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012; key.shadow.radius = 3;
-  scene.add(key, new HemisphereLight('#cfe0ff', '#4a6a7a', 0.9));
+  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012; key.shadow.radius = 4;
+  scene.add(key, new HemisphereLight('#D4DEF2', '#4C5257', 0.6));
   const camera = new PerspectiveCamera(FOV, 1, 0.3, 80);
 
   const makeCut = () => ({ plane: new Plane(new Vector3(1, 0, 0), 1e6), glow: { value: 0 } });
@@ -125,7 +111,7 @@ export async function createDive({ canvas, labels: labelHost, onView = () => {},
 
     const v = new Vector3(), near = Math.round(zoom), settled = Math.abs(zoom - near) < 0.14 && lower > 0.98;
     for (const t of tags) {
-      const on = settled && t.level === near;
+      const on = settled && t.level === near && (!t.when || t.when());
       if (on !== t.on) { t.on = on; t.el.classList.toggle('on', on); }
       if (!on) continue;
       const p = place[t.level];

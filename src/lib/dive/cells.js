@@ -4,7 +4,7 @@ import { BufferAttribute, Color, Group, Mesh, PlaneGeometry, RepeatWrapping } fr
 import { Nets } from './nets.js';
 import { LEVELS, ramp, ratio } from './rig.js';
 import { LOGIC } from './die.js';
-import { C, boxes, join, material, mesh, painted, ribbon, rng, sheen } from './kit.js';
+import { C, LAYER, boxes, join, material, mesh, painted, ribbon, rng, sheen } from './kit.js';
 
 export const ROW = 0.68, POLY = 0.115;
 const ROWS = 14, HALF = 10.2;              // modelled in full this far out; a texture beyond
@@ -25,24 +25,24 @@ function fill(r, from, to) {
 
 function tile(g, W) {
   const k = W / TILE, r = rng(21);
-  g.fillStyle = '#16322A'; g.fillRect(0, 0, W, W);
+  g.fillStyle = '#2A353E'; g.fillRect(0, 0, W, W);
   for (let i = 0; i < 12; i++) {
     const mid = (i + 0.5) * ROW, up = i % 2 ? -1 : 1;
     for (const c of fill(r, 0, TILE)) {
       const box = (x, z, w, d, col) => { g.fillStyle = col; g.fillRect((c.x + x - w / 2) * k, (mid + up * z - d / 2) * k, w * k, d * k); };
-      box(0, -0.145, c.w - 0.12, 0.22, '#237B53'); box(0, 0.165, c.w - 0.12, 0.16, '#237B53');
-      for (let f = 0; f < c.n; f++) box((f - (c.n - 1) / 2) * POLY, 0, 0.038, 0.55, '#B4586A');
-      for (let f = 0; f <= c.n; f++) if (r() < 0.6) box((f - c.n / 2) * POLY, r() < 0.5 ? -0.17 : 0.17, 0.045, 0.26, '#8499D6');
+      box(0, -0.145, c.w - 0.12, 0.22, '#2B6F56'); box(0, 0.165, c.w - 0.12, 0.16, '#2B6F56');
+      for (let f = 0; f < c.n; f++) box((f - (c.n - 1) / 2) * POLY, 0, 0.038, 0.55, '#96606F');
+      for (let f = 0; f <= c.n; f++) if (r() < 0.6) box((f - c.n / 2) * POLY, r() < 0.5 ? -0.17 : 0.17, 0.045, 0.26, '#8C98BA');
     }
-    g.fillStyle = '#8499D6'; g.fillRect(0, (i * ROW - 0.06) * k, W, 0.12 * k);
+    g.fillStyle = '#8C98BA'; g.fillRect(0, (i * ROW - 0.06) * k, W, 0.12 * k);
   }
-  g.fillStyle = '#8499D6'; g.fillRect(0, W - 0.06 * k, W, 0.06 * k);
+  g.fillStyle = '#8C98BA'; g.fillRect(0, W - 0.06 * k, W, 0.06 * k);
 }
 
 export function buildCells(cut) {
   const group = new Group();
   const r = rng(77);
-  const list = [], push = (...b) => list.push(b);
+  const list = [], metals = [], push = (...b) => (b[6] === LAYER.metal1 || b[6] === LAYER.plug ? metals : list).push(b);
   const edge = (ROWS + 0.5) * ROW;
   const spots = [];                       // where upper wires may land: [x, z]
   for (let row = -ROWS; row <= ROWS; row++) {
@@ -50,24 +50,25 @@ export function buildCells(cut) {
     const half = (3 * POLY) / 2;
     const cells = row ? fill(r, -HALF, HALF) : [...fill(r, -HALF, -half), ...fill(r, half, HALF)];
     for (const c of cells) {
-      push(c.w - 0.12, 0.006, 0.22, c.x, 0.002, z - up * 0.145, C.active);
-      push(c.w - 0.12, 0.006, 0.16, c.x, 0.002, z + up * 0.165, C.active);
-      for (let f = 0; f < c.n; f++) push(0.038, 0.045, 0.55, c.x + (f - (c.n - 1) / 2) * POLY, 0.007, z, C.poly);
+      push(c.w - 0.12, 0.006, 0.22, c.x, 0.002, z - up * 0.145, LAYER.active);
+      push(c.w - 0.12, 0.006, 0.16, c.x, 0.002, z + up * 0.165, LAYER.active);
+      for (let f = 0; f < c.n; f++) push(0.038, 0.045, 0.55, c.x + (f - (c.n - 1) / 2) * POLY, 0.007, z, LAYER.poly);
       for (let f = 0; f <= c.n; f++) {
         const x = c.x + (f - c.n / 2) * POLY, k = r();
-        if (k < 0.3) push(0.042, M1H, 0.24, x, M1, z - up * 0.22, C.metal1);           // to the supply
-        else if (k < 0.55) push(0.042, M1H, 0.2, x, M1, z + up * 0.24, C.metal1);      // to ground
-        else if (k < 0.8) { push(0.042, M1H, 0.36, x, M1, z, C.metal1); spots.push([x, z]); } // an output, joining both
-        if (k < 0.8) { push(0.04, M1, 0.04, x, 0.004, z - up * 0.14, '#A9B2C1'); push(0.04, M1, 0.04, x, 0.004, z + up * 0.165, '#A9B2C1'); }
+        if (k < 0.3) push(0.042, M1H, 0.24, x, M1, z - up * 0.22, LAYER.metal1);           // to the supply
+        else if (k < 0.55) push(0.042, M1H, 0.2, x, M1, z + up * 0.24, LAYER.metal1);      // to ground
+        else if (k < 0.8) { push(0.042, M1H, 0.36, x, M1, z, LAYER.metal1); spots.push([x, z]); } // an output, joining both
+        if (k < 0.8) { push(0.04, M1, 0.04, x, 0.004, z - up * 0.14, LAYER.plug); push(0.04, M1, 0.04, x, 0.004, z + up * 0.165, LAYER.plug); }
       }
     }
   }
-  for (let row = -ROWS; row <= ROWS + 1; row++) push(2 * HALF, M1H, 0.12, 0, M1, (row - 0.5) * ROW, C.metal1);
-  const flesh = material({ roughness: 0.5, metalness: 0.1 }, { cut });
-  group.add(boxes(list, flesh));
+  for (let row = -ROWS; row <= ROWS + 1; row++) push(2 * HALF, M1H, 0.12, 0, M1, (row - 0.5) * ROW, LAYER.metal1);
+  const flesh = material({ roughness: 0.5, metalness: 0.1, grain: ['film', { close: true, size: 0.5, bump: 0.4, shade: 0.3 }] }, { cut });
+  const wiring = material({ roughness: 0.38, metalness: 0.7, grain: ['film', { close: true, size: 0.9, bump: 0.3, shade: 0.2 }] }, { cut });
+  group.add(boxes(list, flesh), boxes(metals, wiring));
 
   // Bare silicon under the modelled patch, and a repeating picture of the same cells out to the block's edge.
-  const bare = material({ color: '#16322A', roughness: 0.55, metalness: 0.2 }, { cut });
+  const bare = material({ color: '#2A353E', roughness: 0.55, metalness: 0.2, grain: ['polished', { close: true, size: 0.8 }] }, { cut });
   const floor = new Mesh(new PlaneGeometry(2 * HALF, 2 * edge).rotateX(-Math.PI / 2), bare);
   floor.receiveShadow = true; group.add(floor);
   const map = painted(2048, 2048, tile, 16);
@@ -81,8 +82,8 @@ export function buildCells(cut) {
       vec2 cell = floor(vMapUv / vec2(2.5, 1.5)), grid = abs(fract(vMapUv / 5.0) - 0.5);
       float shade = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.5), wide = smoothstep(0.02, 0.2, fwidth(vMapUv.x));
       float light = dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.85, 0.42) * light * (0.6 + 0.8 * shade), wide * 0.9);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.36, 0.09), wide * 0.6 * step(0.482, max(grid.x, grid.y)));`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.22, 0.86, 0.6), vec3(0.62, 0.72, 0.5), fract(shade * 7.0)) * light * (0.6 + 0.7 * shade), wide * 0.9);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.47, 0.4), wide * 0.6 * step(0.482, max(grid.x, grid.y)));`);
   };
   far.customProgramCacheKey = () => 'dive-far';
   const k = 1 / ratio(3), [sx, , sz] = LEVELS[3].slot, [lx, lz, lw, ld] = LOGIC;
@@ -116,8 +117,8 @@ export function buildCells(cut) {
   }
   const nets = new Nets(wires.map((_, i) => `n${i}`), 5);
   const upper = new Group();
-  const over = (color) => material({ color, metalness: 0.55, roughness: 0.38, transparent: true }, { nets });
-  const lower = over(C.metal2), higher = over(C.metal1), via = material({ color: '#D5DAE3', metalness: 0.7, roughness: 0.4, transparent: true });
+  const over = (color) => material({ color, metalness: 0.7, roughness: 0.36, transparent: true, grain: ['film', { close: true, size: 0.9, bump: 0.3, shade: 0.2 }] }, { nets });
+  const lower = over(LAYER.metal2), higher = over(LAYER.metal1), via = material({ color: '#D5DAE3', metalness: 0.7, roughness: 0.4, transparent: true });
   upper.add(mesh(join(wires.map((w, i) => ribbon([w.a, [w.a[0], w.b[1]]], 0.05, 0.035, 0.22, i))), lower));
   const along = wires.map((w, i) => {
     const g = ribbon([[w.a[0], w.b[1]], w.b], 0.05, 0.035, 0.32, i), n = g.attributes.aNet, d = Math.abs(w.a[1] - w.b[1]);
@@ -131,7 +132,8 @@ export function buildCells(cut) {
   // The cell we are heading for.
   const hw = (3 * POLY) / 2 + 0.02, hz = ROW / 2 + 0.02;
   const frame = material({ color: C.bright, emissive: C.bright, emissiveIntensity: 0.9, transparent: true });
-  group.add(mesh(ribbon([[-hw, -hz], [hw, -hz], [hw, hz], [-hw, hz], [-hw, -hz]], 0.016, 0.01, 0.16), frame, { cast: false }));
+  const marker = mesh(ribbon([[-hw, -hz], [hw, -hz], [hw, hz], [-hw, hz], [-hw, -hz]], 0.016, 0.01, 0.16), frame, { cast: false });
+  group.add(marker);
 
   const white = new Color('#ffffff'), dim = new Color('#8d97a8');
   return {
@@ -144,8 +146,9 @@ export function buildCells(cut) {
       const lift = ramp(z, 3.05, 3.6), focus = ramp(z, 3.3, 3.95);
       upper.position.y = lift * 2.6; upper.visible = lift < 1 && skin.opacity < 1;
       lower.opacity = higher.opacity = via.opacity = (1 - lift) * (1 - skin.opacity);
-      frame.opacity = ramp(z, 2.5, 2.85) * (1 - ramp(z, 3.2, 3.6));
+      frame.opacity = ramp(z, 2.5, 2.85) * (1 - ramp(z, 3.2, 3.6)); marker.visible = frame.opacity > 0; // unseen, it would still hide what's behind it
       flesh.color.copy(white).lerp(dim, focus);
+      wiring.color.copy(white).lerp(dim, focus);
       far.color.copy(white).lerp(dim, focus);
     },
   };

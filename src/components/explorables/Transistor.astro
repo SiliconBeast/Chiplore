@@ -58,7 +58,7 @@ const id = `tr-${Math.random().toString(36).slice(2, 8)}`;
       const past = n ? `above ${VT} V` : `below ${(VDD - VT).toFixed(1)} V`;
       say.innerHTML = s
         ? `<b>Closed.</b> The gate is ${past}, so its field holds a thin sheet of ${what} against the oxide. That sheet is the channel, and it joins source to drain. ${s === 1 ? 'This is as strong as it gets on this supply.' : `Push the gate ${n ? 'higher' : 'lower'} and more ${what} crowd in, so the switch gets better at its job.`}`
-        : `<b>Open.</b> ${n ? 'Source and drain are full of electrons' : 'Source and drain are full of holes'}, but the silicon between them has almost none to spare. The gate has to get ${past} before ${what} gather under it. A real one leaks a little even here.`;
+        : `<b>Open.</b> ${n ? 'Source and drain are full of electrons' : 'Source and drain are full of holes'}, but the silicon between them has almost none to spare. The gate first pushes away the ${n ? 'holes' : 'electrons'} that live there, and it has to get ${past} before ${what} gather under it. A real one leaks a little even here.`;
       solid?.set(kind, v);
     }
     range.addEventListener('input', draw);

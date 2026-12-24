@@ -10,29 +10,29 @@ const rng = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 const draw = {
   logic(g) {
     const r = rng(7), rows = 20, h = TILE / rows;
-    g.fillStyle = '#123F2E'; g.fillRect(0, 0, TILE, TILE);
+    g.fillStyle = '#223B35'; g.fillRect(0, 0, TILE, TILE);
     for (let y = 0; y < rows; y++) for (let x = 0; x < TILE;) {
       const w = Math.min(TILE - x, 8 + r() * 40);
-      g.fillStyle = ['#237B53', '#2C9A66', '#1E6A48', '#35805F', '#2A8C5E'][(r() * 5) | 0];
+      g.fillStyle = ['#3F7A66', '#54866F', '#365F57', '#77805F', '#4A7A74'][(r() * 5) | 0];
       g.fillRect(x, y * h + 3, w - 2.5, h - 6); x += w;
     }
   },
   memory(g) {
-    g.fillStyle = '#1A5A40'; g.fillRect(0, 0, TILE, TILE);
+    g.fillStyle = '#24433F'; g.fillRect(0, 0, TILE, TILE);
     const n = 32, c = TILE / n;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       if (y % 16 === 0) continue;
-      g.fillStyle = (x + y) % 2 ? '#46B98A' : '#2F9468'; g.fillRect(x * c + 1.5, y * c + 1.5, c - 3, c - 3);
+      g.fillStyle = (x + y) % 2 ? '#5FA59B' : '#42807A'; g.fillRect(x * c + 1.5, y * c + 1.5, c - 3, c - 3);
     }
-    g.fillStyle = '#123F2E'; for (const x of [0, TILE / 2]) g.fillRect(x, 0, 12, TILE);
+    g.fillStyle = '#223B35'; for (const x of [0, TILE / 2]) g.fillRect(x, 0, 12, TILE);
   },
   math(g) {
-    g.fillStyle = '#2A4C34'; g.fillRect(0, 0, TILE, TILE);
+    g.fillStyle = '#33463A'; g.fillRect(0, 0, TILE, TILE);
     const n = 16, c = TILE / n;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const k = (x + y) % 4;
-      g.fillStyle = ['#C49A45', '#8E9350', '#4F8F60', '#8E9350'][k]; g.fillRect(x * c + 2, y * c + 2, c - 4, c * 0.52);
-      g.fillStyle = '#2C7D57'; g.fillRect(x * c + 2, y * c + c * 0.62, c - 4, c * 0.22);
+      g.fillStyle = ['#B39A62', '#8F9468', '#5F8F74', '#8F9468'][k]; g.fillRect(x * c + 2, y * c + 2, c - 4, c * 0.52);
+      g.fillStyle = '#467A68'; g.fillRect(x * c + 2, y * c + c * 0.62, c - 4, c * 0.22);
     }
   },
 };
@@ -55,14 +55,14 @@ function inUnits(cv, px, margin = 0) {
 
 /** The empty die: bare silicon with the floorplan scribed on it. */
 function bare(g, plan) {
-  g.fillStyle = '#1B3145'; g.fillRect(-DIE / 2, -DIE / 2, DIE, DIE);
+  g.fillStyle = '#2B3742'; g.fillRect(-DIE / 2, -DIE / 2, DIE, DIE);
   g.lineWidth = 0.012;
   for (const r of plan) {
-    g.fillStyle = '#152838'; g.fillRect(...r.rect);
-    g.strokeStyle = '#37546C';
+    g.fillStyle = '#222D37'; g.fillRect(...r.rect);
+    g.strokeStyle = '#51626F';
     for (const b of r.blocks) { const [x, z, w, d] = b.rect; g.strokeRect(x + 0.02, z + 0.02, w - 0.04, d - 0.04); }
   }
-  g.fillStyle = '#152838'; g.fillRect(...PLATE);
+  g.fillStyle = '#222D37'; g.fillRect(...PLATE);
 }
 export function scribed(plan, px) { const cv = document.createElement('canvas'); bare(inUnits(cv, px), plan); return cv; }
 
