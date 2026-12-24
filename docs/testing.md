@@ -3,10 +3,10 @@
 Three layers, cheapest first. CI runs all three on every pull request (`.github/workflows/ci.yml`); the deploy to GitHub Pages (`.github/workflows/deploy.yml`) runs the first two before it publishes.
 
 ```bash
-npm test             # 1. unit tests, Node only, under a minute
+npm test             # 1. unit tests, Node only, 2-3 min
 npm run build        #    (the build itself is a test: every lesson's Verilog must compile)
 npm run test:links   # 2. every internal link, asset and #fragment in dist/ exists
-npm run test:e2e     # 3. Playwright walks the built site in Chromium, ~1-2 min
+npm run test:e2e     # 3. Playwright walks the built site in Chromium, 12-16 min on GitHub
 npm run test:all     #    all of the above, in order
 ```
 
@@ -96,6 +96,7 @@ On a CI failure, the run uploads `playwright-report/` and `test-results/` as an 
 
 - A new page is covered by `pages.spec.js` and `mobile.spec.js` automatically.
 - A new interactive part gets one test in the spec for its track: do the thing a student would do, then assert on the visible result (a status line, a verdict, a count), not on internals.
+- A test that draws in 3D (`?3d=on`) draws in software: up to a second a frame on GitHub's slower machines, and pages move at most 0.1 s per frame. Keep such tests in one file, run them one at a time (`mode: 'default'`, see `electron.spec.js`) and give their waits minutes, not seconds.
 - If the part loads an engine, wait on its status text with a generous timeout (`{ timeout: 60_000 }`); engines load lazily on first Run.
 - A new problem needs nothing here: `tests/judge/problems.test.js` checks its reference and starter, and the bank test checks it's listed.
 
