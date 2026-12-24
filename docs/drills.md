@@ -2,7 +2,7 @@
 
 Some skills need practice before you can write any Verilog: reading binary, picking gates, wiring transistors, finding slack, reading waves. The no-code exercises ("drills" in the code) cover those. Each one is a page at `/practice/<id>/`, a few short rounds long, checked in the page.
 
-The numbers are new every time. That matters for [mastery](mastery.md): passing again when a skill is due makes it Verified, and that only means something if you can't remember last week's answers.
+The numbers are new every time (all but "Draw the waveform", which is older). That matters for [mastery](mastery.md): passing again when a skill is due makes it Verified, and that only means something if you can't remember last week's answers.
 
 ## The files
 

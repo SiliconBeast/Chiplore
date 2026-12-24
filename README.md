@@ -10,7 +10,7 @@ Live site: https://siliconbeast.github.io/Chiplore/
 |---|---|
 | **Courses** | Seven courses with lessons today: digital logic and Verilog, verification, timing and synthesis, chip design, PCB design, RF basics and embedded firmware. Computer architecture and FPGA design are planned and looking for writers. |
 | **Lessons** | MDX files with live parts. Edit the Verilog, press Run, and real Yosys (WebAssembly) rebuilds it; the waves and schematic redraw and stay linked to the code. |
-| **Practice** | Ten no-code exercises for the basics, with new numbers every time, then 53 graded Verilog problems in six tracks. A judge runs your design against a reference, cycle by cycle, and tells you what kind of mistake it looks like. |
+| **Practice** | Ten no-code exercises for the basics, then 53 graded Verilog problems in six tracks. A judge runs your design against a reference, cycle by cycle, and tells you what kind of mistake it looks like. |
 | **Lab** | An open workbench in 3D: pull parts onto a circuit board, write your own chips in Verilog, wire them up, watch it run, send it as a link. |
 | **Benches** | cocotb tests in Pyodide, an AVR microcontroller (avr8js), ngspice for transmission lines, a KiCad board viewer and timing explorables. |
 | **Roadmaps** | Six hardware roles, each routed stage by stage through the units it needs. |
