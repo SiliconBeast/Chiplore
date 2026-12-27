@@ -13,3 +13,7 @@ public/engines/
 # Playwright output
 test-results/
 playwright-report/
+
+# What a chip recipe run leaves behind
+chip/starter/build/
+__pycache__/
