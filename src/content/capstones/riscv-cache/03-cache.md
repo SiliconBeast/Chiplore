@@ -1,5 +1,6 @@
 ---
 title: The cache
+topic: "a direct-mapped cache in Verilog"
 capstone: riscv-cache
 stage: 3
 top: cache

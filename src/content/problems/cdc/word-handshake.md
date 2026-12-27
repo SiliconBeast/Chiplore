@@ -1,5 +1,6 @@
 ---
 title: Hand over a word
+topic: "clock domain crossing with a handshake"
 track: cdc
 order: 6
 difficulty: hard

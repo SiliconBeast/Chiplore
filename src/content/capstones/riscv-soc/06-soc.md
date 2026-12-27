@@ -1,5 +1,6 @@
 ---
 title: The whole chip
+topic: "a small RISC-V SoC in Verilog"
 capstone: riscv-soc
 stage: 6
 top: soc

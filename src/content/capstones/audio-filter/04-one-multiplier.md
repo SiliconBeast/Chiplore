@@ -1,5 +1,6 @@
 ---
 title: The same filter on one multiplier
+topic: "a time-shared FIR filter in Verilog"
 capstone: audio-filter
 stage: 4
 top: fir_serial

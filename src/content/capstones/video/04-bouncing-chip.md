@@ -1,5 +1,6 @@
 ---
 title: The whole video card
+topic: "a VGA controller in Verilog"
 capstone: video
 stage: 4
 top: video_top

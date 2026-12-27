@@ -1,5 +1,6 @@
 ---
 title: Rotate by any amount
+topic: "a barrel shifter in Verilog"
 track: combinational
 order: 8
 difficulty: easy

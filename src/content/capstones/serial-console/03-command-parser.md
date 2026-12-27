@@ -1,5 +1,6 @@
 ---
 title: Reading commands
+topic: "a UART command parser in Verilog"
 capstone: serial-console
 stage: 3
 top: cmd_parser

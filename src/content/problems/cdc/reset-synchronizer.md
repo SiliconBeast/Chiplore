@@ -1,5 +1,6 @@
 ---
 title: Let go of reset gently
+topic: "a reset synchronizer in Verilog"
 track: cdc
 order: 4
 difficulty: easy

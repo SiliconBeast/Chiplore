@@ -1,5 +1,6 @@
 ---
 title: Keep what happened before the trigger
+topic: "a circular capture buffer in Verilog"
 capstone: logic-analyzer
 stage: 2
 top: la_capture

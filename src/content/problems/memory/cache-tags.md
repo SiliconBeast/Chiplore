@@ -1,5 +1,6 @@
 ---
 title: Hit, miss or write back
+topic: "cache hit logic in Verilog"
 track: memory
 order: 5
 difficulty: medium

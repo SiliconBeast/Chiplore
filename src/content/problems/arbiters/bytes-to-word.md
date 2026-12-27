@@ -1,5 +1,6 @@
 ---
 title: Four bytes to a word
+topic: "a width converter in Verilog"
 track: arbiters
 order: 6
 difficulty: medium

@@ -1,5 +1,6 @@
 ---
 title: Count the ones
+topic: "popcount in Verilog"
 track: combinational
 order: 4
 difficulty: easy

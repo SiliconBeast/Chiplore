@@ -1,5 +1,6 @@
 ---
 title: Blinky
+topic: "blink an LED in Verilog"
 track: sequential
 order: 5.6
 difficulty: easy

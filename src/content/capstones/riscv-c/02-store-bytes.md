@@ -1,5 +1,6 @@
 ---
 title: Change one, keep three
+topic: "byte write enables in Verilog"
 capstone: riscv-c
 stage: 2
 top: store_bytes

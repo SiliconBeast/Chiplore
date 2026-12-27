@@ -1,5 +1,6 @@
 ---
 title: Decade counter
+topic: "a mod-10 counter in Verilog"
 track: sequential
 order: 2
 difficulty: easy

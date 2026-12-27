@@ -1,5 +1,6 @@
 ---
 title: Two flip-flops of patience
+topic: "a two-flop synchronizer in Verilog"
 capstone: async-fifo
 stage: 3
 top: sync_2ff

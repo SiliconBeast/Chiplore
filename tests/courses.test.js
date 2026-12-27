@@ -7,6 +7,7 @@ import { capstones } from '../src/data/capstones.js';
 import { tracks } from '../src/data/tracks.js';
 import { cards } from '../src/data/review.js';
 import { drills } from '../src/data/drills.js';
+import { written } from '../src/lib/written.js';
 
 const root = new URL('../src/', import.meta.url);
 const files = (dir) => readdirSync(new URL(dir, root), { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.mdx?$/.test(f.name)).map((f) => `${f.parentPath}/${f.name}`);
@@ -75,6 +76,22 @@ test('each no-code exercise has a page, and is in the unit that teaches its skil
     assert.ok(un.skills.includes(d.skill), `${d.id}: ${d.skill} isn't in unit ${d.unit}`);
     assert.equal(un.items.find((it) => it.href === `/practice/${d.id}/`)?.title, d.title);
   }
+});
+
+test('every lesson is on a course page, so nothing written is still called planned', () => {
+  const listed = new Set(courses.flatMap((c) => c.units ?? []).flatMap((un) => un.items).map((it) => it.href));
+  const lessons = files('content/lessons').map((f) => `/learn/${f.split('content/lessons/')[1].replace(/\.mdx$/, '')}/`);
+  assert.ok(lessons.length > 50);
+  assert.deepEqual(lessons.filter((href) => !listed.has(href)), [], 'add the href to its item in src/data/courses.js');
+});
+
+test('course labels count what is written and what is planned', () => {
+  const lesson = { kind: 'lesson', href: '/learn/a/b/' }, planned = { kind: 'lesson' };
+  const label = (...items) => written({ units: [{ items: items.slice(0, 1) }, { items: items.slice(1) }] }).label;
+  assert.equal(label(lesson, planned, { kind: 'practice' }), '1 lesson · 2 planned');
+  assert.equal(label(lesson, lesson, { kind: 'lab', href: '/board/' }), '2 lessons');
+  assert.equal(label({ kind: 'lab', href: '/board/' }, planned), 'No lessons yet · 1 planned');
+  assert.equal(written({}).label, 'No lessons yet');
 });
 
 test('course pages link to lessons, problems and gym problems that exist', () => {

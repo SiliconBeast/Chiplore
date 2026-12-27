@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import TraceField from '../components/TraceField.astro';
 import { u } from '../lib/url.js';
 ---
-<Base title="Page not found">
+<Base title="Page not found" noindex>
   <section class="lost">
     <TraceField seed={404} fade="left" />
     <div class="wrap lost-in">

@@ -1,5 +1,6 @@
 ---
 title: A whole row in one clock
+topic: "a Game of Life row in Verilog"
 capstone: life
 stage: 2
 top: life_row

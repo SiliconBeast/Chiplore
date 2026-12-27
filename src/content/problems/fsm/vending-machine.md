@@ -1,5 +1,6 @@
 ---
 title: Vending machine
+topic: "a Mealy FSM in Verilog"
 track: fsm
 order: 3
 difficulty: medium

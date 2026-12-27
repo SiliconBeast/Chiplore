@@ -1,5 +1,6 @@
 ---
 title: Your CPU, with a cache
+topic: "a RISC-V CPU and cache in Verilog"
 capstone: riscv-cache
 stage: 5
 top: cached_cpu

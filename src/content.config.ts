@@ -7,6 +7,7 @@ const lessons = defineCollection({
   loader: glob({ pattern: '**/*.mdx', base: './src/content/lessons' }),
   schema: z.object({
     title: z.string(),
+    topic: z.string().optional(), // the words people search for, when the title doesn't have them. Goes after it in the page's <title>
     course: z.string(),
     unit: z.number(),
     order: z.number(),
@@ -79,6 +80,7 @@ const problems = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/problems' }),
   schema: z.object({
     title: z.string(),
+    topic: z.string().optional(),
     track: z.enum(['combinational', 'sequential', 'fsm', 'arbiters', 'memory', 'cdc']),
     order: z.number(),
     difficulty: z.enum(['warmup', 'easy', 'medium', 'hard']),
@@ -126,6 +128,7 @@ const capstones = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/capstones' }),
   schema: z.object({
     title: z.string(),
+    topic: z.string().optional(),
     capstone: z.string(),
     stage: z.number().int().min(1),
     ...graded,
