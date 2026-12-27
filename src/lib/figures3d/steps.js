@@ -18,5 +18,5 @@ export function wire(a, b, narrow, points = 24) {
   const q = narrow ? [b.at[0] - side * (b.w / 2 - 0.25), b.at[1], b.at[2] + b.d / 2 - 0.3] : [b.at[0] - b.w / 2 + 0.2, b.at[1], b.at[2] + b.d / 2 - 0.3];
   return Array.from({ length: points + 1 }, (_, i) => { const t = i / points, s = t; return [p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s + Math.sin(Math.PI * t) * 0.62, p[2] + (q[2] - p[2]) * s]; });
 }
-/** The first stage you haven't finished, or the number of stages when they're all done. */
-export const upNext = (done) => { const i = done.findIndex((d) => !d); return i < 0 ? done.length : i; };
+/** The first stage you haven't finished, or the number of stages when they're all done. Stages with nothing written yet are passed over. */
+export const upNext = (done, empty = []) => { const i = done.findIndex((d, k) => !d && !empty[k]); return i < 0 ? done.length : i; };

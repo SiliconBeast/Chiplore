@@ -29,7 +29,7 @@ npm run test:all     #    all of the above, in order
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
 | `tests/drills/drills.test.js` | the no-code exercises: 300 deals of every round, where the right answer passes, the usual wrong ones fail with a reply that fits, and an empty one isn't a try |
 | `tests/drills/messages.test.js` | the tool messages in "Who said that?" and "Write the pin file" are still what Yosys, nextpnr and icepack print |
-| `tests/courses.test.js` | course data: every digital logic skill has an exercise that can earn it, every skill a problem, lesson or capstone records belongs to a course, courses share a skill name only on purpose, roadmap units are real skills or marked as planned, project links lead somewhere |
+| `tests/courses.test.js` | course data: every digital logic skill has an exercise that can earn it, every skill a problem, lesson or capstone records belongs to a course, courses share a skill name only on purpose, roadmap units are real skills or marked as planned, project links lead somewhere, every lesson file is on a course page, the "3 lessons · 2 planned" labels count right |
 | `tests/place.test.js` | the bookmark: what finishes a page, what a course offers next |
 | `tests/sv/semantics.test.js` | the SV teaching simulator: pre-edge reads, virtual dispatch, mailboxes, fork, uniform randomize and solve-before odds, SVA attempts, coverage bins |
 | `tests/sv/labs.test.js` | every SV lab: starter misses its goal, solution meets it on several seeds, Verilator (WASM) accepts both |
@@ -53,6 +53,8 @@ Run one problem's tests with `PROBLEM=sync-fifo npm test`.
 ## 2. Link check: `scripts/check-links.mjs`
 
 Reads every HTML file in `dist/` and fails on any `href`/`src` that points inside `/Chiplore/` with no file behind it, a directory link without its trailing slash, or a `#fragment` with no matching `id` (tabbed pages may use `data-role` instead). External links are not fetched.
+
+It also fails on a page that search engines couldn't find or tell apart: nothing links to it, it has no canonical link or isn't in the sitemap, or its title or description is another page's too. See [findability.md](findability.md).
 
 ## 3. Browser tests: `e2e/`
 

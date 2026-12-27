@@ -1,5 +1,6 @@
 ---
 title: Colour bars
+topic: "a VGA test pattern in Verilog"
 capstone: video
 stage: 2
 top: pattern_gen

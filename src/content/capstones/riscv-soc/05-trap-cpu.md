@@ -1,5 +1,6 @@
 ---
 title: Stop, and come back
+topic: "interrupts in a pipelined CPU"
 capstone: riscv-soc
 stage: 5
 top: trap_cpu

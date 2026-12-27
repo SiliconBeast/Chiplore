@@ -1,5 +1,6 @@
 ---
 title: The whole bridge
+topic: "an async FIFO in Verilog"
 capstone: async-fifo
 stage: 4
 top: async_fifo

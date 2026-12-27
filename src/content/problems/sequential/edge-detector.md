@@ -1,5 +1,6 @@
 ---
 title: Catch both edges
+topic: "an edge detector in Verilog"
 track: sequential
 order: 4
 difficulty: easy

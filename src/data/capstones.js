@@ -13,6 +13,7 @@ export const capstones = [
   {
     slug: 'video',
     title: 'Pixels on a screen',
+    topic: 'VGA graphics in Verilog',
     short: 'A tiny video card',
     art: 'fpga',
     blurb: 'Make a monitor lock onto your signals: sync pulses, colour bars, a sprite, then the sprite bouncing around the frame.',
@@ -30,6 +31,7 @@ export const capstones = [
   {
     slug: 'serial-console',
     title: 'A console over serial',
+    topic: 'a UART project in Verilog',
     short: 'Talk to your chip',
     art: 'mcu',
     blurb: 'A UART transmitter, a receiver that survives a sloppy clock, a command parser, and finally a chip you can type to.',
@@ -47,6 +49,7 @@ export const capstones = [
   {
     slug: 'audio-filter',
     title: 'Quiet the hiss',
+    topic: 'an FIR filter project in Verilog',
     short: 'An audio filter you can hear',
     art: 'rf',
     blurb: 'Fixed-point rounding, a moving average, an 8-tap FIR filter, then the same filter squeezed onto one multiplier.',
@@ -64,6 +67,7 @@ export const capstones = [
   {
     slug: 'logic-analyzer',
     title: 'Catch the glitch',
+    topic: 'a logic analyzer in Verilog',
     short: 'A logic analyzer',
     art: 'verify',
     blurb: 'A trigger that fires on the first cycle of a pattern, then a capture buffer that keeps what happened before it, and a way to skip to the match you actually want.',
@@ -81,6 +85,7 @@ export const capstones = [
   {
     slug: 'tiny-synth',
     title: 'A synth that plays',
+    topic: 'a music synth in Verilog',
     short: 'Oscillators and envelopes',
     art: 'rf',
     blurb: 'A phase-accumulator oscillator that can hit any pitch, then an envelope that makes it start and stop like a note, then a player that reads a tune out of a ROM.',
@@ -98,6 +103,7 @@ export const capstones = [
   {
     slug: 'async-fifo',
     title: 'Across two clocks',
+    topic: 'an async FIFO in Verilog',
     short: 'An async FIFO bridge',
     art: 'clock',
     blurb: 'Gray-code pointers that are safe to send between clocks, full and empty flags worked out from them, a synchronizer, and then the whole FIFO.',
@@ -115,6 +121,7 @@ export const capstones = [
   {
     slug: 'stepper',
     title: 'Make it turn',
+    topic: 'a stepper motor controller in Verilog',
     short: 'A stepper motor controller',
     art: 'board',
     blurb: 'Sixteen-level PWM to set how hard the coils pull, the four-coil step sequence, forwards and back, then a move that speeds up gently and slows down again.',
@@ -132,6 +139,7 @@ export const capstones = [
   {
     slug: 'packet-sniffer',
     title: 'What went past on the wire',
+    topic: 'a packet sniffer in Verilog',
     short: 'A packet sniffer',
     art: 'chip',
     blurb: 'A bit-serial CRC, then a receiver that finds the start of each frame and checks it arrived intact, then a capture that hands over what it said.',
@@ -149,6 +157,7 @@ export const capstones = [
   {
     slug: 'life',
     title: 'Life on the video card',
+    topic: "Conway's Game of Life in Verilog",
     short: 'A Game of Life engine',
     art: 'gate',
     blurb: 'The birth-and-death rule for one cell, a whole row stepped in one clock, a board to keep them in, and finally your own video card to show it.',
@@ -166,6 +175,7 @@ export const capstones = [
   {
     slug: 'riscv-cpu',
     title: 'A CPU, from the ALU up',
+    topic: 'a RISC-V CPU in Verilog',
     short: 'A RISC-V processor',
     art: 'arch',
     course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },
@@ -184,6 +194,7 @@ export const capstones = [
   {
     slug: 'riscv-pipeline',
     title: 'Five instructions at once',
+    topic: 'a pipelined RISC-V CPU in Verilog',
     short: 'A pipelined RISC-V processor',
     art: 'arch',
     course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },
@@ -202,6 +213,7 @@ export const capstones = [
   {
     slug: 'riscv-cache',
     title: 'A cache for your CPU',
+    topic: 'a CPU cache in Verilog',
     short: 'A data cache in front of a slow memory',
     art: 'arch',
     course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },
@@ -220,6 +232,7 @@ export const capstones = [
   {
     slug: 'riscv-soc',
     title: 'A chip around your CPU',
+    topic: 'a RISC-V SoC in Verilog',
     short: 'A bus, a timer, a serial port, and interrupts',
     art: 'arch',
     course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },
@@ -238,6 +251,7 @@ export const capstones = [
   {
     slug: 'riscv-c',
     title: 'Run C on your CPU',
+    topic: 'a RISC-V core that runs C',
     short: 'Bytes, ecall, and programs from a real compiler',
     art: 'arch',
     course: { title: 'Computer architecture', href: '/courses/computer-architecture/' },

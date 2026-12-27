@@ -1,5 +1,6 @@
 ---
 title: Hardware stack
+topic: "a LIFO in Verilog"
 track: memory
 order: 3
 difficulty: medium

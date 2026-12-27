@@ -1,5 +1,6 @@
 ---
 title: Stopping on purpose
+topic: "RISC-V ecall and mcause in Verilog"
 capstone: riscv-c
 stage: 3
 top: cause_regs

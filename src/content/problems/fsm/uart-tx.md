@@ -1,5 +1,6 @@
 ---
 title: Serial transmitter
+topic: "a UART transmitter in Verilog"
 track: fsm
 order: 5
 difficulty: hard

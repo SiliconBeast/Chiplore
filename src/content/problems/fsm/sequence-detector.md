@@ -1,5 +1,6 @@
 ---
 title: Spot 1101
+topic: "a sequence detector in Verilog"
 track: fsm
 order: 1
 difficulty: medium

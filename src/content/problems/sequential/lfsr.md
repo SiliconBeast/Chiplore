@@ -1,5 +1,6 @@
 ---
 title: Pseudo-random bits
+topic: "an LFSR in Verilog"
 track: sequential
 order: 6
 difficulty: medium

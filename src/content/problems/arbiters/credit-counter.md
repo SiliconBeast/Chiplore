@@ -1,5 +1,6 @@
 ---
 title: Pay with credits
+topic: "credit-based flow control in Verilog"
 track: arbiters
 order: 7
 difficulty: easy

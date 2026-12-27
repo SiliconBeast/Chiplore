@@ -1,5 +1,6 @@
 ---
 title: A FIFO on a slow memory
+topic: "a block RAM FIFO in Verilog"
 track: memory
 order: 6
 difficulty: hard

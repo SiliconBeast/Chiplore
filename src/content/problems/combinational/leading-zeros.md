@@ -1,5 +1,6 @@
 ---
 title: Leading zeros
+topic: "a leading zero counter in Verilog"
 track: combinational
 order: 6
 difficulty: medium

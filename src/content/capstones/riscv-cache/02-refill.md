@@ -1,5 +1,6 @@
 ---
 title: Go and get it
+topic: "a cache refill state machine in Verilog"
 capstone: riscv-cache
 stage: 2
 top: refill

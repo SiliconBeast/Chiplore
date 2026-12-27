@@ -1,5 +1,6 @@
 ---
 title: The transmitter
+topic: "a UART transmitter in Verilog"
 capstone: serial-console
 stage: 1
 top: uart_tx

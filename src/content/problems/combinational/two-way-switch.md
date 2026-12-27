@@ -1,5 +1,6 @@
 ---
 title: Two-way switch
+topic: "a 2-to-1 mux in Verilog"
 track: combinational
 order: 1
 difficulty: warmup

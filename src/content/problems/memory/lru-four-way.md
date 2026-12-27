@@ -1,5 +1,6 @@
 ---
 title: Least recently used
+topic: "LRU cache replacement in Verilog"
 track: memory
 order: 4
 difficulty: hard

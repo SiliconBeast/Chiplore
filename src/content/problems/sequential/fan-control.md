@@ -1,5 +1,6 @@
 ---
 title: One decides, one remembers
+topic: "combinational and clocked always blocks"
 track: sequential
 order: 1.7
 difficulty: easy

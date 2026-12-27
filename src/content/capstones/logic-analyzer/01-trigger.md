@@ -1,5 +1,6 @@
 ---
 title: A trigger that waits for the moment
+topic: "a logic analyzer trigger in Verilog"
 capstone: logic-analyzer
 stage: 1
 top: la_trigger

@@ -1,5 +1,6 @@
 ---
 title: A chip you can type to
+topic: "a UART console in Verilog"
 capstone: serial-console
 stage: 4
 top: serial_console

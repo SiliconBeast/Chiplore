@@ -1,5 +1,6 @@
 ---
 title: A CRC, one bit at a time
+topic: "CRC-8 in Verilog"
 capstone: packet-sniffer
 stage: 1
 top: crc8

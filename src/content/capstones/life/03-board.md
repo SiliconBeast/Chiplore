@@ -1,5 +1,6 @@
 ---
 title: A board that remembers
+topic: "a Game of Life board in Verilog"
 capstone: life
 stage: 3
 top: life_board

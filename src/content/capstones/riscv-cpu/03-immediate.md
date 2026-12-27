@@ -1,5 +1,6 @@
 ---
 title: The number inside the instruction
+topic: "RISC-V immediates in Verilog"
 capstone: riscv-cpu
 stage: 3
 top: immediate

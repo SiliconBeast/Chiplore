@@ -1,5 +1,6 @@
 ---
 title: Take it before it's written
+topic: "a forwarding unit in Verilog"
 capstone: riscv-pipeline
 stage: 3
 top: forward

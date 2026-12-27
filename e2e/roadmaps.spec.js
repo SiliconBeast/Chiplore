@@ -1,5 +1,7 @@
 // The roadmaps page and its climb. CI has no GPU: ?3d=on draws it in software. (docs/figures3d.md)
 import { test, expect } from './helpers.js';
+import { courses, roadmaps } from '../src/data/courses.js';
+import { hasPages } from '../src/lib/written.js';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -12,7 +14,9 @@ test('tabs change the climb, a step opens its stage, and unit links go to the co
   const drivers = page.locator('#panel-fw [data-stage]', { hasText: 'Drivers' });
   await expect(drivers).toBeFocused();
   await expect(drivers).toBeInViewport();
-  await expect(page.locator('#panel-fw a.unit', { hasText: 'Interrupts' })).toHaveAttribute('href', /\/courses\/firmware\/$/);
+  await expect(page.locator('#panel-fw a.unit', { hasText: 'Memory-mapped I/O' })).toHaveAttribute('href', /\/courses\/firmware\/$/);
+  const taught = new Set(courses.flatMap((c) => c.units).filter(hasPages).flatMap((un) => un.skills));
+  await expect(page.locator('#panel-fw a.unit')).toHaveText(roadmaps.find((r) => r.id === 'fw').stages.flatMap((s) => s.units).filter((n) => taught.has(n)));
   await expect(page.locator('#panel-fw .btn.go')).toHaveAttribute('href', /\/courses\/firmware\/$/);
 });
 

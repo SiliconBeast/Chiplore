@@ -1,5 +1,6 @@
 ---
 title: Swap without a spare
+topic: "non-blocking assignment in Verilog"
 track: sequential
 order: 1.4
 difficulty: warmup

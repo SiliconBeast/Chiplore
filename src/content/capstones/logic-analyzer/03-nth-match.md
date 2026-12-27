@@ -1,5 +1,6 @@
 ---
 title: Skip the boring ones
+topic: "a logic analyzer match counter"
 capstone: logic-analyzer
 stage: 3
 top: la_top

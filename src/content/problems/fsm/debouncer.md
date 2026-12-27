@@ -1,5 +1,6 @@
 ---
 title: Debounce a button
+topic: "a button debouncer in Verilog"
 track: fsm
 order: 4
 difficulty: medium

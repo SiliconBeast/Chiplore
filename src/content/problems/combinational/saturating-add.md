@@ -1,5 +1,6 @@
 ---
 title: Add, but never wrap
+topic: "a saturating adder in Verilog"
 track: combinational
 order: 9
 difficulty: medium

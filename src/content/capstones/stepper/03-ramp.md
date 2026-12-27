@@ -1,5 +1,6 @@
 ---
 title: Speed up gently, stop gently
+topic: "stepper motor acceleration in Verilog"
 capstone: stepper
 stage: 3
 top: stepper_move

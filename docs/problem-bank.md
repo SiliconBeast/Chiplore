@@ -44,6 +44,7 @@ Copy an existing file in the same track. Everything except the statement lives i
 ```yaml
 ---
 title: Decade counter              # what the learner sees
+topic: a mod-10 counter in Verilog # optional: what people search for, if the title doesn't say it (docs/findability.md)
 track: sequential                  # combinational | sequential | fsm | arbiters | memory | cdc
 order: 2                           # position in the track. 2.5 fits between 2 and 3
 difficulty: easy                   # warmup | easy | medium | hard

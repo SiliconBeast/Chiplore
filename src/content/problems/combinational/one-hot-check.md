@@ -1,5 +1,6 @@
 ---
 title: Exactly one
+topic: "a one-hot checker in Verilog"
 track: combinational
 order: 5
 difficulty: medium
