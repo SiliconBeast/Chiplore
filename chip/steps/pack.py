@@ -90,6 +90,28 @@ def def_vias(path):
     return where
 
 
+GRID = 5  # nanometres: every corner on this process sits on a 5 nm grid
+
+
+def tidy(boxes):
+    """Boxes of one net as [layer, dx, dy, w, h, dx, dy, w, h, ...] per layer, counted in grid steps, each corner from
+    the one before. Boxes that lie inside another (the metal pads of vias, mostly) are dropped: a CPU has 200,000."""
+    out = []
+    for layer in sorted({b[0] for b in boxes}):
+        keep = []
+        for b in sorted({tuple(b[1:]) for b in boxes if b[0] == layer}, key=lambda b: -(b[2] - b[0]) * (b[3] - b[1])):
+            if not any(k[0] <= b[0] and k[1] <= b[1] and k[2] >= b[2] and k[3] >= b[3] for k in keep):
+                keep.append(b)
+        row, px, py = [layer], 0, 0
+        for x0, y0, x1, y1 in sorted(keep):
+            # Rounded rather than cut, in case a shape is ever off the grid.
+            x, y = round(x0 / GRID), round(y0 / GRID)
+            row += [x - px, y - py, round(x1 / GRID) - x, round(y1 / GRID) - y]
+            px, py = x, y
+        out.append(row)
+    return out
+
+
 def slowest_path():
     """The slowest path in the slowest conditions (hot, low voltage, slow transistors), from the timing report."""
     found = glob.glob(os.path.join(RUN, "*-openroad-stapostpnr", "max_ss_100C_1v60", "max.rpt"))
@@ -173,6 +195,8 @@ def main():
         insts.append([(i.property("inst") or "").replace("\\", ""), order[kind], t.disp.x, t.disp.y, t.rot])
 
     index = {n[0]: k for k, n in enumerate(insts)}
+    # Two thirds of a chip's cells can be filler, and nobody asks a filler its name.
+    insts = [("" if re.match(r"(FILLER|TAP|PHY|decap|fill)", n[0]) else n[0], *n[1:]) for n in insts]
     m = metrics()
     die = [round(float(v) * 1000) for v in m["design__die__bbox"].split()]
     core = [round(float(v) * 1000) for v in m["design__core__bbox"].split()]
@@ -187,9 +211,9 @@ def main():
     chip = {
         "v": 1, "name": top, "process": "sky130", "made": os.environ.get("CHIP_DATE") or __import__("datetime").date.today().isoformat(),
         "repo": os.environ.get("GITHUB_REPOSITORY"), "commit": os.environ.get("GITHUB_SHA"),
-        "die": die, "core": core, "layers": [n for n, _, _ in LAYERS],
+        "die": die, "core": core, "grid": GRID, "layers": [n for n, _, _ in LAYERS],
         "masters": masters, "insts": insts,
-        "nets": [[n["name"], n["use"], [[index[a], b] for a, b in n["pins"] if a in index], n["boxes"]] for n in nets.values() if n["name"]],
+        "nets": [[n["name"], n["use"], [[index[a], b] for a, b in n["pins"] if a in index], tidy(n["boxes"])] for n in nets.values() if n["name"]],
         "ports": [[p, direction.get(p, "input")] for p in ports],
         "checks": {
             "drc": count("magic__drc_error__count"), "drc2": m.get("klayout__drc_error__count"),
