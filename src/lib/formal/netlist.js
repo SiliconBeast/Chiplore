@@ -16,8 +16,14 @@ export const DESIGN = 'design.v', RULES = 'rules.sv';
 const FF = /^\$(a|al|s|sr)?dffe?$|^\$dffsre?$|^\$adffe$|^\$aldffe$/;
 const LATCH = /latch/;
 
+/** The module nobody else uses: the one the rules are about. */
+export function findTop(design) {
+  const bare = blank(design), names = [...bare.matchAll(/\bmodule\s+(\w+)/g)].map((m) => m[1]);
+  return names.filter((n) => !new RegExp(`\\b${n}\\s*(?:#\\s*\\([^;]*?\\)\\s*)?\\w+\\s*\\(`).test(bare.replace(new RegExp(`\\bmodule\\s+${n}\\b`), 'module _'))).at(-1) ?? names.at(-1);
+}
+
 /** Put the rules inside module `top`. Line numbers of both files survive. */
-export function withRules(design, top, file = RULES) {
+export function withRules(design, top = findTop(design), file = RULES) {
   const bare = blank(design);
   const start = bare.search(new RegExp(`\\bmodule\\s+${top ?? '\\w+'}\\b`));
   const at = start < 0 ? -1 : bare.indexOf('endmodule', start);
@@ -44,7 +50,7 @@ export function sourceText(src, files) {
  * Compile a design with its rules.
  * @returns {Promise<{ ok: boolean, diagnostics: object[], log: string, trouble?: { title, detail } } & Partial<ReturnType<typeof lower>>>}
  */
-export async function build({ design, rules = '', top }) {
+export async function build({ design, rules = '', top = findTop(design) }) {
   const files = { [DESIGN]: withRules(design, top), [RULES]: rules || '\n' };
   const res = await runYosys({ files, script: `read_verilog -formal -sv ${DESIGN}; hierarchy -check ${top ? `-top ${top}` : '-auto-top'}; proc; flatten; memory; opt_clean; check; write_json out.json` });
   if (!res.ok || !res.files['out.json']) return { ok: false, diagnostics: res.diagnostics, log: res.log };

@@ -131,7 +131,8 @@ function describe(b, reg, table, map, names) {
     map.reached.forEach((d, s) => { if (d < 0) return; const x = (s >> v.at) & (2 ** W - 1); if (!reached.has(x) || d < reached.get(x)) reached.set(x, d); });
   }
   const isEnum = Object.keys(enums).length > 0;
-  const values = new Set([...(table?.states ?? []), ...reached.keys(), ...Object.keys(enums).map(Number)]);
+  // Names the code uses with this register count as well: Yosys drops a state nothing leads to.
+  const values = new Set([...(table?.states ?? []), ...reached.keys(), ...Object.keys(enums).map(Number), ...(table ? names.used(reg.name).filter((v) => v < 2 ** W) : [])]);
   if (values.size < 2 || values.size > MOST) return null;
   if (!table && (!map || (reached.size > 16))) return null;
 
@@ -199,6 +200,7 @@ export function constants(code) {
   };
   return {
     list: found,
+    used: (reg) => [...new Set(found.filter((f) => uses(f.name, reg)).map((f) => f.v))],
     pick(reg, v) {
       const best = found.filter((f) => f.v === v).map((f) => ({ ...f, n: uses(f.name, reg) })).filter((f) => f.n).sort((a, b) => b.n - a.n)[0];
       return best?.name ?? null;

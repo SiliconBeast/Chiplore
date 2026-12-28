@@ -2,7 +2,7 @@
 // something, X in red. Drawn in pixel space so bus values stay crisp.
 //
 //   const view = new WaveView(el, link);
-//   view.setTrace(trace, { order: ['clk', 'd', 'q'], animate: true });
+//   view.setTrace(trace, { order: ['clk', 'd', 'q'], animate: true });   // clocks: true counts clocks, not ns
 //
 // Click a name to select that net everywhere (code, schematic). Click or drag
 // the plot to move the time cursor; arrow keys step half a cycle.
@@ -242,12 +242,23 @@ export class WaveView {
     const lab = el('text', { y: 10, class: 'wv-tlabel', fill: '#A9B2C1' }, this.cursorEl);
     lab.textContent = '';
 
-    // Axis: five ticks in ns.
+    // Axis: five ticks in ns, or a number at every rising edge.
     const ticks = 4;
-    this.axis.innerHTML = Array.from({ length: ticks + 1 }, (_, i) => `<span>${Math.round(start + ((end - start) * i) / ticks)}${i === ticks ? ' ns' : ''}</span>`).join('');
+    if (this.view.clocks) this.#clockAxis(x, W);
+    else this.axis.innerHTML = Array.from({ length: ticks + 1 }, (_, i) => `<span>${Math.round(start + ((end - start) * i) / ticks)}${i === ticks ? ' ns' : ''}</span>`).join('');
     this.#paintCursor();
     this.#paintSelection();
   }
+
+  /** opts.clocks: count clocks instead of nanoseconds. A clock's number sits at its rising edge, where flip-flops look. */
+  #clockAxis(x, W) {
+    const { period, cycles } = this.trace, at = period / 2;
+    const room = Math.max(1, Math.ceil((26 * (this.end - this.start)) / period / W));
+    this.axis.classList.add('clocks');
+    this.axis.innerHTML = cycles.map((_, k) => k * period + at).map((t, k) => (t < this.start || t > this.end || k % room ? '' : `<span style="left:${x(t)}px">${k + 1}</span>`)).join('');
+  }
+
+  #when(t) { return this.view.clocks ? `clock ${Math.min(this.trace.cycles.length, Math.floor(t / this.trace.period + (this.trace.clock ? 0.5 : 0)) + 1)}` : `${t} ns`; }
 
   setCursor(t) {
     this.cursor = t;
@@ -278,13 +289,13 @@ export class WaveView {
       v.classList.toggle('x', !!raw && /x/.test(raw));
     }
     this.plotWrap.setAttribute('aria-valuenow', show ? String(t) : '0');
-    this.plotWrap.setAttribute('aria-valuetext', show ? `${t} ns: ${this.rows.map((s) => `${s.name} ${vals[s.name]}`).join(', ')}` : 'no cursor');
+    this.plotWrap.setAttribute('aria-valuetext', show ? `${this.#when(t)}: ${this.rows.map((s) => `${s.name} ${vals[s.name]}`).join(', ')}` : 'no cursor');
     if (!show) return;
     // Put the cursor a hair after the step so it sits on the new values.
     const px = this.x(t) + 1;
     this.cursorEl.setAttribute('transform', `translate(${px} 0)`);
     const lab = this.cursorEl.querySelector('text');
-    lab.textContent = `${t} ns`;
+    lab.textContent = this.#when(t);
     const W = this.plotWrap.clientWidth;
     lab.setAttribute('x', px > W - 60 ? -6 : 6);
     lab.setAttribute('text-anchor', px > W - 60 ? 'end' : 'start');
