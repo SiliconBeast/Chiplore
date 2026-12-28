@@ -90,7 +90,8 @@ const edgeDown = (o, n) => (o === 1 && n !== 1) || (o === 2 && n === 0);
 const low = (v) => (v.b & 1n ? 2 : Number(v.a & 1n));
 
 export class Kernel {
-  constructor({ maxTime = Infinity, maxSteps = 5e6, record = null } = {}) {
+  constructor({ maxTime = Infinity, maxSteps = 5e6, maxHere = 1e6, record = null } = {}) {
+    this.maxHere = maxHere;       // how many things may happen at one moment before we call it stuck
     this.now = 0;
     this.active = [];
     this.head = 0;
@@ -160,11 +161,17 @@ export class Kernel {
         for (;;) {
           while (this.head < this.active.length) {
             const job = this.active[this.head++];
-            if (++here > 1e6) this.#stuck();
-            job();
+            if (++here > this.maxHere) this.#stuck();
+            try { job(); } catch (e) {
+              // $finish ends that block at once. The rest of this moment still plays out, then it's over.
+              if (!(e instanceof Finish)) throw e;
+              if (!this.stopped) { this.stopped = 'finish'; this.finishLine = e.line; }
+              this.cur = null;
+            }
             if (this.head > 4096) { this.active.splice(0, this.head); this.head = 0; }
           }
           this.active = []; this.head = 0;
+          if (this.stopped) this.inactive = [];
           if (this.inactive.length) { this.active = this.inactive; this.inactive = []; continue; }
           if (this.nba.length) {
             const list = this.nba;
@@ -176,7 +183,7 @@ export class Kernel {
           break;
         }
         this.#lateRegion();
-        if (!this.times.length) break;
+        if (this.stopped || !this.times.length) break;
         const t = this.#nextTime();
         if (t > this.maxTime) { this.stopped = 'limit'; this.now = this.maxTime; return; }
         this.now = t;
@@ -188,9 +195,8 @@ export class Kernel {
       }
     } catch (e) {
       if (!(e instanceof Finish)) throw e;
-      this.stopped = 'finish';
-      this.finishLine = e.line;
-      this.#lateRegion();
+      this.stopped ??= 'finish';
+      this.finishLine ??= e.line;
     }
   }
   #stuck() {

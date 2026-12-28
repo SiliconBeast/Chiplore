@@ -195,7 +195,7 @@ export class Compiler {
         const alone = !this.inCat;
         let w = 0;
         for (const x of e.es) {
-          this.inCat = e.k === 'cat' && x.k === 'rep';
+          this.inCat = x.k === 'rep';
           const t = this.size(x, sc);
           this.inCat = false;
           if (t.r) this.fail('A real number can\'t go inside { }.', x);
@@ -444,6 +444,7 @@ export class Compiler {
    * returns a function that stores a value, which is what lets <= store it later.
    */
   target(e, sc) {
+    if (e.k !== 'cat' && e.k !== 'ref') this.fail(`${exprText(e)} isn't something a value can be stored in.`, e);
     if (e.k === 'cat') {
       const parts = e.es.map((x) => this.target(x, sc));
       const w = parts.reduce((n, p) => n + p.w, 0);
@@ -457,6 +458,7 @@ export class Compiler {
     const { decl, idx } = this.find(e, sc);
     if (decl.d === 'param') this.fail(`${exprText(e)} is a parameter. It's fixed before the design runs, so nothing can store into it.`, e);
     if (decl.d === 'mem') {
+      if (decl.nets) this.fail(`${exprText(e)} is an array of wires, which only assign or a module can drive. To set it from inside a block, declare it reg.`, e);
       const at = this.#word(decl, idx, sc), home = this.#mem(decl), sel = idx[decl.dims.length];
       if (decl.real) return { w: 64, r: true, at: (f) => { const i = at(f), mem = home(f); return (v) => { if (i >= 0) { mem.A[i] = v; k.touch(mem); } }; } };
       if (!sel) return { w: decl.w, r: false, at: (f) => { const i = at(f), mem = home(f); return (v) => k.putWord(mem, i, v.a, v.b); } };
@@ -557,8 +559,11 @@ export class Compiler {
       return info.ret.real ? s.v : { a: s.a, b: s.b };
     };
   }
+  /** Compile a routine nobody may ever call, so that its mistakes still show. */
+  check(info) { this.#body(info); }
   #body(info) {
     if (info.run) return info;
+    info.busy = true;
     info.run = () => {}; // so a function that calls itself doesn't compile for ever
     const was = [this.constant, this.reads, this.quiet, this.outside];
     this.constant = false; this.reads = null; this.quiet = info.kind === 'fn'; this.outside = null;
@@ -568,7 +573,7 @@ export class Compiler {
       info.waits = c.waits;
       info.run = c.run;
       info.outside = this.outside;
-    } finally { [this.constant, this.reads, this.quiet, this.outside] = was; }
+    } finally { info.busy = false; [this.constant, this.reads, this.quiet, this.outside] = was; }
     return info;
   }
 
@@ -635,7 +640,12 @@ export class Compiler {
       }
       case 'case': return this.#case(s, sc, at);
       case 'for': {
+        // The loop's own counter isn't an input, so an @(*) around the loop mustn't wait for it.
+        const had = this.reads, seen = this.reads && new Set();
+        this.reads = seen;
         const init = this.stmt(s.init, sc), c = this.self(s.c, sc).ev, step = this.stmt(s.step, sc), body = this.stmt(s.body, sc);
+        this.reads = had;
+        if (seen) { const i = s.init.l.k === 'ref' ? this.find(s.init.l, sc).decl.sig : null; for (const r of seen) if (r !== i) had.add(r); }
         const more = (f) => { at(); k.tick(); return V.truth(c(f)) === 1; };
         if (!body.waits) return { waits: false, run: (f) => { for (init.run(f); more(f); step.run(f)) body.run(f); } };
         return { waits: true, run: function* loop(f) { for (init.run(f); more(f); step.run(f)) yield* body.run(f); } };
@@ -790,7 +800,7 @@ export class Compiler {
     });
     // Whether a task waits is only known once its body is compiled, and it may call itself.
     if (info.busy) info.waits ??= true;
-    else if (!info.run) { info.busy = true; this.#body(info); info.busy = false; }
+    else this.#body(info);
     if (!info.waits) return { waits: false, run: (f) => { at(); const fr = enter(f); k.insideSync(info.scope, () => info.run(fr)); leave(f, fr); } };
     return { waits: true, run: function* task(f) {
       at();

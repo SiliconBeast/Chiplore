@@ -271,7 +271,8 @@ class Parser {
     const at = this.expect('#');
     if (this.eat('(')) { const e = this.list(() => this.mtm()); this.expect(')'); return this.node('delay', at, { e }); }
     const t = this.tok;
-    if (t.t === 'num' || t.t === 'real' || t.t === 'based') return this.node('delay', at, { e: [this.number()] });
+    if (t.t === 'num') { this.next(); const { v, w } = literal('d', t.v, null); return this.node('delay', at, { e: [this.node('num', t, { v, w, signed: true, sized: false, text: t.v })] }); }
+    if (t.t === 'real' || t.t === 'based') return this.node('delay', at, { e: [this.number()] });
     if (t.t === 'id') return this.node('delay', at, { e: [this.ref(true)] });
     return this.fail('A # needs an amount of time after it, like #10.');
   }

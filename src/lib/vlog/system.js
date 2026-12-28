@@ -36,7 +36,7 @@ export function formatter(C, args, sc, radix = 'd') {
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       if (it.empty) { out += ' '; continue; }
-      if (it.text === undefined) { out += plain(C, it, only?.[i] ?? it.ev(f), radix); continue; }
+      if (it.text === undefined) { out += plain(C, it, only?.[i] ?? it.ev(f), radix, sc); continue; }
       const s = it.text;
       for (let p = 0; p < s.length; p++) {
         if (s[p] !== '%') { out += s[p]; continue; }
@@ -56,7 +56,9 @@ export function formatter(C, args, sc, radix = 'd') {
     return out;
   };
 }
-function plain(C, it, v, radix) {
+function plain(C, it, v, radix, sc) {
+  if (it.e.k === 'sys' && it.e.name === '$realtime') { const { unit, prec } = sc.module?.ts ?? C.ts0; return v.toFixed(unit - prec); }
+  if (it.e.k === 'ref' && C.find(it.e, sc).decl.str) return V.toStr(v, it.w);
   if (it.r) return shortReal(v);
   if (radix === 'd') return V.toDec(v, it.w, it.s).padStart(V.decWidth(it.w, it.s));
   return radix === 'b' ? V.toBin(v, it.w) : V.toRadix(v, it.w, radix === 'h' ? 4 : 3);
@@ -141,6 +143,7 @@ function openFile(C, name, mode) {
   return fd;
 }
 function writeTo(C, fd, text) {
+  fd >>>= 0;
   const r = C.io;
   if (fd === 0x80000001 || fd === 0x80000002) { C.print(text); return; }
   if (fd >= 0x80000000) { const h = r.fd.get(fd); if (h) r.written.set(h.name, (r.written.get(h.name) ?? '') + text); return; }
@@ -214,7 +217,7 @@ function scan(C, args, sc, take) {
       i += m[0].length - 1;
       const c = m[3].toLowerCase();
       if (c !== 'c') blank();
-      const re = { d: /^[+-]?[0-9_]+|^[xz]/i, h: /^[0-9a-fxz_]+/i, x: /^[0-9a-fxz_]+/i, b: /^[01xz_]+/i, o: /^[0-7xz_]+/i, s: /^\S+/, c: /^[\s\S]/, f: /^[+-]?[0-9.]+(e[+-]?\d+)?/i, e: /^[+-]?[0-9.]+(e[+-]?\d+)?/i, g: /^[+-]?[0-9.]+(e[+-]?\d+)?/i, t: /^[0-9.]+/ }[c];
+      const re = { d: /^[+-]?[0-9_]+|^[xz]/i, h: /^[0-9a-fxz_?]+/i, x: /^[0-9a-fxz_?]+/i, b: /^[01xz_?]+/i, o: /^[0-7xz_?]+/i, s: /^\S+/, c: /^[\s\S]/, f: /^[+-]?[0-9.]+(e[+-]?\d+)?/i, e: /^[+-]?[0-9.]+(e[+-]?\d+)?/i, g: /^[+-]?[0-9.]+(e[+-]?\d+)?/i, t: /^[0-9.]+/ }[c];
       const hit = re?.exec(m[2] ? s.slice(p, p + +m[2]) : s.slice(p));
       if (!hit) { if (p >= s.length && n === 0) n = -1; break; }
       p += hit[0].length;
@@ -226,7 +229,7 @@ function scan(C, args, sc, take) {
       if (/[efgt]/.test(c)) v = Number(t);
       else if (c === 's' || c === 'c') v = V.cut(V.fromStr(t), out.w);
       else if (c === 'd' && /^[+-]?\d/.test(t)) v = V.fromInt(BigInt(t.replace(/[_+]/g, '')), out.w);
-      else v = V.literal({ h: 'h', x: 'h', b: 'b', o: 'o', d: 'd' }[c], t, out.w).v;
+      else { const b = { h: 'h', x: 'h', b: 'b', o: 'o', d: 'd' }[c], n = V.literal(b, t, null); v = V.literal(b, /^[xz?]/i.test(t) && t.length > 1 ? `0${t}` : t, Math.max(out.w, n.w)).v; v = V.cut(v, out.w); }
       out.at(f)(out.r ? (typeof v === 'number' ? v : V.toReal(v, out.w, true)) : typeof v === 'number' ? V.fromReal(v, out.w) : v);
     }
     src.done?.(p);
