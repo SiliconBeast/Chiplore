@@ -22,6 +22,7 @@ const CLOCK_NAMES = ['clk', 'clock', 'clk_i', 'i_clk', 'aclk', 'CLK'];
  * @param {string[]} [opts.probe]  Signals to record. Defaults to every named net.
  * @param {number} [opts.period]   ns per cycle (default 10).
  * @param {Record<string, Array<[number, any]>>} [opts.timed]  Changes at exact times in ns, e.g. a glitch between edges.
+ * @param {Array<[number[], string]>} [opts.start]  Flip-flops that start somewhere else than power-up: [bits of Q, value].
  * @param {string} [opts.top]
  */
 export function simulate(netlist, opts = {}) {
@@ -88,6 +89,7 @@ export function simulate(netlist, opts = {}) {
   // Inputs nobody drives start at 0 so designs don't drown in X.
   for (const n of inputNames) if (n !== clock) sim.set(n, 0);
   if (clock) sim.set(clock, 0);
+  for (const [bits, value] of opts.start ?? []) sim.load(bits, value);
 
   // Timed changes, for inputs that move between clock edges: { d: [[t, v], ...] } in ns.
   const timed = opts.timed ?? {};
