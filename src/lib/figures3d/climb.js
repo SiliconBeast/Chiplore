@@ -53,7 +53,7 @@ export function makeBuild(roles, narrow) {
     const count = () => now.list.length;
 
     function paint(r) {
-      const p = state[r.id], done = p?.done ?? [], next = p ? upNext(done) : -1;
+      const p = state[r.id], done = p?.done ?? [], next = p ? upNext(done, p.empty) : -1;
       r.list.forEach((s, i) => {
         const at = i < r.list.length - 1, is = at ? done[i] : done.length && done.every(Boolean);
         const c = is ? C.green : i === next ? C.gold : null;

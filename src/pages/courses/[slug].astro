@@ -6,12 +6,15 @@ import { courses, skillId } from '../../data/courses.js';
 import { LEVELS } from '../../lib/eye.js';
 import { glyph } from '../../lib/eye.js';
 import { u, REPO } from '../../lib/url.js';
+import { written } from '../../lib/written.js';
+import { SITE_URL } from '../../../site.config.mjs';
 
 export function getStaticPaths() {
   return courses.map((c) => ({ params: { slug: c.slug }, props: { course: c } }));
 }
 const { course } = Astro.props as { course: any };
-const open = course.status === 'open';
+const open = course.units?.length > 0;
+const { lessons, label } = written(course);
 const allSkills: string[] = open ? course.units.flatMap((un: any) => un.skills) : [];
 const ready = open ? course.units.flatMap((un: any) => un.items).filter((i: any) => i.href) : [];
 const firstReady = ready[0];
@@ -22,13 +25,15 @@ const kindIcon: Record<string, string> = {
   quiz: 'M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V15M12 18.5v.5',
 };
 ---
-<Base title={course.title} description={course.blurb} active="Courses" search={{ kind: 'Course' }}>
+<Base title={course.title} headline={lessons ? `${course.title}: a free interactive course` : course.title} description={`${course.blurb} ${label}.`} active="Courses" search={{ kind: 'Course' }}
+  crumbs={[['Courses', '/courses/']]} image={`course-${course.slug}.png`}
+  about={lessons ? { '@type': 'Course', name: course.title, description: course.blurb, url: `${SITE_URL}courses/${course.slug}/`, provider: { '@type': 'Organization', name: 'Chiplore', url: SITE_URL } } : undefined}>
   <div class="wrap" style="padding-top: 48px">
     <a class="quiet" href={u('/courses/')} style="font-size: 14px" data-pagefind-ignore>← All courses</a>
     <div class="course-head">
       <CourseArt name={course.art} size={112} vt={`art-${course.slug}`} />
       <div>
-        <p class="kicker" data-scramble data-pagefind-ignore>Course · {open ? `${course.units.length} units` : 'being written'}</p>
+        <p class="kicker" data-scramble data-pagefind-ignore>Course · {open ? label : 'being written'}</p>
         <h1 class="title" style={`margin-top: 8px; width: max-content; max-width: 100%; view-transition-name: title-${course.slug}`}>{course.title}</h1>
         <p class="lead" style="margin: 10px 0 0; max-width: 640px; font-size: 17px">{course.blurb}</p>
       </div>

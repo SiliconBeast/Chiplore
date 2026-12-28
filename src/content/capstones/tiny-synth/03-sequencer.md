@@ -1,5 +1,6 @@
 ---
 title: Let it play a tune
+topic: "a note sequencer in Verilog"
 capstone: tiny-synth
 stage: 3
 top: synth_player

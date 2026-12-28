@@ -1,5 +1,6 @@
 ---
 title: Where to next?
+topic: "RISC-V branches and jumps in Verilog"
 capstone: riscv-cpu
 stage: 4
 top: next_pc

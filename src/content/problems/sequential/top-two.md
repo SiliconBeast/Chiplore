@@ -1,5 +1,6 @@
 ---
 title: Best and second best
+topic: "track the two largest values in Verilog"
 track: sequential
 order: 9
 difficulty: easy

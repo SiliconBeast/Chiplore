@@ -6,6 +6,8 @@ import Bench from '../components/Bench.astro';
 import DailyRow from '../components/DailyRow.astro';
 import { courses, roadmaps } from '../data/courses.js';
 import { u } from '../lib/url.js';
+import { written } from '../lib/written.js';
+import { SITE_URL } from '../../site.config.mjs';
 
 const starts = [
   { title: 'Brand new to hardware', body: 'Start from bits and logic gates. No background needed.', href: '/learn/digital-logic/logic-gates/', icon: 'M3 9h5M3 15h5M8 5h5a7 7 0 0 1 0 14H8zM20 12h2' },
@@ -14,10 +16,9 @@ const starts = [
   { title: 'Teaching a class', body: 'Assign free lessons and labs, and fork them for your course.', href: 'https://github.com/SiliconBeast/Chiplore', icon: 'M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z' },
 ];
 // Every course page in order, so the hero can point a returning student at their next one.
-const places = courses.filter((c: any) => c.status === 'open').map((c: any) => [c.title, c.units.flatMap((un: any) => un.items).filter((i: any) => i.href).map((i: any) => [i.href, i.title])]);
-const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written');
+const places = courses.map((c: any) => [c.title, (c.units ?? []).flatMap((un: any) => un.items).filter((i: any) => i.href).map((i: any) => [i.href, i.title])]).filter(([, items]) => items.length);
 ---
-<Base>
+<Base about={{ '@type': 'WebSite', name: 'Chiplore', url: SITE_URL }}>
   <Dive>
       <p class="kicker blink" data-scramble="intro" style="margin-bottom: 22px">Gate · Chip · Board</p>
       <h1 class="display">
@@ -61,7 +62,7 @@ const units = (c: any) => (c.units ? `${c.units.length} units` : 'Being written'
             <span>
               <span class="course-name" style={`view-transition-name: title-${c.slug}`}>{c.title}</span>
               <span class="muted course-blurb">{c.blurb}</span>
-              <span class={`course-meta ${c.status === 'open' ? 'open' : ''}`}>{c.status === 'open' ? `Open now · ${units(c)}` : `${c.meta} · being written`}</span>
+              <span class={`course-meta ${written(c).lessons ? 'open' : ''}`}>{written(c).label}</span>
             </span>
           </a>
         ))}

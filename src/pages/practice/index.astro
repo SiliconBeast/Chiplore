@@ -12,7 +12,7 @@ const interview = all.filter((p) => p.data.tags.includes('interview')).length;
 const gym = (await getCollection('gym')).length;
 const pad = (n: number) => String(n).padStart(2, '0');
 ---
-<Base title="Practice" description="Graded Verilog problems that run in your browser: FSMs, FIFOs, arbiters, clock crossing and the rest of the interview classics." active="Practice">
+<Base title="Practice" headline="Verilog practice problems, graded in your browser" description="Graded Verilog problems that run in your browser: FSMs, FIFOs, arbiters, clock crossing and the rest of the interview classics." active="Practice">
   <section class="wrap bank-head">
     <p class="kicker" data-scramble>Practice</p>
     <h1 class="display" style="margin-top: 14px">Write it, run it, <span class="it">get graded.</span></h1>

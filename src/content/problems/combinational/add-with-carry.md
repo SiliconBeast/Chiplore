@@ -1,5 +1,6 @@
 ---
 title: Add with carry
+topic: "a 4-bit adder in Verilog"
 track: combinational
 order: 7
 difficulty: easy

@@ -1,5 +1,6 @@
 ---
 title: Cut it in five
+topic: "a five-stage pipeline in Verilog"
 capstone: riscv-pipeline
 stage: 2
 top: five_stages

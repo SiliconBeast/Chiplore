@@ -24,9 +24,9 @@ export const ENGINES = [
   { id: 'surfer', label: 'Surfer', runs: 'The full waveform viewer tab', match: (p) => p.startsWith('engines/surfer/') },
 ];
 
-// Never precached: source maps, extensionless VERSION and NOTICE stamps (the preview server 404s them), the worker and manifest themselves, and font
+// Never precached: link preview pictures and the files for search engines, source maps, extensionless VERSION and NOTICE stamps (the preview server 404s them), the worker and manifest themselves, and font
 // formats a modern browser never asks for when a .woff2 sits beside them.
-const SKIP = [/\.map$/, /(^|\/)(VERSION|NOTICE)$/, /^sw\.js$/, /^offline-manifest\.json$/, /^_astro\/.+\.(ttf|woff)$/];
+const SKIP = [/^og\//, /^(sitemap\.xml|robots\.txt)$/, /\.map$/, /(^|\/)(VERSION|NOTICE)$/, /^sw\.js$/, /^offline-manifest\.json$/, /^_astro\/.+\.(ttf|woff)$/];
 
 // A file this big landing in the shell would make every student download it on
 // their first visit. Give it an engine group instead (or raise this on purpose).

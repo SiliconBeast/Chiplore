@@ -10,6 +10,7 @@ Thanks for helping make hardware more accessible. The most useful thing you can 
 
    ```yaml
    title: Setup and hold, gently
+   topic: setup time and hold time explained # optional: the words people search for, if the title doesn't have them
    course: digital-logic
    unit: 2
    order: 3
@@ -22,8 +23,10 @@ Thanks for helping make hardware more accessible. The most useful thing you can 
      href: /learn/digital-logic/next-lesson/
    ```
 
-4. Add the lesson's `href` to its item in `src/data/courses.js` so it shows up on the course page.
+4. Add the lesson's `href` to its item in `src/data/courses.js`. That puts it on the course page and moves it from "planned" to written in every count on the site.
 5. Run `npm run dev` and read it in the browser before opening a pull request.
+
+A new page is checked for the things that get it into search engines, like a title no other page has. [docs/findability.md](docs/findability.md) says how that works.
 
 ## Lesson style
 

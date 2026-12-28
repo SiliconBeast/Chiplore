@@ -1,5 +1,6 @@
 ---
 title: Pulse across a clock domain
+topic: "a pulse synchronizer in Verilog"
 track: cdc
 order: 3
 difficulty: medium

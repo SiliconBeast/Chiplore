@@ -1,5 +1,6 @@
 ---
 title: One byte, please
+topic: "RISC-V lb and lh in Verilog"
 capstone: riscv-c
 stage: 1
 top: load_bytes

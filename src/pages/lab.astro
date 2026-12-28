@@ -14,7 +14,7 @@ for (const code of new Set([NEW, ...Object.values(SHELF).flatMap((b) => b.p.map(
   built[code] = { top: r.top, ports: r.ports.map(({ name, direction, width }: any) => ({ name, direction, width })), netlist: r.netlist };
 }
 ---
-<Base title="The Lab" active="Lab" footer={false} description="An open workbench. Pull parts onto a circuit board, write your own chips in Verilog, wire them up and watch it run. Then send it to somebody as a link." search={{ kind: 'Lab' }}>
+<Base title="The Lab" headline="The Lab: a Verilog workbench in your browser" active="Lab" footer={false} description="An open workbench. Pull parts onto a circuit board, write your own chips in Verilog, wire them up and watch it run. Then send it to somebody as a link." search={{ kind: 'Lab' }}>
   <div class="ob" data-bench data-base={u('/').replace(/\/$/, '')}>
     <script type="application/json" data-built set:html={JSON.stringify(built).replace(/</g, '\\u003c')} />
     <section class="ob-stage" data-stage aria-label="Workbench">

@@ -1,5 +1,6 @@
 ---
 title: A pointer that's safe to send across
+topic: "a Gray code counter in Verilog"
 capstone: async-fifo
 stage: 1
 top: gray_ptr

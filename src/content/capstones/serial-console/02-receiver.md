@@ -1,5 +1,6 @@
 ---
 title: The receiver
+topic: "a UART receiver in Verilog"
 capstone: serial-console
 stage: 2
 top: uart_rx

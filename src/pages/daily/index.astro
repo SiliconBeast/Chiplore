@@ -9,12 +9,7 @@ import { u } from '../../lib/url.js';
 const site = new URL(u('/'), Astro.site!).href;
 const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 ---
-<Base title="The daily bug" active="Practice" description="One small broken circuit a day, the same for everyone. Find the broken line, pick the fix, and share how you did." search={{ kind: 'Practice' }}>
-  <Fragment slot="head">
-    <meta property="og:url" content={`${site}daily/`} />
-    <meta property="og:image" content={`${site}og/daily-bug.png`} />
-    <meta name="twitter:card" content="summary_large_image" />
-  </Fragment>
+<Base title="The daily bug" headline="The daily bug: a Verilog puzzle every day" image="daily-bug.png" active="Practice" description="One small broken circuit a day, the same for everyone. Find the broken line, pick the fix, and share how you did." search={{ kind: 'Practice' }}>
   <div class="wrap daily" data-daily data-base={u('/').replace(/\/$/, '')} data-share={`${site}daily/`}>
     <header class="top">
       <div>

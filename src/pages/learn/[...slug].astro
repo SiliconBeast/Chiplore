@@ -19,7 +19,8 @@ const unit = course.units?.[d.unit - 1];
 const items = unit?.items ?? [];
 const here = `/learn/${entry.id}/`;
 ---
-<Base title={d.title} description={d.summary} active="Courses" search={{ kind: 'Lesson', group: course.title }}>
+<Base title={d.title} headline={d.topic && `${d.title}: ${d.topic}`} description={d.summary} active="Courses" search={{ kind: 'Lesson', group: course.title }}
+  crumbs={[['Courses', '/courses/'], [course.title, `/courses/${course.slug}/`]]} image={`course-${course.slug}.png`}>
   <div class="wrap lesson-grid">
     <aside class="side" aria-label="This unit" data-pagefind-ignore>
       <a class="quiet back" href={u(`/courses/${course.slug}/`)} style="font-size: 14px">← {course.title}</a>

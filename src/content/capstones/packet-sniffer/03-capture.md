@@ -1,5 +1,6 @@
 ---
 title: Keep what it said
+topic: "packet capture in Verilog"
 capstone: packet-sniffer
 stage: 3
 top: sniffer

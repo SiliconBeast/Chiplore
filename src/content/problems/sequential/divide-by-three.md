@@ -1,5 +1,6 @@
 ---
 title: Divide a clock by three
+topic: "an odd clock divider in Verilog"
 track: sequential
 order: 8
 difficulty: medium

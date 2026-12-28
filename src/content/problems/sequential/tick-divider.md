@@ -1,5 +1,6 @@
 ---
 title: Tick every fifth cycle
+topic: "a clock enable in Verilog"
 track: sequential
 order: 5
 difficulty: easy

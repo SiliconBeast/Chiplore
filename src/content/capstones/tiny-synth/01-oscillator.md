@@ -1,5 +1,6 @@
 ---
 title: An oscillator that can play any note
+topic: "a phase accumulator in Verilog"
 capstone: tiny-synth
 stage: 1
 top: synth_osc

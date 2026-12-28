@@ -60,7 +60,7 @@ Passing a stage stores the code (`chiplore:capstones:v1`), records a `practice` 
 
 ## Writing a stage
 
-Copy a stage from the same capstone. The frontmatter is the problem format (title, top, clock, summary, ports, starter, solution, hints, phases, mistakes, debrief, skills) plus:
+Copy a stage from the same capstone. The frontmatter is the problem format (title, topic, top, clock, summary, ports, starter, solution, hints, phases, mistakes, debrief, skills) plus:
 
 ```yaml
 capstone: serial-console     # slug in src/data/capstones.js

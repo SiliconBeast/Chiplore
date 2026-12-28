@@ -1,5 +1,6 @@
 ---
 title: Put it on the monitor
+topic: "Game of Life on a video output"
 capstone: life
 stage: 4
 top: life_video

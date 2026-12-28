@@ -1,5 +1,6 @@
 ---
 title: Wait, or throw it away
+topic: "a hazard unit in Verilog"
 capstone: riscv-pipeline
 stage: 4
 top: hazard

@@ -1,5 +1,6 @@
 ---
 title: A register you can stop
+topic: "a pipeline register in Verilog"
 capstone: riscv-pipeline
 stage: 1
 top: pipe_reg

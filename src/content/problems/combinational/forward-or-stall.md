@@ -1,5 +1,6 @@
 ---
 title: Forward or stall
+topic: "hazard detection in Verilog"
 track: combinational
 order: 10
 difficulty: medium

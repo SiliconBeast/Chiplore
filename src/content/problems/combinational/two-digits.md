@@ -1,5 +1,6 @@
 ---
 title: Two digits, one decoder
+topic: "a seven-segment display in Verilog"
 track: combinational
 order: 2.5
 difficulty: easy

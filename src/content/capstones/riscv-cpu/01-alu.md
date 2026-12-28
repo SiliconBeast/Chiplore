@@ -1,5 +1,6 @@
 ---
 title: The part that does sums
+topic: "an ALU in Verilog"
 capstone: riscv-cpu
 stage: 1
 top: alu

@@ -1,6 +1,6 @@
 // Course catalogue. One file so contributors can see the whole map at once.
-// status: 'open' = has lessons, 'writing' = planned, help wanted.
-// Unit items: kind lesson | practice | lab | quiz; href set only when it exists.
+// Unit items: kind lesson | practice | lab | quiz; href set only when it exists. Every label that says how much
+// of a course is written is counted from those (src/lib/written.js).
 
 export const courses = [
   {
@@ -9,7 +9,6 @@ export const courses = [
     art: 'gate',
     blurb: 'Gates, flip-flops and state machines, then write them in Verilog and run them on an FPGA.',
     meta: 'Start here',
-    status: 'open',
     units: [
       {
         title: 'Bits and gates',
@@ -100,7 +99,6 @@ export const courses = [
     art: 'arch',
     blurb: "How a CPU really runs your code. Build a RISC-V core piece by piece, then watch real programs move through it. It ends up as a small chip with a cache, a bus and interrupts.",
     meta: 'After digital logic',
-    status: 'open',
     // The plan for every unit, and what each build stage will be: docs/cpu-course.md
     units: [
       {
@@ -196,7 +194,6 @@ export const courses = [
     art: 'verify',
     blurb: "Prove a design works before it's built: testbenches, cocotb, SystemVerilog, UVM and formal.",
     meta: 'After digital logic',
-    status: 'open',
     units: [
       {
         title: 'Why verification is most of the work',
@@ -258,7 +255,7 @@ export const courses = [
     ],
   },
   {
-    slug: 'fpga', title: 'FPGA design', art: 'fpga', blurb: 'Put your designs on real hardware with open tools: UART, video output and a soft CPU.', meta: 'After digital logic', status: 'open',
+    slug: 'fpga', title: 'FPGA design', art: 'fpga', blurb: 'Put your designs on real hardware with open tools: UART, video output and a soft CPU.', meta: 'After digital logic',
     units: [
       {
         title: 'Your design on a real board',
@@ -285,7 +282,7 @@ export const courses = [
     ],
   },
   {
-    slug: 'chip-design', title: 'Chip design', art: 'wafer', blurb: 'From RTL to GDS with open tools, finishing with a real tapeout on a shared shuttle.', meta: 'After timing', status: 'open',
+    slug: 'chip-design', title: 'Chip design', art: 'wafer', blurb: 'From RTL to GDS with open tools, finishing with a real tapeout on a shared shuttle.', meta: 'After timing',
     units: [
       {
         title: 'From RTL to silicon',
@@ -322,7 +319,6 @@ export const courses = [
     art: 'timing',
     blurb: 'What your code turns into, how fast it can run, and why clocks crossing domains is scary.',
     meta: 'After digital logic',
-    status: 'open',
     units: [
       {
         title: 'Why gates take time',
@@ -375,7 +371,7 @@ export const courses = [
     ],
   },
   {
-    slug: 'pcb', title: 'PCB design', art: 'board', blurb: 'Schematics, layout, power and bring-up in KiCad. Design a board and order it.', meta: 'No prerequisites', status: 'open',
+    slug: 'pcb', title: 'PCB design', art: 'board', blurb: 'Schematics, layout, power and bring-up in KiCad. Design a board and order it.', meta: 'No prerequisites',
     units: [
       {
         title: 'Reading a board',
@@ -403,7 +399,7 @@ export const courses = [
     ],
   },
   {
-    slug: 'rf', title: 'RF basics', art: 'rf', blurb: 'Transmission lines, the Smith chart and matching, with calculators you can play with.', meta: 'After PCB design', status: 'open',
+    slug: 'rf', title: 'RF basics', art: 'rf', blurb: 'Transmission lines, the Smith chart and matching, with calculators you can play with.', meta: 'After PCB design',
     units: [
       {
         title: 'Waves on wires',
@@ -426,7 +422,7 @@ export const courses = [
     ],
   },
   {
-    slug: 'firmware', title: 'Embedded firmware', art: 'mcu', blurb: 'Bare-metal C, registers, interrupts and drivers. Simulated boards included.', meta: 'No prerequisites', status: 'open',
+    slug: 'firmware', title: 'Embedded firmware', art: 'mcu', blurb: 'Bare-metal C, registers, interrupts and drivers. Simulated boards included.', meta: 'No prerequisites',
     units: [
       {
         title: 'Talking to hardware',
@@ -456,7 +452,8 @@ export const courses = [
 ];
 
 // units: skill names from the courses above, so each one links to where it's taught and fills in as you pass it.
-// planned: the ones no course teaches yet. They're shown, but not counted. (tests/courses.test.js)
+// planned: the ones no course teaches yet. They're shown, but not counted. (tests/courses.test.js) The same goes for
+// a unit whose part of its course isn't written, without listing it here.
 export const roadmaps = [
   {
     id: 'rtl', name: 'RTL design', planned: ['Low power'], what: 'Writes the logic inside chips and FPGAs: datapaths, state machines, interfaces.',

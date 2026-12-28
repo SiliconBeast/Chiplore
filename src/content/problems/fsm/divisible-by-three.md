@@ -1,5 +1,6 @@
 ---
 title: Divisible by three
+topic: "a Moore FSM in Verilog"
 track: fsm
 order: 6
 difficulty: medium

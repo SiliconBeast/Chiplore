@@ -1,5 +1,6 @@
 ---
 title: Round, then saturate
+topic: "fixed-point rounding in Verilog"
 capstone: audio-filter
 stage: 1
 top: round_sat
