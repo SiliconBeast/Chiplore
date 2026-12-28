@@ -1,5 +1,6 @@
 ---
 title: Address decoder
+topic: "a 3-to-8 decoder in Verilog"
 track: combinational
 order: 2
 difficulty: warmup

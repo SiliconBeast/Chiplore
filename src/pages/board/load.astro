@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import { u } from '../../lib/url.js';
 import { BOARD_LIST } from '../../fpga/boards.js';
 ---
-<Base title="Load onto a board" description="Load a bitstream you built on Chiplore onto an FPGA board over USB.">
+<Base title="Load onto a board" noindex description="Load a bitstream you built on Chiplore onto an FPGA board over USB.">
   <div class="wrap load-page" data-load-page data-boards={JSON.stringify(BOARD_LIST)}>
     <p class="kicker">FPGA · Load</p>
     <h1 class="display" style="margin-top: 14px" data-title>Load onto <span class="it">your board.</span></h1>

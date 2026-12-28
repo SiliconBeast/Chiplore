@@ -34,4 +34,5 @@ test('up next is the first unfinished stage', () => {
   assert.equal(upNext([true, false, true]), 1);
   assert.equal(upNext([false]), 0);
   assert.equal(upNext([true, true]), 2);
+  assert.equal(upNext([false, true, false], [true, false, false]), 2, 'nothing is written for the first stage yet');
 });

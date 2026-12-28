@@ -1,5 +1,6 @@
 ---
 title: Make it start and stop like a note
+topic: "an envelope generator in Verilog"
 capstone: tiny-synth
 stage: 2
 top: synth_voice

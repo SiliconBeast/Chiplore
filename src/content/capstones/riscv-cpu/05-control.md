@@ -1,5 +1,6 @@
 ---
 title: What does this instruction want?
+topic: "a RISC-V control unit in Verilog"
 capstone: riscv-cpu
 stage: 5
 top: control

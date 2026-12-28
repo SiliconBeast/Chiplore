@@ -1,5 +1,6 @@
 ---
 title: Two clocks to say it
+topic: "an APB bridge in Verilog"
 capstone: riscv-soc
 stage: 2
 top: apb_bridge

@@ -1,5 +1,6 @@
 ---
 title: One module, three speeds
+topic: "parameters in Verilog"
 track: sequential
 order: 5.3
 difficulty: easy

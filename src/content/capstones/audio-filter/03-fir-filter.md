@@ -1,5 +1,6 @@
 ---
 title: An 8-tap FIR filter
+topic: "build it in Verilog"
 capstone: audio-filter
 stage: 3
 top: fir8

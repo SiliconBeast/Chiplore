@@ -1,5 +1,6 @@
 ---
 title: All of RV32I
+topic: "a complete RISC-V CPU in Verilog"
 capstone: riscv-c
 stage: 4
 top: rv32i_cpu

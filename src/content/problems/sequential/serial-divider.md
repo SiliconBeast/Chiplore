@@ -1,5 +1,6 @@
 ---
 title: Divide without a divider
+topic: "a sequential divider in Verilog"
 track: sequential
 order: 10
 difficulty: hard

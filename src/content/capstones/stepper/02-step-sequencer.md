@@ -1,5 +1,6 @@
 ---
 title: Turn the shaft, one step at a time
+topic: "a stepper motor driver in Verilog"
 capstone: stepper
 stage: 2
 top: step_seq

@@ -1,5 +1,6 @@
 ---
 title: Five at once, and right
+topic: "a pipelined RISC-V CPU in Verilog"
 capstone: riscv-pipeline
 stage: 5
 top: pipe_cpu

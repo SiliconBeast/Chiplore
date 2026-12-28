@@ -43,7 +43,7 @@ const portColor = (p: { dir: string }) => (p.dir === 'in' ? 'var(--blue)' : 'var
 const payoffLabel = d.payoff ? { raster: 'Monitor', serial: d.payoff.show === 'terminal' ? 'Terminal' : 'Serial line', scope: 'Scope', analyzer: 'Analyzer', synth: 'Speaker', fifo: d.payoff.show === 'bridge' ? 'FIFO' : 'Pointers', motor: 'Motor', packet: 'Decoder', life: 'Cells', cpu: ({ alu: 'All ten answers', regs: 'Registers', imm: 'Bits', next: 'Branches', control: 'Datapath', conveyor: 'Conveyor', bare: 'Run programs', forward: 'Three sources', hazard: 'What happens next', tags: 'Look it up', refill: 'One miss', cache: 'Watch it fill', wait: 'Stop and go', cached: 'Run programs', queue: 'In and out', bridge: 'Two transfers', timer: 'Set an alarm', csr: 'There and back', trap: 'Run programs', soc: 'Run programs', loadb: 'Pick a byte', storeb: 'Four lanes', cause: 'Who asked?', rv32i: 'Run C' } as Record<string, string>)[d.payoff.show!] ?? 'Run programs' }[d.payoff.kind] : null;
 const href = (s: { id: string }) => u(`/capstones/${d.capstone}/${stageSlug(s.id)}/`);
 ---
-<Base title={`${d.title} · ${cap.title}`} description={d.summary} active="Capstones" footer={false} search={{ kind: 'Problem', group: cap.title }}>
+<Base title={`${d.title} · ${cap.title}`} headline={d.topic && `${d.title}: ${d.topic}`} description={d.summary} active="Capstones" footer={false} search={{ kind: 'Problem', group: cap.title }} crumbs={[['Capstones', '/capstones/'], [cap.title, `/capstones/${cap.slug}/`]]}>
   <div class="lab bench-page" data-problem={entry.id} data-capstone={d.capstone}>
     <script type="application/json" data-problem-json set:html={JSON.stringify(problem).replace(/</g, '\\u003c')}></script>
     <section class="problem" aria-labelledby="problem-title">

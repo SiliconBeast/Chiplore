@@ -1,5 +1,6 @@
 ---
 title: A moving average
+topic: "a low-pass filter in Verilog"
 capstone: audio-filter
 stage: 2
 top: moving_avg

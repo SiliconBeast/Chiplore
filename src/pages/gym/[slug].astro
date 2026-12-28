@@ -24,7 +24,7 @@ const count = d.kind === 'fix' ? `${d.phases.filter((p) => p.check !== false).le
 const diff = d.kind === 'fix' ? lineDiff(applyPatch(d.design, d.bug), d.design) : [];
 const near = diff.filter((l, i) => l.kind !== 'same' || diff.slice(Math.max(0, i - 1), i + 2).some((x) => x.kind !== 'same'));
 ---
-<Base title={d.title} description={d.summary} active="Practice" footer={false} search={{ kind: 'Problem', group: 'Debugging gym' }}>
+<Base title={d.title} headline={`${d.title}: ${d.kind === 'fix' ? 'Verilog debugging' : 'SystemVerilog testbench'} exercise`} description={d.summary} active="Practice" footer={false} search={{ kind: 'Problem', group: 'Debugging gym' }} crumbs={[['Practice', '/practice/'], ['Debugging gym', '/gym/']]}>
   <div class="lab bench-page" data-gym={entry.id}>
     <section class="problem" aria-labelledby="problem-title">
       <a class="quiet back" href={u('/gym/')} data-pagefind-ignore>← Debugging gym</a>

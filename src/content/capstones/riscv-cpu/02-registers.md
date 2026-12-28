@@ -1,5 +1,6 @@
 ---
 title: Thirty-two registers, one of them fake
+topic: "a RISC-V register file in Verilog"
 capstone: riscv-cpu
 stage: 2
 top: regfile

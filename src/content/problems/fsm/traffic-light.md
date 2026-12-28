@@ -1,5 +1,6 @@
 ---
 title: Traffic light
+topic: "a timed FSM in Verilog"
 track: fsm
 order: 2
 difficulty: medium

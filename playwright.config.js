@@ -1,8 +1,10 @@
 // Browser tests: a new student walking every track of the built site.
 // Run `npm run build` first, then `npm run test:e2e`. See docs/testing.md.
 import { defineConfig, devices } from '@playwright/test';
+import { SITE_URL } from './site.config.mjs';
 
 const PORT = 4329;
+const HOME = `http://localhost:${PORT}${new URL(SITE_URL).pathname}`;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -14,7 +16,7 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
-    baseURL: `http://localhost:${PORT}/Chiplore/`,
+    baseURL: HOME,
     trace: 'off',
     // Most specs test pages, not caching: keep the service worker out of their way.
     // e2e/offline.spec.js turns it back on.
@@ -28,7 +30,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `npx astro preview --port ${PORT} --ignore-lock`,
-    url: `http://localhost:${PORT}/Chiplore/`,
+    url: HOME,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

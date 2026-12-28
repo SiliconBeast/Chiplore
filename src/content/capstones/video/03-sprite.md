@@ -1,5 +1,6 @@
 ---
 title: A sprite on top
+topic: "VGA sprites in Verilog"
 capstone: video
 stage: 3
 top: sprite

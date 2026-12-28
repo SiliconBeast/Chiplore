@@ -4,14 +4,26 @@ import '@fontsource-variable/geist-mono';
 import '@fontsource-variable/doto';
 import '@fontsource/instrument-serif/latin-400-italic.css';
 import '../styles/global.css';
+import { existsSync } from 'node:fs';
 import Logo from '../components/Logo.astro';
 import Search from '../components/Search.astro';
 import { u, REPO } from '../lib/url.js';
 import { clockPath } from '../lib/bitsim.js';
+import { SITE_URL } from '../../site.config.mjs';
 
 interface Props {
   title?: string;
   description?: string;
+  /** The page's name in search results and browser tabs, when `title` alone doesn't say what it's about. */
+  headline?: string;
+  /** The pages above this one, from the top: [['Courses', '/courses/'], ...]. Search results show them as a path. */
+  crumbs?: [string, string][];
+  /** Picture for link previews, a file in public/og/ (scripts/og.mjs). A missing one falls back to the site's own. */
+  image?: string;
+  /** More about this page for search engines, as schema.org data. */
+  about?: object;
+  /** Keep this page out of search engines and the sitemap. */
+  noindex?: boolean;
   active?: 'Courses' | 'Roadmaps' | 'Practice' | 'Lab' | 'Review' | 'Your chip' | '';
   footer?: boolean;
   header?: boolean;
@@ -21,12 +33,25 @@ interface Props {
 const {
   title,
   description = 'Free, open-source, hands-on lessons from a single logic gate to your own chip and the board it sits on. Everything runs in the browser.',
+  headline = title,
+  crumbs,
+  image = '',
+  about,
+  noindex = false,
   active = '',
   footer = true,
   header = true,
   search,
 } = Astro.props;
-const fullTitle = title ? `${title} · Chiplore` : 'Chiplore · Learn how chips and circuit boards really work';
+const fullTitle = headline ? `${headline} · Chiplore` : 'Chiplore · Free lessons in digital logic, Verilog and chip design';
+const canonical = new URL(Astro.url.pathname, SITE_URL).href;
+const picture = `${SITE_URL}og/${existsSync(`public/og/${image}`) && image ? image : 'chiplore.png'}`;
+const trail = crumbs && {
+  '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: [...crumbs.map(([name, href]) => [name, new URL(u(href), SITE_URL).href]), [title, canonical]]
+    .map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })),
+};
+const facts = [trail, about && { '@context': 'https://schema.org', ...about }].filter(Boolean);
 const clk = clockPath(14, 1600, 1.5, 8.5);
 const nav = [
   ['Courses', '/courses/'],
@@ -46,8 +71,15 @@ const nav = [
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#0D131C" />
-    <meta property="og:title" content={fullTitle} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <meta property="og:site_name" content="Chiplore" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={headline ?? 'Learn how chips and circuit boards really work'} />
     <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={picture} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {facts.map((f) => <script type="application/ld+json" is:inline set:html={JSON.stringify(f).replace(/</g, '\\u003c')} />)}
     <link rel="icon" type="image/svg+xml" href={u('/favicon.svg')} />
     <link rel="manifest" href={u('/manifest.webmanifest')} />
     <link rel="apple-touch-icon" href={u('/icons/apple-touch-icon.png')} />
@@ -104,6 +136,7 @@ const nav = [
           <div class="footer-links">
             <a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contribute</a>
             <a href={u('/about/')}>About and mastery</a>
+            <a href={u('/explorables/')}>Explorables</a>
             <a href={u('/offline/')}>Use it offline</a>
             <a href={REPO}>GitHub</a>
           </div>

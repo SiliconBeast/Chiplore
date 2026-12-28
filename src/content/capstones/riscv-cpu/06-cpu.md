@@ -1,5 +1,6 @@
 ---
 title: A CPU
+topic: "a single-cycle RISC-V CPU in Verilog"
 capstone: riscv-cpu
 stage: 6
 top: cpu

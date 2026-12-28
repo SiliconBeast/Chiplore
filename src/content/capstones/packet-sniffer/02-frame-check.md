@@ -1,5 +1,6 @@
 ---
 title: Find the frame, then check it
+topic: "a serial frame receiver in Verilog"
 capstone: packet-sniffer
 stage: 2
 top: sniff_frame

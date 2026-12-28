@@ -1,5 +1,6 @@
 ---
 title: Shift register
+topic: "serial to parallel in Verilog"
 track: sequential
 order: 3
 difficulty: easy

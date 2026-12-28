@@ -1,5 +1,6 @@
 ---
 title: Sync pulses and the visible window
+topic: "VGA sync timing in Verilog"
 capstone: video
 stage: 1
 top: video_timing

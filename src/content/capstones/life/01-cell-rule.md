@@ -1,5 +1,6 @@
 ---
 title: The rule for one cell
+topic: "Game of Life in Verilog"
 capstone: life
 stage: 1
 top: life_cell

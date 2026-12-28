@@ -1,5 +1,6 @@
 ---
 title: Switch clocks without a glitch
+topic: "a glitch-free clock mux in Verilog"
 track: cdc
 order: 8
 difficulty: hard

@@ -1,5 +1,6 @@
 ---
 title: PWM, sixteen shades of on
+topic: "a PWM generator in Verilog"
 capstone: stepper
 stage: 1
 top: pwm16

@@ -1,5 +1,6 @@
 ---
 title: Where was I?
+topic: "RISC-V trap CSRs in Verilog"
 capstone: riscv-soc
 stage: 4
 top: trap_regs

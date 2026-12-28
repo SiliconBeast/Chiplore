@@ -1,5 +1,6 @@
 ---
 title: A pulse with a receipt
+topic: "a pulse synchronizer with acknowledge"
 track: cdc
 order: 5
 difficulty: medium

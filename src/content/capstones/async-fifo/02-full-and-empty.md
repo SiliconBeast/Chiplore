@@ -1,5 +1,6 @@
 ---
 title: Full and empty, from Gray pointers
+topic: "async FIFO full and empty flags"
 capstone: async-fifo
 stage: 2
 top: fifo_flags

@@ -1,5 +1,6 @@
 ---
 title: An alarm clock
+topic: "a RISC-V timer in Verilog"
 capstone: riscv-soc
 stage: 3
 top: timer

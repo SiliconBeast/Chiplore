@@ -10,7 +10,7 @@ const list = capstones.map((c) => ({ ...c, stages: all.filter((s) => s.data.caps
 const total = list.reduce((n, c) => n + c.stages.length, 0);
 const pad = (n: number) => String(n).padStart(2, '0');
 ---
-<Base title="Capstones" description="Bigger builds in stages: a tiny video card, a chip you can type to, a synth, a motor controller, a Game of Life. Graded in your browser, ready for a real FPGA board." active="Capstones">
+<Base title="Capstones" headline="Capstones: Verilog projects you build in stages" description="Bigger builds in stages: a tiny video card, a chip you can type to, a synth, a motor controller, a Game of Life. Graded in your browser, ready for a real FPGA board." active="Capstones">
   <section class="wrap" style="padding-top: 56px">
     <p class="kicker" data-scramble>Capstones</p>
     <h1 class="display" style="margin-top: 14px">Build something <span class="it">that does a thing.</span></h1>

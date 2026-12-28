@@ -1,5 +1,6 @@
 ---
 title: A CPU that can be told to wait
+topic: "stalling a CPU pipeline in Verilog"
 capstone: riscv-cache
 stage: 4
 top: wait_cpu

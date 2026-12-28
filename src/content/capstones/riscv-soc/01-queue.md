@@ -1,5 +1,6 @@
 ---
 title: Take it when you can
+topic: "a valid/ready queue in Verilog"
 capstone: riscv-soc
 stage: 1
 top: queue
