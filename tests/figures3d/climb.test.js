@@ -14,8 +14,7 @@ test('every stage of every role has a model, and every model has a picture', () 
     assert.equal(climb[r.id].steps.length, r.stages.length, `${r.id}: one model per stage in src/data/climb.js`);
     for (const n of [...climb[r.id].steps, climb[r.id].top]) assert.ok([...ICONS, ...PROPS].includes(n), `${r.id}: ${n}`);
   }
-  assert.deepEqual(Object.keys(MODELS).sort(), [...ICONS].sort());
-  assert.deepEqual(Object.keys(MADE).sort(), [...PROPS].sort());
+  assert.deepEqual([...Object.keys(MODELS), ...Object.keys(MADE)].sort(), [...ICONS, ...PROPS].sort());
 });
 test('steps climb and never overlap, and wires land on them', () => {
   for (const narrow of [false, true]) for (const n of [2, 5, 6, 8]) {

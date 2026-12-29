@@ -16,6 +16,12 @@ export function sendToBoard({ files, top, title, from, clock, about }, { go = tr
   return design;
 }
 
+/** The same handover, for the page that turns a design into a chip layout (/silicon/). */
+export function sendToLayout(design) {
+  sendToBoard(design, { go: false });
+  location.href = `${(import.meta.env?.BASE_URL ?? '/').replace(/\/?$/, '/')}silicon/#yours`;
+}
+
 export function takeDesign() {
   try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; }
 }

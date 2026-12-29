@@ -1,6 +1,6 @@
 // Code colouring as HTML, for read-only code: designs under test, the daily bug.
 // The editor colours its own text with the same word lists (src/lib/editor/languages.js).
-export const KW = /\b(module|endmodule|input|output|inout|always|assign|if|else|begin|end|posedge|negedge|initial|case|endcase|parameter|localparam)\b/;
+export const KW = /\b(module|endmodule|input|output|inout|always|assign|if|else|begin|end|posedge|negedge|initial|case|endcase|default|casez|casex|for|while|repeat|forever|wait|function|endfunction|task|endtask|generate|endgenerate|genvar|parameter|localparam)\b/;
 export const TY = /\b(wire|reg|logic|integer)\b/;
 
 // SystemVerilog for verification: the Verilog words plus classes, constraints, coverage and SVA.

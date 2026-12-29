@@ -1,0 +1,56 @@
+# The recipe behind Chiplore's "take your design to a chip layout" guide.
+# A learner's repository needs one workflow file with one `uses:` line (chip/starter/.github/workflows/chip.yml).
+# What each step does, and how to change it: docs/silicon.md.
+name: Chiplore chip layout
+description: Turns Verilog into a finished chip layout (GDS) with open-source tools, checks it, and packs it for Chiplore's layout viewer.
+inputs:
+  folder:
+    description: Where chip.yaml, src/ and test/ are.
+    default: .
+  publish:
+    description: Save the result on a branch called chip-layout, so the viewer can open it from a link.
+    default: 'true'
+  token:
+    description: Used only to push the chip-layout branch.
+    default: ${{ github.token }}
+outputs:
+  passed:
+    description: true when every check passed.
+    value: ${{ steps.layout.outputs.passed }}
+runs:
+  using: composite
+  steps:
+    - name: Get the tools
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/steps/setup.sh"
+    - name: Read and simulate your Verilog
+      shell: bash
+      working-directory: ${{ inputs.folder }}
+      run: '"$CHIP_HOME/venv/bin/python" "$GITHUB_ACTION_PATH/steps/check.py"'
+    - name: Lay it out
+      id: layout
+      shell: bash
+      working-directory: ${{ inputs.folder }}
+      run: '"$CHIP_HOME/venv/bin/python" "$GITHUB_ACTION_PATH/steps/layout.py"'
+    - name: Pack it for the viewer
+      shell: bash
+      working-directory: ${{ inputs.folder }}
+      run: '"$CHIP_HOME/venv/bin/python" "$GITHUB_ACTION_PATH/steps/pack.py"'
+    - name: Keep the files
+      uses: actions/upload-artifact@v7
+      with:
+        name: chip-layout
+        path: ${{ inputs.folder }}/build/out/
+        if-no-files-found: error
+    - name: Save it on the chip-layout branch
+      if: inputs.publish == 'true' && github.event_name != 'pull_request'
+      shell: bash
+      working-directory: ${{ inputs.folder }}
+      env:
+        CHIP_TOKEN: ${{ inputs.token }}
+      run: bash "$GITHUB_ACTION_PATH/steps/publish.sh"
+    - name: Write the report
+      if: always() && steps.layout.outcome == 'success'
+      shell: bash
+      working-directory: ${{ inputs.folder }}
+      run: '"$CHIP_HOME/venv/bin/python" "$GITHUB_ACTION_PATH/steps/report.py"'

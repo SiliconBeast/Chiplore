@@ -1,0 +1,42 @@
+/* The Verilog course's explorables (components/explorables/VerilogFig.astro). */
+.vf-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 14px; margin-top: 8px; }
+.vfig .xp-seg { border-bottom: 0; }
+.vfig .xp-seg button { font-family: var(--mono); }
+.vf-in { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.vfig .vf-in .xp-k { text-transform: none; font-size: 15px; color: var(--body); white-space: nowrap; }
+.vf-in input { flex: 1 1 auto; min-width: 0; max-width: 340px; height: 42px; padding: 0 12px; border: 1px solid var(--line3); border-radius: 6px; background: transparent; color: var(--text); font-family: var(--mono); font-size: 16px; }
+.vf-in input:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.vf-in input[aria-invalid="true"] { border-color: var(--red); }
+.vf-try { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 8px; }
+.vf-try button { font-family: var(--mono); font-size: 14px; min-height: 32px; }
+.vf-bits { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 16px; min-height: 40px; }
+.vf-bits > div { display: flex; justify-content: flex-end; align-items: center; gap: 4px; width: min(100%, 420px); }
+.vf-bits i { flex: 0 1 30px; height: 38px; display: grid; place-items: center; font-style: normal; font-family: var(--mono); font-size: 17px; color: var(--c); border-bottom: 2px solid var(--c); }
+.vf-bits i.cut { color: var(--red); border-color: var(--red); text-decoration: line-through; opacity: .75; }
+.vf-bits i.pad { opacity: .5; border-bottom-style: dashed; }
+.vf-bits em { font-style: normal; font-family: var(--mono); font-size: 12px; color: var(--text3); margin-right: 8px; white-space: nowrap; }
+.vf-bits.reg i { animation: vfDrop var(--morph) var(--ease) both; }
+@keyframes vfDrop { from { transform: translateY(-18px); opacity: 0; } }
+.vfig text.vf-mid { font-size: 18px; }
+.vfig text.vf-big { font-family: var(--dots); font-weight: 900; font-size: 44px; }
+.vfig .drv path, .vfig .net path { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; transition: stroke var(--base) var(--ease); }
+.vfig .drv text:first-of-type { font-size: 20px; fill: var(--c); }
+.vfig .net circle { fill: var(--c); }
+.vfig .off path { stroke-dasharray: 3 6; }
+.vfig .hot { fill: none; stroke: var(--red); stroke-width: 5; stroke-dasharray: 3 17; stroke-linecap: round; opacity: 0; }
+.vfig .hot.on { opacity: 1; animation: vfFlow 500ms linear infinite; }
+.vfig .hot.back { animation-direction: reverse; }
+@keyframes vfFlow { to { stroke-dashoffset: -20; } }
+.vfig .vf-bit { cursor: pointer; }
+.vfig .vf-bit:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.vfig .vf-w { fill: none; stroke-width: 2; stroke-dasharray: 1; animation: edgeDraw var(--slow) var(--ease) both; }
+.vfig .vf-h { fill: none; stroke-width: 2; transition: d var(--morph) var(--ease), stroke var(--base) var(--ease); }
+.vf-call { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 15px; color: var(--body); }
+.vf-call [data-list] { display: flex; flex-wrap: wrap; gap: 6px; }
+.vf-chip { min-height: 36px; padding: 0 10px; border: 1px solid var(--line3); border-radius: 6px; background: none; color: var(--text); font-family: var(--mono); font-size: 14px; cursor: pointer; }
+.vf-chip:hover { border-color: var(--link); }
+.vf-chip[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+@media (max-width: 640px) {
+  .vf-row, .vf-bits { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .vfig .xp-fig svg { min-width: 560px; }
+}

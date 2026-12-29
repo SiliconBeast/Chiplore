@@ -1,0 +1,29 @@
+# Runs the chip recipe (chip/action.yml) on the starter project and on a whole RISC-V CPU, the way a learner's repository does.
+# Only when something in chip/ changes, and once a month, because the tools and machines it uses move on without us.
+name: Chip recipe
+on:
+  push:
+    paths: ['chip/**', 'scripts/chip-example.mjs', '.github/workflows/chip.yml']
+  schedule:
+    - cron: '17 6 3 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chip-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: [chip/starter, chip/examples/cpu]
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/chip-example.mjs
+      - uses: ./chip
+        with:
+          folder: ${{ matrix.folder }}
+          publish: 'false'

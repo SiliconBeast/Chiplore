@@ -1,0 +1,5 @@
+# The chip's settings. The tools are LibreLane's, so any setting from its manual works here too.
+DESIGN_NAME: breathe          # your top module
+VERILOG_FILES: dir::src/*.v   # every .v file in src/
+CLOCK_PORT: clk               # the port your flip-flops are clocked by (null if there is no clock)
+CLOCK_PERIOD: 20              # nanoseconds between clock edges: 20 is 50 MHz

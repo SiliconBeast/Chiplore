@@ -102,6 +102,10 @@ Short refreshers a learner can jump into from any course.
 2. Pin constraints and clocks on a real board
 3. UART transmitter
 
+## The Verilog language (course `verilog`)
+
+Eight units, from a first module to timing checks. Unit 1 is live. The outline, the lab format and the simulator are in [verilog-course.md](verilog-course.md).
+
 ## 2. Timing and synthesis (course `timing`)
 
 The course nobody else teaches properly for free. It goes all the way from "why is a gate slow" to reading a sign-off timing report.
