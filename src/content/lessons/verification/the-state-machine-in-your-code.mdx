@@ -1,0 +1,62 @@
+---
+title: The state machine in your code
+topic: "extract a state machine from Verilog"
+course: verification
+unit: 8
+order: 5
+minutes: 10
+art: verify
+skill: State machine extraction
+summary: You drew a state machine and then typed it. Pull it back out of the code and see whether it's still the one you drew.
+next:
+  title: No way out
+  href: /prove/no-way-out/
+---
+import ProveBench from '../../../components/prove/ProveBench.astro';
+import Machine from '../../../components/prove/Machine.astro';
+import Quiz from '../../../components/Quiz.astro';
+import * as L from '../../../data/prove-lessons.js';
+
+You draw a state machine as circles and arrows. Then you type it as a `case` statement, and from then on you only look at the typing. After a few changes, nobody knows whether the code still matches the drawing on the whiteboard.
+
+So go the other way. The circles and arrows are all in the code, and a tool can get them out.
+
+<Machine title="A car park barrier, read from its Verilog" prompt="Set the inputs and press Clock. The dot moves the way the real design would." design={L.gate} />
+
+Nobody drew this. The page read it from these lines:
+
+```verilog
+CLOSED: if (ticket)   state <= LIFT;
+LIFT:   if (up)       state <= OPEN;
+OPEN:   if (car_gone) state <= LOWER;
+LOWER:  if (down)     state <= CLOSED;
+```
+
+## How it finds them
+
+Look for a register whose next value is picked from a short list of constants, where the pick depends on the register itself. That's a state machine, whatever it's called. The constants are the states. The conditions on the way to each constant are the arrows. Yosys does this during synthesis, because once it knows the states it can choose better bit patterns for them.[^1]
+
+Not everything that acts like one is written like one. In `n <= n + 1` there's no list of constants to find. For those, this page starts at reset, tries every input, notes where it ends up, and goes on until nothing new turns up.
+
+## What to look for
+
+A drawing makes a few mistakes jump out that are hard to see in code:
+
+- **A state with no way out.** The machine gets there and stays until somebody pulls the plug.
+- **A state nothing leads to.** It's drawn dashed. Either a condition is wrong, or it's left over from an older version.
+- **A missing arrow.** In the barrier above, a car that arrives while the arm is coming down gets no attention. `LOWER` only looks at `down`.
+
+That last one is a real bug, and no tool can find it for you: the drawing is exactly what the code says. It just isn't what you want under your car. Fix it here. A new ticket, or a car under the arm, should send the machine back to `LIFT`. Add an input if you need one, then press Draw it.
+
+<ProveBench lesson mode="fsm" code={L.gate} />
+
+<Quiz
+  skill="State machine extraction"
+  question="The drawing shows a state called ERROR that nothing leads to. What do you know for sure?"
+  options={['The design has a bug', 'ERROR can be deleted safely', 'No run that starts with a reset ever gets to ERROR', 'ERROR has no way out']}
+  answer={2}
+  right="Right, and that's all. It may be a mistake in a condition. It may also be there on purpose, in case a stray particle flips a bit of the state register."
+  wrong="The tool only says it can't be reached from reset. Whether that's good or bad depends on why somebody wrote it."
+/>
+
+[^1]: Yosys documentation, FSM handling: how `fsm_detect`, `fsm_extract` and `fsm_recode` work. [Link](https://yosyshq.readthedocs.io/projects/yosys/en/0.40/using_yosys/synthesis/fsm.html)

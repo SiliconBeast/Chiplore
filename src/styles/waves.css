@@ -21,6 +21,8 @@
 .wv-in { animation: wvIn 1.2s var(--ease) both; }
 @keyframes wvIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .wv-axis { display: flex; justify-content: space-between; margin-top: 6px; font-family: var(--mono); font-size: 11px; color: var(--text3); }
+.wv-axis.clocks { position: relative; height: 17px; }
+.wv-axis.clocks span { position: absolute; transform: translateX(-50%); }
 .wv-axis.free { position: relative; height: 16px; }
 .wv-axis.free span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .wv-axis.free .first { transform: none; }

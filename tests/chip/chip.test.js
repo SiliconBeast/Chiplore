@@ -8,14 +8,15 @@ import { capstones } from '../../src/data/capstones.js';
 import { loadStages } from '../capstones/load.js';
 import { loadProblems } from '../judge/load.js';
 import { loadGym } from '../gym/load.js';
+import { loadProofs } from '../formal/load.js';
 import { regions } from './load.js';
 
 const plan = floorplan(regions()), blocks = plan.flatMap((r) => r.blocks), ids = blocks.map((b) => b.id);
 const inside = ([x, z, w, d], [X, Z, W, D]) => x >= X - 1e-9 && z >= Z - 1e-9 && x + w <= X + W + 1e-9 && z + d <= Z + D + 1e-9;
 const apart = ([x, z, w, d], [X, Z, W, D]) => x + w <= X + 1e-9 || X + W <= x + 1e-9 || z + d <= Z + 1e-9 || Z + D <= z + 1e-9;
 
-test('every problem, stage and gym exercise is one block', () => {
-  assert.equal(blocks.length, loadStages().length + loadProblems().length + loadGym().length);
+test('every problem, stage, gym exercise and proof is one block', () => {
+  assert.equal(blocks.length, loadStages().length + loadProblems().length + loadGym().length + loadProofs().length);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(capstones.every((c) => plan.some((r) => r.id === c.slug)));
 });

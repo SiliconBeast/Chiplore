@@ -1,0 +1,62 @@
+---
+// Your own code on the proof bench. One bench for each of the three things it does.
+import Base from '../../layouts/Base.astro';
+import ProveBench from '../../components/prove/ProveBench.astro';
+import { groups } from '../../data/proofs.js';
+import { examples } from '../../data/prove-examples.js';
+import { u } from '../../lib/url.js';
+---
+<Base title="Proof bench" headline="Proof bench: formal verification for your own Verilog" description="Paste a Verilog module and prove rules about it, compare it with another version, or draw its state machine. It all runs in your browser." active="Practice" footer={false} crumbs={[['Practice', '/practice/'], ['Prove it', '/prove/']]} search={{ kind: 'Tool', group: 'Prove it' }}>
+  <div class="lab bench-page" data-proof-bench>
+    <section class="problem">
+      <a class="quiet back" href={u('/prove/')} data-pagefind-ignore>← Prove it</a>
+      <h1 class="ptitle">Your own code</h1>
+      <div class="modes" role="tablist" aria-label="What to do with it">
+        {groups.map((g, i) => <button type="button" role="tab" class="mode" aria-selected={String(i === 0)} data-mode={g.mode}>{g.title}</button>)}
+      </div>
+      {groups.map((g, i) => <p class="about" data-about={g.mode} hidden={i > 0}>{g.blurb}</p>)}
+      <h2 class="caps" style="margin-top: 30px">What it can read</h2>
+      <ul class="can">
+        <li>Verilog and the common parts of SystemVerilog, one clock, one edge.</li>
+        <li>Rules in the short form: <code>assert (…)</code>, <code>assume (…)</code> and <code>cover (…)</code> inside <code>always @(posedge clk)</code>, with <code>$past</code>, <code>$rose</code>, <code>$fell</code> and <code>$stable</code>.</li>
+        <li>Small designs. Three 32-bit counters have more states than there are atoms in your body, so shrink widths and depths first. The bugs are usually still there.</li>
+      </ul>
+      <p class="quiet" style="font-size: 14px; margin-top: 18px">Bigger ones belong in <a href="https://yosyshq.readthedocs.io/projects/sby/">SymbiYosys</a> on your own machine. After a proof you can save yours as a file for it.</p>
+    </section>
+    <section class="work" aria-label="Editor and results" data-pagefind-ignore>
+      {groups.map((g, i) => <div class="one" data-one={g.mode} hidden={i > 0}><ProveBench mode={g.mode as any} id={`prove/bench-${g.mode}`} examples={examples[g.mode as keyof typeof examples]} /></div>)}
+      <div class="status mono"><span>YOSYS SAT SOLVER</span><span>RUNS IN YOUR BROWSER · NOTHING UPLOADED</span><span data-keys></span></div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .lab { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); min-height: calc(100vh - 77px); }
+  .problem { padding: 28px 32px 44px; border-right: 1px solid var(--line); }
+  .back { display: block; font-size: 14px; }
+  .ptitle { margin-top: 20px; font-size: 30px; letter-spacing: -0.035em; line-height: 1.1; }
+  .modes { display: flex; flex-direction: column; margin-top: 18px; border-top: 1px solid var(--line); }
+  .mode { min-height: 48px; padding: 0 0 0 14px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font-weight: 600; color: var(--text3); cursor: pointer; transition: color var(--fast) var(--ease), box-shadow var(--base) var(--ease); }
+  .mode:hover { color: var(--text); }
+  .mode[aria-selected="true"] { color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+  .about { margin: 16px 0 0; font-size: 15px; line-height: 1.6; color: var(--body); }
+  .can { margin: 8px 0 0; padding-left: 18px; font-size: 15px; line-height: 1.6; color: var(--body); }
+  .can li { margin: 6px 0; }
+  .work, .one { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .one { flex: 1 1 auto; }
+  .status { display: flex; gap: 2px 20px; flex-wrap: wrap; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .04em; color: var(--text3); }
+  @media (max-width: 1000px) { .lab { grid-template-columns: 1fr; } .problem { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+
+<script>
+  import { showKeys } from '../../scripts/workbench.js';
+  const root = document.querySelector<HTMLElement>('[data-proof-bench]')!;
+  showKeys(root.querySelector('[data-keys]'));
+  const show = (m: string) => {
+    root.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === m)));
+    root.querySelectorAll<HTMLElement>('[data-one], [data-about]').forEach((e) => { e.hidden = (e.dataset.one ?? e.dataset.about) !== m; });
+  };
+  root.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => { show(b.dataset.mode!); history.replaceState(null, '', `#${b.dataset.mode}`); }));
+  const want = location.hash.slice(1);
+  if (root.querySelector(`[data-mode="${CSS.escape(want)}"]`)) show(want);
+</script>

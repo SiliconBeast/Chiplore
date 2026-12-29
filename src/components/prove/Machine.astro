@@ -1,0 +1,19 @@
+---
+// A lesson figure: the state machine of a design, read at build time. You can walk it.
+import '../explorables/xp.css';
+import '../../styles/prove.css';
+import { machineFigure } from '../../lib/formal/figure.js';
+interface Props { title: string; prompt: string; design: string }
+const { title, prompt, design } = Astro.props;
+const b = await machineFigure(design);
+---
+<figure class="xp" data-machinefig>
+  <script type="application/json" set:html={JSON.stringify(b).replace(/</g, '\\u003c')}></script>
+  <figcaption class="xp-head"><p class="caps">Figure · {title}</p></figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div data-view></div>
+</figure>
+<script>
+  import { MachineView } from '../../lib/formal/ui/machine.js';
+  document.querySelectorAll<HTMLElement>('[data-machinefig]').forEach((root) => new MachineView(root.querySelector('[data-view]')).set(JSON.parse(root.querySelector('script')!.textContent!)));
+</script>

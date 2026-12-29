@@ -1,0 +1,77 @@
+---
+title: The same proof on your own machine
+topic: "SymbiYosys tutorial"
+course: verification
+unit: 8
+order: 6
+minutes: 7
+art: verify
+skill: SymbiYosys
+summary: The bench in your browser is good for small blocks. For your own project, run the same rules with SymbiYosys. One file, one command.
+next:
+  title: Your own code on the proof bench
+  href: /prove/bench/
+---
+import Quiz from '../../../components/Quiz.astro';
+
+Everything in this unit ran in your browser. That's fine for a block you can keep in your head. For a project with twenty files, or a proof you want to run again every night, you use **SymbiYosys**. It's free, it's built on the same Yosys, and it reads the same rules.[^1]
+
+## Get it
+
+The easiest way is the OSS CAD Suite, a single download with Yosys, SymbiYosys and the solvers inside.[^2] Unpack it, and follow its two-line instructions to put it on your path.
+
+## One file
+
+On the [proof bench](/Chiplore/prove/bench/), prove something and press **Save it as a SymbiYosys file**. You get a text file like this one:
+
+```text
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+depth 20
+
+[engines]
+smtbmc
+
+[script]
+read -formal design.sv
+prep -top counter
+
+[file design.sv]
+module counter (...)
+```
+
+- **tasks** are the questions. `prove` handles the asserts, `cover` looks for runs. There's also `bmc`, which only searches from reset and never proves anything. It's a good first try on a big design.
+- **depth** is how many clocks it looks ahead. That's the 20 you've been seeing.
+- **engines** picks the solver. `smtbmc` is a good default.
+- **script** is plain Yosys: read the files, name the top module.
+
+In your own project you'd list files under `[files]` instead of pasting them in.
+
+The rules sit inside the module, between `` `ifdef FORMAL `` and `` `endif ``. SymbiYosys turns that switch on. Synthesis doesn't, so none of it ends up in the chip.
+
+## One command
+
+```text
+sby -f counter.sby
+```
+
+It makes a folder for each task. The last line of its output is what you want: `DONE (PASS, rc=0)`, or `DONE (FAIL, rc=2)` with the path of a `.vcd` file above it. Open that in a wave viewer such as [Surfer](https://surfer-project.org/) or GTKWave. That's your counterexample.
+
+`rc` is the exit code, so a build server can tell a pass from a fail. Put the command in your project's checks, next to the simulations, and the proof runs again on every change.
+
+<Quiz
+  skill="SymbiYosys"
+  question="mode bmc with depth 20 passes. What have you got?"
+  options={['A proof', 'No way to break the rules within 20 clocks of the start', 'A proof for designs with up to 20 flip-flops', 'Twenty passing tests']}
+  answer={1}
+  right="Right. That's worth a lot, and it isn't a proof. The bug could need clock 21. mode prove adds the step that covers the rest."
+  wrong="bmc does only the first half: it starts at reset and looks a fixed number of clocks ahead."
+/>
+
+[^1]: SymbiYosys documentation. [Link](https://yosyshq.readthedocs.io/projects/sby/en/latest/)
+[^2]: SymbiYosys documentation, installing. [Link](https://yosyshq.readthedocs.io/projects/sby/en/latest/install.html)

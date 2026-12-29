@@ -15,7 +15,7 @@ const ROOM = 0.07, GAP = 0.022;
 const TREE = { col: [
   { row: ['riscv-cache', { col: ['riscv-pipeline', 'riscv-soc'] }, { col: ['riscv-cpu', 'riscv-c'] }] },
   { row: ['audio-filter', { col: ['async-fifo', 'cdc'] }, 'memory', { col: ['arbiters', 'fsm'] }, 'serial-console'] },
-  { row: ['tiny-synth', { col: ['stepper', 'logic-analyzer'] }, 'gym', 'combinational', 'sequential', { col: ['packet-sniffer', 'video'] }, 'life'] },
+  { row: ['tiny-synth', { col: ['stepper', 'logic-analyzer'] }, { col: ['gym', 'prove'] }, 'combinational', 'sequential', { col: ['packet-sniffer', 'video'] }, 'life'] },
 ] };
 
 /**

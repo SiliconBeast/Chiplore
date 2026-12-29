@@ -6,7 +6,7 @@ const wide = matchMedia('(min-width: 1001px) and (min-height: 560px)');
 const clamp = (x) => Math.max(18, Math.min(75, x));
 
 /** @param {HTMLElement} col  the flex column holding `.editor` and `out` */
-export function mountSplit(col, out) {
+export function mountSplit(col, out, usual = 38) {
   const bar = document.createElement('div');
   bar.className = 'split';
   bar.tabIndex = 0;
@@ -17,7 +17,7 @@ export function mountSplit(col, out) {
   bar.setAttribute('aria-valuemax', '75');
   out.before(bar);
   out.classList.add('split-out');
-  let share = 38;
+  let share = usual;
   const set = (x, keep = true) => {
     share = clamp(x);
     col.style.setProperty('--out', `${share}%`);
@@ -26,7 +26,7 @@ export function mountSplit(col, out) {
   };
   let saved = 0;
   try { saved = +localStorage.getItem(KEY); } catch { /* private mode */ }
-  set(saved || 38, false);
+  set(saved || usual, false);
   bar.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     bar.focus();
@@ -35,7 +35,7 @@ export function mountSplit(col, out) {
     bar.addEventListener('pointermove', move);
     bar.addEventListener('lostpointercapture', () => bar.removeEventListener('pointermove', move), { once: true });
   });
-  bar.addEventListener('dblclick', () => set(38));
+  bar.addEventListener('dblclick', () => set(usual));
   bar.addEventListener('keydown', (e) => {
     const step = { ArrowUp: 4, ArrowDown: -4 }[e.key];
     if (step) { e.preventDefault(); set(share + step); }

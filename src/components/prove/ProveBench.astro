@@ -1,0 +1,62 @@
+---
+// Two files on top, an answer underneath. The same bench proves rules, compares two circuits
+// and draws a state machine. With a `problem`, one of the files is read only and there's a
+// checklist to get through. Script: src/scripts/prove-bench.js. Guide: docs/prove.md
+import '../../styles/waves.css';
+import '../../styles/prove.css';
+import { highlightSv } from '../../scripts/highlight.js';
+import { skillId } from '../../data/courses.js';
+import { FILES, MODE } from '../../lib/formal/check.js';
+
+interface Props { mode?: 'prove' | 'match' | 'fsm'; problem?: any; id?: string; examples?: { name: string; files: string[] }[]; lesson?: boolean; code?: string; code2?: string }
+const { problem: p, id, examples, lesson = false, code, code2 } = Astro.props;
+const mode = p ? MODE[p.kind as keyof typeof MODE] : Astro.props.mode ?? 'prove';
+const names = { prove: ['design.v', 'rules.sv'], match: ['left.v', 'right.v'], fsm: ['design.v'] }[mode];
+const edit = p ? FILES[p.kind as keyof typeof FILES].edit : null;
+const own = code != null ? [code, code2 ?? ''] : examples?.[0].files ?? [];
+const files = names.map((name, i) => ({ name, code: p ? (name === edit ? p.starter : p.given ?? '') : own[i], locked: !!p && name !== edit }));
+// The learner's file opens first; a fix or a match starts on what's wrong with it.
+const open = p ? edit : mode === 'match' ? names[0] : names[lesson && code2 ? 1 : 0];
+const verb = { prove: 'Prove', match: 'Compare', fsm: 'Draw it' }[mode];
+const tabs = { prove: [['rules', 'Rules'], ['waves', 'Waves'], ['map', 'Map']], match: [['rules', 'Outputs'], ['waves', 'Waves'], ['map', 'Map']], fsm: [...(p ? [['rules', 'Checks']] : []), ['machine', 'State machine']] }[mode];
+const first = { prove: 'Press Prove. The first time, your browser fetches Yosys, about 85 MB, and keeps it.', match: 'Press Compare. The first time, your browser fetches Yosys, about 85 MB, and keeps it.', fsm: 'Press Draw it. The first time, your browser fetches Yosys, about 85 MB, and keeps it.' }[mode];
+const problem = p && { kind: p.kind, top: p.top, given: p.given, depth: p.depth, goal: p.goal, bugs: p.bugs, maxGates: p.maxGates, uses: p.uses, states: p.states, arrows: p.arrows };
+const data = { id, mode, problem, skills: (p?.skills ?? []).map(skillId), files: files.map((f) => ({ name: f.name, locked: f.locked, code: f.code })), examples: examples ?? null, open, lesson };
+---
+<div class:list={['pvb', 'split-col', { lesson }]} data-prove>
+  <script type="application/json" data-pv-json set:html={JSON.stringify(data).replace(/</g, '\\u003c')}></script>
+  <div class="pv-files">
+    <div role="tablist" aria-label="Files" class="ftabs">
+      {files.map((f) => <button type="button" class="tab" role="tab" aria-selected={String(f.name === open)} data-file-tab={f.name}>{f.name}</button>)}
+    </div>
+    <div style="flex: 1 1 auto"></div>
+    {examples && examples.length > 1 && <label class="pv-from"><span class="quiet">Start from</span> <select data-pv-example>{examples.map((e, i) => <option value={i}>{e.name}</option>)}</select></label>}
+    <button type="button" class="btn sm" data-reset>Reset</button>
+    <button type="button" class="btn go sm" data-run title="Ctrl + Enter">{verb}</button>
+  </div>
+  {files.map((f) => f.locked ? (
+    <div data-file-pane={f.name} class="pv-locked" hidden={f.name !== open}>
+      <p class="caps">Read only</p>
+      <pre class="vsrc" tabindex="0" aria-label={f.name} set:html={highlightSv(f.code)}></pre>
+    </div>
+  ) : (
+    <div class="editor" data-editor={f.name} data-file-pane={f.name} hidden={f.name !== open}>
+      <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Code, ${f.name}`} rows={lesson ? f.code.split('\n').length : undefined}>{f.code}</textarea>
+    </div>
+  ))}
+  <div class="pv-out">
+    <div class="tabs" role="tablist" aria-label="Results">
+      {tabs.map(([t, label], i) => <button type="button" role="tab" class="tab" aria-selected={String(i === 0)} data-tab={t}>{label}</button>)}
+    </div>
+    <div class="trouble" data-trouble role="alert" hidden></div>
+    <p class="pv-status" data-status role="status" aria-live="polite">{first}</p>
+    {tabs.some(([t]) => t === 'rules') && <div data-pane="rules" role="tabpanel"><ul class="pv-goals" data-goals></ul><ul class="pv-rows" data-rows></ul><p class="pv-end" data-end></p></div>}
+    {mode !== 'fsm' && <div data-pane="waves" role="tabpanel" hidden><p class="pv-which" data-which></p><div data-waves></div></div>}
+    {mode !== 'fsm' && <div data-pane="map" role="tabpanel" hidden><p class="pv-which" data-map-say></p><div data-map></div></div>}
+    {mode === 'fsm' && <div data-pane="machine" role="tabpanel" hidden={tabs[0][0] !== 'machine'}><div data-machine></div></div>}
+  </div>
+</div>
+<script>
+  import { mountProve } from '../../scripts/prove-bench.js';
+  document.querySelectorAll<HTMLElement>('[data-prove]').forEach((el) => mountProve(el));
+</script>

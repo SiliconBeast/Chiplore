@@ -59,6 +59,14 @@ function getWorker() {
   return worker;
 }
 
+/** Give up on whatever is running. A solver can't be interrupted, so its worker goes and the next call starts a new one. */
+export function stopYosys() {
+  worker?.terminate();
+  worker = null;
+  for (const p of pending.values()) p.reject(Object.assign(new Error('Stopped.'), { code: 'stopped' }));
+  pending.clear();
+}
+
 let nodeQueue = Promise.resolve();
 async function runInNode(files, args) {
   // A variable specifier keeps bundlers from copying the 80 MB WASM into the client build.

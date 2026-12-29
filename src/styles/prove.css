@@ -1,0 +1,76 @@
+/* The proof bench, the map of states and the state machine drawing. */
+.pvb { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.pvb.lesson { margin: 36px 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+.pv-files { display: flex; align-items: center; gap: 0 14px; padding: 0 20px; min-height: 52px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pvb.lesson .pv-files { padding: 0; }
+.pv-files .ftabs { display: flex; gap: 22px; }
+.pv-files .ftabs .tab { height: 52px; font-family: var(--mono); font-size: 13px; font-weight: 500; }
+.pv-files .btn { margin: 8px 0; }
+.pv-from { font-size: 14px; }
+.pv-from select { background: var(--bg); color: var(--text); border: 0; border-bottom: 1px solid var(--line2); font: inherit; height: 34px; max-width: 190px; }
+.pvb .editor { flex: 1 1 auto; min-height: 260px; padding-top: 14px; }
+.pvb.lesson .editor { min-height: 0; padding-bottom: 14px; }
+.pv-locked { flex: 1 1 auto; overflow: auto; padding: 16px 20px; min-height: 260px; }
+.pvb .vsrc { margin: 10px 0 0; font-size: 14px; line-height: 24px; overflow-x: auto; }
+.pv-out { border-top: 1px solid var(--line); padding: 0 20px 22px; min-height: 300px; }
+.pvb.lesson .pv-out { padding: 0 0 20px; min-height: 0; }
+.pv-out .tab { height: 44px; font-size: 14px; }
+.pvb .trouble { margin: 14px 0 0; padding-left: 14px; border-left: 2px solid var(--red); font-size: 15px; line-height: 1.6; color: var(--body); }
+.pv-status { margin: 14px 0 0; font-size: 15px; color: var(--text2); }
+.pv-status.ok { color: var(--link); }
+.pvb[data-stale] [data-pane] { opacity: .5; }
+.pv-goals, .pv-rows { list-style: none; margin: 6px 0 0; padding: 0; }
+.pv-goals:empty, .pv-rows:empty { display: none; }
+.pv-status.away { display: none; }
+.pv-goals:not(:empty) + .pv-rows:not(:empty) { margin-top: 22px; border-top: 1px solid var(--line); }
+.pv-goals li, .pv-rows li { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pv-goals svg, .pv-rows svg { flex: none; margin-top: 3px; }
+.pv-rows li > .linkish { margin-left: auto; flex: none; font-size: 14px; min-height: 28px; }
+.pv-rule { min-width: 0; overflow-wrap: anywhere; }
+.pv-rule .mono { font-size: 14px; } .pv-rule b { font-weight: 600; }
+.pvb .sub { display: block; margin-top: 3px; font-size: 14px; line-height: 1.55; color: var(--text2); }
+.pvb code { font-size: .92em; color: var(--text); }
+.pv-end { margin: 12px 0 0; font-size: 13px; }
+.pv-end .linkish { font-size: 13px; }
+.pv-which { margin: 14px 0 0; font-size: 15px; line-height: 1.6; color: var(--body); max-width: 680px; }
+
+.sm-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 20px; flex-wrap: wrap; margin-top: 14px; }
+.sm-count { margin: 0; font-size: 15px; color: var(--text2); }
+.sm-count .dots { font-size: 22px; color: var(--link); }
+.sm-play { font-size: 14px; }
+.sm-box { margin-top: 8px; overflow-x: auto; cursor: crosshair; }
+.sm-box canvas { display: block; }
+.sm-axes { margin: 6px 0 0; font-size: 13px; color: var(--text3); font-family: var(--mono); }
+.sm-at { margin: 10px 0 0; font-size: 13px; line-height: 1.6; min-height: 1.6em; color: var(--text2); }
+.sm .sm-key { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 12px; color: var(--text3); }
+.sm-key li { display: flex; align-items: center; gap: 7px; }
+
+.fm { margin-top: 14px; }
+.fm-pick { font-size: 14px; color: var(--text3); margin-bottom: 10px; }
+.fm-pick select { background: var(--bg); color: var(--text); border: 0; border-bottom: 1px solid var(--line2); font: 13px var(--mono); height: 34px; }
+.fm-notes p { margin: 0 0 6px; padding-left: 14px; border-left: 2px solid var(--line3); font-size: 15px; line-height: 1.6; color: var(--body); }
+.fm-box { overflow-x: auto; margin-top: 14px; }
+.fm-box svg { display: block; overflow: visible; margin: 0 auto; font-family: var(--mono); }
+.fm-w, .fm-h { fill: none; stroke: var(--line3); stroke-width: 1.5; stroke-linejoin: round; transition: stroke var(--fast) var(--ease); }
+.fm-a text { font-size: 12px; fill: var(--text2); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.fm-a.never .fm-w { stroke-dasharray: 3 5; } .fm-a.never text { fill: var(--text3); }
+.fm-a.on .fm-w, .fm-a.on .fm-h { stroke: var(--accent); stroke-width: 2; }
+.fm-a.on text { fill: var(--link); }
+.fm-s rect { fill: var(--bg); stroke: var(--text2); stroke-width: 1.5; transition: stroke var(--base) var(--ease), fill var(--base) var(--ease); }
+.fm-s text { font-size: 13px; fill: var(--text); }
+.fm-s.never rect { stroke: var(--line3); stroke-dasharray: 3 5; } .fm-s.never text { fill: var(--text3); }
+.fm-s.stuck rect { stroke: var(--amber); }
+.fm-s.here rect { stroke: var(--accent); stroke-width: 2.5; fill: #11281F; }
+.fm-dot { fill: var(--link); }
+.fm-walk { margin-top: 14px; border-top: 1px solid var(--line); }
+.fm-in { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.fm-bit { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0; border: 0; background: none; font: 13px var(--mono); color: var(--text2); cursor: pointer; }
+.fm-bit b { font-size: 21px; color: var(--text3); } .fm-bit[aria-pressed="true"] b { color: var(--link); }
+.fm-bit input { width: 64px; height: 32px; background: var(--bg); color: var(--text); border: 0; border-bottom: 1px solid var(--line2); font: inherit; }
+.fm-go { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.fm-say { margin: 0; font-size: 15px; color: var(--body); }
+.fm-table { width: 100%; margin-top: 24px; border-collapse: collapse; font-size: 13px; font-family: var(--mono); }
+.fm-table caption { text-align: left; padding-bottom: 6px; }
+.fm-table td { padding: 8px 14px 8px 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; color: var(--text2); }
+.fm-table .stay td, .fm-table .never td { color: var(--text3); }
+@media (max-width: 560px) { .pv-out, .pv-files { padding-left: 16px; padding-right: 16px; } .pv-goals + .pv-rows li { gap: 10px; } }
