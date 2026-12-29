@@ -54,6 +54,7 @@ const address = `${new URL(Astro.site!).host}${u('/').replace(/\/$/, '')}`;
             <li><button type="button" data-region={r.id} aria-pressed="false"><span>{r.title}</span><span class="n mono" data-n>0/{r.blocks.length}</span></button></li>
           ))}
         </ul>
+        <p class="quiet note">This die is a picture of what you've passed. For one a factory could read, <a href={u('/silicon/')}>lay out your Verilog for real</a>.</p>
         <button type="button" class="ghost" data-full aria-pressed="false">Show it finished</button>
       </div>
     </div>

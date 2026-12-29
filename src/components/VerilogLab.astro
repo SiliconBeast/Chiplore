@@ -1,0 +1,59 @@
+---
+// A whole Verilog program, testbench and all, that you can edit, run and step through.
+//
+//   <VerilogLab lab="buzzer" skill="Running a module" />
+//
+// Labs live in src/data/verilog-labs.js and run in src/lib/vlog/, in a worker, with nothing to
+// download. The starting code runs here at build time too, so a broken lab fails the build.
+// See docs/verilog-course.md.
+import '../styles/waves.css';
+import '../styles/vlab.css';
+import { labs } from '../data/verilog-labs.js';
+import { runVerilog } from '../lib/vlog/index.js';
+import { skillId } from '../data/courses.js';
+
+interface Props { lab: keyof typeof labs; skill?: string }
+const { lab, skill } = Astro.props;
+const L = labs[lab] as any;
+const r = runVerilog(L.code, { maxTime: 1e7, ...L.run });
+if (!r.ok && !L.broken) throw new Error(`<VerilogLab lab="${lab}"> stops at line ${r.error.line}: ${r.error.message}`);
+const view = L.view ?? 'console';
+const TABS = [['console', 'Console'], ['waves', 'Waves'], ['steps', 'Step through']];
+const cfg = { code: L.code, view, show: L.show, radix: L.radix, labels: L.labels };
+---
+<section class="vlab" data-vlab={lab} data-cfg={JSON.stringify(cfg)} data-skill={skill ? skillId(skill) : ''} aria-label={`Runnable Verilog: ${L.file}`}>
+  <div class="bar">
+    <span class="mono fname">{L.file}</span>
+    <span class="quiet hint">edit it, it runs right here</span>
+    <div style="flex: 1 1 auto"></div>
+    <button type="button" class="btn sm" data-reset>Reset</button>
+    <button type="button" class="btn go sm" data-run title="Run (Ctrl+Enter)">
+      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"></path></svg>Run
+    </button>
+  </div>
+  <div class="editor" data-editor>
+    <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Verilog code, ${L.file}`}>{L.code}</textarea>
+  </div>
+  <div class="task">
+    <p class="rule green"><b>Your turn.</b> <span set:html={L.task}></span></p>
+    {L.hint && <details class="more"><summary>Show a hint</summary><p set:html={L.hint}></p></details>}
+  </div>
+  <div class="verdicts" data-verdicts role="status" aria-live="polite"></div>
+  <div class="diags" data-diags role="group" aria-label="Messages from the simulator"></div>
+  <div class="out">
+    <div class="out-bar">
+      <div class="tabs" role="tablist" aria-label="Results">
+        {TABS.map(([id, name]) => <button type="button" role="tab" class="tab" aria-selected={String(id === view)} data-tab={id}>{name}</button>)}
+      </div>
+      <span class="status mono" data-status></span>
+    </div>
+    <div data-pane="console" role="tabpanel" aria-label="Console" hidden={view !== 'console'}><pre class="log" data-log>{r.log.length ? r.log.map((l: any) => l.text).join('\n') : 'Nothing was printed.'}</pre></div>
+    <div data-pane="waves" role="tabpanel" aria-label="Waves" hidden={view !== 'waves'}><div data-waves></div></div>
+    <div data-pane="steps" role="tabpanel" aria-label="Step through" hidden={view !== 'steps'}><div data-steps></div></div>
+  </div>
+</section>
+
+<script>
+  import { mountVlab } from '../scripts/vlab.js';
+  document.querySelectorAll<HTMLElement>('[data-vlab]').forEach((el) => mountVlab(el));
+</script>

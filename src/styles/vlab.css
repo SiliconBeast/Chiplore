@@ -1,0 +1,65 @@
+/* The Verilog course's lab (VerilogLab.astro, scripts/vlab.js, scripts/vlab-steps.js). */
+.vlab { margin: 36px 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+.vlab .bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.vlab .fname { font-size: 13px; color: var(--body); }
+.vlab .hint { font-size: 12px; }
+.vlab .task { padding: 14px 0 16px; border-top: 1px solid var(--line); }
+.vlab .task .rule { margin: 0; font-size: 16px; }
+.vlab .task code { font-size: .88em; color: var(--text); }
+.vlab .more { margin: 10px 0 0 18px; font-size: 15px; color: var(--body); }
+.vlab .more summary { cursor: pointer; color: var(--link); font-size: 14px; width: max-content; }
+.vlab .more p { margin: 8px 0 0; line-height: 1.6; }
+.vlab .verdicts p { margin: 0; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.5; color: var(--body); display: flex; gap: 10px; align-items: baseline; }
+.vlab .verdicts p.all { color: var(--link); }
+.vlab .verdicts svg { flex: none; transform: translateY(3px); }
+.vlab .diags:empty { display: none; }
+.vlab .diag { display: flex; gap: 14px; width: 100%; padding: 10px 0 10px 14px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; font-size: 14px; line-height: 1.5; color: var(--body); box-shadow: inset 2px 0 0 var(--red); }
+.vlab .diag.warning { box-shadow: inset 2px 0 0 var(--amber); }
+.vlab .diag .where { flex: none; min-width: 52px; font-family: var(--mono); font-size: 12px; color: var(--text3); padding-top: 2px; }
+.vlab .diag:hover .msg { color: var(--text); }
+.vlab .out { border-top: 1px solid var(--line); padding-bottom: 18px; }
+.vlab .out-bar { display: flex; align-items: center; justify-content: space-between; gap: 0 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.vlab .out-bar .tabs { border-bottom: 0; gap: 22px; }
+.vlab .out-bar .tab { height: 42px; font-size: 14px; }
+.vlab .status { font-size: 12px; color: var(--text3); }
+.vlab .log { margin: 14px 0 0; font-size: 13px; line-height: 1.7; color: var(--text); white-space: pre; overflow: auto; max-height: 320px; }
+.vlab .log .err { color: var(--red); }
+.vlab .log .quiet { color: var(--text3); }
+
+/* Step through: the code with a numbered token for each block, and what everything holds. */
+.vst-ctl { display: flex; align-items: center; gap: 10px; padding: 12px 0; flex-wrap: wrap; }
+.vst-ctl input { flex: 1 1 140px; min-width: 0; height: 28px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.vst-ctl .n { font-family: var(--mono); font-size: 12px; color: var(--text3); min-width: 76px; text-align: right; }
+.vst-say { margin: 0; padding: 2px 0 2px 16px; border-left: 2px solid var(--accent); color: var(--text); font-size: 16px; line-height: 1.55; min-height: 3.3em; transition: border-color var(--base) var(--ease); }
+.vst-say.queue { border-color: var(--purple); }
+.vst-say.time { border-color: var(--amber); }
+.vst-say.stop { border-color: var(--line3); }
+.vst-ruler { margin: 14px 0 6px; }
+.vst-ruler svg { display: block; width: 100%; height: 46px; overflow: visible; font-family: var(--mono); font-size: 11px; }
+.vst-ruler .now { transition: transform var(--morph) var(--ease); }
+.vst-body { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
+.vst-code { position: relative; overflow: auto; max-height: 420px; font-family: var(--mono); font-size: 13px; line-height: 22px; scrollbar-width: thin; }
+.vst-code .ln { display: block; white-space: pre; padding: 0 12px 0 74px; position: relative; width: max-content; min-width: 100%; transition: background var(--base) var(--ease); }
+.vst-code .ln::before { content: attr(data-n); position: absolute; left: 44px; width: 20px; text-align: right; color: var(--text3); font-size: 11px; }
+.vst-code .ln.on { background: rgba(63, 191, 134, .1); box-shadow: inset 2px 0 0 var(--accent); }
+.vst-tok { position: absolute; left: 6px; top: 0; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%; border: 1.5px solid var(--line3); background: var(--bg); color: var(--text2); font-size: 11px; line-height: 15px; text-align: center; transition: transform var(--morph) var(--ease), border-color var(--base) var(--ease), background var(--base) var(--ease), color var(--base) var(--ease), opacity var(--base) var(--ease); z-index: 1; }
+.vst-tok.run { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.vst-tok.delay { border-color: var(--amber); color: var(--amber); }
+.vst-tok.wait { border-color: var(--blue); color: var(--blue); }
+.vst-tok.done { opacity: .4; }
+.vst-side p.caps { margin: 0 0 4px; }
+.vlab .vst-side ul { list-style: none; margin: 0 0 18px; padding: 0; }
+.vlab .vst-side li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.4; color: var(--text2); margin: 0; }
+.vst-side li .k { font-family: var(--mono); font-size: 13px; color: var(--text2); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vst-side li .v { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--text); }
+.vst-side li .v.x { color: var(--red); }
+.vst-side li .v.hot { animation: vstHot 900ms var(--ease); }
+.vlab .vst-side li.run { color: var(--text); }
+.vst-side li b { font-family: var(--mono); font-weight: 500; font-size: 12px; flex: none; width: 14px; color: var(--text3); }
+.vst-side li.run b { color: var(--accent); } .vst-side li.delay b { color: var(--amber); } .vst-side li.wait b { color: var(--blue); }
+@keyframes vstHot { from { color: var(--accent); transform: scale(1.35); } }
+.vst-side li .v { display: inline-block; transform-origin: right center; }
+.vst-out { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--text); white-space: pre-wrap; border-top: 1px solid var(--line); padding-top: 6px; }
+@media (max-width: 720px) { .vst-body { grid-template-columns: minmax(0, 1fr); } .vst-code { max-height: 300px; } }
+@media (max-width: 480px) { .vlab .bar > .hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .vst-tok, .vst-ruler .now { transition: none; } .vst-side li .v.hot { animation: none; } }

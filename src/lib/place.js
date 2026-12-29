@@ -4,7 +4,7 @@
 // This is a bookmark, not a grade. Mastery (src/lib/mastery.js) never reads it.
 
 /** Pages that can be an item in a course. */
-export const TRACKED = /^\/(learn\/.+|practice\/.+|gym\/|prove\/|capstones\/.+\/.+|board\/$)/;
+export const TRACKED = /^\/(learn\/.+|practice\/.+|gym\/|prove\/|capstones\/.+\/.+|board\/$|silicon\/)/;
 
 /** Pages that are also in the practice bank, the gym or the proof lab, where people pick them in any order. */
 const PROBLEM = /^\/(practice|gym|prove)\/./;

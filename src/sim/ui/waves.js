@@ -29,7 +29,8 @@ function hatch(x0, x1, hi, lo, inner = false) {
 export function formatValue(v, width, radix = 'auto') {
   if (v === undefined) return '';
   if (width === 1) return v;
-  if (/x/.test(v)) return /^x+$/.test(v) ? 'x' : v;
+  if (/^z+$/.test(v)) return 'z';
+  if (/[xz]/.test(v)) return /^x+$/.test(v) ? 'x' : v;
   if (radix === 'bin' || (radix === 'auto' && width <= 4)) return v;
   const n = BigInt('0b' + v);
   if (radix === 'dec') return n.toString(10);
@@ -87,6 +88,12 @@ export class WaveView {
       const step = this.trace.period / 2;
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
+        if (this.view.time) { // no clock to step by: go to the next change
+          const on = e.key === 'ArrowRight', now = this.cursor ?? (on ? this.start - 1 : this.end), ts = this.trace.steps.map((s) => s.t);
+          const to = on ? ts.find((t) => t > now) : ts.findLast((t) => t < now);
+          if (to !== undefined) this.setCursor(to);
+          return;
+        }
         const t = (this.cursor ?? this.start) + (e.key === 'ArrowRight' ? step : -step);
         this.setCursor(Math.max(this.start, Math.min(this.end - step / 2, t)));
       }
@@ -124,7 +131,7 @@ export class WaveView {
       b.style.setProperty('--c', this.#color(s));
       b.innerHTML = `<span class="n"></span><span class="v"></span>`;
       b.querySelector('.n').textContent = opts.labels?.[s.name] ?? s.name;
-      b.title = `${s.name}${s.width > 1 ? ` [${s.width - 1}:0]` : ''} · ${s.direction}. Click to find it in the code and schematic.`;
+      b.title = `${s.name}${s.width > 1 ? ` [${s.width - 1}:0]` : ''} · ${s.direction}.${this.link ? ' Click to find it in the code and schematic.' : ''}`;
       b.addEventListener('click', () => this.link?.select(this.link.selected.nets.has(s.name) && this.link.selected.source === 'waves' ? null : { net: s.name, source: 'waves' }));
       b.addEventListener('pointerenter', () => this.link?.hover({ net: s.name, source: 'waves' }));
       b.addEventListener('pointerleave', () => this.link?.hover(null));
@@ -196,7 +203,7 @@ export class WaveView {
         for (const seg of segs) {
           const x0 = x(seg.t0), x1 = x(seg.t1);
           if (seg.v === 'x') { xd += hatch(x0, x1, HI, LO); d += `M${x1} ${LO}`; continue; }
-          const y = seg.v === '1' ? HI : LO;
+          const y = seg.v === '1' ? HI : seg.v === 'z' ? (HI + LO) / 2 : LO;
           d += d ? `L${x0} ${y}H${x1}` : `M${x0} ${y}H${x1}`;
         }
         if (xd) el('path', { d: xd, stroke: COLORS.x, 'stroke-width': 1.25, fill: 'none', opacity: 0.9 }, g);
@@ -207,6 +214,10 @@ export class WaveView {
           const x0 = x(seg.t0), x1 = x(seg.t1);
           const k = Math.min(4, (x1 - x0) / 2);
           const isX = /x/.test(seg.v);
+          if (/^z+$/.test(seg.v)) { // nobody drives it: one line halfway up
+            el('path', { d: `M${x0} ${mid}H${x1}`, stroke: color, 'stroke-width': 1.5, fill: 'none', class: 'wv-line' }, g);
+            continue;
+          }
           const c = isX ? COLORS.x : color;
           if (isX) el('path', { d: hatch(x0 + k, x1 - k, HI + 4, LO - 4, true), stroke: COLORS.x, 'stroke-width': 1, fill: 'none', opacity: 0.6 }, g);
           el('path', { d: `M${x0} ${mid}L${x0 + k} ${HI}H${x1 - k}L${x1} ${mid}L${x1 - k} ${LO}H${x0 + k}Z`, stroke: c, 'stroke-width': 1.5, fill: 'none', class: 'wv-line' }, g);
@@ -243,9 +254,16 @@ export class WaveView {
     lab.textContent = '';
 
     // Axis: five ticks in ns, or a number at every rising edge.
-    const ticks = 4;
+    const ticks = 4, tick = this.view.time ?? Math.round;
     if (this.view.clocks) this.#clockAxis(x, W);
-    else this.axis.innerHTML = Array.from({ length: ticks + 1 }, (_, i) => `<span>${Math.round(start + ((end - start) * i) / ticks)}${i === ticks ? ' ns' : ''}</span>`).join('');
+    else this.axis.innerHTML = Array.from({ length: ticks + 1 }, (_, i) => `<span>${tick(start + ((end - start) * i) / ticks)}${i === ticks && !this.view.time ? ' ns' : ''}</span>`).join('');
+    if (this.view.time) { // no clock to divide by: ticks at round numbers, wherever they fall
+      const raw = (end - start) / (W < 420 ? 3 : 6), p = 10 ** Math.floor(Math.log10(raw)), step = Math.max(1, [1, 2, 5, 10].map((k) => k * p).find((k) => k >= raw));
+      const at = [];
+      for (let t = Math.ceil(start / step) * step; t <= end; t += step) at.push(t);
+      this.axis.classList.add('free');
+      this.axis.innerHTML = at.map((t) => `<span style="left: ${(x(t) / W) * 100}%"${t === start ? ' class="first"' : x(t) > W - 24 ? ' class="last"' : ''}>${tick(t)}</span>`).join('');
+    }
     this.#paintCursor();
     this.#paintSelection();
   }
@@ -258,7 +276,7 @@ export class WaveView {
     this.axis.innerHTML = cycles.map((_, k) => k * period + at).map((t, k) => (t < this.start || t > this.end || k % room ? '' : `<span style="left:${x(t)}px">${k + 1}</span>`)).join('');
   }
 
-  #when(t) { return this.view.clocks ? `clock ${Math.min(this.trace.cycles.length, Math.floor(t / this.trace.period + (this.trace.clock ? 0.5 : 0)) + 1)}` : `${t} ns`; }
+  #when(t) { return this.view.clocks ? `clock ${Math.min(this.trace.cycles.length, Math.floor(t / this.trace.period + (this.trace.clock ? 0.5 : 0)) + 1)}` : this.view.time?.(t) ?? `${t} ns`; }
 
   setCursor(t) {
     this.cursor = t;
