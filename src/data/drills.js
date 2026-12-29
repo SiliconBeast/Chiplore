@@ -1,5 +1,6 @@
 // The no-code exercises: short rounds, new numbers every time, graded in the page. See docs/drills.md.
 // Each one is a page at /practice/<id>/ and passes one skill. `skill` is a name from courses.js.
+//   unit: which unit of its course. course: the course's slug, digital-logic when left out.
 //   learn: the lesson that teaches it.   after: one or two sentences for the end, once it's passed.
 
 export const drills = [
@@ -61,5 +62,17 @@ export const drills = [
     summary: 'Tell the tools which pin is the button and which is the LED. Then fix somebody else\'s file.',
     learn: { title: 'What synthesis turns your code into', href: '/learn/chip-design/what-synthesis-does/' },
     after: 'Other chips write it differently. Gowin parts, like the one on the Tang Nano 9K, say <code>IO_LOC "led" 10;</code>. The job is the same: one line per wire that leaves the chip.',
+  },
+  {
+    id: 'sixteen-bits', title: 'Sixteen bits', skill: 'Lookup tables', course: 'fpga', unit: 1,
+    summary: 'Program a lookup table by hand, read one back, then work out how many a design needs.',
+    learn: { title: 'What\'s inside an FPGA', href: '/learn/fpga/inside-an-fpga/' },
+    after: 'That\'s how you read a resource report. When a design takes twice the cells you guessed, one of two things happened: something didn\'t fit in four inputs, or a flip-flop couldn\'t share.',
+  },
+  {
+    id: 'place-it-yourself', title: 'Place it yourself', skill: 'The FPGA build flow', course: 'fpga', unit: 1,
+    summary: 'Do nextpnr\'s job by hand: move cells round a chip until the slowest path beats the clock.',
+    learn: { title: 'From Verilog to a chip full of switches', href: '/learn/fpga/from-verilog-to-bits/' },
+    after: 'You moved three cells. The computer in our <a href="/capstones/riscv-soc/">RISC-V project</a> has about 2,500, and nextpnr places them in seconds. When it still misses the clock, the fix is usually a flip-flop in the middle of the long path.',
   },
 ];

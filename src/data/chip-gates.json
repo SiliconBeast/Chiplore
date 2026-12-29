@@ -126,5 +126,6 @@
  "sequential/fan-control": 11,
  "sequential/swap-registers": 33,
  "sequential/three-speeds": 29,
- "gym/test-the-meter": 54
+ "gym/test-the-meter": 54,
+ "sequential/kitchen-timer": 63
 }

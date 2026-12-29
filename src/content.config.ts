@@ -49,6 +49,7 @@ const observe = z.object({
 const graded = {
   top: z.string(),
   clock: z.string().optional(),
+  oneClock: z.boolean().optional(), // fail any design with a flip-flop on another clock than `clock`
   seed: z.number().optional(),
   summary: z.string(),
   ports: z.array(z.object({
