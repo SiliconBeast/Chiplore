@@ -98,7 +98,7 @@ Short refreshers a learner can jump into from any course.
 3. Fixed point for DSP
 
 **Unit 7. Your first FPGA**
-1. Blink an LED on a Tang Nano 9K
+1. Blink an LED on a real board — live, shared with the FPGA course
 2. Pin constraints and clocks on a real board
 3. UART transmitter
 
@@ -167,12 +167,13 @@ The verification/cocotb thread owns unit 1 (testbench architecture, first cocotb
 
 ## 5. FPGA design (course `fpga`)
 
-**Unit 1.** Inside an FPGA: LUTs, carry chains, block RAM, DSP slices, routing
-**Unit 2.** The open toolchain: Yosys, nextpnr, programming
-**Unit 3.** Clocks on FPGAs: PLLs, global buffers, constraints
-**Unit 4.** Video out: VGA timing, then HDMI
-**Unit 5.** A soft CPU with peripherals
-**Unit 6.** On-chip debugging: logic analyzers in the fabric
+How the parts work is in [fpga-course.md](fpga-course.md).
+
+**Unit 1.** Your design on a real board: lookup tables and cells, the build flow, pins, clock enables — live
+**Unit 2.** Talking to the outside world: a UART, then video. The two capstones are there, the lessons aren't yet
+**Unit 3.** A computer of your own: a soft CPU with peripherals. The capstone is there, the lesson isn't yet
+
+Still to plan: block RAM, multipliers and PLLs; on-chip debugging.
 
 ## 6. Chip design (course `chip-design`)
 

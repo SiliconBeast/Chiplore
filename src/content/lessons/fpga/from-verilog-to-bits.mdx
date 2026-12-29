@@ -44,7 +44,7 @@ There isn't any Verilog left at the end, or any `if` or `+`. There's a grid of s
 
 Yosys has a fairly easy life. nextpnr has to find a spot for each cell, and there are more ways to do that than anyone could ever try. It starts by scattering the cells **at random**, then it moves them again and again so that cells that talk to each other end up close together.
 
-Why does close matter? Because on an FPGA the wires are slow. They aren't plain strips of metal. Every few tiles a signal goes through another switch. We built the blinking light from the next lesson and looked at its slowest path. Out of 13.6 ns, **8.7 ns was wire**.
+Why does close matter? Because on an FPGA the wires are slow. They aren't plain strips of metal. Every few tiles a signal goes through another switch. We built the blinking light from the next lesson and looked at its slowest path. Out of 13.58 ns, **8.65 ns was wire**.
 
 The random start has a name, the **seed**. With another seed you get another layout, sometimes a slightly faster one. It's a fair thing to try when you're 2% short, and no use at all when you're 40% short.
 

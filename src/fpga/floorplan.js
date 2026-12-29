@@ -96,7 +96,7 @@ export function readPlacement(pnr, report, family) {
   for (const [name, n] of Object.entries(mod.netnames)) for (const b of n.bits) if (!netOf.has(b) || rank(name) < rank(netOf.get(b))) netOf.set(b, name);
   const name1 = (bits) => (bits?.length ? netOf.get(bits[0]) : undefined);
 
-  const slots = new Map(), blocks = [], pins = [], where = {}, drives = new Map(), reads = new Map();
+  const slots = new Map(), blocks = [], pins = [], where = {}, drives = new Map(), reads = new Map(), clocks = new Set();
   for (const [id, c] of Object.entries(mod.cells)) {
     const spot = at(c.attributes.NEXTPNR_BEL), con = c.connections;
     if (!spot || /^\$PACKER_|^GSR|GND|VCC/.test(id) || /^(GSR|GOWIN_(GND|VCC))$/.test(c.type)) continue;
@@ -129,6 +129,7 @@ export function readPlacement(pnr, report, family) {
 
     for (const [port, bits] of Object.entries(con)) for (const b of bits) {
       if (typeof b !== 'number') continue;
+      if (family === 'gowin' && port === 'CLK') clocks.add(b);
       const io = /^(SB_IO|IOBUF|IBUF|OBUF|TBUF)/.test(c.type);
       if (io && /^(PACKAGE_PIN|IO|O)$/.test(port) && c.type !== 'IBUF') continue;
       if (INPUTS.test(port) && !(c.type === 'IBUF' && port === 'I')) (reads.get(b) ?? reads.set(b, []).get(b)).push([x, y]);
@@ -139,7 +140,8 @@ export function readPlacement(pnr, report, family) {
   const nets = [];
   for (const [id, n] of Object.entries(mod.netnames)) {
     const b = n.bits[0], from = drives.get(b), to = reads.get(b);
-    if (!from || !to?.length || /glb_clk/.test(id)) continue;
+    // Clocks travel on wires of their own, which reach everywhere. Drawn like the others they'd hide the design.
+    if (!from || !to?.length || /glb_clk/.test(id) || clocks.has(b)) continue;
     const routing = n.attributes?.ROUTING ?? '';
     const segs = family === 'ice40' ? segments(routing) : to.filter((t) => t[0] !== from[0] || t[1] !== from[1]).map((t) => [...from, ...t]);
     nets.push({ id, name: plainName(netOf.get(b)), made: rank(netOf.get(b)) > 0, from, to, segs });

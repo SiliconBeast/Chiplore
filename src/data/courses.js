@@ -276,13 +276,18 @@ export const courses = [
         skills: ['UART', 'Video timing'],
         items: [
           { kind: 'lesson', title: 'A UART you can type into', minutes: 16 },
+          { kind: 'lab', title: 'Build it: a console over serial', href: '/capstones/serial-console/', minutes: 240 },
           { kind: 'lesson', title: 'Video out: sync pulses and pixels', minutes: 18 },
+          { kind: 'lab', title: 'Build it: a tiny video card', href: '/capstones/video/', minutes: 180 },
         ],
       },
       {
         title: 'A computer of your own',
         skills: ['Soft CPUs'],
-        items: [{ kind: 'lesson', title: 'A small soft CPU on the board', minutes: 20 }],
+        items: [
+          { kind: 'lesson', title: 'A small soft CPU on the board', minutes: 20 },
+          { kind: 'lab', title: 'Build it: a chip around your CPU', href: '/capstones/riscv-soc/' },
+        ],
       },
     ],
   },
@@ -502,7 +507,7 @@ export const roadmaps = [
     stages: [
       { name: 'Foundations', units: ['Logic gates', 'The D flip-flop'] },
       { name: 'Verilog', units: ['Modules and ports', 'always blocks'] },
-      { name: 'Toolchain', units: ['Open toolchain', 'Pin constraints'] },
+      { name: 'Toolchain', units: ['Open toolchain', 'Lookup tables', 'The FPGA build flow', 'Pin constraints', 'Clock enables'] },
       { name: 'Systems', units: ['UART transmitter', 'Video timing', 'Soft CPUs'] },
     ],
   },

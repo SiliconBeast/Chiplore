@@ -63,14 +63,17 @@ function earnable() {
   return out;
 }
 
-test('every digital logic skill has an exercise that can earn it', () => {
-  const can = earnable(), skills = courses.find((c) => c.slug === 'digital-logic').units.flatMap((un) => un.skills);
-  assert.deepEqual(skills.filter((s) => !can.has(s)), []);
+test('every digital logic and FPGA skill has an exercise that can earn it', () => {
+  const can = earnable();
+  for (const slug of ['digital-logic', 'fpga']) {
+    const skills = courses.find((c) => c.slug === slug).units.flatMap((un) => un.skills);
+    assert.deepEqual(skills.filter((s) => !can.has(s)), [], slug);
+  }
 });
 
 test('each no-code exercise has a page, and is in the unit that teaches its skill', () => {
-  const units = courses.find((c) => c.slug === 'digital-logic').units;
   for (const d of drills) {
+    const { units } = courses.find((c) => c.slug === (d.course ?? 'digital-logic'));
     assert.ok(existsSync(new URL(`pages/practice/${d.id}.astro`, root)), d.id);
     const un = units[d.unit - 1];
     assert.ok(un.skills.includes(d.skill), `${d.id}: ${d.skill} isn't in unit ${d.unit}`);

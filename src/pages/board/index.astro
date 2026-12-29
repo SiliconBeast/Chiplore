@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { u, REPO } from '../../lib/url.js';
+import Die from '../../components/fpga/Die.astro';
 import { BOARD_LIST } from '../../fpga/boards.js';
 import { STAGES } from '../../fpga/build.js';
 
@@ -123,6 +124,11 @@ const WHAT = {
       </ol>
       <div class="warnings" data-warnings></div>
       <p class="verdict" data-verdict role="status"></p>
+      <div class="landed" data-landed hidden>
+        <h3 class="h4">Where it landed</h3>
+        <p class="body">This is the chip from above, with your design on it. Point at a tile to see what's in its cells. Any grey cells belong to the wrapper: the slow clock, the reset and the input stages. <a href={u('/learn/fpga/inside-an-fpga/')}>What you're looking at</a>.</p>
+        <Die />
+      </div>
     </section>
 
     <section class="step" aria-labelledby="s-load" data-load-step>
@@ -200,6 +206,9 @@ const WHAT = {
   .sdetail { font-size: 13px; line-height: 1.55; color: var(--text2); }
   .stage[data-state="done"] .sdetail { color: var(--body); }
   .stage[data-state="fail"] .sdetail { color: var(--red); }
+  .landed { margin-top: 32px; }
+  .landed h3 { margin: 0; font-size: 17px; font-weight: 600; }
+  .landed .body { margin-bottom: 20px; }
   .warnings :global(p) { margin: 18px 0 0; font-size: 14px; }
   .verdict { margin: 18px 0 0; font-size: 16px; min-height: 1em; }
   .log { margin: 14px 0 0; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.7; color: var(--body); white-space: pre-wrap; max-height: 360px; overflow: auto; }
@@ -222,6 +231,7 @@ const WHAT = {
   import { autoMap, choices, findClock, tickButton } from '../../fpga/wrap.js';
   import { takeDesign, saveDesign, stashBuild, loaderURL } from '../../fpga/handoff.js';
   import { buildScript } from '../../fpga/script.js';
+  import { mountDie } from '../../scripts/die.js';
   import { flashSupport } from '../../fpga/flash.js';
 
   const root = document.querySelector<HTMLElement>('[data-board-page]')!;
@@ -408,8 +418,14 @@ const WHAT = {
     flow.removeAttribute('data-running');
     flow.style.setProperty('--x', '0px');
   }
+  let die: any = null;
+  function showLanding(plan: any) {
+    $('[data-landed]').hidden = !plan;
+    if (plan) (die ??= mountDie($('[data-die]'))).show(plan);
+  }
   function invalidate() {
     if (!built) return;
+    showLanding(null);
     built = null;
     resetFlow();
     $('[data-warnings]').innerHTML = '';
@@ -429,6 +445,7 @@ const WHAT = {
     btn.textContent = 'Building…';
     resetFlow();
     built = null;
+    showLanding(null);
     setLoadButtons(false);
     $('[data-warnings]').innerHTML = '';
     $('[data-verdict]').textContent = '';
@@ -456,6 +473,7 @@ const WHAT = {
       const v = $('[data-verdict]');
       if (r.ok) {
         built = r;
+        showLanding(r.placement);
         const secs = ((performance.now() - t0) / 1000).toFixed(1);
         v.textContent = `Built in ${secs} s. Your circuit is now a ${r.bitstream.length.toLocaleString('en')}-byte list of switch settings for the ${board.fpga}.`;
         v.style.color = 'var(--link)';

@@ -73,7 +73,7 @@ phases:
   - { name: "Reset in the middle of a line", cycles: 1, set: { rst: 1 } }
   - { name: "And it carries on from there", cycles: 90, set: { rst: 0 } }
 payoff: { kind: raster, mode: sync }
-skills: ["Counters"]
+skills: ["Counters", "Video timing"]
 debrief: |
   That's the whole skeleton of a video card. A real 640 × 480 VGA mode is exactly this with bigger numbers: 800 clocks per line (640 visible, 16 front porch, 96 sync, 48 back porch), 525 lines per frame, at 25.175 MHz. Scale the localparams and the same code drives a real monitor from an FPGA pin.
 

@@ -592,6 +592,80 @@ export const cards = {
       why: 'The wire stays at 1 as long as the count is past the alarm, so the CPU leaves again right after mret.',
     },
   ],
+  'lookup-tables': [
+    {
+      q: 'What does a 4-input lookup table store?',
+      options: ['16 bits, one for each combination of the inputs', '4 gates', 'The last 16 inputs', 'A flip-flop for each input'],
+      answer: 0,
+      why: 'Four inputs have 16 combinations. The inputs pick a row and the stored bit comes out, so any function of four inputs fits.',
+    },
+    {
+      q: 'y is a & b & c & d & e. How many 4-input tables at least?',
+      options: ['1', '2', '3', '5'],
+      answer: 1,
+      why: 'One table takes four of the wires and gives one back. That one and e go into a second table, which has two inputs to spare.',
+    },
+    {
+      q: 'Why does q <= a; assign y = q ^ b; take two logic cells per bit?',
+      options: ['XOR needs two tables', 'In a cell the table comes before the flip-flop, and this XOR comes after it', 'b needs a flip-flop as well', 'assign always takes its own cell'],
+      answer: 1,
+      why: 'The flip-flop for q takes one cell and leaves its table unused. The XOR needs a table behind that flip-flop, so it goes in another cell.',
+    },
+  ],
+  'the-fpga-build-flow': [
+    {
+      q: 'Which tool decides where on the chip each cell goes?',
+      options: ['Yosys', 'nextpnr', 'icepack', 'openFPGALoader'],
+      answer: 1,
+      why: 'Yosys works out which cells you need, nextpnr places and wires them, icepack turns that into bits, and openFPGALoader copies the bits over.',
+    },
+    {
+      q: 'The slowest path takes 20 ns. How fast can the clock go?',
+      options: ['20 MHz', '50 MHz', '200 MHz', '5 MHz'],
+      answer: 1,
+      why: '1000 divided by nanoseconds gives megahertz, and 1000 / 20 is 50.',
+    },
+    {
+      q: 'You only changed the pin file. What has to run again?',
+      options: ['Everything, from Yosys on', 'nextpnr and what comes after it', 'Only icepack', 'Nothing, just load it again'],
+      answer: 1,
+      why: 'Yosys never reads the pin file, so the list of cells is still good. nextpnr does read it.',
+    },
+  ],
+  'pin-constraints': [
+    {
+      q: 'The pin file sends led to a pin with nothing on it. What do the tools say?',
+      options: ['Nothing. It builds and loads', 'Yosys gives an error', 'nextpnr gives an error', 'The loader refuses the file'],
+      answer: 0,
+      why: 'Any free pin is fine as far as the tools know. Only the board\'s schematic says what is soldered to it.',
+    },
+    {
+      q: 'An LED is wired from the supply to an FPGA pin. Which value lights it?',
+      options: ['1', '0', 'Either one', 'It needs a clock'],
+      answer: 1,
+      why: 'Current flows when the pin is at 0, because the other end is at the supply. That is called active-low.',
+    },
+  ],
+  'clock-enables': [
+    {
+      q: 'You need something to happen 1,000 times a second and clk is 12 MHz. What is the usual way?',
+      options: ['posedge on the top bit of a counter', 'A counter that gives a one-clock tick every 12,000 clocks, and if (tick)', 'Lower the crystal\'s speed', 'A chain of flip-flops, each clocked by the one before'],
+      answer: 1,
+      why: 'Every flip-flop stays on clk, so the tools can check all the paths against one clock. The tick only says which edges count.',
+    },
+    {
+      q: 'A tick stays at 1 for two clocks instead of one. What does a counter with if (tick) do?',
+      options: ['Counts two', 'Counts one', 'Stops', 'Counts half'],
+      answer: 0,
+      why: 'It looks at tick on every clock edge, and it was 1 on two of them.',
+    },
+    {
+      q: 'Why can a clock made from a flip-flop give you wrong values on an FPGA?',
+      options: ['It is always slower than 1 MHz', 'It arrives late, over ordinary wires, while the data it samples is already changing', 'Flip-flops can\'t drive other flip-flops', 'Yosys removes it'],
+      answer: 1,
+      why: 'Real clocks use wires that reach everything at nearly the same moment. A home-made one leaves after clk and takes as long as its route takes.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */

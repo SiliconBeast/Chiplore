@@ -28,16 +28,23 @@ The numbers are new every time (all but "Draw the waveform", which is older). Th
 | Read the waves | Reading waveforms | `waves.js` |
 | Who said that? | Open toolchain | `toolchain.js` |
 | Write the pin file | Pin constraints | `pins.js` |
+| Sixteen bits (FPGA) | Lookup tables | `lookup.js` |
+| Place it yourself (FPGA) | The FPGA build flow | `placing.js` |
 
 ## Adding one
 
 1. **Write the rules** in `src/lib/drills/<name>.js`. Export `makers()`, a list of functions, one per round. Each takes a random number function and returns a round: at least `{ ask, hint }`, both HTML, plus whatever the figure and the check need. Export `check(round, answer)`, which returns `{ ok, say }`. Add `blank: true` when there's nothing to grade yet, so an empty answer isn't counted as a try.
 2. **Say something useful when it's wrong.** Work out what the student probably did (forgot the setup time, counted both ends, read it unsigned) and answer that. "Wrong, try again" isn't a reply.
-3. **Add it to `drills.js`** and to its unit in `src/data/courses.js`, with the same title. Point the lesson's `next` at it.
+3. **Add it to `drills.js`** (with `course: '...'` when it isn't digital logic) and to its unit in `src/data/courses.js`, with the same title. Point the lesson's `next` at it.
 4. **Make the page.** `<Drill id="...">` with the figure inside, then `mountDrill({ makers, check, show, read, mark })`. The comment at the top of `src/scripts/drill.js` explains each one. With `again: true`, a round that wasn't right first time comes back at the end with new numbers.
 5. **Test it.** Add a block to `tests/drills/drills.test.js`: it deals every round 300 times, so an odd deal (two right options, a table that's all zeros) shows up there. Add how to solve it to `SOLVE` in `e2e/drills.spec.js`, which then walks it from start to finish on a laptop and on a 320 px phone.
 
 `?seed=7` on any drill's address deals the same rounds every time. Handy for a screenshot or a bug report.
+
+## The FPGA ones
+
+- **Sixteen bits** says how many cells a design takes. `tests/drills/fpga.test.js` builds every design it asks about and compares. It asks for the *fewest* tables a wide gate needs, because Yosys often uses one or two more than that, and only for sizes where Yosys does reach it (`WIDTHS`).
+- **Place it yourself** deals a small board, works out the best placement by trying them, and sets the clock at or just above it, so every board can be solved. The delays are round numbers close to an iCE40's. Cells move by dragging, by tapping the cell and then a tile, or with the arrow keys.
 
 ## Things to get right
 
