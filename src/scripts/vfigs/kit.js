@@ -11,3 +11,10 @@ export function onSeg(row, fn) {
     fn(b.dataset.v);
   }));
 }
+
+/** How wide to draw: the room there is, up to 640. Calls back when it changes, so nothing has to scroll on a phone. */
+export const room = (box) => Math.max(260, Math.min(640, box.clientWidth || 640));
+export function onRoom(box, fn) {
+  let was = room(box);
+  new ResizeObserver(() => { const w = room(box); if (w !== was) { was = w; fn(); } }).observe(box);
+}

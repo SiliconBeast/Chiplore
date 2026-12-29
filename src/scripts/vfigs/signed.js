@@ -1,14 +1,14 @@
 // Two 4-bit numbers on a line. Each one lands where the operator reads it, which depends on both.
 import { runVerilog } from '../../lib/vlog/index.js';
-import { esc, onSeg, seg } from './kit.js';
+import { esc, onRoom, onSeg, room, seg } from './kit.js';
 
 const OPS = { '<': 'a < b', '+': 'a + b', '*': 'a * b', '>>>': 'a >>> 1' };
 
-/** Ask the simulator: the result, and what a and b look like once they're 8 bits wide. */
+/** The simulator works out the result. a and b come back as the operator reads them. */
 export function mix(a, b, sa, sb, op) {
   const d = (n, v, s) => `reg ${s ? 'signed ' : ''}[3:0] ${n} = 4'd${v};`, alone = op === '>>>'; // the shift distance has no say
   const kind = (alone ? sa : sa && sb) ? 'signed ' : '';
-  const r = runVerilog(`module t; ${d('a', a, sa)} ${d('b', b, sb)} reg ${kind}[7:0] y, wa, wb; reg zero = 0; initial begin y = ${OPS[op]}; wa = ${alone ? 'a' : "a + (b & 4'd0)"}; wb = b; $display("%0d", y); $display("%b", y); end endmodule`);
+  const r = runVerilog(`module t; ${d('a', a, sa)} ${d('b', b, sb)} reg ${kind}[7:0] y; initial begin y = ${OPS[op]}; $display("%0d", y); $display("%b", y); end endmodule`);
   const signed = kind !== '', read = (v) => (signed && v > 7 ? v - 16 : v);
   return { signed, a: read(a), b: alone ? 1 : read(b), y: r.log[0].text, bits: r.log[1].text };
 }
@@ -18,15 +18,20 @@ export function mountSigned(box) {
   const st = { a: 13, b: 2, sa: true, sb: false, op: '<' };
   box.innerHTML = `
     ${['a', 'b'].map((n) => `<div class="vf-row"><span class="xp-k nocase">${n}</span><div class="vf-num"><span class="vf-flip" data-bits="${n}" role="group" aria-label="The bits of ${n}"></span><span class="xp-seg" role="group" aria-label="${n} is declared" data-kind="${n}"><button type="button" data-v="1" aria-pressed="${st[`s${n}`]}">signed</button><button type="button" data-v="0" aria-pressed="${!st[`s${n}`]}">unsigned</button></span></div></div>`).join('')}
-    ${seg('Do', Object.entries(OPS).map(([k, t]) => [k, esc(t)]), '<').replaceAll('data-v="<"', 'data-v="&lt;"')}
-    <div class="xp-fig"><svg viewBox="0 0 640 150" role="img">
-      <path class="wire" d="M20 75H620"/>
-      ${Array.from({ length: 24 }, (_, i) => { const v = i - 8, x = 20 + i * (600 / 23); return `<path class="wire" d="M${x} 71v8"/>${v % 4 === 0 || v === 15 ? `<text x="${x}" y="98" text-anchor="middle">${minus(v)}</text>` : ''}`; }).join('')}
+    ${seg('Do', Object.entries(OPS).map(([k, t]) => [k, esc(t)]), '<')}
+    <div class="xp-fig fit"><svg role="img">
+      <g data-axis></g>
       ${['a', 'b'].map((n) => `<g class="vf-pin ${n}" data-pin="${n}"><path d="${n === 'a' ? 'M0 68V40' : 'M0 82V112'}"/><circle cy="75" r="5"/><text y="${n === 'a' ? 30 : 128}" text-anchor="middle"></text></g>`).join('')}
       <path class="vf-jump" data-jump/>
     </svg></div>
     <p class="xp-say" data-say aria-live="polite"></p>`;
-  const $ = (s) => box.querySelector(s), X = (v) => 20 + (v + 8) * (600 / 23);
+  const $ = (s) => box.querySelector(s), X = (v) => 20 + (v + 8) * ((W - 40) / 23);
+  let W = room(box);
+  function axis() {
+    W = room(box);
+    $('svg').setAttribute('viewBox', `0 0 ${W} 150`);
+    $('[data-axis]').innerHTML = `<path class="wire" d="M20 75H${W - 20}"/>` + Array.from({ length: 24 }, (_, i) => { const v = i - 8, x = X(v); return `<path class="wire" d="M${x} 71v8"/>${v % 4 === 0 || v === 15 ? `<text x="${x}" y="98" text-anchor="middle">${minus(v)}</text>` : ''}`; }).join('');
+  }
 
   function paint(focus) {
     const m = mix(st.a, st.b, st.sa, st.sb, st.op), alone = st.op === '>>>';
@@ -37,6 +42,7 @@ export function mountSigned(box) {
       const pin = $(`[data-pin="${n}"]`), hide = n === 'b' && alone;
       pin.style.display = hide ? 'none' : '';
       pin.style.transform = `translateX(${X(m[n])}px)`;
+      pin.querySelector('text').setAttribute('x', Math.max(52, Math.min(W - 52, X(m[n]))) - X(m[n])); // keep the words inside the drawing
       pin.querySelector('text').textContent = `${n} read as ${minus(m[n])}`;
     }
     if (focus) $(`[data-bits="${focus[0]}"] [data-i="${focus[1]}"]`).focus({ preventScroll: true });
@@ -53,5 +59,7 @@ export function mountSigned(box) {
   }
   for (const n of ['a', 'b']) onSeg($(`[data-kind="${n}"]`), (v) => { st[`s${n}`] = v === '1'; paint(); });
   onSeg(box.querySelectorAll('.vf-row')[2], (v) => { st.op = v; paint(); });
+  onRoom(box, () => { axis(); paint(); });
+  axis();
   paint();
 }

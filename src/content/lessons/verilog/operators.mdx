@@ -45,14 +45,14 @@ Put `&`, `|` or `^` in front of a single value, and it runs along the bits:
 
 They're called **reductions**. The last one is a parity bit, in one character.
 
-Then there are the ones that think in true and false: `!`, `&&` and `\|\|`. To them a number is true if any bit is 1. The answer is a single bit.
+Then there are the ones that think in true and false: `!`, `&&` and `||`. To them a number is true if any bit is 1. The answer is a single bit.
 
 It's easy to mix these up with their one-character cousins, because for one-bit signals they agree. For wider ones they don't:
 
 - `2 && 1` is 1, since both are true. `2 & 1` is 0, since they have no bit in common.
 - `!8'd2` is 0. `~8'd2` is 253.
 
-Use `!`, `&&` and `\|\|` in conditions, and the others on data.
+Use `!`, `&&` and `||` in conditions, and the others on data.
 
 ## Comparing
 

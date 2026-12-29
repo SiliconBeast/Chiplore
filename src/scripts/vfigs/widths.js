@@ -3,7 +3,7 @@
 // expression, gives the sizes and works out the values; this file only adds the way down.
 import { buildVerilog, runVerilog } from '../../lib/vlog/index.js';
 import { exprText } from '../../lib/vlog/text.js';
-import { esc, onSeg, seg } from './kit.js';
+import { esc, onRoom, onSeg, room, seg } from './kit.js';
 
 const TRY = ['a + b', '(a + b) >> 1', '(a + b) / 2', '{a + b}', "(a + b) > 8'd255", '(a + b) > 255', '~a == 55'];
 const COMPARE = new Set(['==', '!=', '===', '!==', '<', '<=', '>', '>=']), SHIFT = new Set(['<<', '>>', '<<<', '>>>', '**']);
@@ -50,8 +50,8 @@ export function mountWidths(box) {
     <div class="vf-in"><label class="xp-k" for="vf-wx">y =</label><input id="vf-wx" type="text" value="${esc(TRY[1])}" spellcheck="false" autocomplete="off" autocapitalize="off" /></div>
     <div class="vf-try" role="group" aria-label="Expressions to try">${TRY.map((t) => `<button type="button" class="linkish">${esc(t)}</button>`).join('')}</div>
     ${seg('y is', ['8', '9', '16'].map((v) => [v, `${v} bits`]), st.y)}
-    ${seg('Show', [['up', '1. each size'], ['down', '2. the widest wins'], ['value', '3. the values']], st.stage)}
-    <div class="xp-fig"><svg role="img"></svg></div>
+    ${seg('Show', [['up', '1. sizes'], ['down', '2. widest wins'], ['value', '3. values']], st.stage)}
+    <div class="xp-fig fit"><svg role="img"></svg></div>
     <p class="xp-say" data-say aria-live="polite"></p>`;
   const $ = (s) => box.querySelector(s), svg = $('svg'), input = $('input'), rows = box.querySelectorAll('.vf-row');
 
@@ -62,7 +62,7 @@ export function mountWidths(box) {
     let leaf = 0, deep = 0;
     const place = (n, d) => { deep = Math.max(deep, d); n.kids.forEach((k) => place(k, d + 1)); n.d = d; n.x = n.kids.length ? n.kids.reduce((s, k) => s + k.x, 0) / n.kids.length : leaf++; };
     place(r.root, 1);
-    const W = 640, gap = Math.min(170, 560 / Math.max(1, leaf)), X = (x) => W / 2 + (x - (leaf - 1) / 2) * gap, Y = (d) => 26 + d * 74, H = Y(deep) + 34;
+    const W = room(box), gap = Math.min(170, (W - 60) / Math.max(1, leaf)), X = (x) => W / 2 + (x - (leaf - 1) / 2) * gap, Y = (d) => 26 + d * 74, H = Y(deep) + 34;
     const text = (n) => (st.stage === 'up' ? `${n.own} bit${n.own === 1 ? '' : 's'}` : st.stage === 'down' ? `${n.at} bit${n.at === 1 ? '' : 's'}` : n.value);
     const cls = (n) => (st.stage === 'down' && n.at > n.own ? 'grew' : st.stage === 'value' ? 'val' : '');
     const out = [`<text x="${X(r.root.x)}" y="20" text-anchor="middle" class="vf-mid lbl">y</text><text x="${X(r.root.x) + 24}" y="20" class="${st.stage === 'value' ? 'val' : ''}">${st.stage === 'value' ? r.value : `${r.want} bits`}</text>`];
@@ -79,10 +79,11 @@ export function mountWidths(box) {
     draw(r.root);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = out.join('');
-    const lost = (n) => (n.label === '+' && n.at === 8) || n.kids.some(lost), wall = (n) => n.stop || n.kids.some(wall);
+    const isSum = (n) => n.label === '+' && n.kids.map((k) => k.label).sort().join() === 'a,b';
+    const some = (n, f) => f(n) || n.kids.some((k) => some(k, f)), lost = (n) => some(n, (k) => isSum(k) && k.at === 8), wall = (n) => n.stop || n.kids.some(wall);
     say.textContent = st.stage === 'up' ? 'Every name and number has a size of its own. An operator like + takes the bigger of its two sides, and doesn\'t add a bit for the carry.'
       : st.stage === 'down' ? `Now the widest size, y included, goes back down, and everything it reaches is stretched to it${wall(r.root) ? '. The amber bars are where it can\'t get through: what\'s below them keeps its own size' : ' before any sums are done'}.`
-      : `a is 200 and b is 100. ${lost(r.root) ? 'The + was done in 8 bits, so 300 turned into 44.' : /\+/.test(input.value) ? 'The + had room for all of 300.' : ''} y gets ${r.value}.`;
+      : `a is 200 and b is 100. ${lost(r.root) ? 'The + was done in 8 bits, so 300 turned into 44.' : some(r.root, isSum) ? 'The + had room for all of 300.' : ''} y gets ${r.value}.`;
     say.className = `xp-say ${st.stage === 'value' ? (lost(r.root) ? 'bad' : 'good') : ''}`;
     svg.setAttribute('aria-label', `The expression ${input.value} as a tree. y gets ${r.value}.`);
   }
@@ -90,5 +91,6 @@ export function mountWidths(box) {
   box.querySelectorAll('.vf-try button').forEach((b) => b.addEventListener('click', () => { input.value = b.textContent; paint(); }));
   onSeg(rows[0], (v) => { st.y = v; paint(); });
   onSeg(rows[1], (v) => { st.stage = v; paint(); });
+  onRoom(box, paint);
   paint();
 }

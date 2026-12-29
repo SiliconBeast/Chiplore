@@ -26,7 +26,7 @@ assign avg = (a + b) >> 1;     // 22
 assign avg = (a + b) / 2;      // 150
 ```
 
-Halving is halving. These two lines should be the same, and one of them is wrong by 128. No warning, either: both are perfectly good Verilog.
+Halving is halving. These two lines should be the same, and one of them is wrong by 128. The simulator won't say a word, because both are perfectly good Verilog.
 
 The sum is 300, and that needs nine bits. The first line works it out in eight, so the top bit falls off before the shift ever sees it. The second line gets away with it, for a reason that has nothing to do with division.
 

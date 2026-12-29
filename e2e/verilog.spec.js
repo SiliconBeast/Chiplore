@@ -100,7 +100,7 @@ test('the figures of unit 2 answer', async ({ page }) => {
 
   await at(page, 'widths');
   f = page.locator('[data-vfig="widths"]');
-  await f.getByRole('button', { name: '3. the values' }).click();
+  await f.getByRole('button', { name: '3. values' }).click();
   await expect(f.locator('[data-say]')).toContainText('300 turned into 44');
   await f.getByRole('button', { name: '9 bits' }).click();
   await expect(f.locator('[data-say]')).toContainText('y gets 150');

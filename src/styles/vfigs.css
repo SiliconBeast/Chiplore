@@ -40,7 +40,8 @@
   .vf-row, .vf-bits { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .vfig .xp-fig svg { min-width: 560px; }
 }
-/* Unit 2: gates per operator, widths, signed numbers. */
+/* Unit 2: gates per operator, widths, signed numbers. A .fit drawing is laid out for the room it has. */
+.vfig .xp-fig.fit svg { min-width: 0; max-width: 640px; margin-inline: auto; }
 .vf-try.ops { gap: 6px; margin-top: 14px; }
 .vf-try.ops .vf-chip[aria-pressed="true"] { border-color: var(--accent); color: var(--link); }
 .vf-dots { display: block; width: 100%; margin-top: 16px; }
