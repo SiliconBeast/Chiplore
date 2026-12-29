@@ -1,0 +1,99 @@
+---
+title: How wide is the answer?
+topic: "Verilog expression bit width and lost carry"
+course: verilog
+unit: 2
+order: 2
+minutes: 13
+level: Beginner
+skill: Expression widths
+art: chip
+summary: The average of 200 and 100 is 22, if you let Verilog pick the width. Learn the two-step rule it uses, and where the ninth bit goes.
+next:
+  title: Signed numbers
+  href: /learn/verilog/signed-numbers/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+Two bytes, 200 and 100. You want the average.
+
+```verilog
+assign avg = (a + b) >> 1;     // 22
+assign avg = (a + b) / 2;      // 150
+```
+
+Halving is halving. These two lines should be the same, and one of them is wrong by 128. The simulator won't say a word, because both are perfectly good Verilog.
+
+The sum is 300, and that needs nine bits. The first line works it out in eight, so the top bit falls off before the shift ever sees it. The second line gets away with it, for a reason that has nothing to do with division.
+
+## Up, then down
+
+Verilog settles the width of every step before it does any sums, and it goes over the expression twice.
+
+**First, up from the bottom.** Every signal has the width you declared. A literal has the size you wrote, or 32 bits if you didn't write one. For `+ - * / % & | ^`, the result is as wide as the **wider of the two sides**. There's no extra bit for a carry, and no double width for a product.
+
+**Then, down from the top.** The widest thing in the expression wins, and what you're assigning *to* counts as well. That width goes back down, and every operand is stretched to it before anything is worked out.[^1]
+
+<VerilogFig fig="widths" title="Sizes go up, the widest comes down" prompt="Go through the three steps. Then make y wider, or try another expression." />
+
+With `>> 1`, nothing is wider than 8 bits: not `a`, not `b`, not `y`. The `1` is 32 bits wide, but it only says how far to shift, so it doesn't get a vote. With `/ 2` it does. That bare `2` is 32 bits wide, so the whole line is done in 32 bits, and there's plenty of room for 300.
+
+So the second line works by luck. Tidy it up to `8'd2`, and it breaks.
+
+## Where the width can't get through
+
+Some places keep their inside to themselves. In the figure they're the amber bars.
+
+| Where | What happens |
+| --- | --- |
+| Inside `{ }` | each piece keeps its own width |
+| The right side of a shift | only sets the distance |
+| The two sides of a comparison | they agree with each other, and ignore everything outside |
+| Both sides of `&&` and `\|\|`, and the condition of `? :` | each on its own |
+
+Comparisons cause the most trouble. In `(a + b) > 8'd255`, the widest thing on either side is 8 bits. The sum can't be more than 255, so the answer is always 0. Write `255` with no size, and it works, by the same luck as before.
+
+`~` has the opposite problem. It suffers from too much width. If `a` is 200, `~a` ought to be 55. But in `~a == 55`, the bare 55 makes it a 32-bit comparison. `a` gets 24 zeros on top, `~` turns them into ones, and the result is about four billion. Not equal.
+
+## Getting it right
+
+Don't rely on luck. Make the ninth bit yourself:
+
+```verilog
+wire [8:0] sum = a + b;                 // 9 bits on the left: enough
+assign avg = sum >> 1;
+
+assign avg = ({1'b0, a} + b) >> 1;      // or widen one side, and the other follows
+```
+
+The first is easier to read. The rest is a matter of knowing how much room you need: adding two N-bit numbers takes N + 1 bits, and multiplying them takes 2N.
+
+<VerilogLab lab="average" skill="Expression widths" />
+
+<Note term="Throwing bits away on purpose">{'count <= count + 1'} is a 32-bit sum squeezed into a 4-bit register, and it's fine. 15 + 1 rolls over to 0, which is what a counter should do.</Note>
+
+<InSilicon>
+This exact bug sat in Java's own library for years. Its binary search found the middle with `(low + high) / 2`, and in an array of a billion elements or more the sum didn't fit in a signed 32-bit number.[^2] There the program crashed, somebody noticed, and it got a patch. In hardware you find out from a chip that has already been made. That's why linters check widths. Verilator, for one, reports a value that's cut to fit something narrower.[^3]
+</InSilicon>
+
+<Quiz
+  skill="Expression widths"
+  question="a and b are 8 bits, y is 16 bits. How many bits is the product worked out in?  assign y = a * b;"
+  options={[
+    '8, because that\'s the wider of a and b',
+    '16, because y is part of the expression too',
+    '32, because multiplication always is',
+    '17, to leave room for a carry',
+  ]}
+  answer={1}
+  right="Right. The left side counts, so a and b are stretched to 16 bits first, and any product of two bytes fits."
+  wrong="Go up, then down. What's the widest thing on the line, counting the left side?"
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 11.6 (expression bit lengths). Table 11-21 lists every operator. Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: Joshua Bloch, "Extra, Extra - Read All About It: Nearly All Binary Searches and Mergesorts are Broken", Google Research blog, 2006. [Link](https://research.google/blog/extra-extra-read-all-about-it-nearly-all-binary-searches-and-mergesorts-are-broken/)
+[^3]: Verilator documentation, "Errors and Warnings", WIDTH and WIDTHTRUNC. [Link](https://verilator.org/guide/latest/warnings.html)

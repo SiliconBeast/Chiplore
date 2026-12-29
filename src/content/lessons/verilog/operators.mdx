@@ -1,0 +1,127 @@
+---
+title: Every operator, and what it builds
+topic: "Verilog operators and precedence"
+course: verilog
+unit: 2
+order: 1
+minutes: 14
+level: Beginner
+skill: Operators
+art: gate
+summary: One symbol can cost nothing or three thousand gates. Meet all of Verilog's operators by what they turn into, and the brackets you'll regret leaving out.
+next:
+  title: How wide is the answer?
+  href: /learn/verilog/widths/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+In C, `a + b` and `a / b` are both one line, and you can forget which one is slow. In Verilog they're both one line too. At 32 bits the first is about 170 gates. The second is over 3,000, stacked so deep that a signal has to pass through a thousand of them, one after another.
+
+An operator in Verilog isn't something that happens. It's something that gets built. So the best way to learn the list is by what each one costs.
+
+<VerilogFig fig="cost" title="One symbol, how many gates?" prompt="Pick an operator, then make the numbers wider. Which ones get out of hand?" />
+
+Those counts come from Yosys, a real synthesis tool, given one operator and nothing else. A square is one simple gate. The second number is the longest chain a signal has to go through, and that's what limits your clock. A tool that's been told to hurry will spend more gates to make the chain shorter.
+
+## One gate for each bit
+
+`~ & | ^` work on each bit by itself. Bit 3 of the answer only looks at bit 3 of the inputs. `~^` is XNOR, for when you want "these are the same".
+
+`s ? a : b` belongs here too. If `s` is true you get `a`, otherwise `b`. In C it picks which side to work out. Here both sides are built and always running, and a row of switches picks which one you see.
+
+## Many bits in, one bit out
+
+Put `&`, `|` or `^` in front of a single value, and it runs along the bits:
+
+| You write | It asks |
+| --- | --- |
+| `&a` | are they all 1? |
+| `\|a` | is any of them 1? |
+| `^a` | is an odd number of them 1? |
+
+They're called **reductions**. The last one is a parity bit, in one character.
+
+Then there are the ones that think in true and false: `!`, `&&` and `||`. To them a number is true if any bit is 1. The answer is a single bit.
+
+It's easy to mix these up with their one-character cousins, because for one-bit signals they agree. For wider ones they don't:
+
+- `2 && 1` is 1, since both are true. `2 & 1` is 0, since they have no bit in common.
+- `!8'd2` is 0. `~8'd2` is 253.
+
+Use `!`, `&&` and `||` in conditions, and the others on data.
+
+## Comparing
+
+`== != < <= > >=` all give one bit. `==` and `!=` give `x` if an unknown bit gets in the way, and [an `if` treats that as false](/Chiplore/learn/verilog/four-values/). `===` and `!==` compare `x` and `z` like any other value, and belong in tests.
+
+One that looks fine and isn't:
+
+```verilog
+if (3 < n < 8)        // always true
+if (3 < n && n < 8)   // what you meant
+```
+
+`3 < n` gives 0 or 1, and either one is less than 8.
+
+## Arithmetic and shifts
+
+`+` and `-` are a chain of adders. `*` is a pile of them. `/` and `%` are long division, laid out all at once as a slab of logic. There's also `**` for powers, which synthesis tools mostly accept only when the answer is a constant.
+
+A shift by a fixed amount is free, because it's only wires. `a << 3` multiplies by 8 and costs nothing. A shift by a *signal* needs real hardware, because the distance can change.
+
+So if you want to divide by 8, write `a >> 3`. If you wrote `a / 8`, with an unsigned `a`, any decent tool does the same thing for you. If you wrote `a / b`, it can't, and you should ask whether you really need the answer in a single clock.
+
+## The order they go in
+
+Most of it is what you'd guess, tightest first:
+
+| | |
+| --- | --- |
+| `! ~` and reductions | tightest |
+| `**` | |
+| `* / %` | |
+| `+ -` | |
+| `<< >> <<< >>>` | |
+| `< <= > >=` | |
+| `== != === !==` | |
+| `&` | |
+| `^ ~^` | |
+| `\|` | |
+| `&&` | |
+| `\|\|` | |
+| `? :` | loosest |
+
+The trap is in the middle. `==` goes **before** `&`. So this line
+
+```verilog
+status & 4'b0011 == 4'b0011
+```
+
+compares the two constants, gets 1, and ANDs that with `status`. You wanted to know whether the two lowest bits are both set, and you got bit 0.[^1] C made the same choice, and C programmers still trip on it. Put brackets around it and don't think about it again.
+
+<VerilogLab lab="sensors" skill="Operators" />
+
+<InSilicon>
+Division costs so much that you can buy processors without it. RISC-V has an extension called Zmmul that includes multiplication and leaves division out. Its authors say why: for many microcontrollers, divisions are too rare to pay for a divider.[^2] When a chip does have one, it usually isn't the slab from the figure. It's a small circuit that finds a few bits of the answer per clock and takes many clocks to finish.
+</InSilicon>
+
+<Quiz
+  skill="Operators"
+  question="irq is 8 bits wide. You want one bit that's 1 when any interrupt is waiting. Which one works?"
+  options={[
+    '~irq',
+    '&irq',
+    '|irq',
+    'irq & 1',
+  ]}
+  answer={2}
+  right="Right. The OR reduction is 1 if at least one bit is. irq != 0 builds the same thing."
+  wrong="You need eight bits to become one, and one 1 has to be enough."
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 11.3.2 (operator precedence) and clause 11.4 (what each operator does). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: The RISC-V Instruction Set Manual, Volume I, chapter on the "Zmmul" extension, CC BY 4.0. [Link](https://github.com/riscv/riscv-isa-manual/blob/main/src/unpriv/zmmul.adoc)

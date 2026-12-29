@@ -1,0 +1,100 @@
+---
+title: Signed numbers
+topic: "Verilog signed arithmetic, $signed and >>>"
+course: verilog
+unit: 2
+order: 3
+minutes: 13
+level: Beginner
+skill: Signed arithmetic
+art: gate
+summary: The same bits can be 13 or −3, and one unsigned number is enough to change Verilog's mind about all the others. Learn when it happens and how to stop it.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+A thermostat works all summer. In January the temperature drops to −20, and the heating stays off. The code says `temp < 8'd5`, and `temp` is declared `signed`. As far as Verilog is concerned, −20 is not less than 5.
+
+## Same bits, two readings
+
+The four bits `1101` are 13 if every bit counts up: 8 + 4 + 1. They're −3 if the top bit counts *down*: −8 + 4 + 1. That second reading is two's complement, and [Binary numbers](/Chiplore/learn/digital-logic/binary-numbers/) explains why it's such a good trick. The wires don't know which one you meant. Neither does an adder, which gives the same bits either way.
+
+But some circuits have to know:
+
+- **Comparing.** Is `1101` more or less than `0010`?
+- **Stretching.** Going to 8 bits, is it `0000_1101` or `1111_1101`?
+- **Shifting right.** What comes in from the left?
+- **Multiplying** into a wider answer, and **dividing**.
+
+For those, Verilog goes by how you declared things. `reg signed [7:0] temp` is read as signed. Without the word, everything is unsigned, except `integer` and bare decimal numbers like `5`, which are signed.
+
+## One spoils the lot
+
+Here's the rule that broke the thermostat. In an expression, **if any operand is unsigned, all of them are treated as unsigned**.[^1]
+
+<VerilogFig fig="signed" title="Where does the operator think they are?" prompt="a is −3 and b is 2, but only a is signed. Watch where a lands. Then make b signed." />
+
+It isn't that the unsigned one gets converted. It's the other way round: the signed one loses its sign. −3 becomes 13 without a single bit changing, and the comparison goes the wrong way.
+
+`8'd5` is unsigned. A size and a base with no `s` always is. That's why the same line works with a bare `5` and breaks when somebody tidies it up. To give a signed constant a size, put an `s` before the base: `8'sd5`.
+
+Some things are unsigned whatever they came from, and these catch people who know the rule:
+
+| Expression | Signed? |
+| --- | --- |
+| `temp`, declared signed | yes |
+| `temp[7:0]`, every bit of it | no: any slice is unsigned |
+| `{temp}`, or any `{ }` | no |
+| `temp < 5`, the answer to a comparison | no |
+| `8'd5` | no |
+| `5` and `8'sd5` | yes |
+
+Like width, this doesn't leak through everywhere. A comparison settles it between its own two sides, and in a shift the distance has no say.
+
+## Shifting right
+
+`>>` always brings in zeros. `>>>` brings in copies of the top bit, **if** the value is signed. On an unsigned value it does the same as `>>`, and says nothing about it.
+
+So −20 `>>>` 1 is −10. With `>>` it's 118, because the sign bit has turned into a 0.
+
+One surprise is left. `-7 / 2` is −3, and `-7 >>> 1` is −4. Division rounds towards zero, and the shift rounds down. For positive numbers they agree, which is how this one gets past a test that never goes below zero.
+
+## Mixing them properly
+
+Sometimes you do have one of each: a signed temperature, and an unsigned correction from 0 to 15. `$signed( )` changes how a value is read, without changing its bits. That's not quite enough here. A 4-bit 15 is `1111`, and read as signed, that's −1.
+
+Give it a zero on top first, so there's a sign bit and it says "positive":
+
+```verilog
+assign fixed = temp + $signed({1'b0, trim});
+```
+
+You'll see that line, with its odd-looking zero, in nearly every design that does signed maths.
+
+<VerilogLab lab="frost" skill="Signed arithmetic" />
+
+<Note term="$unsigned">The other direction. It reads the bits as unsigned, so $unsigned of an 8-bit −1 is 255. You need it less often, because Verilog does it to you for free.</Note>
+
+<InSilicon>
+lowRISC's style guide spells this trap out, with an example much like the thermostat. An 8-bit −128 plus a one-bit increment comes out as 129, because the increment was unsigned. The guide asks for the conversion to be written out, so that the tools have no signed-to-unsigned warnings left to give.[^2] It's a good rule for a test bench as well. If all your test values are positive, a design with every sign wrong will pass.
+</InSilicon>
+
+<Quiz
+  skill="Signed arithmetic"
+  question="t is reg signed [7:0] and holds −4. Which of these is true in Verilog?"
+  options={[
+    't[7:0] < 0',
+    't < 8\'d0',
+    't < 0',
+    '{t} < 0',
+  ]}
+  answer={2}
+  right="Right. t is signed and so is a bare 0, so −4 is read as −4. In the other three, something is unsigned, and nothing unsigned is below zero."
+  wrong="Look for anything unsigned on the line: a slice, braces, or a sized literal with no s."
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 11.8 (signed expressions) and clause 11.4.10 (shifts). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: lowRISC, "Verilog Coding Style Guide", under signed arithmetic, CC BY 4.0. [Link](https://github.com/lowRISC/style-guides/blob/master/VerilogCodingStyle.md)

@@ -692,6 +692,66 @@ export const cards = {
       why: 'The order is all it has to go on. Named connections don\'t care where a port is in the list.',
     },
   ],
+  'operators': [
+    {
+      q: 'What does status & 4\'b0011 == 4\'b0011 work out first?',
+      options: ['The &', 'The ==', 'Left to right, so the &', 'It\'s an error without brackets'],
+      answer: 1,
+      why: '== binds tighter than &, in Verilog as in C. The two constants are compared first, so you end up with bit 0 of status.',
+    },
+    {
+      q: 'Which of these takes no gates: a << 3, a << b, or a + 1?',
+      options: ['a << 3', 'a << b', 'a + 1', 'All of them take some'],
+      answer: 0,
+      why: 'A shift by a fixed amount only says which wire goes where. When the distance can change, it takes switches.',
+    },
+    {
+      q: 'What is !8\'d4?',
+      options: ['8\'d251', '1\'b0', '1\'b1', '8\'d0, eight bits wide'],
+      answer: 1,
+      why: '! asks whether the whole value is zero. 4 isn\'t, so the answer is a single 0. It\'s ~ that flips every bit.',
+    },
+  ],
+  'expression-widths': [
+    {
+      q: 'a and b are 8 bits, y is 9 bits. Does assign y = a + b; keep the carry?',
+      options: ['Yes, because y counts towards the width', 'No, a + b is 8 bits', 'Only if you write {a + b}', 'Only for signed numbers'],
+      answer: 0,
+      why: 'The left side takes part in picking the width, so both sides are stretched to 9 bits before the sum.',
+    },
+    {
+      q: 'a and b are 8 bits, y is 9 bits. What about assign y = {a + b}; ?',
+      options: ['The carry is kept', 'The carry is lost', 'It\'s an error', 'y becomes x'],
+      answer: 1,
+      why: 'Braces keep their inside to themselves. In there the sum is 8 bits wide, and the ninth bit of y gets a 0.',
+    },
+    {
+      q: 'How many bits does the product of two 8-bit numbers need?',
+      options: ['8', '9', '16', '32'],
+      answer: 2,
+      why: '255 times 255 is 65,025, which takes 16 bits. A product needs as many bits as both sides together.',
+    },
+  ],
+  'signed-arithmetic': [
+    {
+      q: 's is signed and holds -1. u is unsigned and holds 1. What is s < u?',
+      options: ['True', 'False', 'x', 'An error'],
+      answer: 1,
+      why: 'One unsigned side makes both unsigned, so -1 is read as the largest number there is.',
+    },
+    {
+      q: 't is signed [7:0]. Is t[7:0] signed?',
+      options: ['Yes, it has every bit of t', 'No, any slice is unsigned', 'Only if the top bit is 1', 'Only in a comparison'],
+      answer: 1,
+      why: 'A part-select is always unsigned, even when it takes the whole thing.',
+    },
+    {
+      q: 'What does >>> bring in from the left of an unsigned value?',
+      options: ['Zeros', 'Ones', 'Copies of the top bit', 'x'],
+      answer: 0,
+      why: 'It only copies the top bit when the value is signed. Otherwise it\'s the same as >>.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */
