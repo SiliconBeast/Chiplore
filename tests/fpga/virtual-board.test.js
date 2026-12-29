@@ -97,3 +97,21 @@ test('every pin of the Tang Nano board is one the chip has', () => {
   assert.equal(QN88P.length, 71);
   for (const r of [BOARDS.tangnano9k.clock, ...BOARDS.tangnano9k.resources]) assert.ok(QN88P.includes(r.loc), r.loc);
 });
+
+test('names from the files are safe to put on the page, for both boards', () => {
+  const bad = '<img/src="x"onerror=alert(1)>';
+  for (const board of [BOARDS.icebreaker, BOARDS.tangnano9k]) {
+    const line = board.family === 'ice40' ? `set_io ${bad} 11` : `IO_LOC "${bad.replaceAll('"', "'")}" 10;`;
+    for (const got of [readPins(board, line, ['led']), readPins(board, '', [bad])]) {
+      assert.equal(got.ok, false);
+      assert.doesNotMatch(got.why, /<img/);
+    }
+  }
+});
+
+test('a bus keeps the numbers it was declared with', () => {
+  const p = (more) => wires([{ name: 'led', direction: 'output', width: 2, ...more }]);
+  assert.deepEqual(p({}), ['led[0]', 'led[1]']);
+  assert.deepEqual(p({ offset: 1 }), ['led[1]', 'led[2]']);
+  assert.deepEqual(p({ upto: true }), ['led[1]', 'led[0]'], 'lowest bit first');
+});

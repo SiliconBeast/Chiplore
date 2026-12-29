@@ -32,8 +32,8 @@ test('sixteen bits', () => {
       passes(lookup, q, q.want);
       fails(lookup, q, q.want + 1); fails(lookup, q, q.want - 1);
       if (q.kind === 'count' && Math.ceil(q.n / 4) !== q.want) fails(lookup, q, Math.ceil(q.n / 4), /combine/);
-      if (q.kind === 'pack') fails(lookup, q, q.per === 1 ? 2 * q.want : q.want / 2, q.per === 1 ? /share/ : /cell|table/);
-      blank(lookup, q, NaN);
+      if (q.kind === 'pack') fails(lookup, q, q.per === 1 ? 2 * q.want : q.want / 2, q.per === 1 ? /share|nothing else/ : /cell|table/);
+      blank(lookup, q, NaN); blank(lookup, q, -3); blank(lookup, q, 2.5);
     }
   });
 });

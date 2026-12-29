@@ -95,12 +95,15 @@ const short = (p) => `LED ${p.id.slice(3)}`;
 
 export const makers = () => [simple, bus, repair];
 
-const quote = (word, text) => `<code class="said">${word}: ${text.replace(/</g, '&lt;')}</code>`;
+const clean = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+/** A result with every name in it safe to put on the page. The names come out of files people typed. */
+export const safe = (got) => Object.fromEntries(Object.entries(got).map(([k, v]) => [k, typeof v === 'string' ? clean(v) : k === 'stray' ? v.map(clean) : v]));
+const quote = (word, text) => `<code class="said">${word}: ${clean(text)}</code>`;
 /** @param {string} text  the file as it stands */
 export function check(q, text) {
   if (text.trim() === q.given.trim() && q.kind !== 'repair') return { ok: false, blank: true, say: 'Nothing new in the file yet. Add a line under the first one.' };
   const got = runPcf(text, q.ports);
-  if (got.error) return { ok: false, line: got.line, say: got.kind === 'taken' ? EXPLAIN.taken(got, q) : `${got.kind === 'missing' && got.warnings.length ? quote('Warning', got.warnings[0]) : ''}${quote('ERROR', got.error)}${EXPLAIN[got.kind](got, q)}` };
+  if (got.error) return { ok: false, line: got.line, say: got.kind === 'taken' ? EXPLAIN.taken(safe(got), q) : `${got.kind === 'missing' && got.warnings.length ? quote('Warning', got.warnings[0]) : ''}${quote('ERROR', got.error)}${EXPLAIN[got.kind](safe(got), q)}` };
   const off = q.ports.filter((p) => got.map[p] !== q.want[p]);
   if (off.length) {
     const p = off[0], there = q.board.find((b) => b.loc === got.map[p]);
@@ -122,7 +125,7 @@ const EXPLAIN = {
   taken: ({ port, other, pin }) => `nextpnr won't do that. <b>${other}</b> and <b>${port}</b> are both on pin ${pin}, and a pin is one piece of metal.`,
 };
 /** What went wrong, in plain words, for a result of runPcf(). */
-export const explainPcf = (got, q) => EXPLAIN[got.kind](got, q);
+export const explainPcf = (got, q) => EXPLAIN[got.kind](safe(got), q);
 const RIGHT = {
   simple: (q) => `That's a whole pin file. ${q.note ? 'One thing to know about that LED: it lights when the pin is <b>0</b>. The pin file can\'t change that, so your Verilog has to.' : 'Three wires leave the chip, and each one has a pin.'}`,
   bus: () => 'One line per wire. Mix up two of them and the build still passes, but your counter counts in a very odd order.',

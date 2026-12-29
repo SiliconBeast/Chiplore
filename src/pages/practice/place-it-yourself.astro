@@ -73,7 +73,9 @@ import Drill from '../../components/drills/Drill.astro';
     svg.innerHTML = out.join('');
     if (back) svg.querySelector<SVGGElement>(`[data-cell="${back}"]`)?.focus({ preventScroll: true });
   }
+  const done = () => document.querySelector<HTMLElement>('[data-drill]')!.dataset.state === 'right';
   function move(id: string, to: [number, number]) {
+    if (done()) return false;
     const no = refuse(q, id, to, at);
     note.textContent = no ?? '';
     if (no) return false;
@@ -87,10 +89,11 @@ import Drill from '../../components/drills/Drill.astro';
   let from: { id: string; x: number; y: number; was: boolean } | null = null;
   svg.addEventListener('pointerdown', (e) => {
     const id = (e.target as Element).closest<SVGGElement>('.cell.move')?.dataset.cell;
-    if (!id) return;
+    if (!id || done()) return;
     from = { id, x: e.clientX, y: e.clientY, was: held === id };
-    held = id; draw();
-    svg.querySelector<SVGGElement>(`[data-cell="${id}"]`)?.focus({ preventScroll: true });
+    held = id;
+    // Mark it without drawing again: a finger's touch goes to the element it landed on, so that has to stay.
+    svg.querySelectorAll<SVGGElement>('.cell.move').forEach((g) => { const on = g.dataset.cell === id; g.classList.toggle('on', on); g.setAttribute('aria-pressed', String(on)); if (on) g.focus({ preventScroll: true }); });
     e.preventDefault();
   });
   window.addEventListener('pointerup', (e) => {
@@ -101,6 +104,8 @@ import Drill from '../../components/drills/Drill.astro';
     held = null;
     if (!spot || (spot[0] === at[id][0] && spot[1] === at[id][1]) || !move(id, spot)) draw();
   });
+  // A finger on a cell drags the cell. Anywhere else on the chip it scrolls the page.
+  svg.addEventListener('touchstart', (e) => { if ((e.target as Element).closest('.cell.move') && e.cancelable) e.preventDefault(); }, { passive: false });
   window.addEventListener('pointercancel', () => { from = null; });
   svg.addEventListener('click', (e) => {
     const t = (e.target as Element).closest<SVGRectElement>('.tile');
@@ -109,7 +114,7 @@ import Drill from '../../components/drills/Drill.astro';
   });
   svg.addEventListener('keydown', (e) => {
     const id = (e.target as Element).closest<SVGGElement>('.cell.move')?.dataset.cell, d = ({ ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] } as Record<string, number[]>)[e.key];
-    if (!id) return;
+    if (!id || done()) return;
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); held = held === id ? null : id; draw(); }
     if (!d) return;
     e.preventDefault();

@@ -26,9 +26,9 @@ You press Build, a lot of text scrolls past, and a file comes out. As long as it
 | **Yosys** | your Verilog | which lookup tables and flip-flops it takes | a list of cells and wires |
 | **nextpnr** | that list, and the pin file | where on the chip each cell goes, and which wires join them | a finished layout |
 | **icepack** | the layout | nothing, it only repacks | the bits, as one file |
-| **openFPGALoader** | the bits | nothing | the chip, over USB |
+| **openFPGALoader** | the bits | nothing | the board, over USB: a flash chip next to the FPGA, or the FPGA itself |
 
-Those are the names for the iCE40. Other chips have their own version of the third one, and on the Tang Nano 9K it's `gowin_pack`. The jobs stay the same whoever makes the chip.
+Those are the names for the iCE40. Other chips have their own version of the third one, and for the Gowin chip on the Tang Nano 9K, one of our two boards, it's `gowin_pack`. The jobs stay the same whoever makes the chip.
 
 ## Follow a signal all the way
 

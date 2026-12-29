@@ -87,7 +87,7 @@ Build the rest:
 
 - On a clock where `tick` is 1, `left` goes down by one, unless it's already 0.
 - On a clock where `add` is 1, `left` goes up by five. It never goes above **60**.
-- When both come on the same clock, both count: 8 becomes 12. At 0 there's nothing to take away, so 0 becomes 5.
+- When both come on the same clock, both count: 8 becomes 12. At 0 there's nothing to take away, so 0 becomes 5. The limit comes last, so at 60 the two together leave 60.
 - `ring` is 1 for exactly one clock: the first one where `left` shows 0 because the time ran out. Reset doesn't ring.
 
 There's one more rule, and the grader checks it. **Every flip-flop runs on `clk`.** No `posedge tick`.

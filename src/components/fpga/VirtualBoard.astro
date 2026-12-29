@@ -193,7 +193,7 @@ const uid = `vb-${Math.random().toString(36).slice(2, 8)}`;
     /** Put the design on the board and switch it on. */
     function start() {
       loop.stop();
-      if (!on) { vb = null; light({}); tell('Unplugged. An iCE40 or a Gowin chip forgets its switches when the power goes. On a real board a small flash chip gives them back.'); return; }
+      if (!on) { vb = null; light({}); tell(id === 'icebreaker' ? 'Unplugged. The iCE40 forgets its switches when the power goes. On a real board a small flash chip gives them back.' : 'Unplugged. The Gowin chip forgets its switches when the power goes. It only gets them back if you saved the design in its own flash as well.'); return; }
       try { vb = new VirtualBoard((BOARDS as any)[id], design, map); } catch (e: any) { stop(e?.message ?? 'The simulation stopped.'); return; }
       since = 200;
       loop.start();

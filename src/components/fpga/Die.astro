@@ -5,7 +5,7 @@ import './die.css';
 ---
 <div class="die" data-die>
   <div class="die-map">
-    <svg data-map tabindex="0" role="img" aria-label="" preserveAspectRatio="xMidYMid meet"></svg>
+    <svg data-map tabindex="0" role="application" aria-label="" preserveAspectRatio="xMidYMid meet"></svg>
   </div>
   <div class="die-side">
     <div class="die-btns">
@@ -13,6 +13,7 @@ import './die.css';
       <button type="button" class="btn sm" data-slow aria-pressed="false">Slowest path</button>
     </div>
     <p class="die-at caps" data-at></p>
+    <p class="sr-only" aria-live="polite" data-read></p>
     <ol class="die-cells" data-cells></ol>
     <p class="die-note" data-note aria-live="polite"></p>
     <p class="die-key" data-key></p>

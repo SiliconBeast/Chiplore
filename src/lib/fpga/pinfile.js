@@ -1,12 +1,12 @@
 // Pin files for both boards, read the way each board's nextpnr reads them. tests/fpga/virtual-board.test.js holds
 // the Gowin half against the real tool; tests/drills/messages.test.js does it for the iCE40 half.
-import { explainPcf, runPcf } from '../drills/pins.js';
+import { explainPcf, runPcf, safe } from '../drills/pins.js';
 
 /** The legs of the GW1NR-9C you can use, in the package on the Tang Nano 9K. The other numbers are power, ground and memory. */
 export const QN88P = [[3, 11], [13, 20], [25, 42], [47, 57], [59, 63], [68, 77], [79, 88]].flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i)));
 
-/** One name per wire: led, or led[0], led[1]... for a bus. */
-export const wires = (ports) => ports.flatMap((p) => (p.width > 1 ? Array.from({ length: p.width }, (_, i) => `${p.name}[${i}]`) : [p.name]));
+/** One name per wire, lowest bit first: led, or led[0], led[1]... for a bus. [2:1] starts at 1, and in [0:2] the last one is the lowest bit. */
+export const wires = (ports) => ports.flatMap((p) => (p.width > 1 || p.offset || p.upto ? Array.from({ length: p.width }, (_, i) => `${p.name}[${(p.offset ?? 0) + (p.upto ? p.width - 1 - i : i)}]`) : [p.name]));
 
 /** A .cst file. Same shape of answer as runPcf(). A line it can't read is only a warning, and then the pin is missing. */
 export function runCst(text, ports) {
@@ -41,5 +41,5 @@ const CST = {
 export function readPins(board, text, ports) {
   const ice = board.family === 'ice40', got = ice ? runPcf(text, ports) : runCst(text, ports);
   if (!got.error) return { ok: true, map: got.map };
-  return { ok: false, map: got.map, error: got.error, line: got.line, why: ice ? explainPcf(got) : CST[got.kind](got) };
+  return { ok: false, map: got.map, error: got.error, line: got.line, why: ice ? explainPcf(got) : CST[got.kind](safe(got)) };
 }

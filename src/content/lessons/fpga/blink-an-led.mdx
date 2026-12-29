@@ -50,7 +50,7 @@ module blink #(parameter HALF = 6_000_000) (
 endmodule
 ```
 
-It says `HALF - 1` because counting from 0 to 5,999,999 takes six million ticks. With `HALF` there instead, the light would be one tick slow. You'd never see it here. You would in a clock that has to keep time for a year.
+It says `HALF - 1` because counting from 0 to 5,999,999 takes six million ticks. With `HALF` there instead, the light would be one tick slow. You'd never see it here. In a counter that has to be exact, it's a bug.
 
 There's a reason `HALF` is a parameter, too. In a simulator, one second of blinking is 12 million clocks. Set `HALF` to 5 for the test and you can check the same code in ten.
 

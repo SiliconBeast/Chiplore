@@ -162,7 +162,8 @@ function slowest(report, where) {
     return { kind: s.type, ns: s.delay, x: spot.x, y: spot.y, cell: s.to.cell, port: s.to.port, net: s.net ? plainName(s.net) : null, line: line(s.sources?.join('|')) };
   });
   const routing = steps.filter((s) => s.kind === 'routing').reduce((n, s) => n + s.ns, 0), ns = steps.reduce((n, s) => n + s.ns, 0);
-  return { mhz: achieved, clock: plainName(clock), ns, routing, logic: ns - routing, steps };
+  const half = crit.from.split(' ')[0] !== crit.to.split(' ')[0]; // from a rising edge to a falling one, or back
+  return { mhz: achieved, clock: plainName(clock), ns, routing, logic: ns - routing, steps, ...(half && { half }) };
 }
 
 /** A few words on how full the chip is. */

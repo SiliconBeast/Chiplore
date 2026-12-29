@@ -78,14 +78,14 @@ export function check(q, got) {
     const n = q.bits.findIndex((b, i) => b !== q.tables[got][i]);
     return { ok: false, say: `They part ways at row ${n}. With ${say(n)} that one gives ${q.tables[got][n]}, and the table holds ${q.bits[n]}.` };
   }
-  if (Number.isNaN(got)) return { ok: false, blank: true, say: 'Type a whole number.' };
+  if (!Number.isInteger(got) || got < 1) return { ok: false, blank: true, say: 'Type a whole number, 1 or more.' };
   if (q.kind === 'count') {
     if (got === q.want) return { ok: true, say: `${q.want}. ${q.n - 1} wires have to go and each table gets rid of three, so it's ${q.n - 1} ÷ 3, rounded up. Yosys gets there too, for this size.` };
     if (got === Math.ceil(q.n / 4)) return { ok: false, say: 'That\'s enough to take in every wire. But now you have several answers, and something still has to combine those into one.' };
     return { ok: false, say: got < q.want ? `Too few. ${got} tables with 4 inputs each can bring ${q.n} wires down to ${Math.max(2, q.n - 3 * got)}, not to 1.` : 'It works with fewer. Fill all four inputs of a table before you start another one, and feed the answers of the first tables into the later ones.' };
   }
   if (got === q.want) return { ok: true, say: `${q.want}. ${q.why}` };
-  if (got === 2 * q.want && q.per === 1) return { ok: false, say: 'You counted the logic and the flip-flops separately. A cell has one of each, and here they can share.' };
-  if (2 * got === q.want) return { ok: false, say: q.id === 'after' ? 'Follow one bit. It goes through the flip-flop first and the XOR second. In a cell, which of the two comes first?' : 'Count the inputs of one bit. A table only has four.' };
+  if (got === 2 * q.want && q.per === 1) return { ok: false, say: q.id === 'plain' ? 'There\'s no logic here at all. Each bit is a flip-flop and nothing else.' : 'You counted the logic and the flip-flops separately. A cell has one of each, and here they can share.' };
+  if (2 * got === q.want) return { ok: false, say: q.id === 'after' ? 'Follow one bit. It goes through the flip-flop first and the XOR second. In a cell, which of the two comes first?' : q.per === 1 ? 'A cell has only one flip-flop, so two bits can\'t live in the same one.' : 'Count the inputs of one bit. A table only has four.' };
   return { ok: false, say: `Not quite. There are ${q.w} bits, and they're all alike. How many cells does one of them take?` };
 }

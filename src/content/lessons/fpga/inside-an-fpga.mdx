@@ -58,7 +58,7 @@ What you will miss is time. Every table a signal goes through adds delay, and so
 
 ## The logic cell
 
-A circuit with no memory of its own isn't much use, so each LUT comes with a **flip-flop** right behind it. The pair is called a **logic cell**. On the iCE40 there's a third part in the cell, a bit of fast carry logic that lets a row of cells add numbers without going through the ordinary wires.[^1]
+A circuit with no memory of its own isn't much use, so each LUT comes with a **flip-flop** right behind it. The pair is called a **logic cell**. On the iCE40, the small Lattice FPGA you'll see on this page, there's a third part in the cell: a bit of fast carry logic that lets a row of cells add numbers without going through the ordinary wires.[^1]
 
 One of the stored bits decides what the cell gives you: the table's output directly, or the same thing after the flip-flop. That one detail explains a lot of what you'll see in reports:
 

@@ -1,7 +1,6 @@
 // The FPGA course: its figures work by hand and from the keyboard, and the board page shows where a design landed.
-import { test, expect } from './helpers.js';
+import { test, expect, setCode } from './helpers.js';
 import { LABS } from '../src/data/blink-labs.js';
-import { setCode } from './helpers.js';
 
 const lessons = ['inside-an-fpga', 'from-verilog-to-bits', 'blink-an-led', 'clock-enables'];
 for (const width of [1280, 320]) {
@@ -70,6 +69,7 @@ test('cells move by drag and from the keyboard, and never onto a full tile', asy
   await page.goto('practice/place-it-yourself/?seed=11');
   await page.locator('.dr-opts label').nth(1).click();
   await page.locator('[data-check]').click(); await page.locator('[data-check]').click();
+  await page.locator('[data-cell="t1"]').waitFor();
   const cell = page.locator('[data-cell="t1"]'), before = await cell.getAttribute('aria-label');
   await cell.focus();
   await page.keyboard.press('ArrowRight');
@@ -90,4 +90,39 @@ test('a second clock gets its own verdict', async ({ page }) => {
 endmodule`);
   await page.locator('[data-run]').click();
   await expect(page.locator('[data-verdict]')).toContainText('more than one clock', { timeout: 60_000 });
+});
+
+test('a change while it builds makes the build out of date', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('board/');
+  await expect(page.locator('[data-pins] select').first()).toBeVisible({ timeout: 60_000 });
+  await page.locator('[data-build]').click();
+  await expect(page.locator('[data-stage="pnr"]')).toHaveAttribute('data-state', 'run', { timeout: 60_000 });
+  await page.locator('input[value="tangnano9k"]').check();
+  await expect(page.locator('[data-verdict]')).toContainText('changed something while it was building', { timeout: 120_000 });
+  await expect(page.locator('[data-landed]')).toBeHidden();
+  await expect(page.locator('[data-dl-bits]')).toBeDisabled();
+});
+
+test('names typed into the pin file stay text', async ({ page }) => {
+  await page.goto('learn/fpga/blink-an-led/');
+  const vb = page.locator('[data-virtualboard]');
+  await vb.scrollIntoViewIfNeeded();
+  await vb.locator('[data-pins]').fill('set_io clk 35\nset_io <img/src="x"onerror=window.pwn=1> 11');
+  await vb.locator('[data-load]').click();
+  await expect(vb.locator('[data-err]')).toContainText('<img');
+  expect(await page.evaluate(() => window.pwn)).toBeUndefined();
+});
+
+test('the chip map can be read tile by tile from the keyboard', async ({ page }) => {
+  await page.goto('learn/fpga/inside-an-fpga/');
+  const chip = page.locator('[data-chipview]');
+  await chip.scrollIntoViewIfNeeded();
+  await expect(chip.locator('[data-note]')).toContainText('34 cells');
+  await chip.locator('[data-zoom]').click();
+  await chip.locator('[data-map]').focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp');
+  await expect(chip.locator('[data-read]')).toContainText('Column 16, row 13');
+  const inView = await chip.locator('[data-map]').evaluate((svg) => { const [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number), b = svg.querySelector('.cursor').getBBox(); return b.x >= x - 1 && b.y >= y - 1 && b.x + b.width <= x + w + 1 && b.y + b.height <= y + h + 1; });
+  expect(inView).toBe(true);
 });

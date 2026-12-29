@@ -125,6 +125,7 @@ export const makers = () => [rerun, place, memory, report];
 /** @param {any} got  place, memory: { cell: [x, y] }. rerun: the option picked, or -1. report: a number, NaN when empty. */
 export function check(q, got) {
   if (q.kind === 'rerun') {
+    if (q.want === 2 && got === 3) return { ok: false, say: 'openFPGALoader has nothing to load. The .bin is the file you deleted, so something has to make it again first.' };
     if (got < 0) return { ok: false, blank: true, say: 'Pick one first.' };
     if (got === q.want) return { ok: true, say: `<b>${CHAIN[got]}</b>${got < 3 ? ', and then everything after it' : ''}. ${q.why}` };
     return { ok: false, say: got < q.want ? `That works, but you'd be waiting for nothing. ${FEEDS[got]}` : `${CHAIN[got]} would be working from an old file. Something before it has to run first.` };
@@ -141,5 +142,5 @@ export function check(q, got) {
   const late = paths.filter((p) => p.ns > q.period + 1e-6).sort((a, b) => b.ns - a.ns);
   if (!late.length) return { ok: true, paths, say: `Both paths make it: ${ns(paths[0].ns)} and ${ns(paths[1].ns)} ns, against ${ns(q.period)}. ${q.kind === 'place' ? 'nextpnr does this for thousands of cells at once, and starts from a random mess just like you did.' : 'Real chips have only a few columns of memory, so a design often gets built round where they are.'}` };
   const [p] = late, line = dist(got[p.path[0]], got[p.path.at(-1)]);
-  return { ok: false, paths, say: `<b>${p.path.join(' → ')}</b> takes ${ns(p.ns)} ns and the clock gives it ${ns(q.period)}. ${p.tiles > line ? `Its wires cross ${p.tiles} tiles, and the two ends are only ${line} apart. It's going the long way round.` : late.length === 1 ? 'Its wires are as direct as they can be, so the two ends have to come closer. The other path has time to spare.' : 'The other one is late too.'}` };
+  return { ok: false, paths, say: `<b>${p.path.join(' → ')}</b> takes ${ns(p.ns)} ns and the clock gives it ${ns(q.period)}. ${p.tiles > line ? `Its wires cross ${p.tiles} tiles, and the two ends are only ${line} apart. It's going the long way round.` : late.length === 1 ? `Its wires are as direct as they can be, so the two ends have to come closer. ${q.period - Math.min(...paths.map((x) => x.ns)) > 0.5 ? 'The other path has time to spare.' : 'The other path only just makes it, so there isn\'t much room.'}` : 'The other one is late too.'}` };
 }

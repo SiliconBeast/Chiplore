@@ -238,7 +238,7 @@ const WHAT = {
   const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
   const EXAMPLES = JSON.parse(root.dataset.examples!);
   const BOARDS: any[] = JSON.parse(root.dataset.boards!);
-  const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
   // ---- the design
   let file = 'counter.v';
@@ -423,7 +423,9 @@ const WHAT = {
     $('[data-landed]').hidden = !plan;
     if (plan) (die ??= mountDie($('[data-die]'))).show(plan);
   }
+  let turn = 0; // goes up with every change, so a build that started before one can tell it's out of date
   function invalidate() {
+    turn += 1;
     if (!built) return;
     showLanding(null);
     built = null;
@@ -454,6 +456,7 @@ const WHAT = {
     try {
       await loadSim();
       if (!ports.length) await readPorts();
+      const mine = turn;
       const { buildForBoard } = await import('../../fpga/build.js');
       const r = await buildForBoard({
         files, top: top ?? undefined, board, map: mapping ?? undefined, clockMode,
@@ -469,6 +472,12 @@ const WHAT = {
           } else if (e.detail) d.textContent = e.detail;
         },
       });
+      if (mine !== turn) {
+        resetFlow();
+        $('[data-verdict]').textContent = 'You changed something while it was building. Build again to load it.';
+        $('[data-verdict]').style.color = 'var(--text3)';
+        return;
+      }
       $('[data-warnings]').innerHTML = r.warnings.map((w: string) => `<p class="rule amber">${esc(w)}</p>`).join('');
       const v = $('[data-verdict]');
       if (r.ok) {

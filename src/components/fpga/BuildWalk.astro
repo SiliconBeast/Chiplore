@@ -41,8 +41,8 @@ const lines = WINK.trimEnd().split('\n');
   const ABOUT: Record<string, { lines: number[]; fn: string; code: string; cell: string }> = {
     'n[0]': { lines: [6, 8, 9, 10], fn: '~n[0]', code: 'It flips on every clock. The code says that with <code>n + 1</code>.', cell: 'Adding 1 always flips the lowest bit, so its table is just an inverter.' },
     'n[1]': { lines: [6, 8, 9, 10], fn: 'n[1] ^ n[0]', code: 'It flips when n[0] is 1. The code says that with <code>n + 1</code>.', cell: 'Its table is an XOR: flip if the bit below was 1.' },
-    'n[2]': { lines: [6, 8, 9, 10], fn: 'n[2] ^ carry', code: 'It flips when both bits below it are 1. The code says that with <code>n + 1</code>.', cell: 'Its table is an XOR with the carry coming up from n[1]. That carry has a wire of its own and never touches a lookup table.' },
-    'n[3]': { lines: [6, 8, 9, 10], fn: 'n[3] ^ carry', code: 'It flips when all three bits below it are 1. The code says that with <code>n + 1</code>.', cell: 'Its table is an XOR with the carry coming up from n[2]. That carry has a wire of its own and never touches a lookup table.' },
+    'n[2]': { lines: [6, 8, 9, 10], fn: 'n[2] ^ carry', code: 'It flips when both bits below it are 1. The code says that with <code>n + 1</code>.', cell: 'Its table is an XOR with the carry coming up from n[1]. The carry comes up on a wire of its own, and it took no lookup table to work it out.' },
+    'n[3]': { lines: [6, 8, 9, 10], fn: 'n[3] ^ carry', code: 'It flips when all three bits below it are 1. The code says that with <code>n + 1</code>.', cell: 'Its table is an XOR with the carry coming up from n[2]. The carry comes up on a wire of its own, and it took no lookup table to work it out.' },
     led: { lines: [4, 12], fn: 'n[3] & n[2]', code: 'One comparison, and no memory: whatever n is, led follows.', cell: 'Look at what Yosys did with <code>n &gt; 11</code>. The numbers above 11 are 1100 to 1111, so it\'s enough to check that the top two bits are both 1. Two inputs, one table, and no flip-flop.' },
   };
 

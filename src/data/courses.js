@@ -276,9 +276,15 @@ export const courses = [
         skills: ['UART', 'Video timing'],
         items: [
           { kind: 'lesson', title: 'A UART you can type into', minutes: 16 },
-          { kind: 'lab', title: 'Build it: a console over serial', href: '/capstones/serial-console/', minutes: 240 },
+          { kind: 'lab', title: 'Build it: the transmitter', href: '/capstones/serial-console/transmitter/', minutes: 45 },
+          { kind: 'lab', title: 'Build it: the receiver', href: '/capstones/serial-console/receiver/', minutes: 60 },
+          { kind: 'lab', title: 'Build it: reading commands', href: '/capstones/serial-console/command-parser/', minutes: 60 },
+          { kind: 'lab', title: 'Build it: a chip you can type to', href: '/capstones/serial-console/console/', minutes: 60 },
           { kind: 'lesson', title: 'Video out: sync pulses and pixels', minutes: 18 },
-          { kind: 'lab', title: 'Build it: a tiny video card', href: '/capstones/video/', minutes: 180 },
+          { kind: 'lab', title: 'Build it: sync pulses', href: '/capstones/video/sync-timing/', minutes: 40 },
+          { kind: 'lab', title: 'Build it: colour bars', href: '/capstones/video/colour-bars/', minutes: 30 },
+          { kind: 'lab', title: 'Build it: a sprite on top', href: '/capstones/video/sprite/', minutes: 45 },
+          { kind: 'lab', title: 'Build it: the whole video card', href: '/capstones/video/bouncing-chip/', minutes: 60 },
         ],
       },
       {
@@ -286,7 +292,7 @@ export const courses = [
         skills: ['Soft CPUs'],
         items: [
           { kind: 'lesson', title: 'A small soft CPU on the board', minutes: 20 },
-          { kind: 'lab', title: 'Build it: a chip around your CPU', href: '/capstones/riscv-soc/' },
+          { kind: 'lab', title: 'Build it: a chip around your CPU', href: '/capstones/riscv-soc/soc/', minutes: 60 },
         ],
       },
     ],

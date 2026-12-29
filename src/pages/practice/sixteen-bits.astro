@@ -74,7 +74,7 @@ import Drill from '../../components/drills/Drill.astro';
     },
   });
   cells.forEach((c, n) => {
-    c.addEventListener('click', () => { bits[n] ^= 1; draw(); drill.touched(); });
+    c.addEventListener('click', () => { if (document.querySelector<HTMLElement>('[data-drill]')!.dataset.state === 'right') return; bits[n] ^= 1; draw(); drill.touched(); });
     c.addEventListener('keydown', (e) => {
       const step = ({ ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 } as Record<string, number>)[e.key];
       if (!step) return;
