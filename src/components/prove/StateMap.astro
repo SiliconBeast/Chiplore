@@ -1,0 +1,59 @@
+---
+// A lesson figure: every state of a small design as a dot, worked out at build time.
+// With `tests`, random test runs light up the dots they get to, next to the button that shows all of them.
+import '../explorables/xp.css';
+import '../../styles/prove.css';
+import { mapFigure } from '../../lib/formal/figure.js';
+interface Props { title: string; prompt: string; design?: string; rules?: string; left?: string; right?: string; show?: string; say?: string; tests?: { clocks: number; inputs: string[]; reset: string } }
+const { title, prompt, design, rules, left, right, show, say, tests } = Astro.props;
+const f = await mapFigure({ design, rules, left, right, show } as any);
+const data = { map: f.map, path: f.path, midway: f.midway, ...(tests ? { tests, netlist: f.netlist, clock: f.clock } : {}) };
+---
+<figure class="xp" data-statemap>
+  <script type="application/json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')}></script>
+  <figcaption class="xp-head"><p class="caps">Figure · {title}</p></figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div class="xp-map" data-view></div>
+  {tests && <div class="xp-btns"><button type="button" class="btn sm go" data-tests>Run 10 random tests</button><button type="button" class="btn sm" data-all>Show every state it can reach</button></div>}
+  {say && <p class="xp-say" data-say aria-live="polite">{say}</p>}
+</figure>
+<script>
+  import { MapView } from '../../lib/formal/ui/map.js';
+  import { place } from '../../lib/formal/explore.js';
+  import { simulate } from '../../sim/run.js';
+  import { rng } from '../../lib/explorables/kit.js';
+
+  document.querySelectorAll<HTMLElement>('[data-statemap]').forEach((root) => {
+    const D = JSON.parse(root.querySelector('script')!.textContent!), view = new MapView(root.querySelector('[data-view]'), { compact: true });
+    const all = () => view.set(D.map, { path: D.path, midway: D.midway });
+    if (!D.tests) {
+      all();
+      new IntersectionObserver((es, me) => { if (es[0].isIntersecting) { me.disconnect(); view.play(); } }, { threshold: 0.4 }).observe(root);
+      return;
+    }
+    // ---- random tests: each one starts with a reset, like a real one
+    const T = D.tests, say = root.querySelector('[data-say]')!, r = rng(3);
+    let seen: number[], runs = 0, failed = false;
+    const fresh = () => { seen = new Array(D.map.reached.length).fill(-1); runs = 0; failed = false; };
+    const paint = () => {
+      const n = seen.filter((d) => d >= 0).length;
+      view.set({ ...D.map, reached: seen, clocks: 0, count: n }, { key: ['a test got here', 'no test has been here', 'breaks the rule, no test has been here'], words: `<b class="dots">${n}</b> of ${D.map.total} states seen in ${runs} test${runs === 1 ? '' : 's'}` });
+      view.home = D.map.reached.indexOf(0);
+      view.draw();
+    };
+    fresh(); paint();
+    view.root.querySelector<HTMLElement>('[data-sm-play]')!.hidden = true;
+    root.querySelector('[data-tests]')!.addEventListener('click', () => {
+      view.stop?.();
+      for (let i = 0; i < 10; i++) {
+        const inputs: Record<string, number[]> = Object.fromEntries(T.inputs.map((n: string) => [n, Array.from({ length: T.clocks }, () => (r() < 0.5 ? 1 : 0))]));
+        const t = simulate(D.netlist, { clock: D.clock, cycles: T.clocks, reset: { name: T.reset, cycles: 1 }, inputs });
+        t.cycles.slice(1).forEach((c: any) => { const s = place(D.map, c.values); if (s !== null) { seen[s] = 0; failed ||= !!D.map.bad[s]; } });
+        runs++;
+      }
+      paint();
+      say.textContent = failed ? `Test ${runs - 9} to ${runs}: one of them finally ran into a red dot. That took ${(runs * T.clocks).toLocaleString('en')} clocks and some luck.` : `${runs} tests, ${(runs * T.clocks).toLocaleString('en')} clocks, all green. Would you ship it?`;
+    });
+    root.querySelector('[data-all]')!.addEventListener('click', () => { all(); view.play(); fresh(); say.textContent = `These are all the states it can get into, and ${view.hits} of them break the rule. The amber line is the shortest way there: ${D.path.length} clocks.`; });
+  });
+</script>

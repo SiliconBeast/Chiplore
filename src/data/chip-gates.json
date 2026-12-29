@@ -126,5 +126,15 @@
  "sequential/fan-control": 11,
  "sequential/swap-registers": 33,
  "sequential/three-speeds": 29,
- "gym/test-the-meter": 54
+ "gym/test-the-meter": 54,
+ "prove/both-green": 23,
+ "prove/crack-the-lock": 63,
+ "prove/no-way-out": 34,
+ "prove/nobody-goes-there": 64,
+ "prove/one-flip-flop-each": 21,
+ "prove/one-wrong-corner": 61,
+ "prove/river-crossing": 25,
+ "prove/rules-for-an-arbiter": 42,
+ "prove/share-the-adder": 35,
+ "prove/two-counters": 30
 }

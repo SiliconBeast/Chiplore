@@ -1,0 +1,75 @@
+---
+title: What you may assume
+topic: "assume, cover and vacuous proofs"
+course: verification
+unit: 8
+order: 2
+minutes: 12
+art: verify
+skill: Assumptions and cover
+summary: A solver tries inputs that can never happen, and believes whatever you tell it. How to say what the outside world does, and how to notice when you said too much.
+next:
+  title: Wolf, goat and cabbage
+  href: /prove/river-crossing/
+---
+import ProveBench from '../../../components/prove/ProveBench.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import * as L from '../../../data/prove-lessons.js';
+
+A solver has no idea what your design is for. It'll press all the buttons at once, drop a coin through a slot sideways, and hold reset down for an hour. Sometimes that finds a real bug. Sometimes it finds a run that can't happen, and you have to tell it so.
+
+This money box takes coins of 1 and 2, and opens at 10. The biggest sum should be 11: nine, and then a 2. Press Prove.
+
+<ProveBench lesson code={L.till} code2={L.tillRules} />
+
+`small` breaks. Look at the last clock before the red mark: `one` and `two` are both 1. The solver put in two coins at the same time. If the slot only lets one through, that run isn't a bug in this design. Say what the slot does, on a line of its own under the first one:
+
+```systemverilog
+always @(posedge clk) assume (!(one && two));
+```
+
+Prove it again and `small` holds.
+
+<Note term="Assume">A promise about the outside world. The solver leaves out every run that breaks it, and never checks whether it's true. An `assert` is a promise your design makes, and that one does get checked.</Note>
+
+An assumption is a debt. Somebody has to make sure the slot really works that way. When the thing on the other side is also a design, people take the `assume` from one block and `assert` it in the neighbour. Then each side proves what the other relies on.
+
+## Too much is worse than too little
+
+Leave out an assumption and you get a counterexample that makes no sense. That's annoying, and you'll notice. Now try adding one that isn't true:
+
+```systemverilog
+always @(posedge clk) assume (!one);     // there are no 1 coins
+```
+
+With only 2s, the sum is always even, so `assert (sum != 11)` is now proven. It's also false. Nothing on the screen turns red. Every wrong assumption makes proofs easier, and the worst ones make them all succeed. If two assumptions contradict each other, no run is left at all, and "every run is fine" is true of an empty list. This page checks for that. Not every tool does by itself.
+
+## A rule that never applies
+
+Look at the second rule again:
+
+```systemverilog
+if (sum == 14) lots: assert (open);
+```
+
+It's proven, and the bench warns you about it: the sum never gets to 14, so the rule never had anything to say. It's as true as "all my unicorns are blue". This is called a **vacuous** proof.[^1]
+
+The way to catch it is to ask the opposite kind of question. **Cover** says "show me a run where this happens":
+
+```systemverilog
+full: cover (sum == 11);
+```
+
+Add that line and prove again. You get waves of the shortest way to 11. If a cover comes back "can never happen", then either the design can't do its job or your assumptions have shut the door. Write a few covers for every set of rules. They're the only part that checks *you*.
+
+<Quiz
+  skill="Assumptions and cover"
+  question="All your asserts are proven, and cover (full) comes back as 'can never happen'. The queue should be able to fill up. What do you look at first?"
+  options={['The asserts, because one of them must be wrong', 'Nothing: the asserts are proven, so the design is right', 'Your assumptions, and then whether the design can fill up at all', 'The depth of the search']}
+  answer={2}
+  right="Right. Something keeps every run away from full. An assumption that's too strong is the usual reason, and a design that drops writes is the other."
+  wrong="'Can never happen' is a proof, not a search that ran out of time. Something rules every run out. Who can do that?"
+/>
+
+[^1]: I. Beer, S. Ben-David, C. Eisner and Y. Rodeh, Efficient Detection of Vacuity in Temporal Model Checking, Formal Methods in System Design, 2001. [Link](https://researcher.ibm.com/publications/efficient-detection-of-vacuity-in-temporal-model-checking)

@@ -19,6 +19,7 @@ export class MapView {
     this.compact = compact;
     root.classList.add('sm');
     root.innerHTML = `<div class="sm-top"><p class="sm-count" data-sm-count></p><button type="button" class="linkish sm-play" data-sm-play>Play it again</button></div>
+      <p class="sm-axes" data-sm-axes></p>
       <div class="sm-box" tabindex="0" role="group" aria-label="Map of the states. Arrow keys move over it."><canvas></canvas></div>
       <p class="sm-at mono" data-sm-at role="status" aria-live="polite"></p>
       <ul class="sm-key mono" data-sm-key></ul>`;
@@ -50,18 +51,20 @@ export class MapView {
 
   /**
    * @param {object} map   from explore(): vars, reached, bad, count, total, clocks
-   * @param {{ path?: number[], midway?: boolean, say?: string }} opts  path: the states of a run, in order
+   * @param {{ path?: number[], midway?: boolean, say?: string, words?: string }} opts  words: instead of the count. path: the states of a run, in order
    */
-  set(map, { path = [], midway = false, say = null } = {}) {
-    Object.assign(this, { map, path, midway, say, on: null, clock: map.clocks + 1, hop: path.length });
+  set(map, { path = [], midway = false, say = null, words = null, key: names = ['can get here', 'never gets here', 'would break a rule, never gets here'] } = {}) {
+    Object.assign(this, { map, path, midway, say, says: words, on: null, clock: map.clocks + 1, hop: path.length });
     this.lay = layout(map.vars);
     this.home = map.reached.indexOf(0);
+    const side = (vs) => [...new Set(vs.map((v) => v.name))].join(', ');
+    this.$('[data-sm-axes]').textContent = this.lay.y.length && !this.lay.one ? `Across: ${side(this.lay.x)}. Down: ${side(this.lay.y)}.` : `Every value of ${side(this.lay.x)}.`;
     this.hits = 0;
     map.reached.forEach((d, s) => { if (d >= 0 && map.bad[s]) this.hits++; });
     this.traps = map.bad.reduce((n, x, s) => n + (x && map.reached[s] < 0 ? 1 : 0), 0);
-    const key = [[C.been, 'dot', 'can get here'], [C.never, 'dot', 'never gets here']];
+    const key = [[C.been, 'dot', names[0]], [C.never, 'dot', names[1]]];
     if (this.hits) key.push([C.bad, 'dot', 'breaks a rule']);
-    if (this.traps) key.push([C.bad, 'ring', 'would break a rule, never gets here']);
+    if (this.traps) key.push([C.bad, 'ring', names[2]]);
     if (path.length) key.push([C.path, 'line', midway ? 'the run the proof got stuck on' : 'the run in the waves']);
     this.$('[data-sm-key]').innerHTML = key.map(([c, shape, t]) => `<li><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${shape === 'line' ? `<path d="M1 7H13" stroke="${c}" stroke-width="2"/>` : `<circle cx="7" cy="7" r="${shape === 'ring' ? 4 : 4.5}" ${shape === 'ring' ? `fill="none" stroke="${c}" stroke-width="1.5"` : `fill="${c}"`}/>`}</svg>${t}</li>`).join('');
     this.words();
@@ -72,6 +75,7 @@ export class MapView {
   words() {
     const m = this.map, now = this.clock > m.clocks ? m.count : m.reached.reduce((n, d) => n + (d >= 0 && d <= this.clock ? 1 : 0), 0);
     const el = this.$('[data-sm-count]');
+    if (this.says) { el.innerHTML = this.says; return; }
     el.innerHTML = `<b class="dots">${count(now)}</b> of ${count(m.total)} states${this.clock > m.clocks ? ` · all of them within ${count(m.clocks)} clock${m.clocks === 1 ? '' : 's'} of reset` : ` · clock ${this.clock}`}`;
   }
 
@@ -133,18 +137,16 @@ export class MapView {
     // The sides, named after the registers and numbered where there's room.
     g.font = `${small ? 10 : 11}px "Geist Mono Variable", ui-monospace, monospace`;
     g.fillStyle = C.text;
-    const title = (side) => side.map((v) => v.name).join(' ');
     const every = (n, room) => { let k = 1; while (n / k > room) k *= 2; return k; };
-    const kx = every(cols, W / (one || cols <= 16 ? 22 : 26));
+    const kx = every(cols, (cols * cell) / (cols > 10 ? 20 : 13));
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     const tag = x.length === 1 || cols <= 64;
-    if (tag) for (let c = 0; c < cols; c += kx) if (cell * kx >= 14) g.fillText(String(c), x0 + (c + 0.5) * cell, y0 - 8);
+    if (tag) for (let c = 0; c < cols; c += kx) g.fillText(String(c), x0 + (c + 0.5) * cell, y0 - 8);
     if (y.length) {
       g.textAlign = 'right'; g.textBaseline = 'middle';
       const ky = every(rows, (rows * cell) / 14);
       for (let r = 0; r < rows; r += ky) g.fillText(one ? `+${r * cols}` : String(r), x0 - 8, y0 + (r + 0.5) * cell);
     }
-    this.root.dataset.x = title(x); this.root.dataset.y = title(y);
 
     const r = Math.max(1.1, Math.min(8, cell * 0.3));
     for (let s = 0; s < m.reached.length; s++) {

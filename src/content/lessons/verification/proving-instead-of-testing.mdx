@@ -1,0 +1,78 @@
+---
+title: Proving instead of testing
+topic: "formal verification for beginners"
+course: verification
+unit: 8
+order: 1
+minutes: 14
+art: verify
+skill: Properties
+summary: An oven dial passes every test you throw at it and still goes past its limit. Write one line that says what must be true, and let a solver look at every run at once.
+next:
+  title: Crack the lock
+  href: /prove/crack-the-lock/
+---
+import ProveBench from '../../../components/prove/ProveBench.astro';
+import StateMap from '../../../components/prove/StateMap.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import * as L from '../../../data/prove-lessons.js';
+
+An oven has a dial that goes from 0 to 47. Turn it slowly and it moves by 1. Turn it fast and it moves by 3. Whoever wrote it knew it must never go past 47, so the code stops at 47. It's been tested for weeks. It's wrong.
+
+Every dot below is one value the register could hold. A random test starts with a reset, turns the dial at random for 100 clocks and lights up the values it gets to.
+
+<StateMap title="What tests get to see" design={L.dial} rules={L.dialRules} show="broken" tests={{ clocks: 100, inputs: ['up', 'down', 'fast'], reset: 'rst' }} prompt="Run some tests. Then look at what they missed." say="Red rings are values above 47. No test has been there yet." />
+
+Random turns go up about as often as down, so they mostly cancel out. Getting near the top takes a long run of luck, and that's where the bug is. You could write a test that turns the dial all the way up. But then you'd have to know where to look, and if you knew that you'd have fixed it.
+
+## Say what must be true
+
+A test says: do this, then check that. A **proof** needs only the second half. You write a rule, and you don't write any inputs at all.
+
+```systemverilog
+initial assume (rst);                  // the design starts in reset
+
+always @(posedge clk) if (!rst) begin
+  limit: assert (n <= 47);             // and from then on, this holds
+end
+```
+
+<Note term="Property">Something that has to be true on every clock of every run. `limit` is only its name. `assert` is the word that says "prove this".</Note>
+
+Then a **solver** takes over. It turns the design and the rule into one large true-or-false puzzle: is there any list of inputs that makes `n <= 47` false? If there is, you get that list. It's called a **counterexample**, and it comes as waves, like any other run. If there isn't, the rule is proven: not for the runs somebody thought of, but for all of them, however long.[^1]
+
+Why the `assume (rst)` and the `if (!rst)`? Before the first reset a real register holds whatever it woke up with. The solver takes that seriously and will happily start your dial at 63. The two lines say: begin with a reset, and don't judge anything until it's over.
+
+## Try it
+
+Press Prove and read the waves. The red mark is on the clock where the rule breaks. Then fix the design and prove it again.
+
+<ProveBench lesson code={L.dial} code2={L.dialRules} />
+
+The dial went up in threes and landed on 45, then 48. The code asked "are we at 47?" and 45 isn't 47, so it took another step. Ask whether there's **room** for the step instead: `n + step <= 47`. After that the answer changes to "always true", and no test in the world could have told you that.
+
+Notice how short the run is. The solver tries runs of one clock, then two, then three, so the first one it finds is as short as they get. A failing random test hands you thousands of clocks to dig through. This hands you the 18 that matter.
+
+## What it costs
+
+The number of states doubles with every flip-flop. The dial has 6 of them, so 64 states. A block with 300 has more states than there are atoms in the universe. Solvers don't go through them one by one, which is why they get much further than you'd think, but there is a limit, and you hit it with wide multipliers and deep memories.
+
+So people prove the parts where one odd case hurts and the logic is tangled: arbiters, queues, bus protocols, state machines. They test the rest. You'll want both.
+
+<InSilicon>
+For the execution cluster of the first Core i7, Intel made formal proof the main way of checking the design and dropped coverage-driven testing of it entirely. That took about twenty person-years, and the team was careful to say it works under the right circumstances. [^2]
+</InSilicon>
+
+<Quiz
+  skill="Properties"
+  question="A solver says your rule is always true. What do you know?"
+  options={['The design has no bugs', 'That rule holds in every run that respects your assumptions', 'The rule held in every run the solver tried', 'The design passes its test bench too']}
+  answer={1}
+  right="Right. It's a very strong answer to exactly the question you asked. A bug that no rule mentions is still there."
+  wrong="A proof isn't a big pile of tests, and it isn't a stamp on the whole design. It answers the question you wrote down."
+/>
+
+[^1]: M. Sheeran, S. Singh and G. Stålmarck, Checking Safety Properties Using Induction and a SAT-Solver, FMCAD 2000. The method behind this page and most tools like it. [Link](https://doi.org/10.1007%2F3-540-40922-X_8)
+[^2]: R. Kaivola and others, Replacing Testing with Formal Verification in Intel Core i7 Processor Execution Engine Validation, CAV 2009. [Link](https://archive.cps-vo.org/node/1371)

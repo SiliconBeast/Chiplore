@@ -11,8 +11,8 @@ import { NAME_MAX } from '../lib/chip/share.js';
 import { u } from '../lib/url.js';
 
 const pick = (e: any) => ({ id: e.id, ...Object.fromEntries(['title', 'top', 'track', 'order', 'capstone', 'stage'].map((k) => [k, e.data[k]])) });
-const [stages, problems, gym] = await Promise.all(['capstones', 'problems', 'gym'].map(async (c) => (await getCollection(c as any)).map(pick)));
-const plan = floorplan(regionsFrom({ stages, problems, gym }, gates));
+const [stages, problems, gym, proofs] = await Promise.all(['capstones', 'problems', 'gym', 'proofs'].map(async (c) => (await getCollection(c as any)).map(pick)));
+const plan = floorplan(regionsFrom({ stages, problems, gym, proofs }, gates));
 const total = plan.reduce((n, r) => n + r.blocks.length, 0);
 const address = `${new URL(Astro.site!).host}${u('/').replace(/\/$/, '')}`;
 ---

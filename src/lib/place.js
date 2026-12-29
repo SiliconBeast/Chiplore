@@ -4,13 +4,13 @@
 // This is a bookmark, not a grade. Mastery (src/lib/mastery.js) never reads it.
 
 /** Pages that can be an item in a course. */
-export const TRACKED = /^\/(learn\/.+|practice\/.+|gym\/|capstones\/.+\/.+|board\/$)/;
+export const TRACKED = /^\/(learn\/.+|practice\/.+|gym\/|prove\/|capstones\/.+\/.+|board\/$)/;
 
-/** Pages that are also in the practice bank or the gym, where people pick them in any order. */
-const PROBLEM = /^\/(practice|gym)\/./;
+/** Pages that are also in the practice bank, the gym or the proof lab, where people pick them in any order. */
+const PROBLEM = /^\/(practice|gym|prove)\/./;
 
 /** Pages with nothing to pass: opening one is all there is to do. */
-const OPEN_IS_DONE = new Set(['/gym/', '/board/']);
+const OPEN_IS_DONE = new Set(['/gym/', '/prove/', '/prove/bench/', '/board/']);
 
 /** Has this result finished the page it happened on? Lessons end on their questions, everything else on a pass. */
 export function finishes(path, { kind, ok }, allRight = true) {
@@ -21,7 +21,7 @@ export function finishes(path, { kind, ok }, allRight = true) {
 /** Paths finished before the bookmark existed, read from the solved problems and passed capstone stages. */
 export function earlier(solved = {}, stages = {}) {
   return [
-    ...Object.keys(solved).map((id) => (id.startsWith('gym/') ? `/${id}/` : `/practice/${id}/`)),
+    ...Object.keys(solved).map((id) => (/^(gym|prove)\//.test(id) ? `/${id}/` : `/practice/${id}/`)),
     ...Object.keys(stages).map((id) => `/capstones/${id.replace(/\/\d+-/, '/')}/`),
   ];
 }
