@@ -38,6 +38,7 @@ public/manifest.webmanifest, icons/    installable app (standalone, site colours
 | `ngspice` | `_astro/spice.worker-*.js` | first SPICE run | 20 MB |
 | `kicanvas` | `vendor/kicanvas/`, `boards/` | first board viewer | 0.9 MB |
 | `verilator` | `engines/verilator/` | first SV lab run | 7.4 MB |
+| `silicon` | `silicon/cpu.json` | opening the CPU in the layout viewer | 4.4 MB |
 | `surfer` | `engines/surfer/` (only when fetched, see sim-runtime.md) | first Surfer tab | |
 
 Never cached up front: source maps, `VERSION` stamps and `NOTICE` files, and the `.ttf`/`.woff` KaTeX fallbacks (a browser that can read `.woff2` never asks for them; if one does, the worker keeps it in a small `runtime` cache).

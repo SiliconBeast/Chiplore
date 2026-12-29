@@ -1,0 +1,174 @@
+---
+// How to turn your own Verilog into a chip layout, for free, on your own GitHub (docs/silicon.md).
+import Base from '../../layouts/Base.astro';
+import { u, REPO } from '../../lib/url.js';
+import { STAGES } from '../../lib/silicon/stages.js';
+import breathe from '../../../chip/starter/src/breathe.v?raw';
+import breatheTb from '../../../chip/starter/test/breathe_tb.v?raw';
+import yaml from '../../../chip/starter/chip.yaml?raw';
+import workflow from '../../../chip/starter/.github/workflows/chip.yml?raw';
+
+const START = { files: { 'breathe.v': breathe, 'breathe_tb.v': breatheTb }, yaml, workflow };
+const SAY = [
+  ['Yosys', 'Synthesis reads your Verilog and picks ready-made cells that do the same thing. Green ones hold a bit, blue ones work something out. They have no place yet.'],
+  ['OpenROAD', 'Now the ground: a small rectangle of silicon, rows for the cells to stand in, and straps of metal to feed them. Red is power, blue is ground.'],
+  ['OpenROAD', 'Each cell moves to a row, close to the cells it shares wires with. Short wires are fast wires, so this step decides a lot of your speed.'],
+  ['OpenROAD', 'The clock has to reach every flip-flop at nearly the same moment, so it gets its own tree of buffers (gold). Buffers in purple hold back signals that would arrive too soon.'],
+  ['OpenROAD', 'Every other connection becomes real metal, on layers stacked over the cells. No two wires on a layer may touch. Filler closes the gaps in the rows.'],
+  ['Magic, KLayout, Netgen', 'Last, separate programs look for mistakes. Are any shapes too thin or too close? Do they still make the circuit you wrote? Is it fast enough?'],
+];
+const TOOLS = [
+  ['LibreLane', 'Runs the others in order', 'Apache 2.0', 'https://github.com/librelane/librelane'],
+  ['Yosys', 'Turns Verilog into gates', 'ISC', 'https://github.com/YosysHQ/yosys'],
+  ['OpenROAD', 'Floor, placement, clock, wires, timing', 'BSD 3-Clause; the packaged build is GPL 3.0 or later', 'https://github.com/The-OpenROAD-Project/OpenROAD'],
+  ['Magic', 'Checks the shapes, writes the GDS', 'MIT style', 'https://github.com/RTimothyEdwards/magic'],
+  ['KLayout', 'Checks the shapes a second time', 'GPL 3.0 or later', 'https://github.com/KLayout/klayout'],
+  ['Netgen', 'Compares the layout with your circuit', 'GPL 1.0', 'https://github.com/RTimothyEdwards/netgen'],
+  ['Verilator', 'Reads your Verilog for mistakes', 'LGPL 3.0 or Artistic 2.0', 'https://github.com/verilator/verilator'],
+  ['Icarus Verilog', 'Runs your testbench, before and after', 'GPL 2.0 or later', 'https://github.com/steveicarus/iverilog'],
+  ['SkyWater SKY130', "The factory's rules and its library of cells", 'Apache 2.0', 'https://github.com/google/skywater-pdk'],
+];
+---
+<Base
+  title="From Verilog to a chip layout"
+  headline="Turn your Verilog into a real chip layout (GDS), free, with open tools"
+  description="Take your own Verilog all the way to a finished SkyWater 130 nm layout for free. Your GitHub account runs the tools, and Chiplore shows you what came out."
+  search={{ kind: 'Lab' }}
+>
+  <div class="wrap mk" data-make data-start={JSON.stringify(START)}>
+    <header class="head">
+      <p class="kicker">Silicon</p>
+      <h1 class="display" style="margin-top: 14px">Your Verilog, <span class="it">as a chip.</span></h1>
+      <p class="lead">Simulated Verilog is a promise. A layout is the thing itself: the exact shapes a factory would print. For most of chip history you needed a company behind you to draw one. Now the tools are free, GitHub will run them for you, and a small design takes about two minutes.</p>
+      <p class="acts"><a class="btn go" href="#do">Do it with your design<span class="arrow" aria-hidden="true">→</span></a><a href={u('/silicon/view/')}>Look around a finished one</a></p>
+    </header>
+
+    <section class="how" aria-labelledby="mk-how">
+      <h2 class="h2" id="mk-how">What happens in those two minutes</h2>
+      <div class="fig" data-fig>
+        <canvas data-stage-canvas role="img" aria-label="The chip at this step, drawn from a real run."></canvas>
+        <div class="say">
+          <ol class="flow" role="list">
+            {STAGES.map((s, i) => <li><button type="button" data-stage={i} aria-pressed={i === 5 ? 'true' : 'false'}><span class="idx">{i + 1}</span>{s}</button></li>)}
+          </ol>
+          <div class="cap" aria-live="polite">{SAY.map(([tool, text], i) => <div data-cap={i} hidden={i !== 5}><p>{text}</p><p class="caps">{tool}</p></div>)}</div>
+          <button type="button" class="btn sm" data-play>Play all six</button>
+        </div>
+      </div>
+      <p class="quiet small">This is one real run of the starter design below, an LED that breathes: <span data-counts>every cell and wire is where the tools put it</span>.</p>
+    </section>
+
+    <section class="step" id="do" aria-labelledby="s1">
+      <div class="step-head"><span class="idx">01</span><h2 class="h3" id="s1">Pick the design</h2></div>
+      <p class="body" data-which></p>
+      <div class="picks">
+        <button type="button" class="linkish" data-use="yours" hidden></button>
+        <button type="button" class="linkish" data-use="starter">Use the starter</button>
+        <label class="linkish file">Choose your .v files<input type="file" multiple accept=".v,.sv" data-files /></label>
+      </div>
+      <p class="rule bad" role="alert" data-bad hidden></p>
+      <ul class="tree mono" role="list" data-tree></ul>
+      <button type="button" class="btn go" data-zip>Download the folder</button>
+      <p class="body small quiet">Unzip it. The settings are in chip.yaml: the name of your top module, its clock, and how fast you want it. Put a testbench in test/ if you have one. It runs on your Verilog first, then again on the finished chip's gates.</p>
+    </section>
+
+    <section class="step" aria-labelledby="s2">
+      <div class="step-head"><span class="idx">02</span><h2 class="h3" id="s2">Give it a home on GitHub</h2></div>
+      <p class="body">You need a free GitHub account. Make the repository <b>public</b>: running things on GitHub's machines costs nothing there. Tick "Add README" so it isn't empty.</p>
+      <div class="who">
+        <label><span class="caps">Your GitHub username</span><input type="text" data-owner autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="39" /></label>
+        <label><span class="caps">Repository name</span><input type="text" data-repo value="my-chip" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" /></label>
+      </div>
+      <p class="quiet small">Your name stays in this browser. It only fills in the links below.</p>
+      <p class="go-row"><a data-link="make" href="https://github.com/new?name=my-chip&visibility=public" target="_blank" rel="noopener">Make the repository on GitHub</a></p>
+    </section>
+
+    <section class="step" aria-labelledby="s3">
+      <div class="step-head"><span class="idx">03</span><h2 class="h3" id="s3">Add your files, then the recipe</h2></div>
+      <p class="body">Drag <span class="mono">src</span>, <span class="mono">test</span> and <span class="mono">chip.yaml</span> from the folder onto GitHub's upload page, and press "Commit changes".</p>
+      <p class="go-row"><a data-link="upload" target="_blank" rel="noopener">Open the upload page</a></p>
+      <p class="body">The recipe goes in last, because adding it starts the run. This link opens a new file on GitHub with everything filled in. Press "Commit changes" there.</p>
+      <p class="go-row"><a data-link="workflow" target="_blank" rel="noopener">Add the recipe</a></p>
+      <details class="more"><summary>If the page comes up empty</summary>
+        <p class="body small">Name the file <span class="mono">.github/workflows/chip.yml</span> and paste this in.</p>
+        <pre class="mono" tabindex="0">{workflow}</pre>
+        <button type="button" class="linkish" data-copy>Copy it</button>
+      </details>
+    </section>
+
+    <section class="step" aria-labelledby="s4">
+      <div class="step-head"><span class="idx">04</span><h2 class="h3" id="s4">Watch it run</h2></div>
+      <p class="body">"Make my chip" shows up on the Actions page. The breathing LED (133 gates and flip-flops) took a bit over 2 minutes there, about one of them spent fetching the tools. __CPU__ If something is wrong in your Verilog, the run stops early and says which line.</p>
+      <p class="go-row"><a data-link="runs" target="_blank" rel="noopener">Open the Actions page</a></p>
+    </section>
+
+    <section class="step" aria-labelledby="s5">
+      <div class="step-head"><span class="idx">05</span><h2 class="h3" id="s5">Look around inside</h2></div>
+      <p class="body">The finished run ends with a report and a link back here. The viewer finds your registers on the silicon, follows the slowest path, and stands any spot up in 3D. From then on every change you commit makes a new layout.</p>
+      <p class="go-row"><a data-link="view">Open my chip</a></p>
+    </section>
+
+    <section class="step" aria-labelledby="s6">
+      <h2 class="h3" id="s6" style="margin: 0">What you have, and what you don't</h2>
+      <p class="body">The .gds file is a true layout. It uses a real factory's rules and cells, and the checks it went through are the kind real chips go through. It isn't a chip you can post off for printing. A factory also wants a pad ring, or a slot inside a shared chip, and somebody has to pay for the masks. Shared projects such as Tiny Tapeout exist for that step. Nothing here sends your design to anyone.</p>
+      <p class="body">Two limits. Big memories don't fit: each bit becomes a flip-flop, and a few thousand of them is a lot. And a private repository works, but it uses up the free minutes in your GitHub plan.</p>
+    </section>
+
+    <section class="step" aria-labelledby="s7">
+      <h2 class="h3" id="s7" style="margin: 0">Whose tools these are</h2>
+      <p class="body">All open source. They run on GitHub's machine, in your account. The cells inside your finished layout are SkyWater's, under Apache 2.0.</p>
+      <ul class="tools" role="list">{TOOLS.map(([name, what, licence, href]) => <li><a href={href}>{name}</a><span>{what}</span><span class="quiet">{licence}</span></li>)}</ul>
+      <p class="quiet small"><a href={`${REPO}/blob/main/docs/silicon.md`}>How the recipe works</a>, step by step, and every setting it changes.</p>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .mk { padding-top: 56px; padding-bottom: 80px; max-width: 920px; }
+  .head .lead { max-width: 700px; margin: 18px 0 0; }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin: 26px 0 0; }
+  .how { margin-top: 64px; }
+  .fig { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; margin-top: 22px; align-items: center; }
+  .fig canvas { width: 100%; height: 460px; display: block; }
+  .flow { list-style: none; margin: 0; padding: 0; }
+  .flow button { display: flex; align-items: baseline; gap: 14px; width: 100%; min-height: 40px; padding: 8px 0 8px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text2); font-size: 15px; text-align: left; cursor: pointer; }
+  .flow button:hover { color: var(--text); }
+  .flow [aria-pressed="true"] { color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+  .cap { min-height: 176px; padding-top: 16px; }
+  .cap p { margin: 0; line-height: 1.65; color: var(--body); }
+  .cap .caps { margin-top: 8px; color: var(--text3); }
+  .small { font-size: 13.5px; line-height: 1.6; margin: 14px 0 0; }
+  .step { margin-top: 56px; border-top: 1px solid var(--line); padding-top: 22px; scroll-margin-top: 70px; }
+  .step-head { display: flex; align-items: baseline; gap: 16px; }
+  .step-head h2 { margin: 0; }
+  .body { margin: 12px 0 0; max-width: 690px; color: var(--body); line-height: 1.65; overflow-wrap: anywhere; }
+  .body.small { color: var(--text2); }
+  .picks { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 14px; font-size: 15px; }
+  .file { position: relative; cursor: pointer; }
+  .file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+  .file:focus-within { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  .bad { margin: 16px 0 0; border-color: var(--red); max-width: 690px; }
+  .tree { list-style: none; margin: 18px 0; padding: 0; font-size: 13.5px; max-width: 690px; }
+  .tree :global(li) { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .tree :global(li span:last-child) { color: var(--text3); flex: none; }
+  .who { display: flex; flex-wrap: wrap; gap: 14px 24px; margin-top: 18px; }
+  .who label { display: flex; flex-direction: column; gap: 6px; flex: 0 1 260px; }
+  .who input { height: 42px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 6px; background: transparent; color: var(--text); font: 400 15px var(--mono); width: 100%; }
+  .go-row { margin: 14px 0 0; font-weight: 600; }
+  .go-row :global(a:not([href])) { color: var(--text3); font-weight: 400; text-decoration: none; }
+  .more { margin-top: 16px; max-width: 690px; }
+  .more summary { cursor: pointer; color: var(--text2); font-size: 14.5px; min-height: 32px; }
+  .more pre { margin: 12px 0; padding: 0 0 0 14px; border-left: 1px solid var(--line2); overflow-x: auto; font-size: 13px; line-height: 1.6; }
+  .tools { list-style: none; margin: 18px 0 0; padding: 0; font-size: 14.5px; }
+  .tools li { display: grid; grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr); gap: 2px 18px; padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.5; }
+  @media (max-width: 720px) {
+    .fig { grid-template-columns: minmax(0, 1fr); gap: 18px; } .fig canvas { height: 330px; }
+    .flow { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+    .tools li { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+
+<script>
+  import { start } from '../../scripts/silicon-make.js';
+  start(document.querySelector('[data-make]')!);
+</script>

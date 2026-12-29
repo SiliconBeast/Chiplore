@@ -16,7 +16,7 @@ def table(c):
     rows = [
         ("Can it be printed?", clean(k["drc"] + (k["drc2"] or 0), "rule broken", "Every shape follows the factory's rules (DRC, checked by two tools)")),
         ("Is it wired the way you wrote it?", clean(k["lvs"], "difference", "The wires drawn match the gates asked for (LVS)")),
-        ("Is it fast enough?", f"✓ Slowest path has {f['slack']:.2f} ns to spare at {1000 / f['period']:.0f} MHz" if k["setup"] == 0 else f"✗ Slowest path is {-f['slack']:.2f} ns too slow for {1000 / f['period']:.0f} MHz"),
+        ("Is it fast enough?", "There is no clock, so there is no tick to miss." if not isinstance(f["slack"], (int, float)) or abs(f["slack"]) > 1e6 else f"✓ Slowest path has {f['slack']:.2f} ns to spare at {1000 / f['period']:.0f} MHz" if k["setup"] == 0 else f"✗ Slowest path is {-f['slack']:.2f} ns too slow for {1000 / f['period']:.0f} MHz"),
         ("Do signals wait long enough?", clean(k["hold"], "flip-flop", "Nothing changes too soon after the clock (hold)") + ("" if k["hold"] == 0 else " would catch the wrong value (hold)")),
         ("Does it still pass your test?", {True: "✓ ", False: "✗ ", None: "Not checked. "}[k["gates"]] + k["gatesWhy"]),
     ]
