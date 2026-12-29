@@ -88,7 +88,7 @@ export const courses = [
           { kind: 'practice', title: 'Write the pin file', href: '/practice/write-the-pin-file/' },
           { kind: 'practice', title: 'Blinky', href: '/practice/sequential/blinky/' },
           { kind: 'lab', title: 'Run it on a real board', href: '/board/', minutes: 15 },
-          { kind: 'lesson', title: 'Blink an LED on a Tang Nano 9K', minutes: 20 },
+          { kind: 'lesson', title: 'Blink an LED on a real board', minutes: 20, href: '/learn/fpga/blink-an-led/' },
         ],
       },
     ],
@@ -259,11 +259,16 @@ export const courses = [
     units: [
       {
         title: 'Your design on a real board',
-        skills: ['The FPGA build flow', 'Pin constraints', 'Clocks on a board'],
+        skills: ['Lookup tables', 'The FPGA build flow', 'Pin constraints', 'Clock enables'],
         items: [
+          { kind: 'lesson', title: "What's inside an FPGA", minutes: 14, href: '/learn/fpga/inside-an-fpga/' },
+          { kind: 'practice', title: 'Sixteen bits', href: '/practice/sixteen-bits/' },
+          { kind: 'lesson', title: 'From Verilog to a chip full of switches', minutes: 15, href: '/learn/fpga/from-verilog-to-bits/' },
+          { kind: 'practice', title: 'Place it yourself', href: '/practice/place-it-yourself/' },
+          { kind: 'lesson', title: 'Blink an LED on a real board', minutes: 20, href: '/learn/fpga/blink-an-led/' },
           { kind: 'lab', title: 'Run it on a real board', href: '/board/', minutes: 15 },
-          { kind: 'lesson', title: "What's inside an FPGA: LUTs, flip-flops and wiring", minutes: 14 },
-          { kind: 'lesson', title: 'Clock enables, not clocks made from logic', minutes: 12 },
+          { kind: 'lesson', title: 'One clock, many speeds', minutes: 14, href: '/learn/fpga/clock-enables/' },
+          { kind: 'practice', title: 'Kitchen timer', href: '/practice/sequential/kitchen-timer/' },
         ],
       },
       {

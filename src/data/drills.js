@@ -73,6 +73,6 @@ export const drills = [
     id: 'place-it-yourself', title: 'Place it yourself', skill: 'The FPGA build flow', course: 'fpga', unit: 1,
     summary: 'Do nextpnr\'s job by hand: move cells round a chip until the slowest path beats the clock.',
     learn: { title: 'From Verilog to a chip full of switches', href: '/learn/fpga/from-verilog-to-bits/' },
-    after: 'You moved three cells. The computer in our <a href="/capstones/riscv-soc/">RISC-V project</a> has about 2,500, and nextpnr places them in seconds. When it still misses the clock, the fix is usually a flip-flop in the middle of the long path.',
+    after: 'You moved three cells. The computer in our <a href="/capstones/riscv-soc/">RISC-V project</a> has about 2,500, and nextpnr has them all placed and wired in under a minute. When it still misses the clock, the fix is usually a flip-flop in the middle of the long path.',
   },
 ];

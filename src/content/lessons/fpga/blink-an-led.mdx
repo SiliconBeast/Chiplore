@@ -1,0 +1,115 @@
+---
+title: Blink an LED on a real board
+topic: "iCEBreaker and Tang Nano 9K pin files"
+course: fpga
+unit: 1
+order: 3
+minutes: 20
+art: fpga
+skill: Pin constraints
+summary: Twelve million clock ticks a second, and one light. Write the counter, write the pin file, and run both on a board drawn on the page or on a real one.
+next:
+  title: "Practice: Write the pin file"
+  href: /practice/write-the-pin-file/
+---
+import VirtualBoard from '../../../components/fpga/VirtualBoard.astro';
+import BoardSend from '../../../components/fpga/BoardSend.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+A blinking light is the "hello world" of hardware. It looks like nothing, and yet when it finally blinks you know that the code, the tools, the pins, the clock, the cable and the board are all fine. When it doesn't, one of them isn't, and the light won't tell you which.
+
+You don't need a board for this page. There's one drawn further down, and it runs your code.
+
+## Count to six million
+
+The board has a crystal that ticks at a fixed speed. On the iCEBreaker that's 12 MHz. On the Tang Nano 9K it's 27 MHz. Connect an LED to that and you'd see a dim, steady glow, because your eye can't follow it.
+
+So count ticks, and flip the light when enough of them have gone by. For half a second on and half a second off, "enough" is half the clock's frequency:
+
+$$
+\text{HALF} = 0.5\ \text{s} \times 12{,}000{,}000\ \text{Hz} = 6{,}000{,}000
+$$
+
+The counter needs room for that number. $2^{23}$ is about 8.4 million, so 23 bits are enough. At 27 MHz it's 13.5 million, and that takes 24. We'll use 24 for both.
+
+```verilog
+module blink #(parameter HALF = 6_000_000) (
+  input  wire clk,
+  output reg  led = 0
+);
+  reg [23:0] n = 0;
+
+  always @(posedge clk)
+    if (n == HALF - 1) begin
+      n   <= 0;
+      led <= ~led;
+    end else
+      n <= n + 1;
+endmodule
+```
+
+It says `HALF - 1` because counting from 0 to 5,999,999 takes six million ticks. With `HALF` there instead, the light would be one tick slow. You'd never see it here. You would in a clock that has to keep time for a year.
+
+There's a reason `HALF` is a parameter, too. In a simulator, one second of blinking is 12 million clocks. Set `HALF` to 5 for the test and you can check the same code in ten.
+
+## Tell it where the light is
+
+Your module has a port called `led`. The chip has dozens of metal pins with numbers. Nothing in the Verilog connects the two, and nothing could, because the same code should work on any board. That's the job of the **pin file**:
+
+```text
+set_io clk 35
+set_io led 11
+```
+
+On the iCEBreaker the crystal is soldered to pin 35, and the red LED to pin 11. Those numbers come from the board's schematic.[^1] They're facts about copper, and no tool can work them out for you.
+
+Forget a line, and nextpnr stops: `IO 'led' is unconstrained in PCF`. That's the good case. Write the **wrong** number and every tool is happy. The design builds, loads and runs, and blinks a pin with nothing on it.
+
+<Note term="Pin constraint">A line that ties one port of your top module to one pin of the chip. iCE40 tools read them from a .pcf file, Gowin tools from a .cst file, and AMD's from an .xdc file. The spelling differs and the idea doesn't.</Note>
+
+## Try it on the page
+
+This is one of the two boards, with its real pins. Your Verilog is built by the real Yosys and then runs behind the pins you gave it. The only thing we changed is the crystal: it's 1,000 times slower, so your browser can keep up, and that's why `HALF` is 6,000 here.
+
+<VirtualBoard />
+
+Did the third one catch you out? On both boards the LED sits between the supply and the pin. Current flows when the pin is **0**, so 0 means lit. The button is wired in a similar way: it reads 1 when you leave it alone and 0 while you press it. That's called **active-low**, and it's very common. Check the schematic before you decide that your logic is upside down.
+
+## Now a real one
+
+If you have an iCEBreaker or a Tang Nano 9K, these take the same blink, with the right count for its crystal, to our [board page](/Chiplore/board/). It builds it in your browser and loads it over USB. You don't need to install anything, but the loading itself needs Chrome or Edge.
+
+<BoardSend />
+
+The board page writes the pin file for you, and it flips the active-low pins as well. So over there, 1 means lit. It shows you the files it made. Have a look at them.
+
+If the light stays dark, go in this order: Is the board powered? Did the load finish without an error? Is it the right pin? Is it active-low? Only then look at the Verilog.
+
+<InSilicon>
+
+Pins are rarely a free choice on a real product either. The clock has to come in where it can reach the whole chip quickly: on the iCE40UP5K there are eight wires that go everywhere at nearly the same moment, and only six of them can be driven straight from a pin.[^2] So the person who draws the circuit board and the person who writes the Verilog agree on a pin list early on, and neither one changes it alone.
+
+</InSilicon>
+
+<Quiz
+  skill="Pin constraints"
+  question="Your blink builds and loads without a single warning, and the LED stays off. Which of these fits?"
+  options={['There is a typo in the Verilog', 'The pin file names a real pin, but not the one the LED is on', 'The pin file has no line for led', 'The counter is one tick off']}
+  answer={1}
+  right="Right. To the tools one pin is as good as another. Only the schematic knows which one has the LED."
+  wrong="Not quite. Every tool was happy. Would it have been, with that mistake?"
+/>
+
+<Quiz
+  skill="Pin constraints"
+  question="A board has a 50 MHz crystal. You want half a second on, half a second off. What should HALF be?"
+  options={['50,000,000', '25,000,000', '12,500,000', '100,000,000']}
+  answer={1}
+  right="Right. Half a second at 50 million ticks a second is 25 million ticks. It would need a 25-bit counter, too."
+  wrong="Not quite. How many times does a 50 MHz clock tick in half a second?"
+/>
+
+[^1]: 1BitSquared, [iCEBreaker hardware files](https://github.com/icebreaker-fpga/icebreaker). For the other board: Sipeed, [Tang Nano 9K](https://wiki.sipeed.com/hardware/en/tang/Tang-Nano-9K/Nano-9K.html).
+[^2]: Lattice Semiconductor, [iCE40 UltraPlus Family Data Sheet](https://pages.hmc.edu/brake/class/e155/fa23/assets/doc/FPGA-DS-02008-2-0-iCE40-UltraPlus-Family-Data-Sheet.pdf), FPGA-DS-02008, on global signals.

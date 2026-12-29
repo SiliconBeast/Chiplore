@@ -1,0 +1,22 @@
+---
+// Hands the plain blink to the board page, with the right count for the board. Any board's crystal has its own speed, so there's one button each.
+import { BLINK } from '../../data/fpga-designs.js';
+import { BOARDS } from '../../fpga/boards.js';
+const boards = ['icebreaker', 'tangnano9k'].map((id) => ({ id, name: (BOARDS as any)[id].name, half: (BOARDS as any)[id].clock.hz / 2 }));
+---
+<div class="bsend" data-board-send data-code={BLINK}>
+  {boards.map((b) => <button type="button" class="btn" data-to={b.id} data-half={b.half}>Build it for the {b.name}</button>)}
+</div>
+<style>
+  .bsend { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0; }
+</style>
+<script>
+  import { sendToBoard } from '../../fpga/handoff.js';
+  document.querySelectorAll<HTMLElement>('[data-board-send]').forEach((root) => root.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-to]');
+    if (!b) return;
+    try { localStorage.setItem('chiplore:board', b.dataset.to!); } catch { /* private mode: the page asks */ }
+    const half = Number(b.dataset.half).toLocaleString('en-US').replaceAll(',', '_');
+    sendToBoard({ files: { 'blink.v': root.dataset.code!.replace('6_000_000', half) }, top: 'blink', title: 'Blink', from: location.pathname, clock: 'board', about: 'The LED goes on for half a second and off for half a second. The clock is the crystal on the board.' });
+  }));
+</script>
