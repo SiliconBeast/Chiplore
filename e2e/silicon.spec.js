@@ -104,5 +104,6 @@ test('the guide packs a design from a problem page, and fills in the links', asy
   expect(zip.suggestedFilename()).toBe('edge_detect.zip');
   await page.locator('[data-owner]').fill('ada');
   await expect(page.locator('[data-link="upload"]')).toHaveAttribute('href', 'https://github.com/ada/my-chip/upload/main');
-  await expect(page.locator('[data-link="workflow"]')).toHaveAttribute('href', /filename=\.github%2Fworkflows%2Fchip\.yml/);
+  await expect(page.locator('[data-link="make"]')).toHaveAttribute('href', /template_owner=SiliconBeast&template_name=my-chip-template&owner=ada&name=my-chip/);
+  await expect(page.locator('[data-in="starter"]')).toBeHidden();
 });

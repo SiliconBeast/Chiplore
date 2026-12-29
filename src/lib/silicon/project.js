@@ -39,16 +39,17 @@ export function project(files, { top, starterYaml }) {
   for (const [n, c] of Object.entries(src)) out[`src/${n}`] = c;
   for (const [n, c] of Object.entries(test)) out[`test/${n}`] = c;
   out['chip.yaml'] = yaml;
+  // Uploading can't delete the copied project's own design, so these take its place.
+  if (chip !== 'breathe') for (const f of ['src/breathe.v', 'test/breathe_tb.v']) out[f] ??= '// The starter design was here. Yours has taken its place, so you can delete this file.\n';
   return { top: chip, clock, files: out, tests: Object.keys(test).length };
 }
 
 /** The GitHub pages for each step, once we know the account and the repository. */
-export function links(owner, repo, workflow) {
+export function links(owner, repo) {
   const o = /^[A-Za-z\d](?:[A-Za-z\d-]{0,38})$/.test(owner) ? owner : '', r = /^[\w.-]{1,100}$/.test(repo) && !/^\.+$/.test(repo) ? repo : 'my-chip', at = `https://github.com/${o}/${r}`;
   return {
-    make: `https://github.com/new?${new URLSearchParams({ name: r, description: 'My Verilog, laid out as a chip', visibility: 'public' })}`,
-    upload: o && `${at}/upload/main`, workflow: o && `${at}/new/main?${new URLSearchParams({ filename: '.github/workflows/chip.yml', value: workflow })}`,
-    runs: o && `${at}/actions`, view: o && `view/?${new URLSearchParams({ repo: `${o}/${r}` })}`,
+    make: `https://github.com/new?${new URLSearchParams({ template_owner: 'SiliconBeast', template_name: 'my-chip-template', ...(o && { owner: o }), name: r, visibility: 'public' })}`,
+    upload: o && `${at}/upload/main`, runs: o && `${at}/actions`, view: o && `view/?${new URLSearchParams({ repo: `${o}/${r}` })}`,
   };
 }
 
