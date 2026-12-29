@@ -21,6 +21,7 @@ export const ENGINES = [
   { id: 'kicanvas', label: 'KiCanvas', runs: 'The interactive KiCad board viewer', match: (p) => p.startsWith('vendor/kicanvas/') || p.startsWith('boards/') },
   { id: 'verilator', label: 'Verilator', runs: 'Checks your SystemVerilog in the SV labs', match: (p) => p.startsWith('engines/verilator/') },
   { id: 'fpga', label: 'FPGA board tools', runs: 'Builds your design for a real FPGA board and loads it over USB', match: (p) => /^engines\/(nextpnr-ice40|nextpnr-gowin|openfpgaloader)\//.test(p) },
+  { id: 'silicon', label: 'A CPU, laid out', runs: 'The big example in the chip layout viewer', match: (p) => p === 'silicon/cpu.json' },
   { id: 'surfer', label: 'Surfer', runs: 'The full waveform viewer tab', match: (p) => p.startsWith('engines/surfer/') },
 ];
 

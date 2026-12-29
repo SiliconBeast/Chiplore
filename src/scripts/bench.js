@@ -5,7 +5,7 @@ import { NEW, SHELF } from '../lib/bench/boards.js';
 import { HUE, HZ, PARTS, TRAY, chipProblem } from '../lib/bench/parts.js';
 import { clean, pack, unpack } from '../lib/bench/share.js';
 import { can3d } from '../lib/figures3d/mount.js';
-import { sendToBoard } from '../fpga/handoff.js';
+import { sendToBoard, sendToLayout } from '../fpga/handoff.js';
 import { onYosysProgress, preloadYosys } from '../sim/yosys.js';
 import { explain } from '../lib/judge/explain.js';
 import { mountEditor } from './editor.js';
@@ -192,7 +192,7 @@ export async function start(root) {
     }
     if (p.t === 'dial') { const r = attr(el('input', { type: 'range', min: 0, max: 15, value: p.v || 0 }), { 'data-dial': '' }); let k = false; r.oninput = () => { if (!k) { keep(); k = true; } p.v = Number(r.value); view.touch(); }; s.append(el('label', {}, 'Value', r)); }
     if (p.t !== 'verilog') { const i = attr(el('input', { type: 'text', maxLength: 14, value: p.name ?? '', autocomplete: 'off', spellcheck: false }), { 'data-label': '' }); let k = false; i.oninput = () => { if (!k) { keep(); k = true; } p.name = i.value.toUpperCase(); view.silk(); later(); }; s.append(el('label', {}, 'Print on the board', i)); }
-    else s.append(act('Put it on a real board', () => { save(); sendToBoard({ files: { [`${p.top}.v`]: p.code }, top: p.top, title: p.top, from: location.pathname, clock: 'hz10' }); }));
+    else s.append(act('Put it on a real board', () => { save(); sendToBoard({ files: { [`${p.top}.v`]: p.code }, top: p.top, title: p.top, from: location.pathname, clock: 'hz10' }); }), act('Lay it out as a chip', () => { save(); sendToLayout({ files: { [`${p.top}.v`]: p.code }, top: p.top, title: p.top, from: location.pathname }); }));
     s.append(act('Remove', remove));
   }
 

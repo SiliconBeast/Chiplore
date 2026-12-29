@@ -1,0 +1,179 @@
+---
+// Look around inside a finished chip layout (docs/silicon.md). The page is a frame; src/scripts/silicon.js fills it.
+import Base from '../../layouts/Base.astro';
+import Stage3D from '../../components/Stage3D.astro';
+import { u, REPO } from '../../lib/url.js';
+import { KINDS } from '../../lib/silicon/cells.js';
+import { PAINT } from '../../lib/silicon/map.js';
+
+const LAYERS = [
+  ['met5', 'Metal 5', 'thick straps of power'], ['met4', 'Metal 4', 'more power straps'], ['met3', 'Metal 3', 'long wires, left and right'],
+  ['met2', 'Metal 2', 'wires, up and down'], ['met1', 'Metal 1', 'wires, and the power rail of each row'], ['li1', 'Local wire', 'short hops inside a cell'],
+  ['poly', 'Polysilicon', 'the gates of the transistors'], ['pdiff', 'P-type silicon', 'transistors that pull up to 1'], ['ndiff', 'N-type silicon', 'transistors that pull down to 0'], ['nwell', 'N-well', 'the ground the P-type ones sit in'],
+];
+---
+<Base
+  title="Look inside a chip"
+  headline="Look inside a finished chip layout: a GDS viewer that knows your Verilog"
+  description="Open a finished SkyWater 130 nm chip layout and find your own Verilog in it: every flip-flop, every wire, the slowest path and the clock."
+  crumbs={[['From Verilog to a chip layout', '/silicon/']]}
+  search={{ kind: 'Lab' }}
+>
+  <div class="wrap sv" data-silicon>
+    <header class="head">
+      <p class="kicker">Silicon</p>
+      <h1 class="title" style="margin-top: 12px">Look around <span class="it">inside a chip</span></h1>
+      <p class="lead">This is a finished layout: the drawing a factory prints a chip from. Everything on it came out of a few files of Verilog, and the names are still on it.</p>
+      <div class="open" role="group" aria-label="Which chip">
+        <button type="button" class="linkish" data-example="breathe" aria-pressed="true">A breathing LED</button>
+        <button type="button" class="linkish" data-example="cpu" aria-pressed="false">A RISC-V CPU</button>
+        <label class="linkish file">Open your chip.json<input type="file" accept=".json,application/json" data-file /></label>
+        <a href={u('/silicon/')}>Make one from your Verilog</a>
+      </div>
+      <p class="rule ask" data-ask hidden></p>
+      <p class="rule bad" data-bad role="alert" hidden></p>
+    </header>
+
+    <section class="facts" aria-label="This chip"><p class="name dots" data-name>&nbsp;</p><p class="muted" data-facts></p></section>
+
+    <div class="bench">
+      <div class="left">
+        <div class="bar">
+          <div class="tabs" role="group" aria-label="How to draw it">
+            <button type="button" class="tab" data-see="what" aria-pressed="true">What each part does</button>
+            <button type="button" class="tab" data-see="layers" aria-pressed="false">The real shapes</button>
+          </div>
+          <button type="button" class="btn sm" data-solid hidden>Stand this spot up in 3D</button>
+        </div>
+        <div class="map" data-map>
+          <Stage3D label="A patch of the chip in 3D." hint="Drag to turn. Heights are true to scale.">
+            <canvas class="base" data-base></canvas>
+            <canvas class="top" data-top tabindex="0" role="img" aria-label="The chip from above. Arrow keys move, plus and minus zoom, 0 shows all of it, Enter picks what is in the middle."></canvas>
+          </Stage3D>
+          <div class="zoom"><button type="button" data-zoom="1.6" aria-label="Zoom in">+</button><button type="button" data-zoom="0.625" aria-label="Zoom out">−</button><button type="button" data-fit>All</button></div>
+          <p class="scale mono" data-scale aria-hidden="true"><span></span></p>
+        </div>
+        <ul class="key" data-key="what" role="list">
+          {Object.values(KINDS).map((k) => <li><i style={`background:${k.color}`}></i><span><b>{k.name}</b> {k.what}</span></li>)}
+        </ul>
+        <div data-key="layers" hidden>
+          <p class="quiet small">Top to bottom, the way they're stacked. Press one to take it off. The colours are the usual layout-tool kind; the real thing is grey metal in clear glass.</p>
+          <ul class="layers" role="list">
+            {LAYERS.map(([id, name, what]) => <li><button type="button" data-layer={id} aria-pressed="true"><i style={`background:${PAINT[id]}`}></i><b>{name}</b><span>{what}</span></button></li>)}
+          </ul>
+        </div>
+      </div>
+
+      <div class="side">
+        <section class="picked" data-picked aria-live="polite"></section>
+        <section aria-labelledby="sv-tour">
+          <h2 class="caps" id="sv-tour">Follow something</h2>
+          <button type="button" class="row" data-tour="path"><b>The slowest path</b><span data-path-what></span></button>
+          <button type="button" class="row" data-tour="clock"><b>The clock</b><span>One wire has to reach every flip-flop at nearly the same moment</span></button>
+          <button type="button" class="row" data-tour="power"><b>Power and ground</b><span>From thick straps down to a rail along every row</span></button>
+        </section>
+        <section aria-labelledby="sv-regs">
+          <h2 class="caps" id="sv-regs">Find your registers</h2>
+          <p class="quiet small" data-regs-none hidden>No flip-flop in this design kept its name.</p>
+          <ul class="regs" role="list" data-regs></ul>
+        </section>
+      </div>
+    </div>
+
+    <section class="ready" aria-labelledby="sv-ready">
+      <h2 class="h2" id="sv-ready">Is it ready to print?</h2>
+      <p class="muted">A layout that looks right can still be wrong. These are the checks a real chip has to pass before anyone pays for masks.</p>
+      <ul class="checks" role="list" data-checks></ul>
+    </section>
+    <p class="quiet small" style="margin-top: 32px">Cells: SkyWater 130 nm open library, Apache 2.0. Laid out with LibreLane. <a href={`${REPO}/blob/main/docs/silicon.md`}>How this page works</a>.</p>
+  </div>
+</Base>
+
+<style>
+  .sv { padding-top: 48px; padding-bottom: 72px; }
+  .head .lead { max-width: 700px; margin: 14px 0 0; }
+  .open { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 20px; font-size: 15px; }
+  .open [aria-pressed="true"] { color: var(--text); text-decoration: underline; text-underline-offset: 6px; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+  .file { position: relative; cursor: pointer; }
+  .file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+  .file:focus-within { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+  .ask, .bad { margin: 20px 0 0; max-width: 700px; }
+  .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+  .ask[hidden] { display: none; }
+  .bad { border-color: var(--red); }
+  .facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .facts p { margin: 0; }
+  .name { font-size: 26px; overflow-wrap: anywhere; }
+  .bench { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 36px; margin-top: 10px; }
+  .left { min-width: 0; }
+  .bar { display: flex; align-items: end; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); }
+  .bar .tabs { border: 0; }
+  .bar .btn { margin-bottom: 8px; }
+  .map { position: relative; height: min(68vh, 640px); }
+  .map :global(.s3), .map :global(.s3-flat) { position: absolute; inset: 0; }
+  .map canvas.base, .map canvas.top { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .map :global(.s3-flat) { overflow: hidden; }
+  .base { transform-origin: 50% 50%; transition: opacity var(--base) var(--ease); }
+  .base.dim { opacity: .34; }
+  .top { cursor: crosshair; touch-action: none; }
+  .top:focus:not(:focus-visible) { outline: none; }
+  .top:focus-visible { outline-offset: -2px; }
+  .zoom { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line2); border-radius: 6px; }
+  .zoom button { width: 44px; height: 40px; border: 0; background: none; color: var(--text2); cursor: pointer; font-size: 15px; }
+  .zoom button + button { border-top: 1px solid var(--line); }
+  .zoom button:hover { color: var(--text); }
+  .scale { position: absolute; left: 12px; bottom: 10px; margin: 0; padding: 0 6px 3px; font-size: 12px; color: var(--text); border-bottom: 2px solid var(--text2); text-align: center; pointer-events: none; text-shadow: 0 0 4px var(--bg), 0 0 4px var(--bg); }
+  .map:has(:global(.s3.live)) .zoom, .map:has(:global(.s3.live)) .scale { display: none; }
+  .key, .layers, .regs, .checks { list-style: none; margin: 0; padding: 0; }
+  .key { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px 26px; margin-top: 16px; font-size: 14px; line-height: 1.5; color: var(--text2); }
+  .key li { display: flex; gap: 10px; }
+  .key b { color: var(--text); font-weight: 600; }
+  i { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: 2px; }
+  .small { font-size: 13.5px; line-height: 1.6; margin: 14px 0 0; }
+  .layers { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); column-gap: 26px; }
+  .layers button { display: flex; gap: 10px; width: 100%; min-height: 40px; align-items: center; padding: 6px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; font-size: 14px; color: var(--text2); }
+  .layers b { color: var(--text); font-weight: 600; }
+  .layers i { margin: 0; }
+  .layers [aria-pressed="false"] b { color: var(--text3); text-decoration: line-through; }
+  .layers [aria-pressed="false"] i { opacity: .25; }
+  .side > section { margin-top: 26px; }
+  .side > .picked { margin-top: 0; padding-top: 14px; min-height: 232px; border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+  .side h2 { margin: 0 0 6px; }
+  .side :global(.row) { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 10px 0 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; cursor: pointer; font-size: 14px; color: var(--text2); line-height: 1.45; }
+  .side :global(.row b) { color: var(--text); font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+  .side :global(.row:hover b) { color: var(--link); }
+  .side :global(.row[aria-pressed="true"]) { box-shadow: inset 2px 0 0 var(--accent); }
+  .regs { max-height: 330px; overflow: auto; }
+  .regs :global(.row) { flex-direction: row; justify-content: space-between; align-items: baseline; }
+  .regs :global(.row b) { font-family: var(--mono); font-size: 14px; }
+  .picked :global(h2) { font-size: 20px; letter-spacing: -.02em; margin: 0; overflow-wrap: anywhere; }
+  .picked :global(p) { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: var(--body); }
+  .picked :global(pre) { margin: 10px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--accent); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+  .picked :global(ul), .picked :global(ol) { list-style: none; margin: 12px 0 0; padding: 0; max-height: 260px; overflow: auto; }
+  .picked :global(li) { border-top: 1px solid var(--line); }
+  .picked :global(li button), .picked :global(li > span) { display: flex; justify-content: space-between; gap: 14px; width: 100%; padding: 7px 0; border: 0; background: none; text-align: left; font-size: 14px; color: var(--text2); cursor: pointer; overflow-wrap: anywhere; }
+  .picked :global(li > span) { cursor: default; }
+  .picked :global(li button:hover) { color: var(--link); }
+  .picked :global(li.now > span) { color: var(--link); }
+  .picked :global(li .mono) { font-size: 12.5px; color: var(--text3); flex: none; }
+  .picked :global(.linkish) { margin: 12px 18px 0 0; font-size: 14px; }
+  .ready { margin-top: 64px; padding-top: 30px; border-top: 1px solid var(--line); }
+  .ready .muted { margin: 10px 0 0; max-width: 680px; line-height: 1.65; }
+  .checks { margin-top: 20px; }
+  .checks :global(li) { display: grid; grid-template-columns: 22px minmax(0, 280px) minmax(0, 1fr); gap: 4px 14px; padding: 14px 0; border-top: 1px solid var(--line); line-height: 1.55; }
+  .checks :global(svg) { margin-top: 3px; }
+  .checks :global(b) { font-weight: 600; }
+  .checks :global(.caps) { display: block; margin-top: 2px; }
+  .checks :global(p) { margin: 0; color: var(--body); font-size: 15px; }
+  @media (max-width: 980px) { .bench { grid-template-columns: minmax(0, 1fr); } .side > .picked { min-height: 0; } }
+  @media (max-width: 720px) {
+    .bar { flex-direction: column; align-items: stretch; gap: 8px; } .bar .btn { align-self: start; }
+    .map { height: 420px; }
+    .checks :global(li) { grid-template-columns: 22px minmax(0, 1fr); } .checks :global(p) { grid-column: 2; }
+  }
+</style>
+
+<script>
+  import { start } from '../../scripts/silicon.js';
+  start(document.querySelector('[data-silicon]')!);
+</script>
