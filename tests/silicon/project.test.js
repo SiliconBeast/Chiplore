@@ -28,7 +28,8 @@ test('the starter comes out as the folder it is', () => {
 
 test('settings follow the design, and odd file names are made safe', () => {
   const p = project({ '../x y.v': alu, 'cpu.sv': cpu }, { starterYaml });
-  assert.deepEqual(Object.keys(p.files), ['src/x_y.v', 'src/cpu.sv', 'chip.yaml']);
+  assert.deepEqual(Object.keys(p.files), ['src/x_y.v', 'src/cpu.sv', 'chip.yaml', 'src/breathe.v', 'test/breathe_tb.v']);
+  assert.ok(!/^\s*module/m.test(p.files['src/breathe.v']) && !isTest(p.files['test/breathe_tb.v'])); // only stand-ins
   assert.match(p.files['chip.yaml'], /^DESIGN_NAME: cpu +#/m);
   assert.match(p.files['chip.yaml'], /^CLOCK_PORT: sys_clk +#/m);
   assert.match(p.files['chip.yaml'], /src\/\*\.sv/);
@@ -38,11 +39,11 @@ test('settings follow the design, and odd file names are made safe', () => {
 });
 
 test('links only ever point at GitHub, at a real-looking account', () => {
-  const l = links('ada', 'my-chip', 'name: x');
+  const l = links('ada', 'my-chip');
   assert.equal(l.upload, 'https://github.com/ada/my-chip/upload/main');
-  assert.equal(new URL(l.workflow).searchParams.get('value'), 'name: x');
-  assert.equal(links('a/../evil?', 'x', '').upload, '');
-  assert.match(links('ada', '..', '').runs, /ada\/my-chip/);
+  assert.equal(new URL(l.make).searchParams.get('template_name'), 'my-chip-template');
+  assert.equal(links('a/../evil?', 'x').upload, '');
+  assert.match(links('ada', '..').runs, /ada\/my-chip/);
 });
 
 test('the zip opens in a real unzipper', async (t) => {

@@ -55,6 +55,7 @@ export function start(root) {
     $('[data-bad]').hidden = !p.problem; $('[data-bad]').textContent = p.problem ?? '';
     if (p.problem) return;
     made = p;
+    $$('[data-in]').forEach((x) => { x.hidden = (x.dataset.in === 'starter') !== (files === starter); });
     $('[data-which]').replaceChildren(el('b', { textContent: title }), `. ${note ?? ''} The chip is the module `, el('span', { className: 'mono', textContent: p.top }), p.clock ? ', clocked by ' : ', and it has no clock.', ...(p.clock ? [el('span', { className: 'mono', textContent: p.clock }), '.'] : []), p.tests ? '' : ' It has no testbench yet, so nothing will check that the finished gates still do the right thing.');
     $('[data-tree]').replaceChildren(...Object.entries(p.files).map(([n, c]) => el('li', {}, el('span', { textContent: n }), el('span', { textContent: `${c.trimEnd().split('\n').length} lines` }))));
   }
@@ -81,7 +82,7 @@ export function start(root) {
   try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}'); owner.value = s.owner ?? ''; repo.value = s.repo || 'my-chip'; } catch { /* private mode */ }
   const words = Object.fromEntries($$('[data-link]').map((x) => [x.dataset.link, x.textContent]));
   function relink() {
-    const l = links(owner.value.trim(), repo.value.trim(), workflow);
+    const l = links(owner.value.trim(), repo.value.trim());
     for (const x of $$('[data-link]')) { const to = l[x.dataset.link]; if (to) x.href = to; else x.removeAttribute('href'); x.textContent = to ? words[x.dataset.link] : `${words[x.dataset.link]} (type your username in step 2 first)`; }
     try { localStorage.setItem(KEY, JSON.stringify({ owner: owner.value.trim(), repo: repo.value.trim() })); } catch { /* fine */ }
   }

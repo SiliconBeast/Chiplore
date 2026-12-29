@@ -21,6 +21,7 @@ src/ test/ chip.yaml  ── push ──►  Chiplore's recipe (chip/action.yml)
 | `chip/steps/report.py` | the run's summary page, with the link to the viewer |
 | `chip/base.yaml` | our settings; anything in the learner's `chip.yaml` wins |
 | `chip/starter/` | the starter project: an LED that breathes, its testbench, its settings, its workflow |
+| [my-chip-template](https://github.com/SiliconBeast/my-chip-template) | the starter as its own template repository, so the guide can offer a one-click copy. Its files are `chip/starter/` plus a README: change both together |
 | `chip/examples/cpu/` | the capstone's RISC-V CPU with a testbench. `scripts/chip-example.mjs` copies the Verilog in from the capstone |
 | `src/lib/silicon/project.js` | on the guide page: finds the top module and clock, writes `chip.yaml`, makes the zip, builds the GitHub links |
 | `src/lib/silicon/stages.js` | the six steps, drawn from a real run |

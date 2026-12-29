@@ -73,24 +73,25 @@ const TOOLS = [
     </section>
 
     <section class="step" aria-labelledby="s2">
-      <div class="step-head"><span class="idx">02</span><h2 class="h3" id="s2">Give it a home on GitHub</h2></div>
-      <p class="body">You need a free GitHub account. Make the repository <b>public</b>: running things on GitHub's machines costs nothing there. Tick "Add README" so it isn't empty.</p>
+      <div class="step-head"><span class="idx">02</span><h2 class="h3" id="s2">Copy the project to your GitHub</h2></div>
+      <p class="body">You need a free GitHub account. The link opens GitHub with our starter project ready to copy. Leave it <b>public</b>, because GitHub's machines are free for public repositories, and press "Create repository".</p>
       <div class="who">
         <label><span class="caps">Your GitHub username</span><input type="text" data-owner autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="39" /></label>
         <label><span class="caps">Repository name</span><input type="text" data-repo value="my-chip" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" /></label>
       </div>
       <p class="quiet small">Your name stays in this browser. It only fills in the links below.</p>
-      <p class="go-row"><a data-link="make" href="https://github.com/new?name=my-chip&visibility=public" target="_blank" rel="noopener">Make the repository on GitHub</a></p>
+      <p class="go-row"><a data-link="make" href="https://github.com/new?template_owner=SiliconBeast&template_name=my-chip-template&name=my-chip&visibility=public" target="_blank" rel="noopener">Copy the project on GitHub</a></p>
     </section>
 
     <section class="step" aria-labelledby="s3">
-      <div class="step-head"><span class="idx">03</span><h2 class="h3" id="s3">Add your files, then the recipe</h2></div>
-      <p class="body">Drag <span class="mono">src</span>, <span class="mono">test</span> and <span class="mono">chip.yaml</span> from the folder onto GitHub's upload page, and press "Commit changes".</p>
-      <p class="go-row"><a data-link="upload" target="_blank" rel="noopener">Open the upload page</a></p>
-      <p class="body">The recipe goes in last, because adding it starts the run. This link opens a new file on GitHub with everything filled in. Press "Commit changes" there.</p>
-      <p class="go-row"><a data-link="workflow" target="_blank" rel="noopener">Add the recipe</a></p>
-      <details class="more"><summary>If the page comes up empty</summary>
-        <p class="body small">Name the file <span class="mono">.github/workflows/chip.yml</span> and paste this in.</p>
+      <div class="step-head"><span class="idx">03</span><h2 class="h3" id="s3">Put your design in it</h2></div>
+      <p class="body" data-in="starter">Nothing to do. The breathing LED is already in there.</p>
+      <div data-in="yours" hidden>
+        <p class="body">Drag <span class="mono">src</span>, <span class="mono">test</span> and <span class="mono">chip.yaml</span> from the folder onto GitHub's upload page, and press "Commit changes". Yours take the place of the breathing LED, and a run starts.</p>
+        <p class="go-row"><a data-link="upload" target="_blank" rel="noopener">Open the upload page</a></p>
+      </div>
+      <details class="more"><summary>If you already have a repository for your design</summary>
+        <p class="body small">Add <span class="mono">src</span>, <span class="mono">test</span> and <span class="mono">chip.yaml</span> to it, then a file named <span class="mono">.github/workflows/chip.yml</span> with this in it.</p>
         <pre class="mono" tabindex="0">{workflow}</pre>
         <button type="button" class="linkish" data-copy>Copy it</button>
       </details>
@@ -98,7 +99,7 @@ const TOOLS = [
 
     <section class="step" aria-labelledby="s4">
       <div class="step-head"><span class="idx">04</span><h2 class="h3" id="s4">Watch it run</h2></div>
-      <p class="body">"Make my chip" shows up on the Actions page. The breathing LED (133 gates and flip-flops) took a bit over 2 minutes there, about one of them spent fetching the tools. A whole RISC-V CPU (5,517 of them) took 13. If something is wrong in your Verilog, the run stops early and says which line.</p>
+      <p class="body">"Make my chip" shows up on the Actions page. If it isn't running, pick it there and press "Run workflow". The breathing LED (133 gates and flip-flops) took a bit over 2 minutes there, about one of them spent fetching the tools. A whole RISC-V CPU (5,517 of them) took 13. If something is wrong in your Verilog, the run stops early and says which line.</p>
       <p class="go-row"><a data-link="runs" target="_blank" rel="noopener">Open the Actions page</a></p>
     </section>
 
