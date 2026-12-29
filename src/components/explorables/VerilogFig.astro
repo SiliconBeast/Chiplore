@@ -1,0 +1,23 @@
+---
+// Small figures for the Verilog course. Every answer they show comes out of the course's own
+// simulator (src/lib/vlog/), so a figure can't disagree with a lab.
+//   <VerilogFig fig="wire-fight" title="Two drivers, one wire" prompt="..." />
+import './xp.css';
+import '../../styles/vfigs.css';
+interface Props { fig: 'wire-fight' | 'literal' | 'slices' | 'hookup'; title: string; prompt: string }
+const { fig, title, prompt } = Astro.props;
+---
+<figure class="xp vfig" data-vfig={fig}>
+  <figcaption class="xp-head"><p class="caps">Explorable · {title}</p></figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <div data-body></div>
+</figure>
+
+<script>
+  import { mountFight } from '../../scripts/vfigs/wire-fight.js';
+  import { mountLiteral } from '../../scripts/vfigs/literal.js';
+  import { mountSlices } from '../../scripts/vfigs/slices.js';
+  import { mountHookup } from '../../scripts/vfigs/hookup.js';
+  const mount: Record<string, (el: HTMLElement) => void> = { 'wire-fight': mountFight, literal: mountLiteral, slices: mountSlices, hookup: mountHookup };
+  document.querySelectorAll<HTMLElement>('[data-vfig]').forEach((f) => mount[f.dataset.vfig!](f.querySelector<HTMLElement>('[data-body]')!));
+</script>

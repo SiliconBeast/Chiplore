@@ -1,0 +1,105 @@
+---
+title: Your first module, and something to test it
+topic: "Verilog module and testbench example"
+course: verilog
+unit: 1
+order: 1
+minutes: 14
+level: Beginner
+skill: Running a module
+art: chip
+summary: Write a circuit, write a second module that pokes it, and watch what happens when every block in a file runs at once.
+next:
+  title: "0, 1, x and z"
+  href: /learn/verilog/four-values/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+
+You write your first Verilog file, a gate with two inputs and an output. You run it. Nothing happens. No error, no output, nothing.
+
+Nothing is wrong with the gate. It's sitting there with no signal on its inputs, like a chip in its packet. A circuit doesn't *do* anything until something outside it moves a wire, and in Verilog that something is more Verilog. So every file in this course has two halves: the circuit, and a test that pokes it.
+
+<VerilogLab lab="buzzer" skill="Running a module" />
+
+## The top half is a circuit
+
+```verilog
+module buzzer (
+  input  wire door_open,
+  input  wire engine_on,
+  output wire beep
+);
+  assign beep = door_open & engine_on;
+endmodule
+```
+
+A **module** is a block of circuit with a name and a list of pins. Verilog calls the pins **ports**, and each one says which way it goes.
+
+`assign` joins something to a wire for good. It isn't a line that runs and is over. `beep` is the output of an AND gate, and it changes whenever either input does, whether that's a nanosecond from now or a year.
+
+## The bottom half is a test
+
+`tb` is short for testbench. It has no ports, because there's nothing outside it to plug into. Everything it needs, it makes itself.
+
+- `reg door, engine;` makes two things the test can set. `wire beep;` is where the answer comes back. The next lesson is about the difference.
+- `buzzer dut (...)` puts one copy of the buzzer inside the test and joins its pins to those three names. `dut` stands for device under test, and is only a habit. Call it `fred` and it works the same.
+- `initial begin ... end` is a list of steps, done once, starting at time zero. This is the part that looks like a program.
+- `#5` means wait 5 units of time. Nothing else in the list happens until they've passed.
+- `$display` prints a line, much like `printf` in C. `%b` prints a value in binary, `%d` in decimal, and `%0t` prints a time without padding.
+- `$finish` ends the whole run, there and then.
+
+Names that start with `$` are **system tasks**: things the simulator does for you. They have no hardware behind them.
+
+<Note term="Time units">A plain #5 has no unit of its own. The line `timescale 1ns/1ps, with a backtick in front, at the top of a file says that 1 means a nanosecond. Our simulator assumes nanoseconds when you leave it out. Others may not, so real projects always write it.</Note>
+
+The delay before each `$display` matters. The test sets the inputs, then waits, then looks. If it looked straight away, `beep` wouldn't have moved yet: the simulator finishes what the block is doing before it lets the gate react.
+
+## Everything runs at once
+
+Here's where Verilog stops being like C. A module can hold as many blocks as you want, and **they all start together at time zero**. The order you wrote them in tells you nothing about who finishes first.
+
+There are two `initial` blocks below. Before you step through it, decide which line gets printed first.
+
+<VerilogLab lab="two-blocks" skill="Running a module" />
+
+Each numbered marker is one block, and it sits on the line that block has reached. Watch what happens at a `#`. The block parks there with an alarm set, and the simulator goes to look for someone else to run. When everyone is parked, time jumps to the earliest alarm. It doesn't tick through the nanoseconds in between, because nothing would happen in them. A simulated second with two events in it takes no longer than a nanosecond with two.
+
+That's the whole engine: run whoever can run, and when nobody can, move the clock to the next thing on the list.[^1] Verilog calls this **event-driven** simulation, and the standard defines the language in terms of it.
+
+The second program never says `$finish`. It stops anyway, because both blocks end and nothing is left on the list. Put a clock in it, and there will always be something left on the list. Then you need `$finish`, or it runs for ever.
+
+<InSilicon>
+Only the top half becomes a chip. `#5` asks for a delay of exactly five nanoseconds, and no gate can promise that, so a synthesis tool ignores it or refuses. `$display` has nothing to print on. The test still earns its keep: in the 2024 Wilson Research Group survey, only 14% of chip projects had working silicon the first time.[^2]
+</InSilicon>
+
+## On your own machine
+
+Everything here also runs in Icarus Verilog, a free simulator you can install on Linux, macOS or Windows.[^3] Save the code as `buzzer.v`, then:
+
+```
+iverilog -o buzzer buzzer.v
+vvp buzzer
+```
+
+The first line builds it and the second runs it. We record what Icarus prints for every lab in this course and check that the simulator on this page prints the same.
+
+<Quiz
+  skill="Running a module"
+  question="A file has two initial blocks. The first says #20 $display(&quot;A&quot;), the second says #10 $display(&quot;B&quot;). What gets printed?"
+  options={[
+    'A, then B, because that\'s the order in the file',
+    'B at 10, then A at 20',
+    'A at 20, then B at 30, because the delays add up',
+    'Only B, because the first block to finish ends the run',
+  ]}
+  answer={1}
+  right="Right. Both start at time zero, so the shorter wait finishes first."
+  wrong="Both blocks start at time zero. Which one has the shorter wait?"
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 4 (scheduling semantics) and clause 9 (processes). Plain Verilog was its own standard, IEEE 1364, until 2009, when it became part of this one. Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: "Why first-silicon success is getting harder for system companies", Verification Horizons blog, Siemens EDA, September 2025. [Link](https://blogs.sw.siemens.com/verificationhorizons/2025/09/03/why-first-silicon-success-is-getting-harder-for-system-companies)
+[^3]: Icarus Verilog, by Stephen Williams and others, GPL-2.0. [Link](https://github.com/steveicarus/iverilog)

@@ -1,0 +1,90 @@
+---
+title: Writing numbers
+topic: "Verilog number literals and bases"
+course: verilog
+unit: 1
+order: 3
+minutes: 10
+level: Beginner
+skill: Number literals
+art: gate
+summary: A size, a quote, a base and some digits. Learn to read and write Verilog constants, and catch the ones that quietly lose their top bits.
+next:
+  title: Vectors, slices and joins
+  href: /learn/verilog/vectors/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+Set a thermostat to 300 degrees by writing `8'd300`, and it will hold 44. The number is right there in the source, spelled correctly, and the circuit gets a different one.
+
+Hardware is why. A software constant is a number. A Verilog constant is a number *of wires*, and if you ask for 8 wires, 300 doesn't fit.
+
+## Size, quote, base, digits
+
+```verilog
+8'hC8
+```
+
+Read it from the left. **8** bits, a quote mark, **h** for hex, and the digits **C8**. The same eight wires can be written in any base:
+
+| Literal | Base | Bits |
+| --- | --- | --- |
+| `8'b1100_1000` | binary | `11001000` |
+| `8'o310` | octal | `11001000` |
+| `8'd200` | decimal | `11001000` |
+| `8'hC8` | hex | `11001000` |
+
+The underscore does nothing except help you count. The size is always in **bits**, never digits. `4'hF` is right for one hex digit, and a full two-digit one needs `8'h`.
+
+<VerilogFig fig="literal" title="What lands in the register" prompt="Type a number the Verilog way. Which bits does the register end up with?" />
+
+## Too many digits, or too few
+
+When the digits need more bits than the size allows, the top ones are cut off. That isn't an error in Verilog. The standard says to do it, and good tools warn you.[^1] 300 is `1_0010_1100` in binary, nine bits long. Drop the first one and `0010_1100` is 44.
+
+When there are too few digits, the rest is filled in with 0. There's one exception: if the leftmost digit is `x` or `z`, then that's what fills the gap. So `8'bx` is eight unknown bits, not seven zeros and an unknown one. That makes it easy to say "I don't care about any of this".
+
+## Leaving the size out
+
+`25` on its own is allowed. It's decimal, it's signed, and it's at least 32 bits wide. (Every tool you'll meet uses exactly 32.) `'h1F`, with a base and no size, is 32 bits too.
+
+That's fine in a testbench, or for a loop counter. In a circuit it's how a 32-bit adder ends up where you wanted a 4-bit one, and why a warning about widths points at a line that looks innocent.
+
+And watch out for this one:
+
+```verilog
+mask = 1010;       // one thousand and ten
+mask = 4'b1010;    // bits 3 and 1
+```
+
+With no base, digits are decimal, even when they're all ones and zeros.
+
+<VerilogLab lab="literals" skill="Number literals" />
+
+<Note term="Minus signs">In -8'd3 the minus isn't part of the literal. Verilog makes the 8-bit value 3, then negates it, giving 1111_1101. What you can't write is 8'd-3.</Note>
+
+<InSilicon>
+Teams don't leave this to care and good eyesight. lowRISC, whose OpenTitan security chip is open source, has a style guide that asks for a width on every literal in the design.[^2] Verilator, the simulator many open projects check their code with, reports a value that gets cut as `WIDTHTRUNC`, and stops there unless you tell it not to.[^3]
+</InSilicon>
+
+<Quiz
+  skill="Number literals"
+  question="reg [7:0] r;  r = 4'hA5;  What's in r?"
+  options={[
+    '8\'hA5',
+    '8\'h05',
+    '8\'hA0',
+    'Nothing: this is an error',
+  ]}
+  answer={1}
+  right="Right. The size is 4 bits, so only the 5 survives. Then the 4-bit value goes into 8 bits, and the top is filled with 0."
+  wrong="Do it in two steps. First make the literal, which has only 4 bits. Then put it in the 8-bit register."
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 5.7.1 (integer literal constants). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: lowRISC, "Verilog Coding Style Guide", under number literals, CC BY 4.0. [Link](https://github.com/lowRISC/style-guides/blob/master/VerilogCodingStyle.md)
+[^3]: Verilator documentation, "Errors and Warnings". [Link](https://verilator.org/guide/latest/warnings.html)

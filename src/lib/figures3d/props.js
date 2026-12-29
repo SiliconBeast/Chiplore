@@ -1,4 +1,4 @@
-// More working models, for roadmap stages no course icon covers. Same rules as models.js: each fits a 2.6-unit
+// More working models, for roadmap stages. One of them, code, is a course icon too. Same rules as models.js: each fits a 2.6-unit
 // square, does its job once per loop, and ends the loop where it began.
 import { BoxGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, SphereGeometry, TorusGeometry } from 'three';
 import { C, block, join, material, mesh, ribbon, steel, tube } from '../dive/kit.js';

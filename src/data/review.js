@@ -592,6 +592,106 @@ export const cards = {
       why: 'The wire stays at 1 as long as the count is past the alarm, so the CPU leaves again right after mret.',
     },
   ],
+  'running-a-module': [
+    {
+      q: 'Three initial blocks sit in one file. When does the third one start?',
+      options: ['After the second ends', 'At time zero, with the others', 'After the first $finish', 'In whatever order the tool likes, but after the clock starts'],
+      answer: 1,
+      why: 'Every initial block starts at time zero. The order in the file doesn\'t make one wait for another.',
+    },
+    {
+      q: 'A testbench sets a = 1 and calls $display on the very next line, with no delay. y is assign y = a. What does it print for y?',
+      options: ['1', 'The old value of y', 'z', 'It depends on the wire\'s length'],
+      answer: 1,
+      why: 'The block carries on until it waits. The assign only gets to react when the block stops, so put a #1 before you look.',
+    },
+    {
+      q: 'A testbench has always #5 clk = ~clk; and no $finish. What happens?',
+      options: ['It stops at the last initial block', 'It stops after one clock', 'It runs until something stops it', 'It won\'t compile'],
+      answer: 2,
+      why: 'The clock always leaves one more event on the list, so the simulator never runs out of things to do.',
+    },
+  ],
+  'four-valued-logic': [
+    {
+      q: 'What is 0 & x?',
+      options: ['0', 'x', '1', 'z'],
+      answer: 0,
+      why: 'One 0 on an AND decides the output, so not knowing the other input doesn\'t matter.',
+    },
+    {
+      q: 'sel is x. Which branch does if (sel) a; else b; run?',
+      options: ['a', 'b', 'Both', 'Neither'],
+      answer: 1,
+      why: 'if takes the first branch only when the condition is definitely true. x isn\'t, so the else runs, and nothing warns you.',
+    },
+    {
+      q: 'You never set a reg and never connect a wire. What do they read?',
+      options: ['Both x', 'reg x, wire z', 'reg z, wire x', 'Both 0'],
+      answer: 1,
+      why: 'A variable that was never set is unknown. A net that nobody drives is let go.',
+    },
+  ],
+  'number-literals': [
+    {
+      q: 'How many bits is 4\'hF?',
+      options: ['1', '4', '8', '16'],
+      answer: 1,
+      why: 'The number before the quote is always the width in bits, whatever the base.',
+    },
+    {
+      q: 'What does 8\'d256 hold?',
+      options: ['256', '255', '0', 'It\'s an error'],
+      answer: 2,
+      why: '256 needs nine bits, a 1 and eight zeros. The 1 is cut off.',
+    },
+    {
+      q: 'What is 100, with no size and no base?',
+      options: ['Binary 100, which is 4', 'One hundred, 32 bits wide', 'One hundred, 7 bits wide', 'One hundred, 8 bits wide'],
+      answer: 1,
+      why: 'With no base it\'s decimal, and with no size every common tool gives it 32 bits.',
+    },
+  ],
+  'vectors-and-slices': [
+    {
+      q: 'Which bits are a[4 +: 4]?',
+      options: ['7 to 4', '4 to 1', '3 to 0', '8 to 4'],
+      answer: 0,
+      why: 'Start at 4 and take four bits going up: 4, 5, 6 and 7.',
+    },
+    {
+      q: 't is a signed byte. How do you stretch it to 16 bits by hand?',
+      options: ['{8\'b0, t}', '{t, 8\'b0}', '{{8{t[7]}}, t}', '{2{t}}'],
+      answer: 2,
+      why: 'The new top bits have to be copies of the sign bit. Zeros would turn -1 into 255.',
+    },
+    {
+      q: 'How many gates does y = {a[3:0], a[7:4]} take?',
+      options: ['None', '4', '8', '16'],
+      answer: 0,
+      why: 'It only says which wire goes where.',
+    },
+  ],
+  'module-instances': [
+    {
+      q: 'In .cin(c1), which name belongs to the module being instantiated?',
+      options: ['cin', 'c1', 'Both', 'Neither'],
+      answer: 0,
+      why: 'The dot goes with the port\'s own name. The brackets hold the wire out here.',
+    },
+    {
+      q: 'You misspell a wire in a port connection. What does plain Verilog do?',
+      options: ['Stops with an error', 'Makes a new 1-bit wire with that name', 'Leaves the port out', 'Picks the closest name'],
+      answer: 1,
+      why: 'It\'s called an implicit net. `default_nettype none turns it into an error, which is what you want.',
+    },
+    {
+      q: 'You connect ports by position and someone adds a port in the middle of the module. What happens to your instance?',
+      options: ['Nothing', 'Every connection after it moves along by one', 'It won\'t compile, in every tool', 'The new port gets 0'],
+      answer: 1,
+      why: 'The order is all it has to go on. Named connections don\'t care where a port is in the list.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */

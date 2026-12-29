@@ -1,0 +1,90 @@
+// The Verilog course: the lab runs, judges and steps, and each figure answers.
+import { expect, setCode, getCode, test } from './helpers.js';
+import { labs, solved } from '../src/data/verilog-labs.js';
+
+const at = (page, slug) => page.goto(`learn/verilog/${slug}/`);
+const lab = (page, id) => page.locator(`[data-vlab="${id}"]`);
+
+test('a lab runs, says what is missing, and passes when it is fixed', async ({ page }) => {
+  await at(page, 'your-first-module');
+  const l = lab(page, 'buzzer');
+  await l.scrollIntoViewIfNeeded();
+  await expect(l.locator('[data-status]')).toHaveText('$finish at 10 ns');
+  await expect(l.locator('[data-verdicts]')).toBeEmpty(); // the run it does by itself isn't an attempt
+  await l.locator('[data-run]').click();
+  await expect(l.locator('[data-verdicts]')).toContainText('2 of the 4 combinations');
+  await setCode(l, solved(labs.buzzer));
+  await l.locator('[data-run]').click();
+  await expect(l.locator('[data-verdicts]')).toContainText('All four combinations were tried.');
+  await expect(l).toHaveAttribute('data-passed', '');
+  await expect(l.locator('[data-log]')).toContainText('20 ns: door=1 engine=1 beep=1');
+  await page.reload();
+  await lab(page, 'buzzer').scrollIntoViewIfNeeded();
+  await expect.poll(() => getCode(lab(page, 'buzzer'))).toContain('door = 1; engine = 1;');
+});
+
+test('a mistake is pointed at, on its line, and a runaway loop is stopped', async ({ page }) => {
+  await at(page, 'your-first-module');
+  const l = lab(page, 'buzzer');
+  await setCode(l, 'module t;\n  initial y = 1;\nendmodule');
+  await l.locator('[data-run]').click();
+  await expect(l.locator('.diag')).toContainText('line 2');
+  await expect(l.locator('.diag')).toContainText("y isn't declared");
+  await setCode(l, 'module t;\n  reg a = 0;\n  initial while (1) a = ~a;\nendmodule');
+  await l.locator('[data-run]').click();
+  await expect(l.locator('[data-status]')).toHaveText('stopped by a mistake', { timeout: 20_000 });
+  await expect(l.locator('[data-run]')).toBeEnabled();
+});
+
+test('stepping through moves the markers, the time and the values', async ({ page }) => {
+  await at(page, 'your-first-module');
+  const l = lab(page, 'two-blocks');
+  await l.scrollIntoViewIfNeeded();
+  const say = l.locator('[data-say]'), tok = l.locator('.vst-tok');
+  await expect(say).toContainText('All 2 blocks are ready');
+  await expect(tok).toHaveCount(2);
+  await l.locator('[data-next]').click();
+  await expect(say).toHaveText('Block 1, line 5: kettle becomes 0.');
+  await expect(tok.first()).toHaveClass(/run/);
+  await l.locator('[data-next]').click();
+  await expect(say).toHaveText('Block 1 stops at line 6, asleep until 10 ns.');
+  await expect(tok.first()).toHaveClass(/delay/);
+  await l.locator('[data-at]').press('End');
+  await expect(say).toContainText('the run is over');
+  await expect(l.locator('[data-out]')).toHaveText('30 ns: the toast pops\n50 ns: the kettle clicks off');
+});
+
+test('waves show x and z', async ({ page }) => {
+  await at(page, 'four-values');
+  const l = lab(page, 'unknown');
+  await l.scrollIntoViewIfNeeded();
+  await expect(l.locator('.wv-name .n')).toHaveText(['clk', 'laps', 'spare']);
+  await l.locator('.wv-plot').press('ArrowRight');
+  await expect(l.locator('.wv-name .v')).toHaveText(['0', 'x', 'z']);
+});
+
+test('the figures answer', async ({ page }) => {
+  await at(page, 'four-values');
+  let f = page.locator('[data-vfig="wire-fight"]');
+  await f.getByRole('group', { name: 'Driver B' }).getByRole('button', { name: '0' }).click();
+  await expect(f.locator('[data-say]')).toContainText('it reads x');
+
+  await at(page, 'number-literals');
+  f = page.locator('[data-vfig="literal"]');
+  await f.locator('input').fill("8'd300");
+  await expect(f.locator('[data-say]')).toContainText('The register holds 44.');
+
+  await at(page, 'vectors');
+  f = page.locator('[data-vfig="slices"]');
+  await f.locator('input').fill('{2{a[7:6]}}');
+  await expect(f.locator('.vf-w')).toHaveCount(4);
+  await expect(f.locator('[data-say]')).toContainText('a[7] goes to 2 places');
+
+  await at(page, 'instances');
+  f = page.locator('[data-vfig="hookup"]');
+  await f.locator('[data-list] button').nth(3).click();
+  await f.locator('[data-list] button').nth(4).click();
+  await expect(f.locator('[data-say]')).toContainText('It gives s = 1 and c1 = 0');
+  await f.getByRole('button', { name: 'by name' }).click();
+  await expect(f.locator('[data-say]')).toContainText('nothing moved');
+});

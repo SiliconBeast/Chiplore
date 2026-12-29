@@ -94,6 +94,95 @@ export const courses = [
     ],
   },
   {
+    slug: 'verilog',
+    title: 'The Verilog language',
+    art: 'code',
+    blurb: 'All of Verilog, from your first module to timing checks. Every example is a whole program that you can change, run and step through on the page.',
+    meta: 'Start here, or after digital logic',
+    // What every lesson will cover, and how the labs work: docs/verilog-course.md
+    units: [
+      {
+        title: 'Your first modules',
+        skills: ['Running a module', 'Four-valued logic', 'Number literals', 'Vectors and slices', 'Module instances'],
+        items: [
+          { kind: 'lesson', title: 'Your first module, and something to test it', href: '/learn/verilog/your-first-module/', minutes: 14 },
+          { kind: 'lesson', title: '0, 1, x and z', href: '/learn/verilog/four-values/', minutes: 14 },
+          { kind: 'lesson', title: 'Writing numbers', href: '/learn/verilog/number-literals/', minutes: 10 },
+          { kind: 'lesson', title: 'Vectors, slices and joins', href: '/learn/verilog/vectors/', minutes: 13 },
+          { kind: 'lesson', title: 'Modules inside modules', href: '/learn/verilog/instances/', minutes: 13 },
+        ],
+      },
+      {
+        title: 'Expressions',
+        skills: [],
+        items: [
+          { kind: 'lesson', title: 'Every operator, and what it builds' },
+          { kind: 'lesson', title: 'How wide is the answer?' },
+          { kind: 'lesson', title: 'Signed numbers' },
+        ],
+      },
+      {
+        title: 'Blocks that wait',
+        skills: [],
+        items: [
+          { kind: 'lesson', title: 'always, and what it waits for' },
+          { kind: 'lesson', title: 'if, case and the latch you didn\'t want' },
+          { kind: 'lesson', title: 'The event queue, step by step' },
+          { kind: 'lesson', title: '= and <=, and the race between them' },
+          { kind: 'lesson', title: 'Loops that build hardware' },
+        ],
+      },
+      {
+        title: 'State and memory',
+        skills: [],
+        items: [
+          { kind: 'lesson', title: 'Registers with reset and enable' },
+          { kind: 'lesson', title: 'Four ways to write a state machine' },
+          { kind: 'lesson', title: 'Memories, and filling them from a file' },
+        ],
+      },
+      {
+        title: 'One design, many sizes',
+        skills: [],
+        items: [
+          { kind: 'lesson', title: 'Parameters' },
+          { kind: 'lesson', title: 'Generate' },
+          { kind: 'lesson', title: 'Functions and tasks' },
+          { kind: 'lesson', title: 'Directives, includes and files' },
+        ],
+      },
+      {
+        title: 'Testbenches in plain Verilog',
+        skills: [],
+        items: [
+          { kind: 'lesson', title: 'Clock, reset and stimulus' },
+          { kind: 'lesson', title: 'Tests that check themselves' },
+          { kind: 'lesson', title: 'Files and random numbers' },
+          { kind: 'lesson', title: 'Events, fork and join' },
+        ],
+      },
+      {
+        title: 'Delays and what\'s underneath',
+        skills: [],
+        items: [
+          { kind: 'lesson', title: 'Delays that swallow a pulse' },
+          { kind: 'lesson', title: 'Gates, strengths and shared wires' },
+          { kind: 'lesson', title: 'Switches and your own primitives' },
+          { kind: 'lesson', title: 'Timing checks' },
+        ],
+      },
+      {
+        title: 'What becomes a chip',
+        skills: [],
+        items: [
+          { kind: 'lesson', title: 'The part that synthesis builds' },
+          { kind: 'lesson', title: 'When the simulation and the chip disagree' },
+          { kind: 'lesson', title: 'From Verilog to SystemVerilog' },
+        ],
+      },
+    ],
+  },
+  {
     slug: 'computer-architecture',
     title: 'Computer architecture',
     art: 'arch',

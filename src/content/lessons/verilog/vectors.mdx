@@ -1,0 +1,94 @@
+---
+title: Vectors, slices and joins
+topic: "Verilog vectors, part select and concatenation"
+course: verilog
+unit: 1
+order: 4
+minutes: 13
+level: Beginner
+skill: Vectors and slices
+art: chip
+summary: Put wires side by side, cut a piece out, glue pieces together, copy a bit eight times. None of it costs a gate.
+next:
+  title: Modules inside modules
+  href: /learn/verilog/instances/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+A small screen wants its colours squeezed into 16 bits: 5 for red, 6 for green, 5 for blue. In C you'd get the green out with a shift and a mask, two instructions for every pixel. In Verilog you point at the wires you want:
+
+```verilog
+wire [5:0] green = px[10:5];
+```
+
+That's not a calculation. Those six wires already exist, and you've given them a second name.
+
+## A bundle of wires
+
+`wire [15:0] px;` makes 16 wires called `px[15]` down to `px[0]`. Verilog calls it a **vector**. The first number in the brackets is the leftmost bit, the most significant one, and by habit it's the bigger number. `[7:0]` is what nearly everybody writes, and mixing it with `[0:7]` in one design is asking for trouble.
+
+There are four ways to take a piece out:
+
+| You write | You get |
+| --- | --- |
+| `a[5]` | one bit |
+| `a[7:4]` | bits 7 down to 4 |
+| `a[2 +: 3]` | three bits, from 2 upwards: 4, 3, 2 |
+| `a[7 -: 2]` | two bits, from 7 downwards: 7, 6 |
+
+The last two look odd until you need one. In `a[7:4]` both numbers have to be constants, because the compiler must know how many wires come out. In `a[i*8 +: 8]` the *start* can change while the circuit runs, and the width is still fixed at 8. That's how you pick byte number `i` out of a word. (Picking with a changing index isn't free: it's a multiplexer.)
+
+## Gluing and copying
+
+Braces join vectors end to end, with the leftmost one on top. That's **concatenation**. A number in front of an inner pair of braces makes copies, which is **replication**:
+
+```verilog
+{a[3:0], a[7:4]}      // swap the two halves of a byte
+{4{a[1:0]}}           // the same two bits, four times over
+{{8{t[7]}}, t}        // stretch a signed byte to 16 bits
+```
+
+<VerilogFig fig="slices" title="Follow the wires" prompt="Pick an expression or type your own. Press a bit of a to flip it, and see where it goes." />
+
+Every piece in the braces needs a definite size. `{1, a}` isn't allowed, because a bare `1` doesn't say how many bits it is.[^1] Write `{1'b1, a}`.
+
+The third example copies the top bit, which is the sign. An 8-bit −3 is `1111_1101`, and in 16 bits it's `1111_1111_1111_1101`. Fill with zeros instead, and it turns into 253.
+
+Braces work on the left of an `=` as well. This catches a 5-bit sum in two pieces, with no temporary:
+
+```verilog
+assign {carry, sum} = a + b;   // sum is 4 bits, carry is 1
+```
+
+## A real one
+
+To show a 5-bit colour on an 8-bit monitor, you could add three zeros at the bottom. Then the brightest red comes out as 248 instead of 255, and white looks slightly grey. The usual trick is to copy the top bits into the gap. Zero stays zero, the maximum becomes exactly 255, and it doesn't cost a gate.
+
+<VerilogLab lab="pixel" skill="Vectors and slices" />
+
+<Note term="Out of range">Reading a bit that isn't there, like a[9] on an 8-bit a, gives x. Writing one does nothing. Neither has to stop the run, so take the warning seriously.</Note>
+
+<InSilicon>
+Free in gates doesn't mean anything goes. When the designers of RISC-V chose where each instruction keeps its constant, they scattered the bits in an order that looks like a mistake. It's on purpose. The sign bit is always bit 31, and the other bits stay in the same place across formats as far as possible, so that the decoder needs fewer multiplexers.[^2] In a CPU you'd write today, unscrambling them is one line of braces. [Reading an instruction](/Chiplore/learn/computer-architecture/reading-an-instruction/) shows it.
+</InSilicon>
+
+<Quiz
+  skill="Vectors and slices"
+  question="a is 8'b1100_0101. What is {a[2:0], a[7:6]}?"
+  options={[
+    '5\'b11101',
+    '5\'b10111',
+    '5\'b10100',
+    '8\'b0001_0111',
+  ]}
+  answer={1}
+  right="Right. a[2:0] is 101 and goes on the left, then a[7:6] is 11."
+  wrong="Take the pieces one at a time: a[2:0] is the bottom three bits, and it goes on the left."
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 11.4.12 (concatenation and replication) and clause 11.5.1 (bit-selects and part-selects). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: The RISC-V Instruction Set Manual, Volume I, chapter on RV32I, "Immediate encoding variants", CC BY 4.0. [Link](https://github.com/riscv/riscv-isa-manual)
