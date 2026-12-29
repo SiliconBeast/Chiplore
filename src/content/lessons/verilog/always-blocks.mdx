@@ -1,0 +1,106 @@
+---
+title: always, and what it waits for
+topic: "Verilog always block and sensitivity list"
+course: verilog
+unit: 3
+order: 1
+minutes: 14
+level: Beginner
+skill: Sensitivity lists
+art: gate
+summary: An always block is asleep nearly all the time. Learn what wakes it, and why forgetting one name gives you a gate that ignores an input.
+next:
+  title: if, case and the latch you didn't want
+  href: /learn/verilog/if-and-case/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+You test a new burglar alarm. You arm it and open the door, and it howls. Then you try it the other way round: open the door first, then arm it. Silence. The logic is a single AND, and there's nothing wrong with it. The block just wasn't told to look.
+
+<VerilogLab lab="alarm" skill="Sensitivity lists" />
+
+## A loop with a place to stop
+
+An `initial` block runs once. An `always` block runs, gets to its end, and starts again from the top, for ever. If nothing in it makes it wait, it goes round and round at time zero, and time never moves on.
+
+So every `always` needs somewhere to stop. There are three kinds:
+
+| It stops at | It goes on when | You'll see it in |
+| --- | --- | --- |
+| `#5` | 5 units of time have gone by | clocks, in tests |
+| `@(...)` | something in the brackets changes | nearly every circuit |
+| `wait (...)` | the condition is true | tests |
+
+The `@(...)` at the top of a block is called its **sensitivity list**. It says what the block wakes up for. While it's asleep, the block sees nothing, and anything it set keeps its value.
+
+## What's worth waking up for
+
+<VerilogFig fig="wake" title="What wakes the block?" prompt="Flip a and b and see when the block runs. Can you make y wrong? Then try the other lists." />
+
+A gate has no list. It answers to all its inputs, all the time. If you want a block to behave like a gate, it has to wake for **everything it reads**. Leave one out, as in `@(a)`, and you get something no gate does: it ignores that input until another one happens to move.
+
+You could write the names out, `@(a or b)`, or with a comma, `@(a, b)`. You'll forget one on the day you add an input. So let the compiler do it:
+
+```verilog
+always @(*)        // or always @*
+  y = a & b;
+```
+
+`@(*)` means every signal that's read inside the block.
+
+A flip-flop is the opposite. It *should* sleep through most things:
+
+```verilog
+always @(posedge clk)
+  q <= d;
+```
+
+`posedge` is a change towards 1. `negedge` is a change towards 0. `d` isn't in the list, and that's on purpose: what `d` does between edges is none of the flip-flop's business. The arrow has a [lesson of its own](/Chiplore/learn/verilog/races/) soon.
+
+<Note term="posedge and x">Going from 0 to x counts as a posedge, and so does x to 1. A clock that was never given a starting value can therefore produce an edge you didn't expect.</Note>
+
+## When @(*) isn't enough
+
+It has a gap or two. A block that reads nothing has nothing to wake up for:
+
+```verilog
+always @(*)
+  ready = 1'b1;     // never runs. ready stays x
+```
+
+Icarus Verilog prints a warning about that one. It also only looks at what's written in the block itself. If the block calls a function, and the function reads a signal that wasn't passed to it, that signal isn't on the list. SystemVerilog's `always_comb` fixes both.[^1]
+
+And remember that `assign y = a & b;` never had the problem in the first place. For one line of logic, use that.
+
+## Waiting for something that already happened
+
+`@` waits for a *change*. `wait` asks about a *level*, and goes straight on if it's already true. Mix them up in a test, and it hangs.
+
+<VerilogLab lab="parcel" skill="Sensitivity lists" />
+
+Notice how the first run ends. No error, just silence, because nobody has anything left to do. When a test stops early with no message, look for an `@` that missed its moment.
+
+<InSilicon>
+The nasty part is that the chip would have worked. We gave the broken alarm to Yosys, and it built an AND gate, without a warning. The list tells a simulator when to look, and a gate looks all the time. So the simulation showed a bug that the hardware didn't have. It can also go the other way, and hide one. lowRISC, who design the open-source OpenTitan security chip, have a flat rule for combinational logic: never write a sensitivity list by hand.[^2]
+</InSilicon>
+
+<Quiz
+  skill="Sensitivity lists"
+  question="always @(sel or a) y = sel ? a : b;   sel is 0 and b goes from 0 to 1. What does the simulator show for y?"
+  options={[
+    '1, because y follows b when sel is 0',
+    '0, until sel or a changes',
+    'x, because b isn\'t in the list',
+    'Nothing, it\'s a syntax error',
+  ]}
+  answer={1}
+  right="Right. The block is asleep, so y keeps the old value of b. Once sel or a moves, it catches up."
+  wrong="Is b one of the things this block wakes up for?"
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 9.2.2 (always procedures, and how always_comb differs from always @*) and clause 9.4 (delays, events and wait). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: lowRISC, "Verilog Coding Style Guide", under combinational logic, CC BY 4.0. [Link](https://github.com/lowRISC/style-guides/blob/master/VerilogCodingStyle.md)

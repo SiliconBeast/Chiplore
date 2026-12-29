@@ -117,15 +117,11 @@ export class Compiler {
   #control(evs, text) {
     const { k } = this;
     if (!evs.some((e) => e.deps.some((d) => typeof d === 'number'))) {
-      const c = k.control(evs.map((e) => ({ ...e, ev: e.ev && (() => e.ev(null)) })));
-      c.text = text;
+      const c = { on: k.control(evs.map((e) => ({ ...e, ev: e.ev && (() => e.ev(null)) }))), text };
       return () => c;
     }
     return (f) => {
-      const c = k.control(evs.map((e) => ({ ...e, ev: e.ev && (() => e.ev(f)), deps: this.#deps(e.deps, f) })));
-      c.text = text;
-      c.once = true;
-      return c;
+      return { on: k.control(evs.map((e) => ({ ...e, whole: false, ev: e.ev && (() => e.ev(f)), deps: this.#deps(e.deps, f) }))), text, once: true };
     };
   }
 
@@ -680,7 +676,7 @@ export class Compiler {
           if (!reads.length) this.warn('This block reads nothing, so @(*) never wakes it up.', s, 'star');
           ctl = this.#control(reads.map((sig) => this.#anyChange(sig)), '@(*)');
         }
-        return { waits: true, run: function* on(f) { at(); const c = ctl(f); yield c; if (c.once) k.drop(c); if (body.waits) yield* body.run(f); else body.run(f); } };
+        return { waits: true, run: function* on(f) { at(); const c = ctl(f); yield c; if (c.once) k.drop(c.on); if (body.waits) yield* body.run(f); else body.run(f); } };
       }
       case 'wait': {
         let c;
@@ -741,7 +737,7 @@ export class Compiler {
       return { waits: true, run: function* set(f) {
         at();
         const v = ev(f);
-        if (d) yield d(f); else { const c = ctl(f); for (let n = times(f); n > 0; n--) yield c; if (c.once) k.drop(c); }
+        if (d) yield d(f); else { const c = ctl(f); for (let n = times(f); n > 0; n--) yield c; if (c.once) k.drop(c.on); }
         l.at(f)(v); say('set', v);
       } };
     }
@@ -752,7 +748,7 @@ export class Compiler {
       const n = times(f);
       if (n <= 0) { k.nba.push(later); return; }
       const c = ctl(f);
-      k.start(new k.Proc((function* wait() { for (let i = 0; i < n; i++) yield c; if (c.once) k.drop(c); k.nba.push(later); })(), { kind: 'later', line: s.line, name: 'a delayed <=' }));
+      k.start(new k.Proc((function* wait() { for (let i = 0; i < n; i++) yield c; if (c.once) k.drop(c.on); k.nba.push(later); })(), { kind: 'later', line: s.line, name: 'a delayed <=' }));
     } };
   }
 
@@ -892,15 +888,15 @@ export class Compiler {
     if (typeof sig === 'number') return { event: true, deps: [sig] };
     if (sig instanceof Ev) return { event: true, deps: [sig] };
     if (sig instanceof Mem) return { event: true, deps: [sig] };
-    return { edge: null, deps: [sig], ev: sig.real ? () => sig.v : () => ({ a: sig.a, b: sig.b }) };
+    return { edge: null, whole: true, deps: [sig], ev: sig.real ? () => sig.v : () => ({ a: sig.a, b: sig.b }) };
   }
   control(ev, sc) {
     const evs = ev.list.map(({ edge, e }) => {
-      if (e.k === 'ref') { const f = this.find(e, sc); if (f.decl.d === 'event') { if (edge) this.fail(`${exprText(e)} is an event, and an event has no edges. Write @${exprText(e)}.`, e); return { event: true, deps: [f.decl.slot ?? f.decl.ev] }; } }
+      if (e.k === 'ref') { const f = this.find(e, sc); if (f.decl.d === 'event') { if (edge) this.fail(`${exprText(e)} is an event, and an event has no edges. Write @${exprText(e)}.`, e); return { event: true, whole: true, deps: [f.decl.slot ?? f.decl.ev] }; } }
       let x;
       const deps = this.collect(() => { x = this.self(e, sc); });
       if (!deps.length) this.warn(`${exprText(e)} never changes, so this waits for ever.`, e, 'never');
-      return { edge, ev: x.ev, deps };
+      return { edge, ev: x.ev, deps, whole: e.k === 'ref' && deps.length === 1 && deps[0].w === x.w };
     });
     return this.#control(evs, eventText(ev));
   }

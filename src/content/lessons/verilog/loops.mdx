@@ -1,0 +1,98 @@
+---
+title: Loops that build hardware
+topic: "Verilog for loop, repeat, while and forever"
+course: verilog
+unit: 3
+order: 5
+minutes: 12
+level: Intermediate
+skill: Loops
+art: chip
+summary: A for loop in a circuit doesn't take turns. It builds every round at once, side by side. Learn what that costs, and which loops only belong in a test.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+In a program, a loop that goes round eight times takes eight times as long. In a circuit there's nothing to go round. Nobody is running it. So what does this build?
+
+```verilog
+p = 0;
+for (i = 0; i < 8; i = i + 1)
+  p = p ^ a[i];
+```
+
+Eight XOR gates, all there at the same time.
+
+## Rounds become copies
+
+A synthesis tool runs the loop itself, while it's building, and writes down what each round would do. Then `i` is gone. It never was a signal, and it isn't on the chip. What's left is one copy of the body per round.
+
+<VerilogFig fig="unroll" title="The loop, unrolled" prompt="Press the inputs to flip them. Then go from 4 rounds to 8. What grows, and which input has the longest way to go?" />
+
+Each round here uses the result of the one before, so the copies end up in a chain. More rounds means more gates *and* a longer path, and the path is what limits your clock. In this loop there'd be no chain:
+
+```verilog
+for (i = 0; i < 8; i = i + 1)
+  y[i] = a[i] & b[7 - i];
+```
+
+No round needs another, so it's eight gates side by side. When you write a loop, look for a variable that goes in on the right and comes out on the left. That's your chain.
+
+For all this to work, the tool has to know how many rounds there are. `i < 8` is fine. `i < n`, with `n` coming in from outside, isn't: you can't build a changing number of gates. Loop to the largest `n` there could be, and use an `if` inside.
+
+<VerilogLab lab="votes" skill="Loops" />
+
+Setting `yes` to 0 first is easy to forget, because the variable exists without it. But then the block reads its own old value. That's [memory](/Chiplore/learn/verilog/if-and-case/) again, in a circuit that shouldn't have any.
+
+Use `=` in a loop like this. With `yes <= yes + press[i]`, all eight rounds read the same old `yes`, and only the last one counts.
+
+## The loop that never ends
+
+Save some bits on the counter, and look what happens:
+
+```verilog
+reg [2:0] i;
+for (i = 0; i < 8; i = i + 1)     // for ever
+```
+
+Three bits go up to 7. Then comes 0 again, and 0 is less than 8. It never waits for anything, so time stands still, and the simulator hangs. Use `integer` for loop counters. It's 32 bits, signed, and costs nothing, since it isn't built.
+
+"Signed" matters when you count down. `for (i = 7; i >= 0; i = i - 1)` ends with an `integer`, because `i` gets to −1. With a plain `reg` it doesn't, because [nothing unsigned is below zero](/Chiplore/learn/verilog/signed-numbers/).
+
+## The other three
+
+They mostly live in tests, where there's no hardware to build.[^1]
+
+| | Goes round | Typical use |
+| --- | --- | --- |
+| `repeat (n)` | n times, no counter | `repeat (10) @(posedge clk);` |
+| `while (c)` | as long as `c` is true | reading a file to its end |
+| `forever` | until the run ends | `forever #5 clk = ~clk;` |
+
+In a test, a loop may stop and wait inside, and then the rounds really do come one after another. `repeat (10) @(posedge clk);` lets ten clocks go by. That's the difference in a sentence: a loop with a wait in it takes time, and a loop without one takes space.
+
+`forever` without a wait hangs the simulator, for the same reason as the 3-bit counter.
+
+<InSilicon>
+How you write the loop can matter. We gave Yosys a 32-bit XOR loop like the one in the figure. The code describes a chain 31 gates long, and it came back 6 deep: any order gives the same answer, so the tool folded the chain into a tree. Counting the ones was harder to fold, and stayed 20 deep. So designers who need it fast draw the tree themselves. In CVA6, an open-source RISC-V processor that can run Linux, the module that counts ones is a balanced tree of adders, made of smaller copies of itself.[^2]
+</InSilicon>
+
+<Quiz
+  skill="Loops"
+  question="In an always @(*) block:  y = 0;  for (i = 0; i < 4; i = i + 1) if (a[i]) y = i;   a is 4'b0110. What's y?"
+  options={[
+    '1, the first one it finds',
+    '2, the last one it finds',
+    '3, because the loop goes up to 3',
+    '1 and then 2, one clock apart',
+  ]}
+  answer={1}
+  right="Right. Round 1 sets y to 1 and round 2 overrules it. All in the same instant: there's no clock in here."
+  wrong="Nothing stops the loop when it finds a 1. Follow it to the end."
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 12.7 (loop statements). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: `popcount.sv`, in the common cells that CVA6 uses. ETH Zurich and University of Bologna, Solderpad licence. [Link](https://github.com/openhwgroup/cva6/blob/master/vendor/pulp-platform/common_cells/src/popcount.sv)

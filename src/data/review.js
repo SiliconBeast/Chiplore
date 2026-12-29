@@ -752,6 +752,106 @@ export const cards = {
       why: 'It only copies the top bit when the value is signed. Otherwise it\'s the same as >>.',
     },
   ],
+  'sensitivity-lists': [
+    {
+      q: 'What does @(*) wait for?',
+      options: ['Any signal in the design', 'Any signal the block reads', 'Any clock edge', 'Any signal the block sets'],
+      answer: 1,
+      why: 'It builds the list from what\'s read in the block, so you can\'t forget one.',
+    },
+    {
+      q: 'done is already 1. What does @(posedge done) do?',
+      options: ['Goes straight on', 'Waits for done to go to 0 and back to 1', 'Goes on after one clock', 'Gives an error'],
+      answer: 1,
+      why: '@ waits for a change. To ask whether it\'s 1 right now, use wait (done).',
+    },
+    {
+      q: 'What happens with always y = a & b; and no @ or #?',
+      options: ['It acts like a gate', 'It runs once', 'It loops at time zero and the simulator hangs', 'y stays x'],
+      answer: 2,
+      why: 'always starts over as soon as it ends. With nothing to wait for, time never moves on.',
+    },
+  ],
+  'cases-and-latches': [
+    {
+      q: 'In an always @(*) block, what does a missing else give you?',
+      options: ['A 0', 'An x', 'A latch', 'An error'],
+      answer: 2,
+      why: 'On the path where nothing sets the output, it has to keep its old value. That takes memory.',
+    },
+    {
+      q: 'Which kind of case should you never use in a design?',
+      options: ['case', 'casez', 'casex', 'case with a default'],
+      answer: 2,
+      why: 'casex skips x bits in the value too, so an unknown input picks a line as if it were known.',
+    },
+    {
+      q: 'What\'s the simplest way to rule out latches in a block?',
+      options: ['Give every output a value on the first lines', 'Use casex', 'Add #0', 'Put every output in the sensitivity list'],
+      answer: 0,
+      why: 'After that, no path through the block can leave an output unset.',
+    },
+  ],
+  'the-event-queue': [
+    {
+      q: 'When does a value set with <= take effect?',
+      options: ['At once', 'When every block has stopped, in the same moment', 'One time unit later', 'At the next clock edge'],
+      answer: 1,
+      why: 'It waits in a queue that\'s emptied once nothing else is left to run. Time hasn\'t moved.',
+    },
+    {
+      q: 'Which one prints the value a signal settles at?',
+      options: ['$display', '$strobe', '$write', '$time'],
+      answer: 1,
+      why: '$strobe prints at the very end of the moment, after the queued values have landed.',
+    },
+    {
+      q: 'How much simulated time does a delta cycle take?',
+      options: ['1 ns', 'One time unit', 'One clock', 'None'],
+      answer: 3,
+      why: 'It\'s one more round of work within the same moment.',
+    },
+  ],
+  'race-conditions': [
+    {
+      q: 'Two always blocks wait on the same clock edge. Which runs first?',
+      options: ['The one written first', 'The one written last', 'The standard doesn\'t say', 'Both at exactly the same time'],
+      answer: 2,
+      why: 'Any order is allowed, and it can change from edge to edge. Your design mustn\'t depend on it.',
+    },
+    {
+      q: 'What does <= change about a race between clocked blocks?',
+      options: ['It fixes the order of the blocks', 'Everyone reads before anyone writes, so the order doesn\'t matter', 'It delays one block by a clock', 'Nothing'],
+      answer: 1,
+      why: 'The new values only land after all the blocks have run.',
+    },
+    {
+      q: 'Two blocks both set q with <= on the same edge. Is that safe?',
+      options: ['Yes, <= prevents races', 'No, the last one to run wins, and you don\'t know which that is', 'Yes, if they\'re in one file', 'Only with a reset'],
+      answer: 1,
+      why: '<= protects the reading, not two writers. Set each variable from one block.',
+    },
+  ],
+  loops: [
+    {
+      q: 'A for loop with 16 rounds in an always @(*) block. How many clocks does it take?',
+      options: ['None, it\'s 16 copies of logic', '16', '1', '15'],
+      answer: 0,
+      why: 'The tool unrolls it while building. The rounds exist side by side.',
+    },
+    {
+      q: 'Why does this never end?  reg [2:0] i;  for (i = 0; i < 8; i = i + 1)',
+      options: ['i starts as x', '3 bits can\'t hold 8, so i goes from 7 to 0', 'for needs a clock', 'i is signed'],
+      answer: 1,
+      why: 'i is always less than 8. Use an integer for loop counters.',
+    },
+    {
+      q: 'What does repeat (10) @(posedge clk); do?',
+      options: ['Builds ten flip-flops', 'Lets ten clock edges go by', 'Runs the clock ten times faster', 'Waits 10 ns'],
+      answer: 1,
+      why: 'A loop with a wait in it takes time. You\'ll see this one in nearly every test.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */
