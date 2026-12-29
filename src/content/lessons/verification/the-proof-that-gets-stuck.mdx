@@ -1,0 +1,72 @@
+---
+title: The proof that gets stuck
+topic: "k-induction and invariants"
+course: verification
+unit: 8
+order: 3
+minutes: 13
+art: verify
+skill: Induction
+summary: Sometimes a rule is true and the solver still can't prove it. See the state it got stuck on, and learn the one trick that gets it moving.
+next:
+  title: Two counters that always agree
+  href: /prove/two-counters/
+---
+import ProveBench from '../../../components/prove/ProveBench.astro';
+import StateMap from '../../../components/prove/StateMap.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import * as L from '../../../data/prove-lessons.js';
+
+How do you check a run that never ends? You can't step through it. So a solver borrows a trick from maths, the one with the row of dominoes.
+
+1. **The start.** From reset, no run of a few clocks breaks the rule.
+2. **The step.** Whenever the rule has held for a few clocks in a row, it holds on the next one too.
+
+If both are true, the rule holds forever: the start gets you going and the step carries you on, one clock at a time. This is **induction**. When the step looks back over $k$ clocks instead of one, it's called $k$-induction.[^1]
+
+The step has a catch. It doesn't start at reset. It has to work from *any* state, because "somewhere in the middle of a long run" could be anywhere. And the solver doesn't know which states your design can really get into.
+
+## See it happen
+
+Here's a ring of 32 places. The writer `w` runs ahead of the reader `r` by 4 at most. The claim: they're never 28 apart. Of course not, 28 is much more than 4. Press Prove.
+
+<ProveBench lesson code={L.ring} code2={L.ringRules} />
+
+"Holds for the first 20 clocks, and isn't proven after that." No counterexample from reset, no proof either. Here's why:
+
+<StateMap title="Every place the two pointers could be" design={L.ring} rules={L.ringRules} show="open" prompt="Green: where this design can get to. The amber line is where the solver went." />
+
+The green band is the design: `r`, and up to four places further on. The amber run starts outside it, in a dot that no real run ever visits, and from there it walks into a red ring. You know it's impossible to be out there. You didn't say so.
+
+## Say the thing you know
+
+Add this above `sane`, and prove it again:
+
+```systemverilog
+near: assert (used <= 4);
+```
+
+Now both hold. `near` says more than `sane` does, and it was still easier to prove, because it's true of every green dot and stays true on every step. The solver may use one rule while proving the other, so once `near` rules out everything off the band, there's nowhere left to start from.
+
+<Note term="Invariant">A rule that's true at the start and can't be broken by any single step. If the one you care about isn't one, look for a stronger one that is.</Note>
+
+It's an `assert` and not an `assume`, and that matters. If you'd assumed it, the solver would have taken your word. Asserted, it gets proven along with everything else, so a wrong guess can't sneak through.
+
+## How to find one
+
+- Read the first clock of the stuck run. Ask what's wrong with that state, in one sentence. That sentence is your rule.
+- Two things that count the same thing agree. A counter and the pointers it's made from. A valid bit and the state it belongs to.
+- Exactly one bit of a one-hot register is 1.
+- Turning up the depth sometimes helps, since the solver then has to stay in the bad region for longer before it breaks the rule. Here it wouldn't: both pointers can move together, so out there they can go round for hundreds of clocks without a problem.
+
+<Quiz
+  skill="Induction"
+  question="The proof gets stuck on a state where a one-hot register reads 0000. What's the best fix?"
+  options={['assume that it never happens', 'assert that exactly one bit is set', 'Search 1,000 clocks deep', 'Give up on the rule']}
+  answer={1}
+  right="Right. If it's really impossible, the solver can prove that too, and then use it. If it isn't, you've just found a bug."
+  wrong="You want the solver to know it, not to take your word for it. Which keyword gets checked?"
+/>
+
+[^1]: M. Sheeran, S. Singh and G. Stålmarck, Checking Safety Properties Using Induction and a SAT-Solver, FMCAD 2000. [Link](https://doi.org/10.1007%2F3-540-40922-X_8)

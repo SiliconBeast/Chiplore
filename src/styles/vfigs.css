@@ -40,3 +40,24 @@
   .vf-row, .vf-bits { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .vfig .xp-fig svg { min-width: 560px; }
 }
+/* Unit 2: gates per operator, widths, signed numbers. A .fit drawing is laid out for the room it has. */
+.vfig .xp-fig.fit svg { min-width: 0; max-width: 640px; margin-inline: auto; }
+.vf-try.ops { gap: 6px; margin-top: 14px; }
+.vf-try.ops .vf-chip[aria-pressed="true"] { border-color: var(--accent); color: var(--link); }
+.vf-dots { display: block; width: 100%; margin-top: 16px; }
+.vfig .vf-t { fill: none; stroke: var(--line3); stroke-width: 1.5; stroke-dasharray: 1; animation: edgeDraw var(--slow) var(--ease) both; }
+.vfig .vf-t.down { stroke: var(--accent); }
+.vfig .vf-t.down.stop { stroke: var(--line3); }
+.vfig .vf-wall { stroke: var(--amber); stroke-width: 3; }
+.vfig text.grew { fill: var(--link); }
+.vfig text.val { fill: var(--amber); }
+.vf-num { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; }
+.vf-flip { display: inline-flex; gap: 4px; }
+.vf-flip button { width: 34px; height: 36px; border: 0; border-bottom: 2px solid var(--line3); background: none; color: var(--text); font-family: var(--mono); font-size: 17px; cursor: pointer; }
+.vf-flip button:hover { border-color: var(--link); }
+.vfig .vf-pin { transition: transform var(--slow) var(--ease); }
+.vfig .vf-pin path { stroke: currentColor; stroke-width: 1.5; }
+.vfig .vf-pin circle { fill: currentColor; }
+.vfig .vf-pin text { fill: currentColor; font-size: 14px; }
+.vfig .vf-pin.a { color: var(--link); } .vfig .vf-pin.b { color: var(--blue); }
+.vfig .vf-jump { fill: none; stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 3 5; }

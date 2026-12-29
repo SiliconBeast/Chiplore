@@ -35,6 +35,8 @@ def lint(top, files):
 def simulate(files, label, extra=(), defines=()):
     """Runs test/*.v. A testbench says it failed by calling $fatal or $error."""
     tests = sorted(glob.glob("test/*.v") + glob.glob("test/*.sv"))
+    # A file with only comments in it is not a test.
+    tests = [t for t in tests if re.search(r"^\s*module\b", open(t, encoding="utf-8", errors="replace").read(), re.M)]
     if not tests:
         return None, "No testbench in test/."
     os.makedirs("build", exist_ok=True)

@@ -1,6 +1,6 @@
 # Your chip (`/chip/`)
 
-A die that starts as bare silicon and fills up with what you've passed. Every graded design on the site is one block: each capstone stage, each practice problem, each debugging gym exercise. Your name goes on it, and you can share it as a poster or a link.
+A die that starts as bare silicon and fills up with what you've passed. Every graded design on the site is one block: each capstone stage, each practice problem, each debugging gym exercise, each proof problem. Your name goes on it, and you can share it as a poster or a link.
 
 | what you do | what happens on the chip |
 |---|---|
@@ -13,7 +13,7 @@ A die that starts as bare silicon and fills up with what you've passed. Every gr
 `src/lib/chip/regions.js` turns the content into regions of blocks, and `src/lib/chip/plan.js` places them. Which regions are neighbours is written by hand in `TREE`; everything else is worked out, so a new problem or stage gets its block without anyone drawing it.
 
 - **Adding a capstone or a problem track:** put its id in `TREE`. The build stops with a message until you do.
-- **Adding a problem, stage or gym exercise:** run `npm run chip:gates`. It synthesizes our version with Yosys and adds its gate count to `src/data/chip-gates.json`. Until then the block gets a middling size and nothing breaks.
+- **Adding a problem, stage, gym exercise or proof problem:** run `npm run chip:gates`. It synthesizes our version with Yosys and adds its gate count to `src/data/chip-gates.json`. Until then the block gets a middling size and nothing breaks.
 
 A block's area is a fixed part plus the square root of its gate count, with a larger fixed part for capstone stages. It is *not* to scale: the CPU's 32 registers alone would take a fifth of the die. A stage that builds on earlier ones counts only what's new in it, so nothing is counted twice. The counts are for our solutions, not the learner's, which is why the page says "about". Blocks have one of three patterns: memory, arithmetic, or rows of gates (`looks()`, by module name).
 

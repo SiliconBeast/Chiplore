@@ -298,6 +298,18 @@ export class Simulator {
     this.#write(idx, valueToBits(value, net.width));
   }
 
+  /** Put a value into the flip-flops that drive these bits (netlist bit numbers, LSB first), as if they'd been clocked in. */
+  load(bits, value) {
+    const v = valueToBits(value, bits.length);
+    this.queue ??= [];
+    for (const ff of this.ffs) {
+      const hit = [...ff.q].map((q) => bits.indexOf(q));
+      if (hit.every((i) => i < 0)) continue;
+      ff.state = ff.state.map((s, k) => (hit[k] < 0 ? s : v[hit[k]]));
+      this.#schedule(ff.node);
+    }
+  }
+
   /** Read any named net as an MSB-first string of 0, 1, x. */
   get(name) {
     const net = this.byName.get(name);

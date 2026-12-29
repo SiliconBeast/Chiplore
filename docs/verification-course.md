@@ -12,9 +12,15 @@ The course follows the outline in `docs/curriculum.md` (section 4). Live lessons
 | 6 Assertions | Properties that watch every cycle | `<SvaTimeline />`, `<SvLab lab="handshake-assert" />` |
 | 7 UVM | UVM, drawn out | `<UvmMap />` |
 | 7 UVM | Scoreboard a FIFO (lab) | `<SvLab lab="fifo-scoreboard" />` |
+| 8 Formal verification | Proving instead of testing | `<StateMap />`, `<ProveBench />` |
+| 8 Formal verification | What you may assume | `<ProveBench />` |
+| 8 Formal verification | The proof that gets stuck | `<ProveBench />`, `<StateMap />` |
+| 8 Formal verification | Are these two the same? | `<ProveBench mode="match" />`, `<StateMap />` |
+| 8 Formal verification | The state machine in your code | `<Machine />`, `<ProveBench mode="fsm" />` |
+| 8 Formal verification | The same proof on your own machine | none, it's about SymbiYosys |
 | 9 Debugging | From red test to root cause | `<TraceBack />`, then the [debugging gym](debugging-gym.md) |
 
-The SystemVerilog parts (units 4 to 7) are documented in `docs/sv-course.md`, and what the in-browser SystemVerilog runs is in `docs/sv-subset.md`.
+Unit 8 and its ten problems are documented in [prove.md](prove.md). The SystemVerilog parts (units 4 to 7) are documented in `docs/sv-course.md`, and what the in-browser SystemVerilog runs is in `docs/sv-subset.md`.
 
 ## `<TestbenchFlow />`
 

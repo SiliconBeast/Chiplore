@@ -1,0 +1,62 @@
+---
+title: Are these two the same?
+topic: "equivalence checking"
+course: verification
+unit: 8
+order: 4
+minutes: 11
+art: verify
+skill: Equivalence checking
+summary: You rewrote a block to make it faster. Did anything change? Put both side by side, feed them the same inputs, and prove that nobody can tell them apart.
+next:
+  title: One wrong corner
+  href: /prove/one-wrong-corner/
+---
+import ProveBench from '../../../components/prove/ProveBench.astro';
+import StateMap from '../../../components/prove/StateMap.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import * as L from '../../../data/prove-lessons.js';
+
+The most dangerous sentence in a design review is "I only cleaned it up a bit". The block worked, the new one is smaller or faster, and it does the same thing. Probably.
+
+You could test both. Or you could ask the question directly: **is there any input that gives a different answer?**
+
+## One circuit out of two
+
+Wire both designs to the same inputs. Compare every pair of outputs. Now you have one big circuit with one rule: the outputs are equal. That's a rule like any other, and you already know how to prove those. The wrapper is called a **miter**, after the corner joint in a picture frame where two pieces meet.
+
+Here are two ways to pick the bigger of two numbers. The second one subtracts and looks at the top bit, which is 1 for negative numbers. Press Compare.
+
+<ProveBench lesson mode="match" code={L.maxA} code2={L.maxB} />
+
+The waves show a pair of numbers where they disagree. Eight bits hold signed numbers from $-128$ to $127$, and the difference of two 8-bit numbers can be as big as $255$. When `a - b` is over $127$, the top bit is 1 and the number isn't negative at all.
+
+Fix it by giving the subtraction a ninth bit: `wire [8:0] d = a - b;` and look at `d[8]`. Then compare again.
+
+There are $65{,}536$ pairs of inputs here, so you could still try them all. For two 32-bit inputs there are $2^{64}$. At a billion a second that takes 584 years.
+
+## When they remember things
+
+With registers it gets more interesting, because the two may not have the same ones. These two counters both put out Gray code, where only one bit changes at a time. The left one counts in binary and converts. The right one keeps the Gray code itself.
+
+<StateMap title="Two counters side by side" left={L.grayA} right={L.grayB} prompt="One side of the map is the left counter's register, the other side is the right one's." />
+
+Of 256 combinations, 16 ever happen. Each binary number goes with exactly one Gray number, and the two walk from pair to pair together. That pairing is what a proof has to find. If you ever get stuck comparing two designs, it's usually because the tool can't see which state on the left belongs to which on the right.
+
+Both need a reset, too. Without it they'd wake up in different states and disagree on the very first clock.
+
+<InSilicon>
+Chip teams run this check all the time without rewriting anything themselves. Synthesis turns your Verilog into gates and then keeps changing the gates to make them faster. An equivalence checker compares the result with your code, so a mistake in the synthesis tool doesn't end up in silicon. Yosys, which runs on this page, ships its own commands for it. [^1]
+</InSilicon>
+
+<Quiz
+  skill="Equivalence checking"
+  question="Two designs are proven equivalent. Which of these can still be true?"
+  options={['They give different outputs after a very long run', 'They both have the same bug', 'They differ for one rare input', 'They need different inputs']}
+  answer={1}
+  right="Right. The proof says they do the same thing. Whether it's the right thing is a different question, and it needs rules."
+  wrong="'Equivalent' covers every input and every run. What does it say nothing about?"
+/>
+
+[^1]: Yosys documentation, commands for equivalence checking and SAT. [Link](https://yosyshq.readthedocs.io/projects/yosys/en/stable/)

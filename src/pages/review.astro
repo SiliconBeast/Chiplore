@@ -16,6 +16,7 @@ const level = (p: any) => Object.keys(difficulties).indexOf(p.data.difficulty), 
 const byLevel = (a: any, b: any) => level(a) - level(b) || track(a) - track(b) || a.data.order - b.data.order;
 for (const p of (await getCollection('problems')).sort(byLevel)) for (const s of p.data.skills ?? tracks[track(p)].skills) own[s] ??= `/practice/${p.id}/`;
 for (const p of (await getCollection('gym')).sort(byLevel)) for (const s of p.data.skills) own[s] ??= `/gym/${p.id}/`;
+for (const p of (await getCollection('proofs')).sort(byLevel)) for (const s of p.data.skills) own[s] ??= `/prove/${p.id}/`;
 const lessons: Record<string, string> = {};
 for (const l of await getCollection('lessons')) lessons[l.data.skill] ??= `/learn/${l.id}/`;
 

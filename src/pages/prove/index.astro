@@ -1,0 +1,72 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { difficulties } from '../../data/tracks.js';
+import { groups, inOrder } from '../../data/proofs.js';
+import { u } from '../../lib/url.js';
+
+const all = inOrder(await getCollection('proofs'));
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<Base title="Prove it" headline="Formal verification in your browser" description="Prove a Verilog design correct, or get the run that breaks it as waveforms. Compare two circuits, and see the state machine in your code. Free, nothing to install." active="Practice" crumbs={[['Practice', '/practice/']]} search={{ kind: 'Practice' }}>
+  <section class="wrap head">
+    <a class="quiet back" href={u('/practice/')} data-pagefind-ignore>← Practice</a>
+    <p class="kicker" data-scramble>Prove it</p>
+    <h1 class="display" style="margin-top: 14px">A test tries some runs. <span class="it">A proof covers all of them.</span></h1>
+    <p class="lead" style="max-width: 640px; margin: 18px 0 0">You write down what must always be true. A solver goes looking for a way to break it, and either finds the shortest one or shows there is none. New to this? <a href={u('/learn/verification/proving-instead-of-testing/')}>Proving instead of testing</a> starts from zero.</p>
+    <p style="margin: 26px 0 0"><a class="btn go" href={u('/prove/bench/')}>Try it on your own code <span class="arrow" aria-hidden="true">→</span></a></p>
+    <p class="caps" style="margin-top: 22px"><span data-solved-count>0</span> of {all.length} solved · nothing leaves your browser</p>
+  </section>
+  {groups.map((g, gi) => (
+    <section class="wrap track" aria-labelledby={`p-${g.id}`}>
+      <div class="track-head">
+        <span class="sec-num"><b>{pad(gi + 1)}</b> / {pad(groups.length)}</span>
+        <h2 class="h2" id={`p-${g.id}`}>{g.title}</h2>
+        <p class="muted" style="margin: 8px 0 0; max-width: 600px">{g.blurb}</p>
+      </div>
+      <ol class="plist">
+        {all.filter((p) => g.kinds.includes(p.data.kind)).map((p, i) => (
+          <li>
+            <a class="row-link" href={u(`/prove/${p.id}/`)}>
+              <span class="idx">{pad(i + 1)}</span>
+              <span class="grow"><span class="ptitle">{p.data.title}</span><span class="psum quiet">{p.data.summary}</span></span>
+              <span class="meta mono">{difficulties[p.data.difficulty].toUpperCase()}</span>
+              <span class="mark" role="img" data-solved-mark={`prove/${p.id}`} aria-label="Not solved yet">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
+  ))}
+</Base>
+
+<style>
+  .head { padding-top: 40px; }
+  .back { display: block; font-size: 14px; margin-bottom: 20px; }
+  .track { margin-top: 64px; }
+  .track-head { margin-bottom: 14px; }
+  .plist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 14px 0; }
+  .ptitle { font-weight: 600; font-size: 17px; letter-spacing: -0.01em; }
+  .psum { font-size: 14px; }
+  .meta { flex: none; font-size: 12px; letter-spacing: .04em; color: var(--text3); }
+  .mark { flex: none; width: 18px; }
+  .mark svg { stroke: var(--line2); transition: stroke var(--base) var(--ease); }
+  .mark.is-solved svg { stroke: var(--accent); }
+  .row-link .idx { width: 32px; flex: none; }
+  @media (max-width: 720px) {
+    .head { padding-top: 24px; }
+    .head .it { white-space: normal; }
+    .plist .row-link { display: grid; grid-template-columns: 32px minmax(0, 1fr) 18px; gap: 0 18px; }
+    .plist .grow { padding-bottom: 4px; }
+    .plist .meta { grid-column: 2; grid-row: 2; padding-bottom: 14px; }
+    .plist .mark { grid-column: 3; grid-row: 1; }
+  }
+</style>
+
+<script>
+  import { markList } from '../../scripts/practice-store.js';
+  markList();
+</script>

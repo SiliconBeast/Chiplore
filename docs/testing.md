@@ -25,6 +25,8 @@ npm run test:all     #    all of the above, in order
 | `tests/editor/indent.test.js` | the code editor's indentation on Verilog, SystemVerilog and Python, against our own reference designs, and matching `begin` with `end` |
 | `tests/gym/fix.test.js` | debugging gym, find the bug: the broken version builds and fails, the working one passes, the first wrong value can be found in the watched signals |
 | `tests/gym/hunt.test.js` | debugging gym, write the test: our testbench is quiet on the working design and catches every broken copy on several seeds, the starter doesn't, Verilator accepts both |
+| `tests/formal/problems.test.js` | every proof problem: the starter compiles and isn't solved, our answer passes, quickly |
+| `tests/formal/engine.test.js` | the proof engine: solver and state explorer agree on random machines and on the problems, counterexamples break the rule in our simulator, the lesson designs do what the text says, friendly messages |
 | `tests/daily/` | the daily bug: every bug shows, both wrong fixes fail, the broken line is where things first go wrong; the calendar; days, streaks and the shared text |
 | `tests/mastery.test.js` | signal lock: levels, drift, review schedule |
 | `tests/drills/drills.test.js` | the no-code exercises: 300 deals of every round, where the right answer passes, the usual wrong ones fail with a reply that fits, and an empty one isn't a try |
@@ -71,6 +73,7 @@ It also fails on a page that search engines couldn't find or tell apart: nothing
 | `practice.spec.js` | one problem per track: starter fails, reference passes, shows as solved; syntax errors in plain words; the bank lists every problem and filters by topic and level; arrow keys in the result tabs |
 | `drills.spec.js` | every no-code exercise from start to finish, on a laptop and on a 320 px phone; an empty answer, a wrong one, the keyboard, going again; Blinky reaches the board page on a slow clock |
 | `gym.spec.js` | traces a wrong value to its source, fixes it and sees it marked solved; a two-clock and a serial problem; a fix that doesn't build; a testbench that is too weak, too loud, broken, then right; no answers in the search index |
+| `prove.spec.js` | proves a design wrong, reads the waves and the map, fixes it; writes rules that catch broken copies; walks a state machine; the free bench in all three modes; random tests against the whole map in a lesson |
 | `daily.spec.js` | the daily bug: a win, a loss, sharing, older days, midnight, keyboard only, a phone, the 3D reel |
 | `tracks.spec.js` | cocotb in Pyodide (pass, then a failing test), every explorable control, the synthesis bench, the KiCad viewer, ngspice, the AVR |
 | `capstones.spec.js` | every capstone stage: starter fails, reference passes, payoff opens; the monitor plays live, the sprite moves, the receiver slider, the terminal answers, synthesis counts cells; each newer bench gets driven once, and a finished capstone goes to the board page |

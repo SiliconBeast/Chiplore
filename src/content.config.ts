@@ -123,6 +123,39 @@ const gym = defineCollection({
   ]),
 });
 
+// Proof problems: src/content/proofs/<slug>.md. One file is given, the other is the learner's.
+// Which is which, and how each kind is judged: src/lib/formal/check.js. Guide: docs/prove.md
+const proofs = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/proofs' }),
+  schema: z.object({
+    title: z.string(),
+    topic: z.string().optional(),
+    kind: z.enum(['reach', 'fix', 'rules', 'help', 'match', 'fsm']),
+    order: z.number(),
+    difficulty: z.enum(['warmup', 'easy', 'medium', 'hard']),
+    summary: z.string(),
+    top: z.string().optional(),
+    given: z.string().optional(),                           // the file that can't be changed; a fsm problem has none
+    starter: z.string(),
+    solution: z.string(),
+    depth: z.number().int().min(2).max(40).optional(),      // clocks to look ahead, 20 without it
+    goal: z.object({                                        // reach: where the solver's run has to end up
+      signal: z.string(), title: z.string(),
+      never: z.array(z.string()).default([]), neverTitle: z.string().optional(), cheat: z.string().optional(), elsewhere: z.string().optional(),
+    }).optional(),
+    bugs: z.array(z.object({ id: z.string(), title: z.string(), nudge: z.string(), edit: edits })).optional(), // rules: the hidden copies
+    maxGates: z.number().int().optional(),                  // match
+    uses: z.object({ pattern: z.string(), title: z.string() }).optional(), // match: something the code has to look like
+    states: z.array(z.string()).optional(),                 // fsm: every one of these has to be reachable
+    arrows: z.array(z.tuple([z.string(), z.string()])).optional(), // fsm: these moves have to happen
+    hints: z.array(z.string()).default([]),
+    debrief: z.string(),
+    learn: z.object({ title: z.string(), href: z.string() }).optional(),
+    skills: z.array(z.string()).min(1),
+    authors: z.array(z.string()).default([]),
+  }),
+});
+
 // One Markdown file per capstone stage: src/content/capstones/<capstone>/<NN>-<stage>.md
 // Capstones themselves are listed in src/data/capstones.js. Guide: docs/capstones.md
 const capstones = defineCollection({
@@ -180,4 +213,4 @@ const daily = defineCollection({
   }),
 });
 
-export const collections = { lessons, problems, capstones, gym, daily };
+export const collections = { lessons, problems, capstones, gym, proofs, daily };

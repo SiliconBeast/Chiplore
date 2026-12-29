@@ -15,7 +15,7 @@ const taught = new Set(courses.flatMap((c) => c.units ?? []).flatMap((un) => un.
 
 test('every skill a problem, stage or lesson counts towards belongs to a course', () => {
   const used = [...capstones, ...tracks].flatMap((x) => x.skills ?? []);
-  for (const f of ['content/problems', 'content/gym', 'content/capstones', 'content/lessons'].flatMap(files)) {
+  for (const f of ['content/problems', 'content/gym', 'content/proofs', 'content/capstones', 'content/lessons'].flatMap(files)) {
     const text = readFileSync(f, 'utf8');
     const list = text.match(/^skills: (\[.*\])$/m);
     if (list) used.push(...JSON.parse(list[1].replace(/'/g, '"')));
@@ -54,7 +54,7 @@ test('roadmap projects point at capstones and lessons that exist', () => {
 function earnable() {
   const out = new Set(drills.map((d) => d.skill));
   const list = (text) => JSON.parse((text.match(/^skills: (\[.*\])$/m)?.[1] ?? '[]').replace(/'/g, '"'));
-  for (const f of ['content/problems', 'content/gym', 'content/capstones'].flatMap(files)) {
+  for (const f of ['content/problems', 'content/gym', 'content/proofs', 'content/capstones'].flatMap(files)) {
     const text = readFileSync(f, 'utf8'), own = list(text);
     const track = tracks.find((t) => t.id === text.match(/^track: (\S+)$/m)?.[1]);
     for (const s of own.length ? own : track?.skills ?? []) out.add(s);
@@ -102,6 +102,7 @@ test('course pages link to lessons, problems and gym problems that exist', () =>
     const [, kind, ...rest] = (it.href ?? '').split('/').filter((x, i) => x || !i);
     if (kind === 'learn') return !existsSync(new URL(`content/lessons/${rest.join('/')}.mdx`, root));
     if (kind === 'gym' && rest.length) return !existsSync(new URL(`content/gym/${rest[0]}.md`, root));
+    if (kind === 'prove') return !existsSync(new URL(`content/proofs/${rest[0]}.md`, root));
     if (kind === 'practice') return !(existsSync(new URL(`content/problems/${rest.join('/')}.md`, root)) || drills.some((d) => d.id === rest[0]));
     return false;
   });
