@@ -114,13 +114,15 @@ const EXPLAIN = {
   pin: ({ pin }) => (/^\d+$/.test(pin) ? `The chip doesn't have a pin ${pin} you can use. Check the number against the board.` : 'Just the number goes there, with nothing stuck to it. No commas or semicolons in this file.'),
   twice: ({ port }) => `${port} already has a pin further up. It can only be soldered to one.`,
   missing({ port, stray }, q) {
-    if (q.name && stray.includes(q.name)) return `<b>${q.name}</b> on its own is three wires. Name them one at a time, like <code>${q.name}[0]</code>.`;
+    if (q?.name && stray.includes(q.name)) return `<b>${q.name}</b> on its own is three wires. Name them one at a time, like <code>${q.name}[0]</code>.`;
     if (stray.some((s) => s.toLowerCase() === port)) return 'Capital letters count. Use the name exactly as the module spells it.';
     if (stray.some((s) => /^\d+$/.test(s))) return 'The name goes first and the pin number after it.';
     return stray.length ? `There's no wire called ${stray[0]} in the module, so that line did nothing and ${port} is still without a pin.` : `Nothing in the file says where ${port} goes.`;
   },
   taken: ({ port, other, pin }) => `nextpnr won't do that. <b>${other}</b> and <b>${port}</b> are both on pin ${pin}, and a pin is one piece of metal.`,
 };
+/** What went wrong, in plain words, for a result of runPcf(). */
+export const explainPcf = (got, q) => EXPLAIN[got.kind](got, q);
 const RIGHT = {
   simple: (q) => `That's a whole pin file. ${q.note ? 'One thing to know about that LED: it lights when the pin is <b>0</b>. The pin file can\'t change that, so your Verilog has to.' : 'Three wires leave the chip, and each one has a pin.'}`,
   bus: () => 'One line per wire. Mix up two of them and the build still passes, but your counter counts in a very odd order.',

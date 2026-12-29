@@ -1,0 +1,253 @@
+---
+// A board for everyone who hasn't got one: the real pins, the learner's own Verilog and pin file, and LEDs that do what
+// the design does. The model is src/lib/fpga/virtual-board.js; what to try on it is in src/data/blink-labs.js.
+import '../explorables/xp.css';
+import { elaborate } from '../../sim/index.js';
+import { LABS } from '../../data/blink-labs.js';
+const boards = [{ id: 'icebreaker', name: 'iCEBreaker' }, { id: 'tangnano9k', name: 'Tang Nano 9K' }];
+// Built with the page, so the light is already blinking before Yosys has loaded.
+const built: Record<string, unknown> = {};
+for (const b of boards) {
+  const r = await elaborate({ files: { 'blink.v': LABS[b.id].code } });
+  if (!r.ok) throw new Error(`blink for the ${b.name} doesn't compile`);
+  built[b.id] = { netlist: r.netlist, ports: r.ports };
+}
+const uid = `vb-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp vb" data-virtualboard>
+  <script type="application/json" data-built set:html={JSON.stringify(built).replace(/</g, '\\u003c')}></script>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · A board on the page</p>
+    <p class="caps quiet">its crystal is 1,000 times slower</p>
+  </figcaption>
+  <p class="xp-prompt">This runs your Verilog, wired up by your pin file. Change either one, load it, and see what the lights do.</p>
+  <div class="xp-btns vb-top">
+    <div class="xp-seg" role="group" aria-label="Board">{boards.map((b, i) => <button type="button" data-board={b.id} aria-pressed={String(!i)}>{b.name}</button>)}</div>
+    <button type="button" class="btn sm" data-power aria-pressed="true">Unplug it</button>
+  </div>
+  <div class="xp-fig"><svg viewBox="0 0 640 268" role="group" aria-label="The board" data-svg></svg></div>
+  <p class="xp-say" aria-live="polite" data-say></p>
+
+  <div class="vb-files">
+    <div>
+      <p class="caps nocase">blink.v</p>
+      <div class="editor" data-editor><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="blink.v">{LABS.icebreaker.code}</textarea></div>
+    </div>
+    <div>
+      <p class="caps nocase" id={`${uid}-pins`} data-pinname>pins.pcf</p>
+      <textarea class="vb-pins" data-pins rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-labelledby={`${uid}-pins`}>{LABS.icebreaker.pins}</textarea>
+      <p class="vb-err" data-err role="status"></p>
+    </div>
+  </div>
+  <div class="xp-btns">
+    <button type="button" class="btn go sm" data-load>Load it</button>
+    <button type="button" class="btn sm" data-reset>Start over</button>
+    <span class="caps" data-state role="status"></span>
+  </div>
+  <ol class="vb-goals" data-goals aria-label="Things to try"></ol>
+</figure>
+
+<style>
+  .vb-top { justify-content: space-between; }
+  .vb :global(.pcb) { fill: none; stroke: var(--line3); stroke-width: 1.5; }
+  .vb :global(.chip) { fill: var(--bg); stroke: var(--text2); stroke-width: 1.5; }
+  .vb :global(.lamp) { stroke: var(--line3); stroke-width: 1.5; }
+  .vb :global(.key) { cursor: pointer; outline: none; touch-action: none; }
+  .vb :global(.key rect) { fill: var(--bg); stroke: var(--text3); stroke-width: 1.5; }
+  .vb :global(.key circle) { fill: var(--line2); stroke: var(--text3); stroke-width: 1.5; }
+  .vb :global(.key.down circle) { fill: var(--blue); stroke: var(--blue); }
+  .vb :global(.key:hover rect), .vb :global(.key:focus-visible rect) { stroke: var(--text); }
+  .vb :global(.trace) { fill: none; stroke: var(--text3); stroke-width: 1.4; stroke-linejoin: round; }
+  .vb-files { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px 32px; margin-top: 20px; }
+  .vb .editor { margin-top: 6px; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); font-size: 14px; }
+  .vb :global(.cm-editor) { max-height: 340px; }
+  .vb-pins { display: block; width: 100%; margin-top: 6px; padding: 10px 0; resize: vertical; border: 0; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); background: none; color: var(--text); font-family: var(--mono); font-size: 14px; line-height: 23px; outline: none; }
+  .vb-pins:focus { border-color: var(--accent); }
+  .vb-err:not(:empty) { margin-top: 12px; padding-left: 14px; border-left: 2px solid var(--red); font-size: 14px; }
+  .vb-err :global(code.said) { display: block; margin-bottom: 6px; padding: 0; background: none; color: var(--text2); font-size: 13px; }
+  .vb-goals { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .vb-goals :global(li) { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .vb-goals :global(li i) { width: 11px; height: 11px; border: 1.5px solid var(--line3); border-radius: 50%; }
+  .vb-goals :global(li.met i) { background: var(--accent); border-color: var(--accent); }
+  .vb-goals :global(li span) { color: var(--text3); font-size: 15px; }
+  @media (max-width: 760px) { .vb-files { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  import { el, frames, still } from '../../lib/explorables/kit.js';
+  import { BOARDS } from '../../fpga/boards.js';
+  import { LABS } from '../../data/blink-labs.js';
+  import { readPins, wires } from '../../lib/fpga/pinfile.js';
+  import { VirtualBoard, describe } from '../../lib/fpga/virtual-board.js';
+  import { explain } from '../../lib/judge/explain.js';
+  import { mountEditor } from '../../scripts/editor.js';
+
+  // Where the parts are in the drawing: [x, y], and which side of a light or button its pin number goes on.
+  const RED = '#FF6B6B', GREEN = '#62D6A2', WARM = '#FFC46B';
+  const PLAN: Record<string, any> = {
+    icebreaker: {
+      edge: 'M20 20H416V248H20z', more: 'M432 20H620V248H432z', usb: [20, 118], chip: [186, 92, 92, 84], xtal: [70, 40],
+      parts: { led_r: [362, 60, RED, 'red'], led_g: [362, 116, GREEN, 'green'], btn_user: [362, 200, 0, 'user'], led1: [478, 82, WARM, 'LED 1'], led2: [574, 82, WARM, 'LED 2'], led3: [478, 144, WARM, 'LED 3'], led4: [574, 144, WARM, 'LED 4'], led5: [526, 118, WARM, 'LED 5'], btn1: [470, 212, 0, 'btn 1'], btn2: [526, 212, 0, 'btn 2'], btn3: [582, 212, 0, 'btn 3'] },
+      note: ['snap-off strip', 526, 42],
+    },
+    tangnano9k: {
+      edge: 'M20 40H620V228H20z', usb: [20, 118], chip: [220, 92, 92, 84], xtal: [150, 60],
+      parts: { led0: [380, 100, WARM, 'LED 0'], led1: [424, 100, WARM, '1'], led2: [468, 100, WARM, '2'], led3: [512, 100, WARM, '3'], led4: [556, 100, WARM, '4'], led5: [600, 100, WARM, '5'], s1: [92, 82, 0, 'S1'], s2: [92, 178, 0, 'S2'] },
+    },
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-virtualboard]').forEach((root) => {
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
+    const built = JSON.parse($('[data-built]').textContent!), svg = $<SVGSVGElement>('[data-svg]'), say = $('[data-say]'), pins = $<HTMLTextAreaElement>('[data-pins]'), err = $('[data-err]'), state = $('[data-state]'), power = $('[data-power]');
+    const ed = mountEditor($('[data-editor]'), { onRun: () => load() });
+    const kept: Record<string, { code: string; pins: string; met: Set<string> }> = Object.fromEntries(Object.entries(LABS).map(([k, l]: any) => [k, { code: l.code, pins: l.pins, met: new Set() }]));
+    let id = 'icebreaker', vb: any = null, design: any, map: Record<string, string>, on = !still(), lamps: Record<string, SVGElement> = {}, since = 0, told = '', turn = 0;
+
+    function drawBoard() {
+      const p = PLAN[id], board = (BOARDS as any)[id];
+      svg.replaceChildren();
+      lamps = {};
+      const text = (x: number, y: number, s: string, o = {}) => { el('text', { x, y, 'text-anchor': 'middle', ...o }, svg).textContent = s; };
+      el('path', { d: p.edge, class: 'pcb' }, svg);
+      if (p.more) { el('path', { d: p.more, class: 'pcb' }, svg); el('path', { d: 'M424 20V248', stroke: 'var(--line3)', 'stroke-dasharray': '2 6', 'stroke-width': 1.5 }, svg); }
+      if (p.note) text(p.note[1], p.note[2], p.note[0]);
+      const [ux, uy] = p.usb;
+      el('path', { d: `M${ux - 8} ${uy}h34v34h-34z`, class: 'chip' }, svg); text(ux + 9, uy + 50, 'USB');
+      el('g', { 'data-traces': '' }, svg);
+      const [cx, cy, cw, ch] = p.chip;
+      el('rect', { x: cx, y: cy, width: cw, height: ch, rx: 3, class: 'chip' }, svg);
+      text(cx + cw / 2, cy + ch - 20, id === 'icebreaker' ? 'iCE40' : 'GW1NR', { class: 'lbl' }); text(cx + cw / 2, cy + ch - 7, id === 'icebreaker' ? 'UP5K' : '9C', { class: 'lbl' });
+      el('g', { 'data-names': '' }, svg);
+      const [kx, ky] = p.xtal;
+      el('rect', { x: kx - 26, y: ky - 11, width: 52, height: 22, rx: 10, class: 'chip' }, svg);
+      text(kx, ky + 4, `${board.clock.hz / 1e6} MHz`, { style: 'font-size: 10.5px', class: 'lbl' }); text(kx, ky + 26, `pin ${board.clock.loc}`);
+      for (const [part, [x, y, colour, name]] of Object.entries<any>(p.parts)) {
+        const r = board.resources.find((q: any) => q.id === part);
+        if (colour) {
+          el('circle', { cx: x, cy: y, r: 15, style: `fill: ${colour}`, opacity: 0, 'data-glow': part }, svg);
+          lamps[part] = el('rect', { x: x - 9, y: y - 6, width: 18, height: 12, rx: 2, class: 'lamp', style: 'fill: var(--bg)', 'data-led': part, 'data-lit': 0 }, svg);
+          lamps[part].dataset.colour = colour;
+        } else {
+          const g = el('g', { class: 'key', 'data-key': part, role: 'button', tabindex: 0, 'aria-label': `${r.label}, pin ${r.loc}. Hold it down.`, 'aria-pressed': 'false' }, svg);
+          el('rect', { x: x - 15, y: y - 13, width: 30, height: 26, rx: 3 }, g); el('circle', { cx: x, cy: y, r: 7 }, g);
+          const hold = (down: boolean) => { g.classList.toggle('down', down); g.setAttribute('aria-pressed', String(down)); if (vb) vb.press(part, down); };
+          g.addEventListener('pointerdown', (e: any) => { g.setPointerCapture(e.pointerId); hold(true); });
+          for (const ev of ['pointerup', 'pointercancel', 'blur']) g.addEventListener(ev, () => hold(false));
+          g.addEventListener('keydown', (e: any) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) hold(true); } });
+          g.addEventListener('keyup', (e: any) => { if (e.key === ' ' || e.key === 'Enter') hold(false); });
+        }
+        text(x, y + (colour ? 25 : 29), r.loc, { class: 'lbl' });
+        text(x, y - (colour ? 17 : 19), name, { style: 'font-size: 11px' });
+      }
+    }
+
+    /** One line from the chip to every part the pin file uses, with the port's name on it. */
+    function drawTraces() {
+      const g = $('[data-traces]') as any, names = $('[data-names]') as any, p = PLAN[id], [cx, cy, cw, ch] = p.chip;
+      g.replaceChildren(); names.replaceChildren();
+      const board = (BOARDS as any)[id], used = Object.entries(map), sides: Record<string, number> = { l: 0, r: 0 };
+      for (const [wire, loc] of used) {
+        const part = loc === board.clock.loc ? 'xtal' : board.resources.find((r: any) => r.loc === loc)?.id, at = part === 'xtal' ? p.xtal : p.parts[part];
+        if (!at) continue;
+        const [x, y] = at, left = x < cx, n = sides[left ? 'l' : 'r']++, y0 = cy + 14 + n * 15, x0 = left ? cx : cx + cw, x1 = left ? x + (part === 'xtal' ? 26 : 15) : x - (part.startsWith('led') ? 9 : 15), bend = left ? x0 - 12 - n * 9 : x0 + 14 + n * 9;
+        // Lights further along the Tang Nano's row are reached from above.
+        const row = id === 'tangnano9k' && !left && x > 390;
+        el('path', { d: row ? `M${x0} ${y0}H${bend}V${70 - n * 6}H${x}V${y - 24}` : `M${x0} ${y0}H${bend}V${y}H${x1}`, class: 'trace' }, g);
+        el('text', { x: left ? x0 + 5 : x0 - 5, y: y0 + 4, 'text-anchor': left ? 'start' : 'end', style: 'font-size: 10.5px', class: 'good' }, names).textContent = wire;
+      }
+    }
+
+    function light(b: Record<string, number>) {
+      for (const [k, lamp] of Object.entries(lamps)) {
+        const v = b[k] ?? 0, glow = root.querySelector<SVGElement>(`[data-glow="${k}"]`)!;
+        lamp.style.fill = v > 0.02 ? lamp.dataset.colour! : 'var(--bg)';
+        lamp.style.fillOpacity = String(v > 0.02 ? 0.25 + 0.75 * v : 1);
+        lamp.dataset.lit = v.toFixed(2);
+        glow.setAttribute('opacity', String(0.3 * v));
+      }
+    }
+    function tell(html: string, cls = '') { if (html === told) return; told = html; say.className = `xp-say ${cls}`; say.innerHTML = html; }
+    const lab = () => (LABS as any)[id];
+    function goals() {
+      $('[data-goals]').innerHTML = lab().goals.map((g: any) => { const met = kept[id].met.has(g.id); return `<li class="${met ? 'met' : ''}" data-goal="${g.id}"><i></i><div>${g.say}${met ? ' <b>Done.</b>' : ` <span>${g.hint}</span>`}</div></li>`; }).join('');
+    }
+
+    const loop = frames(root, (dt: number) => {
+      if (!vb) return;
+      // A heavy design gets fewer ticks a frame instead of a stuck page.
+      const want = Math.round((vb.hz * dt) / 1000), t0 = performance.now(), lit: Record<string, number> = {};
+      let done = 0;
+      try {
+        while (done < want && performance.now() - t0 < 12) { const n = Math.min(100, want - done), b = vb.run(n); for (const k in b) lit[k] = (lit[k] ?? 0) + b[k] * n; done += n; }
+      } catch { stop('The simulation stopped. A signal probably feeds back into itself with no flip-flop in the loop.'); return; }
+      for (const k in lit) lit[k] /= done || 1;
+      light(lit);
+      since += dt;
+      if (since < 250) return;
+      since = 0;
+      tell(describe(vb), vb.lamps.length && vb.clocked.length ? 'good' : 'warn');
+      for (const g of lab().goals) if (!kept[id].met.has(g.id) && g.met(vb)) { kept[id].met.add(g.id); goals(); }
+    });
+    function stop(why: string) { vb = null; light({}); tell(why, 'bad'); }
+
+    /** Put the design on the board and switch it on. */
+    function start() {
+      loop.stop();
+      if (!on) { vb = null; light({}); tell('Unplugged. An iCE40 or a Gowin chip forgets its switches when the power goes. On a real board a small flash chip gives them back.'); return; }
+      try { vb = new VirtualBoard((BOARDS as any)[id], design, map); } catch (e: any) { stop(e?.message ?? 'The simulation stopped.'); return; }
+      since = 200;
+      loop.start();
+    }
+    function wirePins() {
+      const got: any = readPins((BOARDS as any)[id], pins.value, wires(design.ports));
+      err.innerHTML = got.ok ? '' : `<code class="said">ERROR: ${got.error.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code>${got.why}`;
+      return got;
+    }
+    async function load() {
+      const mine = ++turn, code = ed.value, was = design;
+      kept[id].code = code; kept[id].pins = pins.value;
+      ed.clearMarks();
+      state.textContent = 'Building…';
+      let r: any;
+      if (code === lab().code) r = { ok: true, ...built[id] };
+      else {
+        try { r = await (await import('../../sim/index.js')).elaborate({ files: { 'blink.v': code } }); }
+        catch { if (mine === turn) state.textContent = 'The Verilog engine didn\'t load. Check your connection and try again'; return; }
+      }
+      if (mine !== turn) return;
+      if (!r.ok) {
+        ed.setNotes(explain(r.diagnostics, code));
+        err.innerHTML = '';
+        state.textContent = 'Didn\'t build. The board still runs the last one that did';
+        return;
+      }
+      if (r.ports.some((p: any) => p.direction !== 'input' && p.direction !== 'output')) { state.textContent = 'This board only takes inputs and outputs'; return; }
+      design = r;
+      const got = wirePins();
+      if (!got.ok) { design = was; state.textContent = 'nextpnr stopped. The board still runs the last one that built'; return; }
+      map = got.map;
+      state.textContent = 'Loaded';
+      if (!on) flip(true);
+      drawTraces();
+      start();
+    }
+    function flip(v: boolean) { on = v; power.setAttribute('aria-pressed', String(on)); power.textContent = on ? 'Unplug it' : 'Plug it in'; }
+    function open(next: string) {
+      if (design) { kept[id].code = ed.value; kept[id].pins = pins.value; }
+      id = next; turn += 1;
+      root.querySelectorAll<HTMLElement>('[data-board]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.board === id)));
+      $('[data-pinname]').textContent = lab().file;
+      ed.value = kept[id].code; pins.value = kept[id].pins;
+      design = built[id]; map = (readPins((BOARDS as any)[id], lab().pins, wires(design.ports)) as any).map;
+      err.innerHTML = ''; state.textContent = '';
+      goals(); drawBoard(); drawTraces(); start();
+      if (kept[id].code !== lab().code || kept[id].pins !== lab().pins) load();
+    }
+    root.querySelectorAll<HTMLElement>('[data-board]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.board !== id) open(b.dataset.board!); }));
+    power.addEventListener('click', () => { flip(!on); start(); });
+    $('[data-load]').addEventListener('click', load);
+    $('[data-reset]').addEventListener('click', () => { ed.reset(lab().code); pins.value = lab().pins; load(); });
+    flip(on);
+    open(id);
+  });
+</script>

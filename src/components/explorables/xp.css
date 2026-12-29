@@ -75,3 +75,4 @@
   .xp-seg button { flex: none; white-space: nowrap; }
   .xp-seg button:focus-visible { outline-offset: -2px; }
 }
+.xp .btn[aria-pressed="true"] { border-color: var(--accent); }

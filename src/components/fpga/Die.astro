@@ -1,0 +1,20 @@
+---
+// The chip from above, with a design on it: every tile, the cells in use, the wires, and the slowest path.
+// Used by the ChipView figure and by the board page. src/scripts/die.js fills it in.
+import './die.css';
+---
+<div class="die" data-die>
+  <div class="die-map">
+    <svg data-map tabindex="0" role="img" aria-label="" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+  <div class="die-side">
+    <div class="die-btns">
+      <button type="button" class="btn sm" data-zoom aria-pressed="false">Zoom in on it</button>
+      <button type="button" class="btn sm" data-slow aria-pressed="false">Slowest path</button>
+    </div>
+    <p class="die-at caps" data-at></p>
+    <ol class="die-cells" data-cells></ol>
+    <p class="die-note" data-note aria-live="polite"></p>
+    <p class="die-key" data-key></p>
+  </div>
+</div>
