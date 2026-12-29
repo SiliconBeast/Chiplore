@@ -54,7 +54,7 @@ hints:
   - "All four are `a` plus something. Work out what the something is for each `op`, and add once."
   - "`a - x` is `a + ~x + 1`. So `op[0]` can flip the bits of `x` and also be the 1 that gets added."
 learn: { title: Are these two the same?, href: /learn/verification/are-these-two-the-same/ }
-skills: [Equivalence checking]
+skills: ["Equivalence checking"]
 debrief: |
   You changed every line and proved that nobody will notice. That's the whole point: with a proof next to you, you can be as rough with a design as you like. Without one, every clever rewrite is a small bet.
 

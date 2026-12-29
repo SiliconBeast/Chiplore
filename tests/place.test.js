@@ -50,6 +50,7 @@ test('lessons finish on their questions, everything else on a pass', () => {
 test('every page in a course can be tracked, and earlier passes map onto real course pages', () => {
   const hrefs = courses.flatMap((c) => c.units ?? []).flatMap((un) => un.items).map((i) => i.href).filter(Boolean);
   for (const h of hrefs) assert.match(h, TRACKED);
-  const old = earlier({ 'combinational/two-way-switch': {}, 'gym/slow-tick': {} }, { 'riscv-cpu/01-alu': {} });
+  assert.match('/prove/bench/', TRACKED);
+  const old = earlier({ 'combinational/two-way-switch': {}, 'gym/slow-tick': {}, 'prove/both-green': {} }, { 'riscv-cpu/01-alu': {} });
   for (const h of old) assert.ok(hrefs.includes(h), h);
 });

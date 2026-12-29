@@ -45,6 +45,7 @@ src/
   sim/                                    real Verilog: Yosys WASM + Chiplore's simulator
   lib/judge/                              problem bank judge
   content/gym/<slug>.md                   debugging gym problems (docs/debugging-gym.md)
+  content/proofs/<slug>.md                proof problems; engine in lib/formal/ (docs/prove.md)
   lib/drills/                             the no-code exercises: rounds and checks (docs/drills.md)
   content/daily/<design>.yaml             the daily bug (docs/daily-bug.md)
   lib/eye.js                              mastery glyphs

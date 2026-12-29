@@ -15,7 +15,7 @@ const PATTERN = [0xaaaaaaaa, 0xcccccccc, 0xf0f0f0f0, 0xff00ff00, 0xffff0000].map
 
 /** The same design as single gates. */
 export async function gates(b) {
-  const { files, ok } = await runYosys({ files: { 'in.json': toJSON(b) }, script: `read_json in.json; async2sync; dffunmap; techmap; opt -nodffe -nosdff; write_json out.json` });
+  const { files, ok } = await runYosys({ files: { 'in.json': toJSON(b, { walk: true }) }, script: `read_json in.json; async2sync; dffunmap; techmap; opt -noff; write_json out.json` });
   if (!ok) throw new Error('Yosys could not turn this into gates.');
   const mod = JSON.parse(files['out.json']).modules[b.top];
   // Our alias names survive, so the bits of every register, input and rule can be found again.

@@ -55,7 +55,7 @@ hints:
   - "Start with the claim: `stuck: assert (!across);`. Prove it and look at the goat in the waves."
   - "`assume (!eaten);` tells the solver to leave out every run where something is eaten."
 learn: { title: What you may assume, href: /learn/verification/what-you-may-assume/ }
-skills: [Assumptions and cover]
+skills: ["Assumptions and cover"]
 debrief: |
   Seven crossings, and it's the shortest answer there is. The solver tries runs of 1 clock, then 2, then 3, so the first one it finds can't be beaten.
 

@@ -98,7 +98,7 @@ hints:
   - "There's no arrow into SPIN, or only one that's never taken. What would have to be true for it to be taken?"
   - "`round` is one bit wide. What's the biggest number it can hold?"
 learn: { title: The state machine in your code, href: /learn/verification/the-state-machine-in-your-code/ }
-skills: [State machine extraction]
+skills: ["State machine extraction"]
 debrief: |
   `round` is one bit, so it can be 0 or 1 and never 2. Yosys saw that `round == 2` is always false and dropped the arrow altogether. No warning, no error: the spin cycle just wasn't in the hardware.
 

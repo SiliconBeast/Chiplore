@@ -43,7 +43,7 @@ hints:
   - "The waves show the one pair of numbers where the two differ. Work out `a - b` for it by hand, in 8 bits."
   - "`neg` tries to guess the sign from the 8-bit result. Do the subtraction in 9 bits, `{1'b0, a} - {1'b0, b}`, and the ninth bit is the borrow. No guessing."
 learn: { title: Are these two the same?, href: /learn/verification/are-these-two-the-same/ }
-skills: [Equivalence checking]
+skills: ["Equivalence checking"]
 debrief: |
   One pair out of 65,536. A test with a thousand random inputs had about a 98% chance of saying this was fine. The comparison looks at all of them at once and hands you the pair that differs.
 

@@ -49,7 +49,7 @@ hints:
   - "A claim is one line: `always @(posedge clk) if (!rst) safe: assert (…);`. What has to be true on every clock if the lock never opens?"
   - "`open` has to stay 0, so the thing to assert is `!open`. You want this rule to break."
 learn: { title: Proving instead of testing, href: /learn/verification/proving-instead-of-testing/ }
-skills: [Properties]
+skills: ["Properties"]
 debrief: |
   You never told the solver how to open a lock. You said "this can't happen", and it looked for a run where it does. The waves show the digits it pressed.
 

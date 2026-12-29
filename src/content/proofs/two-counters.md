@@ -48,7 +48,7 @@ hints:
   - "Read the first clock in the waves. `sent` and `received` aren't the same. Can that ever happen in this design?"
   - "It can't, and nobody told the solver. Say so with an assert of your own. It'll be proven along with the claim, and each one helps the other."
 learn: { title: The proof that gets stuck, href: /learn/verification/the-proof-that-gets-stuck/ }
-skills: [Induction]
+skills: ["Induction"]
 debrief: |
   You wrote a stronger rule to prove a weaker one. That sounds backwards, and it's the main trick in this trade. "Both finish together" says something about one value out of 32. "They're always equal" says something about every clock, so the solver can lean on it at every step.
 

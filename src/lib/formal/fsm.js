@@ -36,7 +36,7 @@ export async function machines(design, { top, mapper = async (b, g, o) => explor
 
 /** Yosys' own reading of the next-state logic around one register, or null if it can't make one out. */
 async function extract(b, reg, reset) {
-  const res = await runYosys({ quiet: false, files: { 'in.json': toJSON(b) }, script: `read_json in.json; opt -nosdff -nodffe; setattr -unset fsm_encoding w:*; setattr -set fsm_encoding "auto" w:${reg.alias}; fsm_extract; write_json out.json` });
+  const res = await runYosys({ quiet: false, files: { 'in.json': toJSON(b, { walk: true }) }, script: `read_json in.json; opt -nosdff -nodffe; setattr -unset fsm_encoding w:*; setattr -set fsm_encoding "auto" w:${reg.alias}; fsm_extract; write_json out.json` });
   if (!res.ok || !res.files['out.json']) return null;
   const mod = JSON.parse(res.files['out.json']).modules[b.top];
   const cell = Object.values(mod.cells).find((c) => c.type === '$fsm');

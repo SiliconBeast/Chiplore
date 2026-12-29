@@ -85,7 +85,7 @@ hints:
   - "OPEN: it comes in from OPENING when `limit` is 1, and it stays while `button` is held. So `s[2] <= (s[1] && limit) || (s[2] && button);`"
   - "In CLOSING, `blocked` comes first. That means every other way out of CLOSING also needs `!blocked`."
 learn: { title: Are these two the same?, href: /learn/verification/are-these-two-the-same/ }
-skills: [Equivalence checking]
+skills: ["Equivalence checking"]
 debrief: |
   The two designs don't share a single register, and they still agree on every clock of every run. The proof had to work out how they line up: state 2 on the left goes with `0100` on the right.
 

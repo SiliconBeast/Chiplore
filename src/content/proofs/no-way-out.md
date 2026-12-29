@@ -78,7 +78,7 @@ hints:
   - "Look for the state with no arrow leaving it."
   - "REFILL says what to do while there's no water. It never says what to do once there is. Going back to HEAT makes sense, because that's where it came from."
 learn: { title: The state machine in your code, href: /learn/verification/the-state-machine-in-your-code/ }
-skills: [State machine extraction]
+skills: ["State machine extraction"]
 debrief: |
   Reading the code, REFILL looks harmless. It even has an `if`. In the drawing, it's the one state with nothing coming out of it.
 

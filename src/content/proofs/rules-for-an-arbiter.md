@@ -79,7 +79,7 @@ hints:
   - "\"Only who asked\" is `(grant & ~$past(req)) == 0`. \"Somebody, if anybody asked\" is the other direction."
   - "Fair: if the same block wins twice in a row, nobody else can have been asking. `$past(grant)` is who had it before."
 learn: { title: What you may assume, href: /learn/verification/what-you-may-assume/ }
-skills: [Properties]
+skills: ["Properties"]
 debrief: |
   Four rules, and together they say nearly everything there is to say about an arbiter: one at most, only who asked, somebody if anybody asked, and turns. You never wrote a single input. The solver tried every pattern of requests there is.
 

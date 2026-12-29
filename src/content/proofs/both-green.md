@@ -92,7 +92,7 @@ hints:
   - "Read the waves backwards from the red mark. Which input is 1 on the clock before both lights go on?"
   - "The ambulance turns the main road green. Nothing in that branch says a word about the side road."
 learn: { title: Proving instead of testing, href: /learn/verification/proving-instead-of-testing/ }
-skills: [Properties]
+skills: ["Properties"]
 debrief: |
   The last assignment in an always block wins, and the ambulance branch only assigned one of the two lights. If the side road was green at that moment, it stayed green.
 

@@ -68,7 +68,7 @@ export function mountProve(root) {
     trouble('');
     for (const s of ['[data-goals]', '[data-rows]', '[data-end]', '[data-which]', '[data-map-say]']) if ($(s)) $(s).innerHTML = '';
     if ($('[data-waves]')) { $('[data-waves]').innerHTML = ''; waves = null; $('[data-which]').textContent = 'Nothing to show yet. A rule that breaks, or a cover that\'s reached, brings its own waves.'; }
-    if ($('[data-map]')) { $('[data-map]').innerHTML = ''; chart = null; $('[data-map-say]').textContent = 'The map comes with the first answer.'; }
+    if ($('[data-map]')) { chart?.stop?.(); $('[data-map]').innerHTML = ''; chart = null; $('[data-map-say]').textContent = 'The map comes with the first answer.'; }
     if ($('[data-machine]')) { $('[data-machine]').innerHTML = ''; $('[data-machine]').className = ''; }
     editors.forEach((e) => e?.clearMarks());
     delete root.dataset.stale;
@@ -206,7 +206,7 @@ export function mountProve(root) {
   async function drawMap() {
     if (!last || map) return;
     const mine = last, note = $('[data-map-say]');
-    const none = (t) => { note.innerHTML = t; $('[data-map]').innerHTML = ''; chart = null; };
+    const none = (t) => { chart?.stop?.(); note.innerHTML = t; $('[data-map]').innerHTML = ''; chart = null; };
     if (!mine.b.clock) return none('This design has no registers, so it has no states to draw.');
     map = 'busy';
     try {

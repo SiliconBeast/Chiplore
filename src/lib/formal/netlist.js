@@ -165,8 +165,9 @@ function partName(mod, bits) {
  * @param {ReturnType<typeof lower>} b
  * @param {{ assert?: object[], assume?: object[], never?: object[] }} pick
  *   assert: to be proven. assume: taken as given. never: cover rules, turned into "this can't happen".
+ *   walk: for the explorer, which keeps track of the first clock by itself.
  */
-export function toJSON(b, { assert = [], assume = [], never = [] } = {}) {
+export function toJSON(b, { assert = [], assume = [], never = [], walk = false } = {}) {
   const cells = { ...b.mod.cells };
   let bit = b.nextBit;
   const rule = (type, name, a, en) => { cells[name] = { hide_name: 0, type, parameters: {}, attributes: {}, port_directions: { A: 'input', EN: 'input' }, connections: { A: [a], EN: [en] } }; };
@@ -177,6 +178,14 @@ export function toJSON(b, { assert = [], assume = [], never = [] } = {}) {
     cells[`z_not_${p.id}`] = { hide_name: 0, type: '$_NOT_', parameters: {}, attributes: {}, port_directions: { A: 'input', Y: 'output' }, connections: { A: [p.a], Y: [y] } };
     rule('$assert', `z_never_${p.id}`, y, p.en);
   }
-  if (b.first) cells.z_first = { hide_name: 0, type: '$initstate', parameters: {}, attributes: {}, port_directions: { Y: 'output' }, connections: { Y: [b.first] } };
-  return JSON.stringify({ creator: 'Chiplore', modules: { [b.top]: { attributes: b.mod.attributes, parameter_default_values: {}, ports: b.mod.ports, cells, netnames: b.mod.netnames } } });
+  // "The first clock" is a flip-flop that starts at 1, so that it's part of the state. With Yosys' own
+  // $initstate it isn't, and then -tempinduct proves things that are false: it only looks at runs that
+  // never repeat a state, and a run may well come back to whatever the registers woke up with.
+  let netnames = b.mod.netnames;
+  if (b.first && b.clock && !walk) {
+    const like = Object.values(cells).find((c) => c.parameters?.CLK_POLARITY !== undefined);
+    cells.z_first = { hide_name: 0, type: '$dff', parameters: { WIDTH: '1', CLK_POLARITY: like?.parameters.CLK_POLARITY ?? '1' }, attributes: {}, port_directions: { CLK: 'input', D: 'input', Q: 'output' }, connections: { CLK: [b.mod.ports[b.clock].bits[0]], D: ['0'], Q: [b.first] } };
+    netnames = { ...netnames, z_first_y: { ...netnames.z_first_y, attributes: { ...netnames.z_first_y.attributes, init: '1' } } };
+  } else if (b.first) cells.z_first = { hide_name: 0, type: '$initstate', parameters: {}, attributes: {}, port_directions: { Y: 'output' }, connections: { Y: [b.first] } };
+  return JSON.stringify({ creator: 'Chiplore', modules: { [b.top]: { attributes: b.mod.attributes, parameter_default_values: {}, ports: b.mod.ports, cells, netnames } } });
 }
