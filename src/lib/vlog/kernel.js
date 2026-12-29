@@ -214,7 +214,10 @@ export class Kernel {
   watch(sig, job) { (sig.fan ??= []).push(job); }
 
   touch(sig, oldA, oldB) {
-    if (sig.hist) this.#note(sig);
+    if (sig.hist) {
+      this.#note(sig);
+      if (this.story) this.tell({ k: 'sig', tag: sig.tag, a: sig.real ? sig.v : sig.a, b: sig.b });
+    }
     const fan = sig.fan;
     if (fan) for (let i = 0; i < fan.length; i++) {
       const j = fan[i];

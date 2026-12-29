@@ -80,7 +80,7 @@ const kindIcon: Record<string, string> = {
                 <span><svg width="30" height="18" viewBox="0 0 40 24" aria-hidden="true"><path d={g.d} fill="none" stroke={g.color} stroke-width="1.4" stroke-linecap="round"></path></svg>{l.name}</span>
               ); })}
             </div>
-            {course.units.map((un: any, i: number) => (
+            {course.units.map((un: any, i: number) => un.skills.length > 0 && (
               <div class="skill-row">
                 <span class="mono quiet" style="font-size: 12px; width: 120px; flex: none">UNIT {i + 1}</span>
                 <div class="skill-eyes">

@@ -74,16 +74,15 @@ export class Design extends Compiler {
   run() {
     const { k } = this;
     // The standard lets everything at time 0 start in any order. This order is Icarus Verilog's, and
-    // the kindest one: starting values first, then blocks that wait for a plain change (@* and
-    // @(a), but not @(posedge clk)), so they don't miss anything, then the wires settle, and then everybody else starts.
+    // the kindest one: blocks that wait for a plain change first (@* and @(a), but not @(posedge clk)),
+    // so they don't miss anything, then starting values, then the wires settle, and then everybody else starts.
     const start = (p) => { p.info.id = p.order; k.start(new Proc(p.make(), p.info)); };
     k.procCount = this.procs.length - 1;
-    for (const f of this.inits ?? []) f();
-    k.active = [];
-    for (const p of this.procs) if (p.ready) start(p);
     const settle = () => { const later = []; for (let n = 0; k.head < k.active.length; n++) { const job = k.active[k.head++]; if (job.queued === undefined) later.push(job); else { if (n > 1e6) this.fail('Some logic here feeds its own input and never settles.', null); job(); } } k.active = []; k.head = 0; return later; };
+    for (const p of this.procs) if (p.ready) start(p);
     while (k.head < k.active.length) k.active[k.head++]();
     k.active = []; k.head = 0;
+    for (const f of this.inits ?? []) f();
     for (const f of this.wires) f();
     const woken = settle();
     for (const p of this.procs) if (!p.ready) start(p);
@@ -188,7 +187,7 @@ export class Design extends Compiler {
     sc.names.set(name, d);
     return d;
   }
-  #trace(sig, name, sc, d) { sig.hist = []; this.traced.push({ name: `${sc.path}.${name}`, short: name, scope: sc, sig, d }); }
+  #trace(sig, name, sc, d) { sig.hist = []; sig.tag ??= this.traced.length; this.traced.push({ name: `${sc.path}.${name}`, short: name, scope: sc, sig, d }); }
 
   #port(sc, name, d, link) {
     const more = sc.extra.get(name);
@@ -219,7 +218,7 @@ export class Design extends Compiler {
     const decl = this.#new(sc, name, { d: 'sig', sig, off, ...r, signed, net, dir: d.dir }, at);
     if (!link?.joined) this.#trace(sig, name, sc, decl);
     else this.traced.push({ name: `${sc.path}.${name}`, short: name, scope: sc, sig, d: decl });
-    this.wires.push(() => { if (!sig.drivers && net !== 'wire') this.k.settle(sig); });
+    this.wires.push(() => { if (net !== 'wire') this.k.settle(sig); });
     if (d.dir === 'input' && !link && sc.up?.kind !== 'root' && sc.ast.pull) { const up = sc.ast.pull === 'pull1', put = this.k.driver(sig, 0, r.w, 5, 5); this.wires.push(() => put(up ? V.mask(r.w) : 0n, 0n)); }
     if (more?.n.drive) this.#cont(sc, { l: ref(name, more.n), r: more.n.drive, str: more.it.str, delay: more.it.delay, line: more.n.line });
   }
@@ -257,7 +256,7 @@ export class Design extends Compiler {
           if (it.str?.charge) sig.charge = it.str.charge;
           if (it.net === 'trireg') { sig.a = V.mask(r.w); sig.b = V.mask(r.w); }
           this.#trace(sig, n.name, sc, this.#new(sc, n.name, { d: 'sig', sig, off: 0, ...r, signed: it.signed, net: it.net }, n));
-          this.wires.push(() => { if (!sig.drivers && it.net !== 'wire') this.k.settle(sig); });
+          this.wires.push(() => { if (it.net !== 'wire') this.k.settle(sig); });
           if (n.drive) this.#cont(sc, { l: ref(n.name, n), r: n.drive, str: it.str, delay: it.delay, line: n.line, file: n.file });
           else if (it.delay) sig.delay = it.delay;
         }

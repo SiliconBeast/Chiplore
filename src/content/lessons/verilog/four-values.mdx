@@ -1,0 +1,104 @@
+---
+title: 0, 1, x and z
+topic: "Verilog wire vs reg, x and z values"
+course: verilog
+unit: 1
+order: 2
+minutes: 14
+level: Beginner
+skill: Four-valued logic
+art: gate
+summary: A Verilog bit can be 0, 1, unknown or let go. Find out where x and z come from, how they spread, and why an if can lie to you about them.
+next:
+  title: Writing numbers
+  href: /learn/verilog/number-literals/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+Your counter works perfectly in your head. In the simulator it says `xxxx`. A hundred clock edges later it still says `xxxx`.
+
+A bit in Verilog has four values, not two:
+
+| Value | What it means |
+| --- | --- |
+| `0` | low |
+| `1` | high |
+| `x` | unknown: it's 0 or 1, and the simulator can't tell which |
+| `z` | not driven: nobody is holding this wire |
+
+Neither `x` nor `z` is a voltage you could measure on a chip and write down. `x` is the simulator being honest about what it doesn't know. `z` is a wire that's been let go.
+
+## Two kinds of thing hold a value
+
+A **net** is a wire. It has no memory. Its value is whatever is driving it right now, and if nothing is, that's `z`. You make one with `wire`.
+
+A **variable** holds the last thing you put in it, until you put in something else. You set it from inside a block such as `initial` or `always`. You make one with `reg`, and despite the name it doesn't have to be a register. Before anyone sets it, it's `x`.
+
+So a missing connection shows up as `z`, and a missing starting value shows up as `x`. That's worth remembering when you're staring at a wave: the letter tells you which kind of mistake to look for.
+
+<VerilogLab lab="unknown" skill="Four-valued logic" />
+
+`laps` starts as `x`, and `x + 1` is `x`. If you don't know the number, you don't know the next number either. The counter can never climb out by itself, so something has to put a real value in once. In hardware that something is a reset.
+
+## x spreads, but not always
+
+Arithmetic gives up as soon as one bit is unknown: the whole answer goes `x`. Gates are more careful. They only say `x` when the unknown bit could change the result.
+
+| Expression | Result | Why |
+| --- | --- | --- |
+| `0 & x` | `0` | an AND with a 0 on one input is 0 whatever the other is |
+| `1 & x` | `x` | now it depends on the other input |
+| `1 \| x` | `1` | an OR with a 1 is 1 whatever the other is |
+| `x ^ x` | `x` | even though a bit XORed with itself is 0 |
+
+The last row shows the limit. The simulator only knows that both inputs are unknown. It doesn't know they're the *same* unknown.
+
+## An if treats x as false
+
+Look at what the lab printed the first time:
+
+```
+laps is not zero, or so the else says
+```
+
+`laps == 0` compares something unknown with zero, so the answer is `x`. And `if` runs its first branch only when the condition is definitely true.[^1] Everything else, `x` included, goes to the `else`. So the simulator took a side on a question it couldn't answer, and it didn't tell you.
+
+This is a real way to miss a bug. The simulation picks the `else` branch every time and looks fine. The chip wakes up with a real 0 or 1 in that register, and sometimes takes the other branch.
+
+To ask "is this unknown?" you need the comparison with three signs. `===` compares all four values literally, so `laps === 4'bxxxx` is a plain yes or no. Tests should use it. If a test checks `sum == 5` with an `if` and `sum` is `x`, whether it notices depends on which way round you wrote it.
+
+<Note term="== and ===">== is a circuit: a row of XNOR gates and an AND. === is only for simulation, because no gate can detect "unknown".</Note>
+
+## Two drivers on one wire
+
+A wire can have more than one thing driving it. Sometimes that's on purpose, when a dozen chips share one line. Then all but one of them must let go, by driving `z`.
+
+<VerilogFig fig="wire-fight" title="Two drivers, one wire" prompt="Make the two drivers disagree. Then have both let go, and give the wire a resting value." />
+
+The resistor is a driver too, only a weak one. In Verilog you'd write `pullup (line);`, or declare the wire as `tri1`. It wins when nobody else is talking, and loses to anyone who is.
+
+<InSilicon>
+Your phone and your laptop both have wires like this. The two lines of an I²C bus are never driven high by any chip on them. Each chip can only pull the line low or let go, and a resistor brings it back up.[^2] Two chips talking at once can't cause a short, because nobody ever drives a 1. An input pin that's left with no driver and no resistor is a different story. It can sit halfway, with both of the input's transistors partly on, burning current. TI's advice for unused inputs is to tie them to something.[^3]
+</InSilicon>
+
+<Quiz
+  skill="Four-valued logic"
+  question="You look at a wave and a bus into your module reads zzzzzzzz from start to finish. What's the likeliest mistake?"
+  options={[
+    'The register that feeds it was never reset',
+    'Two modules are driving it with different values',
+    'Nothing is connected to it',
+    'The clock is too fast',
+  ]}
+  answer={2}
+  right="Right. z is a wire with no driver. A missing reset or a fight would show up as x."
+  wrong="z means nobody is driving the wire. Which of these leaves a wire with no driver?"
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 6 (nets, variables and the four values), clause 11.4 (operators on unknown bits) and clause 12.4 (what an if does with x and z). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: NXP, "I²C-bus specification and user manual", UM10204. [Link](https://www.nxp.com/docs/en/user-guide/UM10204.pdf)
+[^3]: Texas Instruments, "Implications of Slow or Floating CMOS Inputs", SCBA004. [Link](https://www.ti.com/lit/SCBA004)

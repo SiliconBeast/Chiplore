@@ -1,0 +1,97 @@
+---
+title: Modules inside modules
+topic: "Verilog module instantiation and port connections"
+course: verilog
+unit: 1
+order: 5
+minutes: 13
+level: Beginner
+skill: Module instances
+art: chip
+summary: Build a big circuit out of small ones, join them up by name, and learn why one misspelt wire can break a design without a single error.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+You've built an adder for one bit, and it works. You need one for four bits. You could write it out again four times, or you could take the one you have and use it four times.
+
+```verilog
+full_adder fa0 (.a(a[0]), .b(b[0]), .cin(1'b0), .sum(sum[0]), .cout(c1));
+full_adder fa1 (.a(a[1]), .b(b[1]), .cin(c1),   .sum(sum[1]), .cout(c2));
+```
+
+Each line places one copy, called an **instance**. `full_adder` is the kind of thing it is, and `fa0` is this one's own name. You've done it already: `buzzer dut (...)` in the first lesson was an instance inside a testbench.
+
+This looks like calling a function, and it isn't. Two calls to a function take turns on the same processor. Two instances are two separate lumps of silicon, both working all the time. Four adders take four times the area.
+
+## By name or by position
+
+`.cin(c1)` says: join the port called `cin` *inside* to the wire called `c1` *out here*. The dot goes with the inside name.
+
+You can also leave the port names out and rely on the order:
+
+```verilog
+full_adder fa0 (a[0], b[0], 1'b0, sum[0], c1);
+```
+
+It's shorter, and it's a trap. Press two of the connections below to swap them, and see what each style makes of it.
+
+<VerilogFig fig="hookup" title="Five wires, five ports" prompt="Swap two connections by position. Then do the same by name." />
+
+By position, a swap builds without complaint and gives wrong answers. By name, the order doesn't matter at all. If somebody adds a port to the middle of `full_adder` next year, every named connection still works, and every positional one after it moves along by one.
+
+Leave a port out and it isn't an error either. A missing input reads `z`. If you mean to leave an output unused, write `.cout()` with nothing in the brackets, so the next reader knows it wasn't an accident.
+
+## The wire you never made
+
+Now for the nastiest small rule in the language. If you use a name in a port connection that you never declared, Verilog doesn't stop. It makes a new one-bit wire with that name.[^1]
+
+So type `cl` where you meant `c1` and you get a fresh wire that nothing drives. It reads `z`, the adder turns that into `x`, and there's no error message. Two characters that look the same in most fonts, and an afternoon gone.
+
+You can switch the rule off. Put this at the top of the file:
+
+```verilog
+`default_nettype none
+```
+
+Now an undeclared name is an error, on the line where you made the typo. The catch is that every port needs its kind written out too, `input wire a` and not just `input a`.
+
+<VerilogLab lab="adder" skill="Module instances" />
+
+## Names have addresses
+
+Every instance has a path, like a file in a folder. The carry between the first two adders is `tb.dut.c1`: in `tb`, in the instance `dut`, the wire `c1`. The waves in the lab use these names, with `tb` left off, and so does every waveform viewer.
+
+A testbench can use the path to look inside a design:
+
+```verilog
+$display("the first carry is %b", dut.c1);
+```
+
+Handy for finding a bug. Don't do it in a design, though. A module that reaches into another one's insides breaks as soon as somebody tidies up in there.
+
+<Note term="Top module">The one that nobody instantiates. The simulator finds it and starts there. In a simulation that's the testbench.</Note>
+
+<InSilicon>
+Style guides are blunt about this lesson. lowRISC's says to use named ports for every instance, not to connect by position, and never to rely on an implicit net.[^2] These aren't matters of taste. A chip has instances with a hundred ports or more, and nobody can count to the 73rd comma.
+</InSilicon>
+
+<Quiz
+  skill="Module instances"
+  question="Inside a module you write  counter u1 (.clk(clk), .count(cuont));  and cuont is a typo. count is 8 bits. What happens in plain Verilog?"
+  options={[
+    'It won\'t compile, because cuont isn\'t declared',
+    'Verilog makes an 8-bit wire called cuont',
+    'Verilog makes a 1-bit wire called cuont, and your real count wire has no driver',
+    'Verilog guesses that you meant count',
+  ]}
+  answer={2}
+  right="Right. The new wire is always one bit wide, so a good tool will at least warn that the widths don't match."
+  wrong="Verilog doesn't stop for an undeclared name in a port list. What does it do instead, and how wide is it?"
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 6.10 (implicit declarations), clause 22.8 (`` `default_nettype ``), clause 23.3.2 (module instantiation) and clause 23.6 (hierarchical names). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: lowRISC, "Verilog Coding Style Guide", under module instantiation and signal declarations, CC BY 4.0. [Link](https://github.com/lowRISC/style-guides/blob/master/VerilogCodingStyle.md)

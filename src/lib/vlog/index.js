@@ -3,7 +3,7 @@
 //   const r = runVerilog(code, { record: true });
 //   r.ok, r.log, r.signals, r.waves, r.story, r.error
 //
-// docs/verilog-simulator.md says what runs, how it's tested against Icarus Verilog, and what's
+// docs/verilog-course.md says what runs, how it's tested against Icarus Verilog, and what's
 // missing. The synthesis side (schematics, cell counts) is Yosys, in src/sim/.
 import { parse } from './parse.js';
 import { VlogError } from './lex.js';
@@ -32,7 +32,7 @@ export function buildVerilog(code, opts = {}) {
 export function runVerilog(code, opts = {}) {
   const story = opts.record ? Object.assign([], { limit: opts.record === true ? 4000 : opts.record }) : null;
   const built = buildVerilog(code, { maxTime: 1e9, ...opts, record: story });
-  if (!built.ok) return { ok: false, error: built.error, log: [], warnings: [], signals: [], story: null, time: 0 };
+  if (!built.ok) return { ok: false, error: built.error, log: [], warnings: [], signals: [], blocks: [], tops: [], story: null, time: 0 };
   const d = built.design, { k } = d;
   let error = null;
   try { d.run(); } catch (e) {
@@ -49,11 +49,11 @@ export function runVerilog(code, opts = {}) {
     line: k.finishLine ?? null,
     time: k.now,
     unit: d.prec,                      // one tick is 10^unit seconds
-    signals: d.traced.map(({ name, short, scope, sig, d: x }) => ({ name, short, scope: scope.path, width: x.w, signed: !!x.signed, real: !!x.real, msb: x.msb, lsb: x.lsb, kind: x.net ? 'net' : 'var', dir: x.dir ?? null, line: x.at?.line ?? null, at: changes(sig, x) })),
+    signals: d.traced.map(({ name, short, scope, sig, d: x }) => ({ name, short, scope: scope.path, width: x.w, signed: !!x.signed, real: !!x.real, msb: x.msb, lsb: x.lsb, kind: x.net ? 'net' : 'var', dir: x.dir ?? null, line: x.at?.line ?? null, tag: sig.tag, off: x.off, at: changes(sig, x) })),
+    blocks: d.procs.map(({ info }, i) => ({ id: i, kind: info.kind, line: info.line, scope: info.scope })),
+    tops: d.tops.map((t) => ({ name: t.name, unit: t.ts.unit })),
     files: Object.fromEntries(d.io.written),
     story,
-    procs: k.procCount === undefined ? 0 : k.procCount + 1,
-    design: d,
   };
 }
 
