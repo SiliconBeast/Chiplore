@@ -35,10 +35,10 @@ On GitHub's standard `ubuntu-24.04` machine, December 2026:
 
 | design | gates and flip-flops | whole run | result |
 |---|---|---|---|
-| `breathe`, 50 MHz | 133 | 2 min 10 s, then 2 min 22 s | every check passed |
-| RISC-V CPU, 25 MHz | __CELLS__ | __TIME__ | __RESULT__ |
+| `breathe`, 50 MHz | 133 | 2 min 2 s to 2 min 22 s, three runs | every check passed |
+| RISC-V CPU, 25 MHz | 5,517 | 13 min 8 s | every check passed, and it still adds 1 to 10 on the finished gates |
 
-At 40 MHz the CPU was laid out too, but its slowest path was 4.1 ns too slow. A failed check still gives a layout to look at; the run ends red and the report says which check it was.
+A failed check still gives a layout to look at; the run ends red and the report says which check it was.
 
 GitHub's standard machines are free for public repositories. Private ones use the plan's included minutes.
 
