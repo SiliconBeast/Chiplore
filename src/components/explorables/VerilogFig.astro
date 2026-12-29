@@ -4,7 +4,7 @@
 //   <VerilogFig fig="wire-fight" title="Two drivers, one wire" prompt="..." />
 import './xp.css';
 import '../../styles/vfigs.css';
-interface Props { fig: 'wire-fight' | 'literal' | 'slices' | 'hookup'; title: string; prompt: string }
+interface Props { fig: 'wire-fight' | 'literal' | 'slices' | 'hookup' | 'cost' | 'widths' | 'signed'; title: string; prompt: string }
 const { fig, title, prompt } = Astro.props;
 ---
 <figure class="xp vfig" data-vfig={fig}>
@@ -18,6 +18,9 @@ const { fig, title, prompt } = Astro.props;
   import { mountLiteral } from '../../scripts/vfigs/literal.js';
   import { mountSlices } from '../../scripts/vfigs/slices.js';
   import { mountHookup } from '../../scripts/vfigs/hookup.js';
-  const mount: Record<string, (el: HTMLElement) => void> = { 'wire-fight': mountFight, literal: mountLiteral, slices: mountSlices, hookup: mountHookup };
+  import { mountCost } from '../../scripts/vfigs/cost.js';
+  import { mountWidths } from '../../scripts/vfigs/widths.js';
+  import { mountSigned } from '../../scripts/vfigs/signed.js';
+  const mount: Record<string, (el: HTMLElement) => void> = { 'wire-fight': mountFight, literal: mountLiteral, slices: mountSlices, hookup: mountHookup, cost: mountCost, widths: mountWidths, signed: mountSigned };
   document.querySelectorAll<HTMLElement>('[data-vfig]').forEach((f) => mount[f.dataset.vfig!](f.querySelector<HTMLElement>('[data-body]')!));
 </script>

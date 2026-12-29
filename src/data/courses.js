@@ -114,11 +114,11 @@ export const courses = [
       },
       {
         title: 'Expressions',
-        skills: [],
+        skills: ['Operators', 'Expression widths', 'Signed arithmetic'],
         items: [
-          { kind: 'lesson', title: 'Every operator, and what it builds' },
-          { kind: 'lesson', title: 'How wide is the answer?' },
-          { kind: 'lesson', title: 'Signed numbers' },
+          { kind: 'lesson', title: 'Every operator, and what it builds', href: '/learn/verilog/operators/', minutes: 14 },
+          { kind: 'lesson', title: 'How wide is the answer?', href: '/learn/verilog/widths/', minutes: 13 },
+          { kind: 'lesson', title: 'Signed numbers', href: '/learn/verilog/signed-numbers/', minutes: 13 },
         ],
       },
       {
