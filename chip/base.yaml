@@ -1,0 +1,11 @@
+# Settings every design shares. A learner's chip.yaml is read after this one, so it can change any of them.
+# Every name here is LibreLane's: https://librelane.readthedocs.io/en/stable/reference/step_config_vars.html
+PDK: sky130A
+STD_CELL_LIBRARY: sky130_fd_sc_hd
+# check.py already read the Verilog with Verilator, with friendlier messages.
+RUN_LINTER: false
+# Only needed to place this layout inside a bigger chip, and it takes half a minute.
+RUN_MAGIC_WRITE_LEF: false
+# Without this, long wires get repaired with delay cells: on the CPU example, 22 of them in a row on one wire, which
+# cost it 11 ns. Fixing signals that arrive too soon uses another kind (dlygate), and still works.
+EXTRA_EXCLUDED_CELLS: ["sky130_fd_sc_hd__clkdlybuf*"]

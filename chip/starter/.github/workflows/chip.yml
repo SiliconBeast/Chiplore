@@ -1,0 +1,16 @@
+# Lays out your chip every time you change it. Chiplore keeps the recipe itself:
+# https://github.com/SiliconBeast/Chiplore/tree/main/chip
+name: Make my chip
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write  # to save the finished layout on the chip-layout branch
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: SiliconBeast/Chiplore/chip@main

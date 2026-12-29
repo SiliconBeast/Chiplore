@@ -387,7 +387,8 @@ export const courses = [
         skills: ['Tiny Tapeout tiles', 'Pins and I/O', 'Submitting a design'],
         items: [
           { kind: 'lesson', title: 'Make a Tiny Tapeout design', minutes: 20 },
-          { kind: 'practice', title: 'Find your design in the GDS' },
+          { kind: 'lab', title: 'Lay out your own Verilog', href: '/silicon/' },
+          { kind: 'lab', title: 'Look around inside a finished chip', href: '/silicon/view/' },
         ],
       },
       {
