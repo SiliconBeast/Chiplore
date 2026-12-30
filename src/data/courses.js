@@ -123,13 +123,13 @@ export const courses = [
       },
       {
         title: 'Blocks that wait',
-        skills: [],
+        skills: ['Sensitivity lists', 'Cases and latches', 'The event queue', 'Race conditions', 'Loops'],
         items: [
-          { kind: 'lesson', title: 'always, and what it waits for' },
-          { kind: 'lesson', title: 'if, case and the latch you didn\'t want' },
-          { kind: 'lesson', title: 'The event queue, step by step' },
-          { kind: 'lesson', title: '= and <=, and the race between them' },
-          { kind: 'lesson', title: 'Loops that build hardware' },
+          { kind: 'lesson', title: 'always, and what it waits for', href: '/learn/verilog/always-blocks/', minutes: 14 },
+          { kind: 'lesson', title: 'if, case and the latch you didn\'t want', href: '/learn/verilog/if-and-case/', minutes: 14 },
+          { kind: 'lesson', title: 'The event queue, step by step', href: '/learn/verilog/event-queue/', minutes: 13 },
+          { kind: 'lesson', title: '= and <=, and the race between them', href: '/learn/verilog/races/', minutes: 14 },
+          { kind: 'lesson', title: 'Loops that build hardware', href: '/learn/verilog/loops/', minutes: 12 },
         ],
       },
       {

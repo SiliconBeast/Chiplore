@@ -113,3 +113,43 @@ test('the figures of unit 2 answer', async ({ page }) => {
   await f.getByRole('group', { name: 'b is declared' }).getByRole('button', { name: 'signed', exact: true }).click();
   await expect(f.locator('[data-say]')).toHaveText('Both are signed, so both are read as signed. a < b is true.');
 });
+
+test('the figures of unit 3 answer', async ({ page }) => {
+  await at(page, 'always-blocks');
+  let f = page.locator('[data-vfig="wake"]');
+  await f.locator('[data-f="a"]').click(); // a and b are both 1 now
+  await expect(f.locator('[data-say]')).toContainText('what an AND gate would say');
+  await f.locator('[data-f="b"]').click();
+  await expect(f.locator('[data-say]')).toContainText('slept through it. a & b is 0, and y still says 1');
+  await f.getByRole('button', { name: '@(*)' }).click();
+  await expect(f.locator('[data-say]')).toContainText('y is 0');
+
+  await at(page, 'if-and-case');
+  f = page.locator('[data-vfig="cases"]');
+  await expect(f.locator('.hit')).toContainText('grant = 2');
+  await f.locator('[data-i="0"]').click();
+  await f.locator('[data-i="0"]').click(); // 0, 1, x
+  await expect(f.locator('.hit')).toContainText('idle = 1');
+  await f.getByRole('button', { name: 'casex' }).click();
+  await expect(f.locator('.hit')).toContainText('grant = 3');
+
+  await at(page, 'event-queue');
+  f = page.locator('[data-vfig="queue"]');
+  await expect(f.locator('[data-parts]')).toContainText('prints 2');
+  await f.locator('[data-lines] button').first().click();
+  await expect(f.locator('[data-lines] button')).toHaveCount(3);
+  await f.getByRole('button', { name: 'a <= a + 1', exact: true }).click();
+  await expect(f.locator('[data-say]')).toContainText('2 of them only add 1');
+
+  await at(page, 'races');
+  f = page.locator('[data-vfig="race"]');
+  await expect(f.locator('[data-say]')).toContainText('3 different answers');
+  await f.getByRole('button', { name: '<=' }).click();
+  await expect(f.locator('[data-say]')).toContainText('All three agree');
+
+  await at(page, 'loops');
+  f = page.locator('[data-vfig="unroll"]');
+  await expect(f.locator('[data-say]')).toContainText('4 rounds, 4 copies');
+  await f.getByRole('button', { name: 'a[0], 0' }).click();
+  await expect(f.locator('[data-say]')).toContainText('n comes out as 3');
+});

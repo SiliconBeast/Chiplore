@@ -401,10 +401,14 @@ export class Kernel {
 
   // ---------------------------------------------------------------- waiting
   /**
-   * An @ or a wait. evs: [{ edge, ev: () => value, deps: [sigs] }]. Made once per place in the
-   * code; processes come and go from it.
+   * An @ or a wait. evs: [{ edge, ev: () => value, deps: [sigs] }]. Processes come and go
+   * from it. Every place in the code that waits for the same whole signals shares one, because they
+   * also share a queue in Icarus: last in, first out, so blocks on one clock swap order at every edge.
    */
   control(evs) {
+    const same = (c) => c.evs.length === evs.length && c.evs.every((e, i) => e.whole && evs[i].whole && e.edge === evs[i].edge && e.deps[0] === evs[i].deps[0]);
+    const old = evs[0]?.whole && evs[0].deps[0].ctls?.find(same);
+    if (old) return old;
     const c = { evs, waiting: [] };
     for (const sig of new Set(evs.flatMap((e) => e.deps))) (sig.ctls ??= []).push(c);
     return c;
@@ -464,9 +468,10 @@ export class Kernel {
     } else if (w === RESUME) this.wake(p);
     else if (w !== JOIN) {
       this.tell({ k: 'wait', line: p.line, on: w.text });
-      if (!w.waiting.length) for (const e of w.evs) if (!e.event) e.last = e.ev();
-      w.waiting.push(p);
-      p.on = w;
+      const c = w.on;
+      if (!c.waiting.length) for (const e of c.evs) if (!e.event) e.last = e.ev();
+      c.waiting.unshift(p);
+      p.on = c;
     } else this.tell({ k: 'wait', line: p.line, on: 'join' });
     this.cur = was;
   }

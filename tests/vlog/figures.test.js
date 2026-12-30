@@ -5,6 +5,11 @@ import { analyse } from '../../src/scripts/vfigs/widths.js';
 import { mix } from '../../src/scripts/vfigs/signed.js';
 import { wiring } from '../../src/scripts/vfigs/slices.js';
 import { readLiteral } from '../../src/scripts/vfigs/literal.js';
+import { wakes } from '../../src/scripts/vfigs/wake.js';
+import { LINES, bitMatch, pick } from '../../src/scripts/vfigs/cases.js';
+import { moment } from '../../src/scripts/vfigs/queue.js';
+import { race } from '../../src/scripts/vfigs/race.js';
+import { stages } from '../../src/scripts/vfigs/unroll.js';
 import { runVerilog } from '../../src/lib/vlog/index.js';
 
 test('the width tree ends in the value the simulator gives the whole line', () => {
@@ -38,4 +43,33 @@ test('numbers quoted in the lessons', () => {
   assert.equal(say('2 && 1'), '1'); assert.equal(say('2 & 1'), '0'); assert.equal(say("~8'd2"), '253');
   assert.equal(say("t < 8'd5"), '0'); assert.equal(say('t < 5'), '1');
   assert.equal(say('$unsigned(t)', 'reg signed [7:0] t = -1;'), '255');
+});
+
+test('blocks on one edge take turns, as in Icarus Verilog 12', () => {
+  const r = runVerilog(`module m(input c); parameter N = 0; always @(posedge c) $write("%0d", N); endmodule
+    module t; reg clk = 0; m #(1) a(clk); m #(2) b(clk); always @(posedge clk) $write("3"); initial begin repeat (3) begin #1 clk = 1; #1 clk = 0; $write("-"); end $display; end endmodule`);
+  assert.equal(r.log.map((l) => l.text).join(''), '321-123-321-');
+});
+
+test('unit 3 figures', () => {
+  assert.equal(wakes('@(a)', 'ab').at(-1).y, '0');
+  assert.equal(wakes('@(*)', 'ab').at(-1).y, '1');
+  for (const kind of ['case', 'casez', 'casex']) for (let n = 0; n < 256; n++) {
+    const v = [0, 2, 4, 6].map((k) => '01xz'[(n >> k) & 3]), line = LINES.findIndex((l) => [...l].every((c, i) => bitMatch(kind, c, v[i]) !== 'no'));
+    assert.equal(pick(kind, v.join('')), line < 0 ? 4 : line, `${kind} ${v.join('')}`);
+  }
+  const says = (...lines) => moment(lines).map((e) => `${e.part} ${e.text}`);
+  assert.deepEqual(says('a = a + 1', 'a <= a + 1', '$strobe(a)', '$display(a)'), ['0 a is 1', '0 puts 2 in the queue', '0 will print at the end', '0 prints 1', '2 a is 2', '3 prints 2']);
+  assert.equal(new Set(['1', '2', 'icarus'].map((o) => race('=', o).c.join())).size, 3);
+  assert.equal(new Set(['1', '2', 'icarus'].map((o) => race('<=', o).c.join())).size, 1);
+  assert.deepEqual(stages('count', [0, 1, 1, 0]), ['0', '0', '1', '2', '2']);
+});
+
+test('numbers quoted in unit 3', () => {
+  const out = (body, decl = '') => runVerilog(`module t; ${decl} ${body} endmodule`).log.map((l) => l.text).join('|');
+  assert.equal(out('initial begin a <= 2; a = 3; $strobe("%0d", a); end', 'integer a = 1;'), '2');
+  assert.equal(out('always @(*) r = 1; initial #1 $display("%b", r);', 'reg r;'), 'x');
+  assert.equal(out('initial begin y = 0; for (i = 0; i < 4; i = i + 1) if (a[i]) y = i; $display("%0d", y); end', "integer i, y; reg [3:0] a = 4'b0110;"), '2');
+  // A clock made with <=: the block on the slow clock sees d too early.
+  assert.equal(out('always @(posedge clk) begin slow <= ~slow; d <= d + 1; end always @(posedge slow) q <= d; initial begin #1 clk = 1; #1 $display("%0d", q); end', 'reg clk = 0, slow = 0; integer d = 0, q = 9;'), '1');
 });

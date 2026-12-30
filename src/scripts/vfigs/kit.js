@@ -18,3 +18,10 @@ export function onRoom(box, fn) {
   let was = room(box);
   new ResizeObserver(() => { const w = room(box); if (w !== was) { was = w; fn(); } }).observe(box);
 }
+
+/** One row of waves as a path: a value per step, and v.y for each. */
+export function wave(values, x, y, h) {
+  let d = '';
+  values.forEach((v, i) => { const Y = v === '1' ? y : v === '0' ? y + h : y + h / 2; d += `${i ? 'L' : 'M'}${x(i)} ${Y}L${x(i + 1)} ${Y}`; });
+  return d;
+}

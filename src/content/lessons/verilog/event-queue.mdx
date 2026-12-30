@@ -1,0 +1,80 @@
+---
+title: The event queue, step by step
+topic: "Verilog event queue: active, NBA and $strobe"
+course: verilog
+unit: 3
+order: 3
+minutes: 13
+level: Intermediate
+skill: The event queue
+art: chip
+summary: A lot can happen in zero nanoseconds. See the order a simulator works through a single moment, and why your print statement is always one step behind.
+next:
+  title: "= and <=, and the race between them"
+  href: /learn/verilog/races/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+The wave viewer says the score went to 1 at 5 ns. Your own `$display`, at 5 ns, says 0. Both are looking at the same signal at the same time, and neither is broken.
+
+<VerilogLab lab="score" skill="The event queue" />
+
+"At 5 ns" isn't one instant to a simulator. It's a to-do list, and the two of them looked at different points in the list.
+
+## One moment has an order
+
+When time gets to 5 ns, the simulator doesn't leave until everything that's meant to happen at 5 ns has happened. It works in this order:[^1]
+
+1. **Active.** Run the blocks that are awake, one at a time. Each runs until it has to wait. A plain `=` takes effect right away, and `$display` prints right away. If that wakes up other blocks or gates, they join in.
+2. **Inactive.** When nobody is left, go back to any block that stopped at `#0`.
+3. **Nonblocking.** When that's done too, take the values that `<=` put in the queue, and land them all.
+4. **Last.** When nothing is left to do anywhere, `$strobe` and `$monitor` print.
+
+After any step that wakes somebody up, it goes back to the first. A new value from step 3 usually sets off some logic, and that logic runs in step 1 again. One moment can go round many times before time moves on, and each round is called a **delta cycle**. It takes no simulated time at all.
+
+<VerilogFig fig="queue" title="One moment, taken apart" prompt="Build a block and see what happens when. Try two of the <= lines in a row, then two of the = lines." />
+
+Now the lab makes sense. Both blocks wake up at the edge. One puts "score is 1" in the queue. The other prints. It doesn't matter which goes first, because the queue isn't touched until both have stopped.
+
+## Which one do you want?
+
+| | Prints | Good for |
+| --- | --- | --- |
+| `$display` | right now, in the middle of things | following a block line by line |
+| `$strobe` | once, when the moment is over | "what did it settle at?" |
+| `$monitor` | when the moment is over, if anything in its list changed | leaving on for the whole run |
+
+`$monitor` stays on after you call it once, and there's only one of it. Call it again, and the new list replaces the old one.
+
+There's another way, and it's the one good tests use: don't look at the edge at all. Check your outputs on the *falling* edge, half a clock later, when everything settled long ago.
+
+## About #0
+
+`#0` says "let the others go first". It looks like a neat way to fix things that happen in the wrong order. The trouble starts when a second block also uses `#0` to go last. Now both are in step 2, and you're back where you were, with an extra character. If you need `#0` to make something work, what you have is a [race](/Chiplore/learn/verilog/races/), and that has a proper fix.
+
+<Note term="Delta cycles in the waves">Waves show one value per moment, the last one. If a signal went 0, 1, 0 within one moment, you won't see it. Your always @(posedge ...) block will, though.</Note>
+
+<InSilicon>
+A chip has no queue. All its gates work at once, and the order comes from how long each takes. The list only exists so that a program that does one thing at a time can act like a circuit that does everything at a time. It leaks into other tools, too. cocotb, which lets you write tests in Python, gives you triggers for points in this list: `ReadOnly` waits until the end of the moment, when nothing can change any more.[^2] It's `$strobe` in another language.
+</InSilicon>
+
+<Quiz
+  skill="The event queue"
+  question="a is 1. In one block:  a <= 2;  a = 3;  $strobe(a);   What gets printed?"
+  options={[
+    '1',
+    '2',
+    '3',
+    '3, then 2',
+  ]}
+  answer={1}
+  right="Right. a becomes 3 at once, then the queued 2 lands on top of it, and only then does $strobe look."
+  wrong="= takes effect straight away and <= waits in the queue. $strobe goes after both. Which one was last?"
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 4 (scheduling). It has more steps than these, mostly for SystemVerilog's assertions and test programs. Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: cocotb documentation, "The Timing Model". [Link](https://github.com/cocotb/cocotb/blob/master/docs/source/timing_model.rst)

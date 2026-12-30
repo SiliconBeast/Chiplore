@@ -1,0 +1,87 @@
+---
+title: "= and <=, and the race between them"
+topic: "Verilog race conditions, blocking vs nonblocking"
+course: verilog
+unit: 3
+order: 4
+minutes: 14
+level: Intermediate
+skill: Race conditions
+art: flipflop
+summary: A design that works today and fails with another simulator has a race in it. See one program give three answers, and make sure yours only gives one.
+next:
+  title: Loops that build hardware
+  href: /learn/verilog/loops/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+Three blocks, each passing a bit to the next one, all on the same clock. Send in two pulses, and three clocks later two pulses should come out. The first one gets to the end two clocks early. The second one never arrives.
+
+<VerilogLab lab="relay" skill="Race conditions" />
+
+## Nobody promised you an order
+
+At a rising edge all three blocks wake up. The simulator has to pick one to go first, and the standard doesn't say which: any order is allowed.[^1]
+
+With `=`, that choice shows. If block 1 goes first, it changes `a`, and block 2 reads the *new* `a`. If block 2 goes first, it reads the old one. Same code, same clock edge, another circuit.
+
+<VerilogFig fig="race" title="Who goes first?" prompt="With =, all three of these are allowed. Switch to <= and compare them again." />
+
+"Taking turns" isn't made up. Icarus Verilog runs blocks that wait on the same edge in the opposite order each time. That isn't a bug, and it isn't a promise either. It falls out of how its waiting list is built. It explains the lab: on some edges the bit takes one step, and on others it shoots right through.
+
+That's a **race**: two blocks use the same signal in the same moment, at least one of them changes it, and the answer depends on who's first. It's a mean kind of bug. Your simulator may happen to pick the order you had in mind, every time, for years.
+
+## How the arrow fixes it
+
+You know from [the event queue](/Chiplore/learn/verilog/event-queue/) what `<=` does. It works out the right side now, and drops the value in a queue that isn't opened until every block has stopped. So no matter who runs first, everybody reads the old values. All the reading happens before any of the writing.
+
+A row of flip-flops does just that. They all take in their inputs at the edge, and their outputs move a little later.
+
+So, two rules:
+
+- In a clocked block, set registers with `<=`.
+- In an `@(*)` block, use `=`.
+
+The second one is there because plain logic often works things out in steps, and each line needs the result of the one before. [Blocking vs non-blocking](/Chiplore/learn/digital-logic/blocking-vs-nonblocking/) shows what happens inside *one* block if you get it wrong. This lesson is about what happens *between* blocks, and that's worse: the first gives a wrong answer every time, the second only sometimes.
+
+## Three more races
+
+**Two blocks that set one variable.** If both set `q` on the same edge, the last one wins, and you don't know which that is. `<=` doesn't help. Set each variable from one block only.
+
+**A test that changes inputs on the clock edge.** This is the one everybody writes at least once:
+
+```verilog
+@(posedge clk);
+d = 1;             // does the flip-flop see the old d or the new one?
+```
+
+The test and the design wake up together, so it's a race again. Use `d <= 1`, as if the test were a flip-flop itself. Or change the inputs well away from the edge, as the lab does.
+
+**A clock that goes through a `<=`.** Halve a clock with `slow <= ~slow`, and `slow` moves in step 3, a delta cycle after `clk`. Data set with `<=` on `clk` lands in that very same step. A block on `slow` wakes up after the new data has arrived, and takes a value one clock too early. Generate clocks with `=`, or better, keep one clock and use an enable.
+
+<Note term="#1 after the arrow">You'll see {'q <= #1 d;'} in older code. It makes the output move one unit after the edge, which is easier to see in the waves. Synthesis ignores it. If a design only works with it, there's a race underneath.</Note>
+
+<InSilicon>
+A race in the simulator isn't an analog problem, and the chip doesn't flip a coin. Synthesis picks *one* meaning for your code and builds that. With `=` across blocks, Yosys and every other synthesis tool will usually build the row of flip-flops you wanted, and your simulation shows something else. So the thing you tested isn't the thing you built. That's why Verilator can warn about `=` in a clocked block (`BLKSEQ`),[^2] and why many teams turn that warning on and allow no exceptions.
+</InSilicon>
+
+<Quiz
+  skill="Race conditions"
+  question="Block 1: always @(posedge clk) a = b;   Block 2: always @(posedge clk) b = a;   What do you get after one edge?"
+  options={[
+    'a and b swap',
+    'Both hold the old b, or both hold the old a, depending on the order',
+    'Both are x',
+    'Neither changes, because each waits for the other',
+  ]}
+  answer={1}
+  right="Right. Whoever goes first overwrites its own variable, and the other one copies it straight back. With <= they'd swap."
+  wrong="Try it on paper. Let block 1 finish, then block 2. Then do it the other way round."
+/>
+
+[^1]: IEEE Std 1800-2023, SystemVerilog, clause 4.7 (nondeterminism), clause 4.8 (race conditions) and clause 10.4 (blocking and nonblocking assignments). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^2]: Verilator documentation, "Errors and Warnings", BLKSEQ. [Link](https://verilator.org/guide/latest/warnings.html)

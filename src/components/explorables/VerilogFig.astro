@@ -4,7 +4,7 @@
 //   <VerilogFig fig="wire-fight" title="Two drivers, one wire" prompt="..." />
 import './xp.css';
 import '../../styles/vfigs.css';
-interface Props { fig: 'wire-fight' | 'literal' | 'slices' | 'hookup' | 'cost' | 'widths' | 'signed'; title: string; prompt: string }
+interface Props { fig: 'wire-fight' | 'literal' | 'slices' | 'hookup' | 'cost' | 'widths' | 'signed' | 'wake' | 'cases' | 'queue' | 'race' | 'unroll'; title: string; prompt: string }
 const { fig, title, prompt } = Astro.props;
 ---
 <figure class="xp vfig" data-vfig={fig}>
@@ -21,6 +21,11 @@ const { fig, title, prompt } = Astro.props;
   import { mountCost } from '../../scripts/vfigs/cost.js';
   import { mountWidths } from '../../scripts/vfigs/widths.js';
   import { mountSigned } from '../../scripts/vfigs/signed.js';
-  const mount: Record<string, (el: HTMLElement) => void> = { 'wire-fight': mountFight, literal: mountLiteral, slices: mountSlices, hookup: mountHookup, cost: mountCost, widths: mountWidths, signed: mountSigned };
+  import { mountWake } from '../../scripts/vfigs/wake.js';
+  import { mountCases } from '../../scripts/vfigs/cases.js';
+  import { mountQueue } from '../../scripts/vfigs/queue.js';
+  import { mountRace } from '../../scripts/vfigs/race.js';
+  import { mountUnroll } from '../../scripts/vfigs/unroll.js';
+  const mount: Record<string, (el: HTMLElement) => void> = { 'wire-fight': mountFight, literal: mountLiteral, slices: mountSlices, hookup: mountHookup, cost: mountCost, widths: mountWidths, signed: mountSigned, wake: mountWake, cases: mountCases, queue: mountQueue, race: mountRace, unroll: mountUnroll };
   document.querySelectorAll<HTMLElement>('[data-vfig]').forEach((f) => mount[f.dataset.vfig!](f.querySelector<HTMLElement>('[data-body]')!));
 </script>
