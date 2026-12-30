@@ -422,6 +422,249 @@ initial begin stop = 0; for (i = -128; i < 128 && !stop; i = i + 1) for (j = 0; 
     },
     solution: [["8'd5", "8'sd5"], ['temp + trim', "temp + $signed({1'b0, trim})"], ['temp >> 1', 'temp >>> 1']],
   },
+
+  alarm: {
+    file: 'alarm.v',
+    view: 'steps',
+    task: 'Somebody turns the alarm on while the door is already open, and the siren stays quiet. Step through to see what the block was waiting for. Then fix the line it waits on.',
+    hint: 'The block only wakes up when <code>door</code> changes. At 20 ns it\'s <code>armed</code> that changes. <code>@(*)</code> means "anything this block reads".',
+    code: `module alarm (
+  input  wire door,      // 1 = open
+  input  wire armed,
+  output reg  siren
+);
+  always @(door)
+    siren = door & armed;
+endmodule
+
+module tb;
+  reg  door, armed;
+  wire siren;
+
+  alarm dut (.door(door), .armed(armed), .siren(siren));
+
+  initial begin
+    door = 0; armed = 0;
+    #10 door = 1;
+    #10 armed = 1;
+    #10 $display("door=%b armed=%b siren=%b", door, armed, siren);
+    $finish;
+  end
+endmodule
+`,
+    check(r, code, again) {
+      return [hidden(again, `module hidden_tb; reg d, a; wire s; alarm u(.door(d), .armed(a), .siren(s)); integer i, j; reg stop;
+initial begin stop = 0; for (i = 0; i < 4 && !stop; i = i + 1) for (j = 0; j < 4 && !stop; j = j + 1) begin {d, a} = i; #1; {d, a} = j; #1; if (s !== (d & a)) begin stop = 1; $display("bad: From door=%b armed=%b to door=%b armed=%b, and the siren says %b.", i[1], i[0], d, a, s); end end if (!stop) $display("ok"); end endmodule`,
+        'The siren is right however you get there: all 16 ways from one state to another.')];
+    },
+    solution: [['always @(door)', 'always @(*)']],
+  },
+
+  parcel: {
+    file: 'parcel.v',
+    view: 'steps',
+    task: 'The parcel arrives at 10 ns and you look at 20. You wait for ever, right beside it. Change one line so that you notice a parcel that\'s already there, and still wait for one that isn\'t.',
+    hint: '<code>@(posedge arrived)</code> waits for the moment it goes from 0 to 1, and that moment has passed. <code>wait (arrived)</code> only asks whether it\'s 1.',
+    code: `module you (
+  input  wire arrived,
+  output reg  opened
+);
+  initial begin
+    opened = 0;
+    #20;                    // you're in the shower
+    @(posedge arrived);
+    opened = 1;
+    $display("%0t ns: opened the parcel", $time);
+  end
+endmodule
+
+module tb;
+  reg  arrived;
+  wire opened;
+
+  you dut (.arrived(arrived), .opened(opened));
+
+  initial begin
+    arrived = 0;
+    #10 arrived = 1;
+    $display("%0t ns: the parcel is at the door", $time);
+  end
+endmodule
+`,
+    check(r, code, again) {
+      const tb = (t, want) => `module hidden_tb; reg p; wire o; you u(.arrived(p), .opened(o)); initial begin p = 0; #${t} p = 1; end
+initial begin #${want - 1}; if (o !== 0) $display("bad: A parcel that comes at ${t} ns was opened before ${want} ns."); else begin #2; if (o !== 1) $display("bad: A parcel that comes at ${t} ns still isn't open at ${want + 1} ns."); else $display("ok"); end $finish; end endmodule`;
+      return [hidden(again, tb(10, 20), 'A parcel that\'s already there gets opened at 20 ns, as soon as you look.'),
+        hidden(again, tb(50, 50), 'A late one, at 50 ns, gets opened when it comes.')];
+    },
+    solution: [['@(posedge arrived);', 'wait (arrived);']],
+  },
+
+  washer: {
+    file: 'washer.v',
+    view: 'console',
+    task: 'Turn the dial from wash to spin and back to wash, and the pump keeps emptying the drum. Fix the block so that the dial\'s position decides everything, including at position 3, where the machine should be off.',
+    hint: 'In <b>wash</b> nobody mentions <code>pump</code>, so it keeps its last value. You could set all three in every branch. It\'s shorter to set all three to 0 on the lines before the <code>case</code>, and let the branches change what they need.',
+    code: `module washer (
+  input  wire [1:0] dial,
+  output reg        motor, heater, pump
+);
+  always @(*)
+    begin
+      case (dial)
+        2'd0: begin motor = 0; heater = 0; pump = 0; end   // off
+        2'd1: begin motor = 1; heater = 1; end             // wash
+        2'd2: begin motor = 1; pump = 1; end               // spin
+      endcase
+    end
+endmodule
+
+module tb;
+  reg  [1:0] dial;
+  wire motor, heater, pump;
+
+  washer dut (.dial(dial), .motor(motor), .heater(heater), .pump(pump));
+
+  initial begin
+    $display("dial  motor heater pump");
+    dial = 0; #1 $display("  %0d     %b     %b      %b", dial, motor, heater, pump);
+    dial = 1; #1 $display("  %0d     %b     %b      %b", dial, motor, heater, pump);
+    dial = 2; #1 $display("  %0d     %b     %b      %b", dial, motor, heater, pump);
+    dial = 1; #1 $display("  %0d     %b     %b      %b", dial, motor, heater, pump);
+    dial = 3; #1 $display("  %0d     %b     %b      %b", dial, motor, heater, pump);
+    $finish;
+  end
+endmodule
+`,
+    check(r, code, again) {
+      const tb = (sig, want, good) => hidden(again, `module hidden_tb; reg [1:0] d; wire motor, heater, pump; washer u(.dial(d), .motor(motor), .heater(heater), .pump(pump)); integer i, j; reg stop;
+initial begin stop = 0; for (i = 0; i < 4 && !stop; i = i + 1) for (j = 0; j < 4 && !stop; j = j + 1) begin d = i; #1; d = j; #1; if (${sig} !== (${want})) begin stop = 1; $display("bad: Turn the dial from %0d to %0d, and ${sig} is %b.", i, j, ${sig}); end end if (!stop) $display("ok"); end endmodule`, good);
+      return [tb('motor', 'j == 1 || j == 2', 'The motor only depends on the dial.'), tb('heater', 'j == 1', 'So does the heater.'), tb('pump', 'j == 2', 'And the pump.')];
+    },
+    solution: [['      case (dial)', '      motor = 0; heater = 0; pump = 0;\n      case (dial)']],
+  },
+
+  score: {
+    file: 'score.v',
+    view: 'steps',
+    radix: { 'tb.score': 'dec' },
+    task: 'At 5 ns the score goes to 1, and the line says 0. Every line is one behind. Leave the counter as it is, and make each line print what <code>score</code> holds once the edge is over.',
+    hint: 'Both blocks wake at the same edge, and the new score is still in the queue when <code>$display</code> looks. <code>$strobe</code> takes the same arguments and prints at the very end of the moment.',
+    code: `module tb;
+  reg       clk = 0;
+  reg [3:0] score = 0;
+
+  always #5 clk = ~clk;
+
+  always @(posedge clk)
+    score <= score + 1;
+
+  always @(posedge clk)
+    $display("%0t ns: the score is %0d", $time, score);
+
+  initial #30 $finish;
+endmodule
+`,
+    check(r, code) {
+      const sig = r.signals.find((s) => s.name === 'tb.score'), held = (t) => parseInt(sig?.at.findLast(([u]) => u <= t)?.[1] ?? 'x', 2);
+      const lines = said(r).map((t) => t.match(/^(\d+) ns: the score is (\d+)$/)).filter(Boolean);
+      const wrong = lines.find(([, t, v]) => held(+t) !== +v), kept = /score\s*<=\s*score\s*\+\s*1/.test(code) && (code.match(/score\s*\+/g) ?? []).length === 1;
+      return [
+        [lines.length >= 3, lines.length >= 3 ? `${lines.length} lines came out.` : 'There should be a line for each of the three edges.'],
+        [!wrong && lines.length > 0, wrong ? `The line for ${wrong[1]} ns says ${wrong[2]}, and the score ends that moment at ${held(+wrong[1])}.` : lines.length ? 'Every line says what the score holds.' : 'No line to look at.'],
+        [kept, kept ? 'The counter is as it was.' : 'Keep score <= score + 1 as it is, and don\'t add 1 in the printing.'],
+      ];
+    },
+    solution: [['$display', '$strobe']],
+  },
+
+  relay: {
+    file: 'relay.v',
+    view: 'waves',
+    show: ['tb.clk', 'tb.d', 'tb.a', 'tb.b', 'tb.c'],
+    task: 'A bit should move one step per clock: from <code>d</code> to <code>a</code>, then <code>b</code>, then <code>c</code>. Look at how it moves instead. Fix it so that it can\'t depend on which block goes first.',
+    hint: 'Swapping the blocks around only changes the kind of wrong. With <code>&lt;=</code>, each block reads the old value first, and nobody sees a new one until all three have read.',
+    code: `module relay (
+  input  wire clk,
+  input  wire d,
+  output reg  a, b, c
+);
+  always @(posedge clk) a = d;
+  always @(posedge clk) b = a;
+  always @(posedge clk) c = b;
+endmodule
+
+module tb;
+  reg  clk = 0, d = 0;
+  wire a, b, c;
+
+  relay dut (.clk(clk), .d(d), .a(a), .b(b), .c(c));
+
+  always #5 clk = ~clk;
+  always @(negedge clk) $display("%2d ns: d=%b  a=%b b=%b c=%b", $time, d, a, b, c);
+
+  initial begin
+    #12 d = 1;        // up and down away from the clock's edge
+    #10 d = 0;
+    #20 d = 1;
+    #10 d = 0;
+    #30 $finish;
+  end
+endmodule
+`,
+    check(r, code, again) {
+      const mod = code.slice(0, code.indexOf('endmodule')).replace(/\/\/.*/g, ''), bad = /\b[abc]\s*=[^=]/.test(mod);
+      return [
+        hidden(again, `module hidden_tb; reg clk, d; wire a, b, c; relay u(.clk(clk), .d(d), .a(a), .b(b), .c(c)); reg [15:0] bits; reg [2:0] want; integer i; reg stop;
+initial begin stop = 0; bits = 16'b0100_1101_0111_0010; clk = 0; want = 0; for (i = 0; i < 16 && !stop; i = i + 1) begin d = bits[i]; #5 clk = 1; want = {want[1:0], d}; #5 clk = 0; if (i > 2 && {c, b, a} !== want) begin stop = 1; $display("bad: At edge %0d, a b c should be %b %b %b, and they're %b %b %b.", i + 1, want[0], want[1], want[2], a, b, c); end end if (!stop) $display("ok"); $finish; end endmodule`,
+          'Sixteen bits went through, one step per clock.'),
+        [!bad, bad ? 'Some block still uses =, so the answer depends on who goes first.' : 'Every block uses <=, so it doesn\'t matter who goes first.'],
+      ];
+    },
+    solution: [['a = d', 'a <= d'], ['b = a', 'b <= a'], ['c = b', 'c <= b']],
+  },
+
+  votes: {
+    file: 'votes.v',
+    view: 'console',
+    radix: { 'tb.yes': 'dec' },
+    task: 'Eight judges press a button, and the count comes out as <code>x</code>. There are two mistakes in the block. Fix the first and the second shows itself.',
+    hint: 'What does <code>yes</code> hold before the first judge is counted? Give it a value inside the block, above the loop. Then count how many times the loop goes round.',
+    code: `module votes (
+  input  wire [7:0] press,
+  output reg  [3:0] yes
+);
+  integer i;
+
+  always @(*)
+    begin
+      for (i = 0; i < 7; i = i + 1)
+        yes = yes + press[i];
+    end
+endmodule
+
+module tb;
+  reg  [7:0] press;
+  wire [3:0] yes;
+
+  votes dut (.press(press), .yes(yes));
+
+  initial begin
+    press = 8'b0000_0000; #1 $display("%b: %0d said yes", press, yes);
+    press = 8'b0010_0110; #1 $display("%b: %0d said yes", press, yes);
+    press = 8'b1000_0001; #1 $display("%b: %0d said yes", press, yes);
+    press = 8'b1111_1111; #1 $display("%b: %0d said yes", press, yes);
+    $finish;
+  end
+endmodule
+`,
+    check(r, code, again) {
+      return [hidden(again, `module hidden_tb; reg [7:0] p; wire [3:0] y; votes u(.press(p), .yes(y)); integer i; reg stop;
+initial begin stop = 0; for (i = 0; i < 512 && !stop; i = i + 1) begin p = i * 37; #1; if (y !== p[0]+p[1]+p[2]+p[3]+p[4]+p[5]+p[6]+p[7]) begin stop = 1; $display("bad: For %b the count is %0d.", p, y); end end if (!stop) $display("ok"); end endmodule`,
+        'The count is right for all 256 ways to vote.')];
+    },
+    solution: [['      for (i = 0; i < 7;', '      yes = 0;\n      for (i = 0; i < 8;']],
+  },
 };
 
 for (const l of Object.values(labs)) l.code = l.code.trimEnd();

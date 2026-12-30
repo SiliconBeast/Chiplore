@@ -61,3 +61,39 @@
 .vfig .vf-pin text { fill: currentColor; font-size: 14px; }
 .vfig .vf-pin.a { color: var(--link); } .vfig .vf-pin.b { color: var(--blue); }
 .vfig .vf-jump { fill: none; stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 3 5; }
+/* Unit 3: what wakes a block, case, the event queue, races, loops. */
+.vf-code { margin: 14px 0 0; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: 14px; line-height: 1.6; color: var(--text); overflow-x: auto; }
+.vfig .vf-wv { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.vfig .vf-wv.ck { stroke: var(--text2); } .vfig .vf-wv.in { stroke: var(--blue); } .vfig .vf-wv.out { stroke: var(--link); } .vfig .vf-wv.miss { stroke: var(--red); stroke-width: 3; }
+.vfig .vf-woke { stroke: var(--amber); stroke-dasharray: 2 4; } .vfig text.wk { fill: var(--amber); font-size: 12px; }
+.vfig .vf-grid { stroke: var(--line); }
+.vf-flip button.odd { color: var(--red); }
+.vf-case { margin-top: 16px; font-family: var(--mono); font-size: 15px; }
+.vf-case > div { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); color: var(--body); }
+.vf-case > div:last-child { border-bottom: 1px solid var(--line); }
+.vf-case .past { color: var(--text3); }
+.vf-case .hit { color: var(--text); }
+.vf-case em { font-style: normal; font-size: 12px; color: var(--text3); }
+.vf-case .hit em { color: var(--link); }
+.vf-case i { font-style: normal; border-bottom: 2px solid transparent; }
+.vf-case i.same { color: var(--link); border-color: var(--link); } .vf-case i.free { color: var(--amber); } .vf-case i.no { color: var(--red); border-color: var(--red); }
+.vf-two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 28px; margin-top: 18px; }
+.vfig ol.vf-lines { list-style: none; counter-reset: l; margin: 8px 0 0; padding: 0; }
+.vf-lines li { counter-increment: l; margin: 0; border-top: 1px solid var(--line); }
+.vf-lines li.none { padding: 8px 0; color: var(--text3); }
+.vf-lines button { display: flex; width: 100%; min-height: 38px; align-items: center; gap: 10px; border: 0; padding: 0; background: none; color: var(--text); font-family: var(--mono); font-size: 14px; cursor: pointer; text-align: left; }
+.vf-lines button::before { content: counter(l); color: var(--text3); font-size: 12px; }
+.vf-lines button span { margin-left: auto; color: var(--text3); font-size: 18px; }
+.vf-lines button:hover span { color: var(--red); }
+.vf-parts section { border-top: 1px solid var(--line); margin-top: 8px; padding: 8px 0 2px; min-height: 40px; }
+.vf-parts h4 { margin: 0; font-size: 14px; font-weight: 500; color: var(--text); }
+.vf-parts .none h4 { color: var(--text3); }
+.vfig .vf-parts p { margin: 4px 0 0; font-family: var(--mono); font-size: 14px; color: var(--body); animation: vfDrop var(--morph) var(--ease) both; animation-delay: calc(var(--i) * 110ms); }
+.vf-parts p b { display: inline-block; width: 20px; font-weight: 400; font-size: 12px; color: var(--text3); }
+.vf-parts p.queue { color: var(--amber); } .vf-parts p.say { color: var(--link); }
+.vf-chip:disabled { opacity: .4; cursor: default; }
+.vfig .vf-cell { fill: none; stroke: var(--line3); stroke-width: 1.5; }
+.vfig .vf-in-w.on { stroke: var(--accent); }
+.vfig .vf-late { animation: vfDrop var(--morph) var(--ease) both; animation-delay: calc(var(--i) * 90ms); }
+@media (max-width: 640px) { .vf-two { grid-template-columns: minmax(0, 1fr); gap: 20px; } .vf-case > div { grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .vf-parts p, .vfig .vf-late { animation: none; } }

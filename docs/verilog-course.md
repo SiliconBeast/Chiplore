@@ -15,11 +15,11 @@
 
 ## The plan
 
-Units 3 to 8 are on the course page as planned lessons. This is what each one has to cover. Clause numbers are IEEE 1800-2023's, which took over plain Verilog (IEEE 1364) in 2009.
+Units 4 to 8 are on the course page as planned lessons. This is what each one has to cover. Clause numbers are IEEE 1800-2023's, which took over plain Verilog (IEEE 1364) in 2009.
 
 1. **Your first modules** (written). Module, ports, testbench, `#`, `$display`, `$finish`. The four values, nets and variables, more than one driver (6). Literals (5.7). Vectors, part-selects, concatenation, replication (11.4.12, 11.5). Instances, named and positional ports, implicit nets, hierarchy (23).
 2. **Expressions** (written). Every operator and what it builds (11.4). How the width of an answer is decided, with the lost carry (11.6). Signed numbers, `$signed`, `>>>`, and one unsigned operand spoiling the lot (11.8).
-3. **Blocks that wait.** `always`, `@`, `wait`, sensitivity lists (9). `if`, `case`, `casez`, `casex`, latches (12). The event queue: active, inactive, nonblocking, monitor (4). Races between `=` and `<=` (10.4). `for`, `while`, `repeat`, `forever`.
+3. **Blocks that wait** (written). `always`, `@`, `wait`, sensitivity lists (9). `if`, `case`, `casez`, `casex`, latches (12). The event queue: active, inactive, nonblocking, monitor (4). Races between `=` and `<=` (10.4). `for`, `while`, `repeat`, `forever`.
 4. **State and memory.** Registers with sync and async reset and enable. State machines in one, two and three blocks, and registered outputs. Memories, `$readmemh`, read-during-write.
 5. **One design, many sizes.** `parameter`, `localparam`, `defparam`, `$clog2` (6.20). `generate` with `for`, `if`, `case` (27). Functions and tasks, `automatic`, side effects (13). `define`, `include`, `ifdef`, `timescale` (22).
 6. **Testbenches in plain Verilog.** Clock, reset and driving away from the edge. Comparing with a model, counting errors, `!==`. `$fopen`, `$fscanf`, `$random` with a seed, `$dumpvars` (21). `fork`, `join`, named events, `disable`, `$monitor`, `$strobe`.
@@ -58,11 +58,11 @@ import { runVerilog } from './src/lib/vlog/index.js';
 const r = runVerilog(code, { record: true });   // r.log, r.signals, r.story, r.error, r.warnings
 ```
 
-The standard lets a simulator start the blocks of a design in any order, and run whatever is ready in any order. We use Icarus Verilog's order, so what a learner sees here is what they'll see at home. A lesson must never teach that order as if the language promised it.
+The standard lets a simulator start the blocks of a design in any order, and run whatever is ready in any order. We use Icarus Verilog's order, so what a learner sees here is what they'll see at home. That order is odd: blocks waiting for the same signals are last in, first out, so three blocks on one clock run 3 2 1 at the first edge and 1 2 3 at the next. The races lesson shows it. A lesson must never teach that order as if the language promised it.
 
 ### How far it goes
 
-We ran it on Icarus Verilog 12's own test suite, which isn't in this repo because it's GPL. Of the 1,760 plain Verilog programs in it, 1,613 print exactly what Icarus prints. What's missing or different:
+We ran it on Icarus Verilog 12's own test suite, which isn't in this repo because it's GPL. Of the 1,760 plain Verilog programs in it, 1,614 print exactly what Icarus prints. What's missing or different:
 
 - `specify` blocks are read, but path delays and `$sdf_annotate` do nothing. This has to be done before unit 7.
 - `$countdrivers`, the `$q_` queue tasks, `$fread`, and the `%u` and `%z` formats.

@@ -1,0 +1,99 @@
+---
+title: if, case and the latch you didn't want
+topic: "Verilog case, casez and unwanted latches"
+course: verilog
+unit: 3
+order: 2
+minutes: 14
+level: Beginner
+skill: Cases and latches
+art: flipflop
+summary: Leave one case out and your simple decoder starts to remember things. Find out why, how to rule it out for good, and which of the three kinds of case to use.
+next:
+  title: The event queue, step by step
+  href: /learn/verilog/event-queue/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+A washing machine goes from wash to spin, and the pump empties the drum. You turn the dial back to wash. Water comes in, the heater goes on, and the pump is still running.
+
+<VerilogLab lab="washer" skill="Cases and latches" />
+
+## Saying nothing means "keep it"
+
+A variable holds its value until something sets it. In the wash position the code sets `motor` and `heater`, and says nothing at all about `pump`. So `pump` stays as it was, and "as it was" depends on where the dial came from.
+
+You meant a circuit with no memory: dial in, three wires out. You described one that remembers. A synthesis tool takes you at your word and builds a [latch](/Chiplore/learn/digital-logic/latches-vs-flip-flops/), the simplest thing that can hold a bit. Yosys at least tells you:
+
+```
+Warning: Latch inferred for signal `\washer.\pump'
+```
+
+Read your synthesis log for that word. In a block that's supposed to be plain logic, it's always a mistake.
+
+The rule is short. In an `@(*)` block, **every path through it has to set every output**. There are three ways to forget:
+
+- an `if` with no `else`
+- a `case` that doesn't cover every value, and has no `default`
+- a branch that sets some outputs and leaves out others
+
+You can check each path by eye. It's easier to make it impossible, and give everything a value on the first lines:
+
+```verilog
+always @(*) begin
+  motor = 0; heater = 0; pump = 0;    // whatever happens next, these are set
+  case (dial)
+    2'd1: begin motor = 1; heater = 1; end
+    2'd2: begin motor = 1; pump = 1;   end
+  endcase
+end
+```
+
+Nothing flickers on the way from 0 to 1. The block runs from top to bottom in no time at all, and the rest of the design only sees where it ended up.
+
+In a clocked block, leaving something out is fine. "Keep it" is what a register does anyway.
+
+## if picks in order, and so does case
+
+`if ... else if ... else` is a list with a priority. The first condition that's true wins, and the rest aren't asked.[^2] `case` does the same, comparing one value with each line from the top. If the lines can't overlap, as with 0, 1, 2 and 3, the order doesn't matter, and the tool builds a plain multiplexer.
+
+It matters once the lines have blanks in them. Say four devices each have a request wire, and the highest one goes first. "Bit 3 is on, and I don't care about the rest" is `4'b1???`. For that you need `casez`.
+
+<VerilogFig fig="cases" title="case, casez, casex" prompt="Press the request bits to change them: 0, 1, x, z. Which kind of case takes an x for a yes?" />
+
+The three differ in what they skip:
+
+| | Skips | Use it |
+| --- | --- | --- |
+| `case` | nothing: all four values have to be equal | nearly always |
+| `casez` | `z` and `?` | when a line has don't-care bits |
+| `casex` | `x`, `z` and `?` | never |
+
+It sounds harmless that `casex` skips an `x`. But it skips it on *both* sides. If the request is `x000`, because somebody forgot a reset, `casex` says bit 3 is asking. The simulation carries on with a value it made up, and the missing reset goes unseen. `casez` has the same weakness for `z`, only an accidental `z` is much rarer than an accidental `x`.
+
+<Note term="default">Write one even when every value is covered. If the dial is x, no line of a plain case matches, and without a default nothing is set. Some people put x in there on purpose, so that a bad input shows up in the waves.</Note>
+
+<InSilicon>
+There are two magic comments, `full_case` and `parallel_case`, that make the latch warning go away. They tell the synthesis tool that the missing cases never happen, or that no two lines overlap. The simulator reads them as comments and does nothing. So now you have two different circuits, and you've only tested one. lowRISC's guide bans both, bans `casex` too, and asks for a `default` in every case.[^1]
+</InSilicon>
+
+<Quiz
+  skill="Cases and latches"
+  question="Which of these builds a latch?"
+  options={[
+    'always @(*) y = en ? d : 0;',
+    'always @(*) begin y = 0; if (en) y = d; end',
+    'always @(*) if (en) y = d;',
+    'always @(posedge clk) if (en) y <= d;',
+  ]}
+  answer={2}
+  right="Right. When en is 0, nothing sets y, so it has to remember. The last one also keeps its value, but in a flip-flop, which is what a clocked block is for."
+  wrong="In which one is there a way through the block, with no clock, where y isn't set?"
+/>
+
+[^1]: lowRISC, "Verilog Coding Style Guide", under case statements, CC BY 4.0. It points to Clifford Cummings' paper "full_case parallel_case, the Evil Twins of Verilog Synthesis" for the long version. [Link](https://github.com/lowRISC/style-guides/blob/master/VerilogCodingStyle.md)
+[^2]: IEEE Std 1800-2023, SystemVerilog, clause 12.4 (if) and clause 12.5 (case, casez and casex). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
