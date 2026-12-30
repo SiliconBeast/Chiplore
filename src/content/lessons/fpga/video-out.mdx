@@ -1,0 +1,122 @@
+---
+title: "Video out: sync pulses and pixels"
+topic: "VGA timing in Verilog"
+course: fpga
+unit: 2
+order: 6
+minutes: 18
+art: fpga
+level: Intermediate
+skill: Video timing
+summary: A screen is drawn one dot at a time, by a circuit that never stops. All it needs from you is two counters and a colour, exactly on time.
+next:
+  title: "Practice: Aim the beam"
+  href: /practice/aim-the-beam/
+---
+import Beam from '../../../components/fpga/Beam.astro';
+import Screen from '../../../components/fpga/Screen.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+A program draws a picture by writing it into memory, in any order it likes, and something else puts it on the screen. In this lesson you're the something else. You send the picture down a cable one pixel at a time, left to right and top to bottom. A new pixel is due every 40 nanoseconds. When you get to the last one, you start again.
+
+If you're late, there's nothing to wait for you. That sounds hard for a processor. For hardware it's two counters.
+
+## The part of the picture you never see
+
+The rules come from glass tubes. A beam of electrons swept across the screen and lit up one dot after another. At the end of a line it had to fly back to the left, and at the bottom it had to fly back to the top. During that time it was switched off.
+
+So every line is longer than the picture, and every frame has more lines than you see. Somewhere in that dark time there's a pulse that says "go back now". There's one for lines, **hsync**, and one for frames, **vsync**.
+
+<Beam />
+
+Walk along one line and you meet four parts in a fixed order:
+
+| | 640 × 480 | what's on the wires |
+|---|---|---|
+| visible | 640 clocks | your pixels |
+| front porch | 16 | black |
+| sync | 96 | black, and hsync is 0 |
+| back porch | 48 | black |
+| **a whole line** | **800** | |
+
+Down the frame it's the same story, counted in lines: 480, 10, 2 and 33, which makes 525.[^1]
+
+<Note term="Blanking">All the time when no pixel is on the screen: both porches and the sync pulse. An analog monitor measures its black level there, so the colour wires have to be at zero. Send a colour in that time and the whole picture gets darker.</Note>
+
+## Where 25.175 MHz comes from
+
+Multiply it out. A frame takes 800 × 525 = 420,000 clocks, and you want about 60 of them a second:
+
+$$
+800 \times 525 \times 59.94\ \text{Hz} \approx 25.175\ \text{MHz}
+$$
+
+That's the **pixel clock**, and it's the one number in all of this that isn't a whole count of something. Neither of our boards has a crystal like that. You get it from a **PLL**, a block in the FPGA that turns one clock into another. The iCEBreaker's PLL can turn 12 MHz into 12 × 67 / 32 = 25.125 MHz. That's 0.2% slow, so you get 59.8 frames a second, and monitors put up with that.
+
+A second look at the numbers explains why bigger screens need so much faster hardware. 800 × 600 has 1.56 times the pixels, and it wants 40 MHz.
+
+## Two counters and four comparisons
+
+`x` counts clocks along the line. When it wraps, `y` moves down one line. Then everything else is a comparison:
+
+```verilog
+if (x == LINE - 1) begin
+  x <= 0;
+  y <= (y == LINES - 1) ? 0 : y + 1;
+end else
+  x <= x + 1;
+
+assign hsync = ~(x >= 656 && x < 752);   // 640 + 16, and 96 more
+assign vsync = ~(y >= 490 && y < 492);
+wire   on    = x < 640 && y < 480;
+```
+
+After that, a picture is a function. You get `x` and `y`, and you answer with a colour. There's no memory in it anywhere. `x[5]` gives you stripes 32 pixels wide. `x[5] ^ y[5]` is a chessboard.
+
+If you do want a picture from memory, this is where the memory goes. 640 × 480 pixels with 6 bits each is 1.8 million bits, and the whole iCE40UP5K has about 1.2 million. That's why small FPGA projects are full of tiles and sprites. The first game consoles used them for the same reason.
+
+## Your own screen
+
+This monitor doesn't get `x` and `y`. It sees `hsync`, `vsync` and `rgb`, like a real one, and works out the rest from the pulses. The mode is 640 × 480 with every number across divided by 8, so that your browser can keep up: 80 pixels and 100 clocks to a line, 60 rows and 66 lines to a frame.
+
+<Screen />
+
+Don't stop at the three goals. Break it. Give the line 110 clocks and the monitor gives up. Take the `on ?` away and see what it says. A real monitor would only tell you "no signal", or go back to sleep.
+
+The third one is worth a second thought. The picture moved, and you never touched a pixel. A monitor has no idea where your picture starts. It knows where the pulse was, and it knows how long the back porch should be.
+
+## Getting it to a real monitor
+
+On a VGA socket, `hsync` and `vsync` go straight to their pins, and a few resistors turn the colour bits into a voltage. For HDMI there's one more step, because those cables don't have a wire for every bit. Each colour is packed into 10 bits per pixel and sent down one pair of wires, at ten times the pixel clock. That's 252 million bits a second on each pair, for our small mode.
+
+You can leave that to a chip. The DVI board for the iCEBreaker has one, and it takes the signals from this lesson plus the pixel clock.[^2] The Tang Nano 9K has its HDMI socket wired straight to the FPGA, so there you do the packing in your own design. We haven't built that part yet. The [video project](/Chiplore/capstones/video/) runs on either board without a monitor, and draws its picture in a serial terminal.
+
+<InSilicon>
+
+A flat panel has no beam to fly back, so most of that dark time is wasted on it. Modern timings cut it down. The reduced version had 160 dark clocks in a line, whatever the size of the screen, and in 2013 that went down to 80. For an 8K picture at 60 frames a second that saves more than a quarter of the pixel clock compared with the old formula, and with it a lot of power at both ends of the cable.[^3] The front porch, the pulse and the back porch are all still there, though. The timing outlived the tube.
+
+</InSilicon>
+
+<Quiz
+  skill="Video timing"
+  question="Your picture is stable, but it sits too far to the right, with a black stripe on the left. What do you look at first?"
+  options={['The colour logic', 'Whether hsync comes too early', 'The pixel clock', 'vsync']}
+  answer={1}
+  right="Right. The monitor counts from the pulse. If the pulse is early, the picture starts late by comparison, so it lands to the right."
+  wrong="Not quite. It's steady, so the line and the frame have the right length. What does the monitor measure left and right from?"
+/>
+
+<Quiz
+  skill="Video timing"
+  question="800 × 600 has 1,056 clocks to a line and 628 lines, and runs at 60 frames a second. About how fast is the pixel clock?"
+  options={['28.8 MHz', '40 MHz', '66 MHz', '4 MHz']}
+  answer={1}
+  right="Right. 1,056 × 628 × 60 is 39.8 million, and the mode says 40 MHz. 28.8 is what you get if you leave out the dark part."
+  wrong="Not quite. Count every clock in a frame, the dark ones too, and multiply by 60."
+/>
+
+[^1]: The timings for both modes: Linux kernel documentation, [viafb](https://docs.kernel.org/fb/viafb.html).
+[^2]: iCEBreaker documentation, [DVI Pmod](https://docs.icebreaker-fpga.org/hardware/pmod/dvi/).
+[^3]: Synopsys, [Reduced Blanking for Low Power, High Res Displays](https://www.synopsys.com/blogs/chip-design/reduced-blanking-high-res-displays.html).

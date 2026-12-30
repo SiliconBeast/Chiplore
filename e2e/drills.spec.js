@@ -15,6 +15,8 @@ import * as toolchain from '../src/lib/drills/toolchain.js';
 import * as pins from '../src/lib/drills/pins.js';
 import * as lookup from '../src/lib/drills/lookup.js';
 import * as placing from '../src/lib/drills/placing.js';
+import * as wire from '../src/lib/drills/wire.js';
+import * as beam from '../src/lib/drills/beam.js';
 
 const radio = (page, i) => page.locator('.dr-opts label').nth(i).click();
 /** How a person answers a round `q` of each exercise, given what the right answer is. */
@@ -64,6 +66,17 @@ const SOLVE = {
       await page.locator(`.tile[data-x="${x}"][data-y="${y}"]`).click();
       at[id] = [x, y];
     }
+  }],
+  'one-wire': [wire, async (page, q) => {
+    if (q.kind === 'count') return page.locator('[data-answer]').fill(String(q.want));
+    if (q.options) return radio(page, q.want);
+    for (const [i, b] of q.want.entries()) if (!b) await page.locator(`[data-bit="${i}"]`).click();
+  }],
+  'aim-the-beam': [beam, async (page, q) => {
+    if (q.kind === 'fault') return radio(page, q.want);
+    if (q.kind === 'clock') return page.locator('[data-answer]').fill(q.want.toFixed(1));
+    if (q.kind === 'window') { await page.locator('[data-from]').fill(String(q.want[0])); return page.locator('[data-to]').fill(String(q.want[1])); }
+    for (const [k, v] of Object.entries(q.want)) await page.locator(`[data-wire="${k}"] input[value="${v}"]`).check();
   }],
 };
 function deal(lib, seed) { const r = rng(seed); r(); r(); return lib.makers().map((make) => make(r)); }

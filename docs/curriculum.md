@@ -174,10 +174,10 @@ The verification/cocotb thread owns unit 1 (testbench architecture, first cocotb
 How the parts work is in [fpga-course.md](fpga-course.md).
 
 **Unit 1.** Your design on a real board: lookup tables and cells, the build flow, pins, clock enables — live
-**Unit 2.** Talking to the outside world: a UART, then video. The two capstones are there, the lessons aren't yet
+**Unit 2.** Talking to the outside world: a UART, then video, each with its capstone — live
 **Unit 3.** A computer of your own: a soft CPU with peripherals. The capstone is there, the lesson isn't yet
 
-Still to plan: block RAM, multipliers and PLLs; on-chip debugging.
+Still to plan: block RAM, multipliers and PLLs; a real monitor; on-chip debugging.
 
 ## 6. Chip design (course `chip-design`)
 

@@ -666,6 +666,46 @@ export const cards = {
       why: 'Real clocks use wires that reach everything at nearly the same moment. A home-made one leaves after clk and takes as long as its route takes.',
     },
   ],
+  uart: [
+    {
+      q: 'There\'s no clock on a serial wire. How does the receiver know when to look?',
+      options: ['It looks as fast as it can', 'It counts from the falling edge of each start bit', 'It uses the sender\'s clock', 'It waits for the stop bit and works backwards'],
+      answer: 1,
+      why: 'Both ends agree on the speed in advance. The start bit gives the edge to count from, and the next byte brings a new one.',
+    },
+    {
+      q: 'Why look in the middle of a bit?',
+      options: ['The voltage is highest there', 'It leaves the most room for the two clocks to drift apart', 'It takes fewer flip-flops', 'The start bit is half as long'],
+      answer: 1,
+      why: 'You have half a bit of room on either side. By the stop bit, 9.5 bits in, that allows about 5% between the two clocks.',
+    },
+    {
+      q: 'Which data bit goes out first?',
+      options: ['The highest', 'The lowest', 'Whichever is 1', 'Both ends agree on it each time'],
+      answer: 1,
+      why: 'd0 comes right after the start bit. On a scope the byte looks back to front.',
+    },
+  ],
+  'video-timing': [
+    {
+      q: 'Which order do the parts of a line come in?',
+      options: ['visible, front porch, sync, back porch', 'visible, back porch, sync, front porch', 'sync, front porch, visible, back porch', 'front porch, visible, sync, back porch'],
+      answer: 0,
+      why: 'The front porch comes before the pulse and the back porch after it. Then the next line starts.',
+    },
+    {
+      q: 'How do you get the pixel clock of a mode?',
+      options: ['Visible pixels times frames a second', 'All clocks in a frame, dark ones too, times frames a second', 'Lines times frames a second', 'It\'s 25 MHz for all of them'],
+      answer: 1,
+      why: 'The clock runs on through blanking. For 640 × 480 that\'s 800 × 525 clocks a frame.',
+    },
+    {
+      q: 'hsync comes 5 clocks late, and the line keeps its length. What happens to the picture?',
+      options: ['It moves 5 pixels to the left', 'It moves 5 pixels to the right', 'It gets 5 pixels narrower', 'Nothing'],
+      answer: 0,
+      why: 'The monitor counts from the pulse. If that\'s late, 5 pixels have gone by before it starts to draw.',
+    },
+  ],
   'running-a-module': [
     {
       q: 'Three initial blocks sit in one file. When does the third one start?',

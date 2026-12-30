@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { rng } from '../../src/lib/drills/random.js';
 import * as lookup from '../../src/lib/drills/lookup.js';
 import * as placing from '../../src/lib/drills/placing.js';
+import * as wire from '../../src/lib/drills/wire.js';
+import * as beam from '../../src/lib/drills/beam.js';
 import { runYosys } from '../../src/sim/index.js';
 import { runBoardTool } from '../../src/fpga/engines.js';
 import { BOARDS } from '../../src/fpga/boards.js';
@@ -88,4 +90,59 @@ test('the memory column only takes memory', () => {
   assert.match(placing.refuse(q, 'mem', [q.ram + 1, 0]), /memory column/);
   assert.match(placing.refuse(q, 't1', [q.ram, 0]), /all memory/);
   assert.match(placing.refuse(q, 't1', q.fixed.in, q.start), /already/);
+});
+
+test('one wire, ten bits', () => {
+  each(wire, (q) => {
+    asks(q);
+    passes(wire, q, q.want);
+    if (q.kind === 'send') {
+      const flip = (...at) => q.want.map((b, i) => (at.includes(i) ? b ^ 1 : b));
+      fails(wire, q, flip(0), /never sees an edge/); fails(wire, q, flip(9), /stop bit/);
+      fails(wire, q, [0, ...q.want.slice(1, 9).reverse(), 1], /wrong way round/);
+      // For a few letters, upside down and back to front are the same thing.
+      fails(wire, q, flip(1, 2, 3, 4, 5, 6, 7, 8), /upside down|wrong way round/);
+      for (let i = 1; i < 9; i++) fails(wire, q, flip(i));
+      blank(wire, q, Array(10).fill(1));
+    } else if (q.options) {
+      assert.equal(q.options.length, 4); assert.equal(new Set(q.options).size, 4);
+      for (let i = 0; i < 4; i++) if (i !== q.want) fails(wire, q, i);
+      if (q.kind === 'rate') for (const [i, b] of q.values.entries()) { const e = Math.abs((q.mhz * 1e6) / Math.round((q.mhz * 1e6) / b) / b - 1); assert.ok(i === q.want ? e > 0.05 : e < 0.02); }
+      blank(wire, q, -1);
+    } else {
+      assert.ok(q.want >= 20 && Math.abs((q.mhz * 1e6) / q.want / q.baud - 1) < 0.02);
+      for (const n of [q.want + 1, q.want - 1, q.want * 10, Math.round(q.want / 8), q.want * 1000]) fails(wire, q, n);
+      fails(wire, q, q.want + 0.3);
+      blank(wire, q, NaN); blank(wire, q, 0);
+    }
+  });
+});
+
+test('aim the beam', () => {
+  each(beam, (q) => {
+    asks(q);
+    passes(beam, q, q.want);
+    if (q.kind === 'level') {
+      const { m, x, y } = q, hs = m.h.visible + m.h.front, vs = m.v.visible + m.v.front;
+      assert.deepEqual(q.want, { hsync: +!(x >= hs && x < hs + m.h.sync), vsync: +!(y >= vs && y < vs + m.v.sync), on: +(x < m.h.visible && y < m.v.visible) });
+      for (const k of Object.keys(q.want)) fails(beam, q, { ...q.want, [k]: q.want[k] ^ 1 });
+      fails(beam, q, { ...q.want, hsync: q.want.hsync ^ 1, vsync: q.want.vsync ^ 1 }, /upside down/);
+      blank(beam, q, { ...q.want, on: null });
+    } else if (q.kind === 'window') {
+      const [a, b] = q.want;
+      fails(beam, q, [q.a.visible, b], /between/); fails(beam, q, [a, b - 1], /one short/); fails(beam, q, [a, b + 1]); fails(beam, q, [a + 1, b + 1]); fails(beam, q, [a + 3, b]);
+      blank(beam, q, [a, NaN]);
+    } else if (q.kind === 'clock') {
+      passes(beam, q, Number(q.want.toFixed(1)));
+      fails(beam, q, (q.m.h.visible * q.m.v.visible * q.hz) / 1e6, /only the pixels/);
+      fails(beam, q, q.want * 1e6, /digits are right/);
+      fails(beam, q, (q.w * q.h) / 1e6); fails(beam, q, q.want * 1.5);
+      blank(beam, q, NaN);
+    } else {
+      assert.equal(new Set(q.options).size, 4);
+      for (let i = 0; i < 4; i++) if (i !== q.want) fails(beam, q, i);
+      blank(beam, q, -1);
+    }
+  });
+  assert.equal(new Set(beam.FAULTS.map((f) => f.cause)).size, beam.FAULTS.length);
 });

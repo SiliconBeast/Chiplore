@@ -1,0 +1,89 @@
+---
+// A terminal on the end of the learner's rx and tx. The model is src/lib/fpga/terminal.js.
+import LiveLab from './LiveLab.astro';
+import { TALK } from '../../data/live-labs.js';
+import { RATES } from '../../lib/fpga/terminal.js';
+const uid = `st-${Math.random().toString(36).slice(2, 8)}`;
+---
+<LiveLab name="terminal" lab={TALK} title="Explorable · A terminal on your chip" side="1,000 times slower than the real one" prompt="Click the black screen and type. Every key goes down rx one bit at a time, and whatever your chip sends on tx is printed.">
+  <div class="xp-btns st-top">
+    <p class="caps" id={`${uid}-r`}>Terminal speed</p>
+    <div class="xp-seg" role="group" aria-labelledby={`${uid}-r`}>{RATES.map((r) => <button type="button" data-rate={r} aria-pressed={String(r === 115_200)}>{r.toLocaleString('en-US')}</button>)}</div>
+  </div>
+  <div class="st-term"><pre data-out aria-label="What your chip sent back" role="log"></pre><textarea data-keys rows="1" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type here to send letters to your chip"></textarea></div>
+  <div class="st-wires"><svg viewBox="0 0 640 96" role="img" aria-label="The last fifth of a second on rx and tx" data-svg></svg></div>
+</LiveLab>
+
+<style>
+  .st-top { justify-content: space-between; }
+  .st-term { position: relative; margin-top: 14px; background: #000; border: 1px solid var(--line2); }
+  .st-term:focus-within { border-color: var(--accent); }
+  .st-term pre { margin: 0; height: 132px; padding: 12px 14px; overflow-y: auto; border: 0; background: none; font-family: var(--mono); font-size: 16px; line-height: 1.5; color: var(--link); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .st-term pre::after { content: '▁'; color: var(--text3); }
+  .st-term:focus-within pre::after { color: var(--text); }
+  .st-term pre :global(.odd) { color: var(--red); }
+  .st-term textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; resize: none; cursor: text; font-size: 16px; }
+  .st-wires { margin-top: 14px; }
+  .st-wires svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 640px) { .st-wires :global(text) { font-size: 24px; } }
+</style>
+
+<script>
+  import { el } from '../../lib/explorables/kit.js';
+  import { HZ, Terminal } from '../../lib/fpga/terminal.js';
+  import { TALK } from '../../data/live-labs.js';
+  import { mountLiveLab } from '../../scripts/live-lab.js';
+
+  const SPAN = HZ / 5; // clocks shown
+  document.querySelectorAll<HTMLElement>('[data-live="terminal"]').forEach((root) => {
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
+    const out = $('[data-out]'), keys = $<HTMLTextAreaElement>('[data-keys]'), svg = $<SVGSVGElement>('[data-svg]');
+    let baud = 115_200, shown = 0;
+    const row = (y: number, name: string, stroke: string) => { el('text', { x: 0, y: y + 7, class: 'lbl' }, svg).textContent = name; return el('path', { fill: 'none', stroke, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, svg); };
+    const rx = row(26, 'rx', 'var(--blue)'), tx = row(70, 'tx', 'var(--link)');
+    const wave = (w: [number, number][], now: number, y: number) => {
+      const X = (t: number) => 40 + Math.max(0, 1 - (now - t) / SPAN) * 600, Y = (v: number) => y + (v ? -14 : 14);
+      let d = '';
+      for (const [i, [t, v]] of w.entries()) { const end = w[i + 1]?.[0] ?? now; if (end < now - SPAN) continue; d += `${d ? 'V' : `M${X(t).toFixed(1)} `}${Y(v)}H${X(end).toFixed(1)}`; }
+      return d;
+    };
+    function print(t: any) {
+      for (; shown < t.got.length; shown++) {
+        const g = t.got[shown], ok = g.ok && (g.byte === 10 || (g.byte >= 32 && g.byte < 127));
+        const s = document.createElement('span');
+        s.textContent = ok ? String.fromCharCode(g.byte) : '\ufffd';
+        if (!ok) s.className = 'odd';
+        out.append(s);
+        while (out.childNodes.length > 400) out.firstChild!.remove();
+        out.scrollTop = out.scrollHeight;
+      }
+    }
+    const lab = mountLiveLab(root, TALK, {
+      open(design: any) { shown = 0; out.replaceChildren(); return new Terminal(design, baud); },
+      tick(t: any, dt: number) {
+        const want = Math.round((HZ * dt) / 1000), t0 = performance.now();
+        for (let n = 0; n < want && performance.now() - t0 < 12; n += 60) t.run(Math.min(60, want - n));
+        print(t);
+        rx.setAttribute('d', wave(t.wires.rx, t.now, 26)); tx.setAttribute('d', wave(t.wires.tx, t.now, 70));
+      },
+      tell(t: any) {
+        if (!t.sent.length) return ['Nothing sent yet. Both wires rest at 1.'];
+        if (t.busy) return ['Sending. Each letter takes ten bits.'];
+        const bad = t.got.filter((g: any) => !g.ok).length;
+        if (!t.got.length) return [t.now - t.sent.at(-1).at > HZ / 4 ? '<b>You sent something and nothing came back.</b> Either your chip never saw a whole byte, or it isn\'t answering.' : 'Waiting for an answer.', 'warn'];
+        if (bad) return [`<b>${bad === 1 ? 'One byte' : `${bad} bytes`} came back with a 0 where the stop bit should be.</b> The two ends don't agree on how long a bit is.`, 'bad'];
+        return [`<b>${t.sent.length} sent, ${t.got.length} came back.</b> The last one was 0x${t.got.at(-1).byte.toString(16).toUpperCase().padStart(2, '0')}.`, t.sent.length === t.got.length ? 'good' : 'warn'];
+      },
+    });
+    // An input event covers phones, pasting and other keyboards; Enter arrives as a line feed.
+    keys.addEventListener('input', () => {
+      for (const c of [...keys.value].slice(0, 40)) { const b = c.charCodeAt(0); if (b < 128) lab.machine?.type(b); }
+      keys.value = '';
+    });
+    root.querySelectorAll<HTMLElement>('[data-rate]').forEach((b) => b.addEventListener('click', () => {
+      baud = Number(b.dataset.rate);
+      root.querySelectorAll<HTMLElement>('[data-rate]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      lab.restart();
+    }));
+  });
+</script>

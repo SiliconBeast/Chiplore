@@ -1,0 +1,103 @@
+---
+// A whole frame, with the part you never see. Drag the beam, and read what each wire carries at that moment.
+import '../explorables/xp.css';
+import { MODES } from '../../lib/explorables/video.js';
+const id = `bm-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp bm" data-beam>
+  <figcaption class="xp-head"><p class="caps">Explorable · Where the beam is</p><p class="caps quiet">one frame, to scale</p></figcaption>
+  <p class="xp-prompt">Drag the beam out of the picture and round the edges. The waves below and beside it are the two sync wires.</p>
+  <div class="xp-btns" style="justify-content: space-between">
+    <div class="xp-seg" role="group" aria-label="Screen mode">{Object.entries(MODES).map(([k, m], i) => <button type="button" data-mode={k} aria-pressed={String(!i)}>{m.name}</button>)}</div>
+    <button type="button" class="btn sm" data-play aria-pressed="false">Let it run</button>
+  </div>
+  <div class="xp-fig"><svg viewBox="0 0 640 452" role="group" aria-label="The screen, and the dark area around it" data-svg></svg></div>
+  <div class="xp-ctrls">
+    <div class="xp-ctrl"><label for={`${id}-x`}>x</label><input id={`${id}-x`} type="range" min="0" value="200" data-x /><output data-ox></output></div>
+    <div class="xp-ctrl"><label for={`${id}-y`}>y</label><input id={`${id}-y`} type="range" min="0" value="150" data-y /><output data-oy></output></div>
+  </div>
+  <p class="xp-say" aria-live="polite" data-say></p>
+</figure>
+
+<style>
+  /* It's a map, so on a phone it's more use whole and small than big and cut off. */
+  @media (max-width: 640px) {
+    .bm .xp-fig :global(svg) { min-width: 0; }
+    .bm .xp-fig :global(text) { font-size: 22px; }
+  }
+</style>
+
+<script>
+  import { clamp, el, frames } from '../../lib/explorables/kit.js';
+  import { MODES, beam, total } from '../../lib/explorables/video.js';
+
+  const L = 20, T = 20, WIDE = 530, TALL = 348; // the frame's place in the drawing
+  document.querySelectorAll<HTMLElement>('[data-beam]').forEach((root) => {
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
+    const svg = $<SVGSVGElement>('[data-svg]'), rx = $<HTMLInputElement>('[data-x]'), ry = $<HTMLInputElement>('[data-y]'), say = $('[data-say]'), play = $('[data-play]');
+    let m: any = MODES.vga, fx = 200;
+    const X = (x: number) => L + (x / total(m.h)) * WIDE, Y = (y: number) => T + (y / total(m.v)) * TALL;
+    const back = el('g', {}, svg), spot = el('g', { class: 'handle' }, svg);
+    el('path', { class: 'edge', 'data-cross': '' }, spot); el('circle', { class: 'hit', r: 24 }, spot); el('circle', { class: 'knob', r: 7 }, spot);
+
+    function board() {
+      const w = total(m.h), h = total(m.v), hs = m.h.visible + m.h.front, vs = m.v.visible + m.v.front;
+      back.replaceChildren();
+      const text = (x: number, y: number, s: string, o = {}) => { el('text', { x, y, 'text-anchor': 'middle', ...o }, back).textContent = s; };
+      el('rect', { x: L, y: T, width: WIDE, height: TALL, fill: 'var(--raised)', stroke: 'var(--line2)' }, back);
+      const pulse = { fill: 'var(--amber)', 'fill-opacity': 0.22 };
+      el('rect', { x: X(hs), y: T, width: X(hs + m.h.sync) - X(hs), height: TALL, ...pulse }, back);
+      el('rect', { x: L, y: Y(vs), width: WIDE, height: Math.max(2, Y(vs + m.v.sync) - Y(vs)), ...pulse }, back);
+      const vw = X(m.h.visible) - L, vh = Y(m.v.visible) - T;
+      el('rect', { x: L, y: T, width: vw, height: vh, fill: 'var(--bg)', stroke: 'var(--text2)', 'stroke-width': 1.5 }, back);
+      text(L + vw / 2, T + vh / 2 - 8, 'the picture', { class: 'lbl' }); text(L + vw / 2, T + vh / 2 + 18, m.name);
+      // hsync underneath, vsync on the right
+      el('path', { d: `M${L} 396H${X(hs)}V416H${X(hs + m.h.sync)}V396H${X(w)}`, class: 'sig', style: 'stroke: var(--amber)' }, back);
+      text(L, 420, 'hsync', { 'text-anchor': 'start', class: 'lbl' });
+      const q = Math.max(1.5, Y(vs + m.v.sync) - Y(vs));
+      el('path', { d: `M602 ${T}V${Y(vs)}H582V${Y(vs) + q}H602V${Y(h)}`, class: 'sig', style: 'stroke: var(--amber)' }, back);
+      text(634, 14, 'vsync', { class: 'lbl', 'text-anchor': 'end' });
+      rx.max = String(w - 1); ry.max = String(h - 1);
+    }
+    function draw() {
+      const x = +rx.value, y = +ry.value, b = beam(m, x, y), cx = X(x + 0.5), cy = Y(y + 0.5);
+      spot.querySelector('[data-cross]')!.setAttribute('d', `M${cx} ${cy}V424M${cx} ${cy}H610`);
+      spot.querySelectorAll('circle').forEach((c) => { c.setAttribute('cx', String(cx)); c.setAttribute('cy', String(cy)); });
+      $('[data-ox]').textContent = String(x); $('[data-oy]').textContent = String(y);
+      say.className = `xp-say ${b.de ? 'good' : 'warn'}`;
+      const where = b.de ? '<b>In the picture.</b> The colour wires say what this pixel looks like.'
+        : b.vp === 'sync' ? '<b>vsync is 0.</b> A new picture is about to start at the top.'
+          : b.hp === 'sync' ? '<b>hsync is 0.</b> A new line is about to start on the left.'
+            : b.vp !== 'visible' ? `<b>${b.vp === 'front' ? 'Below the picture, waiting for vsync.' : 'After vsync, waiting for the first line.'}</b> The colour has to be black.`
+              : `<b>${b.hp === 'front' ? 'Past the end of the line. This is the front porch.' : 'Between the pulse and the picture. This is the back porch.'}</b> The colour has to be black.`;
+      say.innerHTML = `${where} hsync = ${b.hsync}, vsync = ${b.vsync}. You're ${b.us < 1000 ? `${b.us.toFixed(1)} µs` : `${(b.us / 1000).toFixed(2)} ms`} into the frame.`;
+    }
+    let held = false;
+    const go = (e: PointerEvent) => {
+      const r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * 640, py = ((e.clientY - r.top) / r.height) * 452;
+      rx.value = String(Math.round(clamp((px - L) / WIDE, 0, 1) * total(m.h) - 0.5)); ry.value = String(Math.round(clamp((py - T) / TALL, 0, 1) * total(m.v) - 0.5));
+      draw();
+    };
+    spot.addEventListener('pointerdown', (e: any) => { held = true; run(false); spot.setPointerCapture(e.pointerId); spot.classList.add('grab'); e.preventDefault(); });
+    spot.addEventListener('pointermove', (e: any) => { if (held) go(e); });
+    for (const ev of ['pointerup', 'pointercancel']) spot.addEventListener(ev, () => { held = false; spot.classList.remove('grab'); });
+    for (const r of [rx, ry]) r.addEventListener('input', () => { run(false); draw(); });
+
+    // Far too slow and far too few lines, so that an eye can follow it.
+    const loop = frames(root, (dt: number) => {
+      const w = total(m.h), h = total(m.v);
+      fx += (w * dt) / 1100;
+      if (fx >= w) { fx -= w; ry.value = String((+ry.value + Math.round(h / 18)) % h); }
+      rx.value = String(Math.floor(fx));
+      draw();
+    });
+    function run(on: boolean) { play.setAttribute('aria-pressed', String(on)); play.textContent = on ? 'Stop it' : 'Let it run'; say.setAttribute('aria-live', on ? 'off' : 'polite'); if (on) { fx = +rx.value; loop.start(); } else loop.stop(); }
+    play.addEventListener('click', () => run(play.getAttribute('aria-pressed') !== 'true'));
+    root.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+      m = (MODES as any)[b.dataset.mode!];
+      root.querySelectorAll<HTMLElement>('[data-mode]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      board(); draw();
+    }));
+    board(); draw();
+  });
+</script>

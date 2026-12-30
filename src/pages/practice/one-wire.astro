@@ -1,0 +1,76 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+const names = ['start', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'stop'];
+---
+<Drill id="one-wire" wide>
+  <div class="ow" data-send hidden role="group" aria-label="The ten bits, first one out on the left">
+    {names.map((n, i) => <button type="button" data-bit={i}><svg viewBox="0 0 60 60" preserveAspectRatio="none" aria-hidden="true"><path data-line vector-effect="non-scaling-stroke"></path></svg><b data-v></b><span>{n}</span></button>)}
+  </div>
+  <div class="dr-fig ow-read" data-read hidden><svg viewBox="0 0 660 110" role="img" data-svg></svg></div>
+  <div data-choices hidden></div>
+  <label class="dr-num" data-number hidden><input data-answer inputmode="numeric" autocomplete="off" /><span>clocks for one bit</span></label>
+</Drill>
+
+<style>
+  .ow { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); margin-top: 32px; border-bottom: 1px solid var(--line2); }
+  .ow button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0 0 12px; border: 0; background: none; cursor: pointer; font-family: var(--mono); }
+  .ow button + button { box-shadow: inset 1px 0 0 var(--line); }
+  .ow svg { display: block; width: 100%; height: 64px; }
+  .ow path { fill: none; stroke: var(--blue); stroke-width: 2.4; }
+  .ow b { margin-top: 10px; font-size: 20px; font-weight: 500; color: var(--text); }
+  .ow span { margin-top: 2px; font-size: 13px; color: var(--text3); }
+  .ow button:hover { background: var(--raised); }
+  .ow button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+  .ow button.bad path { stroke: var(--red); } .ow button.bad b { color: var(--red); }
+  :global([data-state="right"]) .ow button { pointer-events: none; }
+  @media (max-width: 560px) {
+    .ow { grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 14px; }
+    .ow button:nth-child(6) { box-shadow: none; }
+    .ow-read svg { min-width: 560px; }
+  }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { choices } from '../../scripts/drill-choices.js';
+  import { check, makers } from '../../lib/drills/wire.js';
+
+  const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const btns = [...document.querySelectorAll<HTMLButtonElement>('[data-bit]')], answer = $<HTMLInputElement>('[data-answer]');
+  const names = btns.map((b) => b.querySelector('span')!.textContent!);
+  let bits: number[] = [], now: any, list: ReturnType<typeof choices>;
+  const y = (v: number) => (v ? 12 : 48);
+
+  function draw(bad: number[] = []) {
+    btns.forEach((b, i) => {
+      b.querySelector('[data-line]')!.setAttribute('d', `M0 ${y(i ? bits[i - 1] : 1)}V${y(bits[i])}H60`);
+      b.querySelector('[data-v]')!.textContent = String(bits[i]);
+      b.setAttribute('aria-pressed', String(!!bits[i]));
+      b.setAttribute('aria-label', `${names[i]} is ${bits[i]}`);
+      b.classList.toggle('bad', bad.includes(i));
+    });
+  }
+  function wave(line: number[]) {
+    let d = `M0 ${y(1)}H30`, marks = '';
+    line.forEach((v, i) => { d += `V${y(v)}H${30 + 60 * (i + 1)}`; marks += `<path d="M${30 + 60 * i} 4V60" stroke="var(--line2)"/><text x="${60 + 60 * i}" y="86" text-anchor="middle">${i === 0 ? 'start' : i === 9 ? 'stop' : ''}</text>`; });
+    $('[data-svg]').innerHTML = `${marks}<path d="M630 4V60" stroke="var(--line2)"/><path d="${d}H660" fill="none" stroke="var(--blue)" stroke-width="2.4"/>`;
+    $('[data-svg]').setAttribute('aria-label', `The wire, first bit first: ${line.join(' ')}`);
+  }
+  const drill = mountDrill({
+    makers, check,
+    show(q: any) {
+      now = q;
+      $('[data-send]').hidden = q.kind !== 'send'; $('[data-read]').hidden = q.kind !== 'read'; $('[data-number]').hidden = q.kind !== 'count';
+      $('[data-choices]').hidden = !q.options;
+      if (q.kind === 'send') { bits = Array(10).fill(1); draw(); }
+      if (q.kind === 'read') wave(q.bits);
+      if (q.kind === 'count') answer.value = '';
+      if (q.options) list = choices($('[data-choices]'), q.options, () => drill.touched(), q.kind === 'read' ? 'Bytes' : 'Speeds');
+    },
+    // People write big numbers with commas or spaces.
+    read: () => (now.kind === 'send' ? bits : now.options ? list.picked() : answer.value.trim() ? Number(answer.value.replace(/[,\s](?=\d{3}\b)/g, '')) : NaN),
+    mark(q: any, res: any) { if (q.kind === 'send') draw(res.bad); if (q.options && !res.blank) list.mark(list.picked(), res.ok); },
+  });
+  btns.forEach((b, i) => b.addEventListener('click', () => { if ($<HTMLElement>('[data-drill]').dataset.state === 'right') return; bits[i] ^= 1; draw(); drill.touched(); }));
+  answer.addEventListener('input', () => drill.touched());
+</script>

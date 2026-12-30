@@ -76,6 +76,10 @@ Licences below were checked when the entry was added. If you rely on adapting so
 | [Ken Shirriff, Reverse-engineering the first FPGA chip](https://www.righto.com/2020/09/reverse-engineering-first-fpga-chip.html) | Free to read, link only | The XC2064 |
 | [AMD Versal Premium VP1902](https://www.amd.com/en/products/adaptive-socs-and-fpgas/versal/premium-series/vp1902.html) | Copyrighted, facts only | The size of a very large FPGA |
 | [AMD UG1192, Clocking RTL Best Practices](https://docs.amd.com/r/en-US/conversion-methodology/Clocking-RTL-Best-Practices) | Copyrighted, facts only | Clock enables instead of gated clocks |
+| [Analog Devices, Determining Clock Accuracy Requirements for UART Communications](https://www.analog.com/en/resources/technical-articles/determining-clock-accuracy-requirements-for-uart-communications.html) | Copyrighted, facts only | How far apart two serial clocks may be, 16 samples a bit |
+| [Linux kernel documentation, viafb](https://docs.kernel.org/fb/viafb.html) | GPL-2.0, facts only | Timings for 640 × 480 and 800 × 600 at 60 Hz |
+| [iCEBreaker documentation, DVI Pmod](https://docs.icebreaker-fpga.org/hardware/pmod/dvi/) | Facts only | What the DVI board does |
+| [Synopsys, Reduced Blanking for Low Power, High Res Displays](https://www.synopsys.com/blogs/chip-design/reduced-blanking-high-res-displays.html) | Copyrighted, facts only | How much dark time modern timings leave out |
 
 ## Verification and formal
 

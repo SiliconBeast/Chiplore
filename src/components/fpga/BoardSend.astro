@@ -1,11 +1,19 @@
 ---
-// Hands the plain blink to the board page, with the right count for the board. Any board's crystal has its own speed, so there's one button each.
+// Hands a lesson's design to the board page, with the right count for the board. Every crystal has its own speed, so there's one button each.
 import { BLINK } from '../../data/fpga-designs.js';
+import { SERIAL, TALK } from '../../data/live-labs.js';
 import { BOARDS } from '../../fpga/boards.js';
-const boards = ['icebreaker', 'tangnano9k'].map((id) => ({ id, name: (BOARDS as any)[id].name, half: (BOARDS as any)[id].clock.hz / 2 }));
+interface Props { design?: 'blink' | 'talk' }
+const { design = 'blink' } = Astro.props;
+const us = (n: number) => n.toLocaleString('en-US').replaceAll(',', '_');
+const make = {
+  blink: (hz: number) => ({ files: { 'blink.v': BLINK.replace('6_000_000', us(hz / 2)) }, top: 'blink', title: 'Blink', about: 'The LED goes on for half a second and off for half a second. The clock is the crystal on the board.' }),
+  talk: (hz: number) => ({ files: { 'talk.v': TALK.code.replace('CLKS = 104', `CLKS = ${Math.round(hz / 115_200)}`), 'serial.v': SERIAL }, top: 'talk', title: 'Type to it', about: 'Open a serial terminal at 115200 baud and type. Every letter you see has been through the chip and back.' }),
+}[design];
+const boards = ['icebreaker', 'tangnano9k'].map((id) => ({ id, name: (BOARDS as any)[id].name, design: make((BOARDS as any)[id].clock.hz) }));
 ---
-<div class="bsend" data-board-send data-code={BLINK}>
-  {boards.map((b) => <button type="button" class="btn" data-to={b.id} data-half={b.half}>Build it for the {b.name}</button>)}
+<div class="bsend" data-board-send>
+  {boards.map((b) => <button type="button" class="btn" data-to={b.id} data-design={JSON.stringify(b.design)}>Build it for the {b.name}</button>)}
 </div>
 <style>
   .bsend { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0; }
@@ -16,7 +24,6 @@ const boards = ['icebreaker', 'tangnano9k'].map((id) => ({ id, name: (BOARDS as 
     const b = (e.target as Element).closest<HTMLElement>('[data-to]');
     if (!b) return;
     try { localStorage.setItem('chiplore:board', b.dataset.to!); } catch { /* private mode: the page asks */ }
-    const half = Number(b.dataset.half).toLocaleString('en-US').replaceAll(',', '_');
-    sendToBoard({ files: { 'blink.v': root.dataset.code!.replace('6_000_000', half) }, top: 'blink', title: 'Blink', from: location.pathname, clock: 'board', about: 'The LED goes on for half a second and off for half a second. The clock is the crystal on the board.' });
+    sendToBoard({ ...JSON.parse(b.dataset.design!), from: location.pathname, clock: 'board' });
   }));
 </script>

@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fill, init, inputsOf, levelsFor, lutsFor, PRESETS, route, row } from '../../src/lib/explorables/lut.js';
 import { ARRIVE, capture } from '../../src/lib/explorables/lateclock.js';
+import { divide, frame, margin, receive } from '../../src/lib/explorables/uart.js';
+import { MODES, beam, part, total } from '../../src/lib/explorables/video.js';
 import { runYosys } from '../../src/sim/index.js';
 
 test('a lookup table reads the row its inputs spell, and the four picks end on it', () => {
@@ -33,4 +35,24 @@ test('a copy on a late clock can read numbers the counter never held', () => {
   const seen = new Set(Array.from({ length: 700 }, (_, i) => capture(i / 100)).map((c) => c.value));
   assert.ok([...seen].some((v) => v != null && v !== 7 && v !== 8));
   assert.ok(seen.has(null), 'and some it can\'t make up its mind about');
+});
+
+test('a receiver in the middle of the bit takes about 5% either way, and one at the edge almost nothing', () => {
+  assert.deepEqual(frame(0x43), [0, 1, 1, 0, 0, 0, 0, 1, 0, 1]);
+  for (const at of [0.5, 0.1]) {
+    const m = margin(at);
+    for (const [e, ok] of [[0, true], [m.fast - 0.001, true], [m.fast + 0.001, false], [m.slow + 0.001, true], [m.slow - 0.001, false]]) assert.equal(receive(0x55, e, at).ok, ok, `${at} ${e}`);
+  }
+  assert.ok(Math.abs(margin().fast - 0.0526) < 0.0001 && Math.abs(margin().slow + 0.0526) < 0.0001);
+  assert.equal(receive(0x43).got, 0x43);
+  assert.deepEqual([divide(12e6, 115_200).n, divide(27e6, 115_200).n, divide(50e6, 115_200).n], [104, 234, 434]);
+  assert.equal((100 * divide(12e6, 115_200).off).toFixed(2), '0.16');
+  assert.equal((100 * divide(27e6, 115_200).off).toFixed(2), '0.16');
+});
+
+test('the two screen modes add up to the numbers in the lesson', () => {
+  const { vga, svga } = MODES;
+  assert.deepEqual([total(vga.h), total(vga.v), total(svga.h), total(svga.v)], [800, 525, 1056, 628]);
+  assert.ok(Math.abs(beam(vga, 0, 0).hz - 59.94) < 0.01 && Math.abs(beam(svga, 0, 0).hz - 60.3) < 0.05);
+  assert.deepEqual([639, 640, 655, 656, 751, 752, 799].map((x) => part(vga.h, x)), ['visible', 'front', 'front', 'sync', 'sync', 'back', 'back']);
 });

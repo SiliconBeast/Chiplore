@@ -1,0 +1,62 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+const wires = [['hsync', 'hsync'], ['vsync', 'vsync'], ['on', 'on']];
+---
+<Drill id="aim-the-beam">
+  <table class="dr-table ab-table" data-table hidden><thead><tr><th scope="col">part</th><th scope="col">x, in clocks</th><th scope="col">y, in lines</th></tr></thead><tbody data-rows></tbody></table>
+  <div class="ab-wires" data-wires hidden>
+    {wires.map(([id, name]) => (
+      <div data-wire={id} role="radiogroup" aria-label={name}><span class="mono">{name}</span>{[0, 1].map((v) => <label><input type="radio" name={`w-${id}`} value={v} /><b>{v}</b></label>)}</div>
+    ))}
+  </div>
+  <p class="ab-window mono" data-window hidden><span data-n1></span> &gt;= <input data-from inputmode="numeric" autocomplete="off" aria-label="First value inside the pulse" /> &amp;&amp; <span data-n2></span> &lt; <input data-to inputmode="numeric" autocomplete="off" aria-label="First value after the pulse" /></p>
+  <label class="dr-num" data-number hidden><input data-answer inputmode="decimal" autocomplete="off" /><span>MHz</span></label>
+  <div data-choices hidden></div>
+</Drill>
+
+<style>
+  .ab-table { margin-top: 28px; }
+  .ab-table th:first-child, .ab-table :global(td:first-child) { padding-left: 0; text-align: left; }
+  .ab-wires { margin-top: 28px; border-top: 1px solid var(--line); }
+  .ab-wires > div { display: flex; align-items: center; gap: 28px; min-height: 52px; border-bottom: 1px solid var(--line); }
+  .ab-wires span { width: 72px; }
+  .ab-wires label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-right: 14px; cursor: pointer; font-family: var(--mono); font-size: 18px; }
+  .ab-wires b { font-weight: 500; }
+  .ab-wires input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .ab-wires .bad span { color: var(--red); }
+  .ab-window { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 28px 0 0; font-size: 18px; }
+  .ab-window[hidden] { display: none; }
+  .ab-window input { width: 84px; height: 44px; border: 0; border-bottom: 1px solid var(--line3); background: none; color: var(--text); font: inherit; text-align: center; outline: none; }
+  .ab-window input:focus { border-color: var(--accent); }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { choices } from '../../scripts/drill-choices.js';
+  import { check, makers, table } from '../../lib/drills/beam.js';
+
+  const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const answer = $<HTMLInputElement>('[data-answer]'), from = $<HTMLInputElement>('[data-from]'), to = $<HTMLInputElement>('[data-to]'), rows = [...document.querySelectorAll<HTMLElement>('[data-wire]')];
+  let now: any, list: ReturnType<typeof choices>;
+  const n = (i: HTMLInputElement) => (i.value.trim() ? Number(i.value.trim().replace(',', '.')) : NaN);
+  const drill = mountDrill({
+    makers, check,
+    show(q: any) {
+      now = q;
+      $('[data-table]').hidden = !q.m; $('[data-wires]').hidden = q.kind !== 'level'; $('[data-window]').hidden = q.kind !== 'window'; $('[data-number]').hidden = q.kind !== 'clock'; $('[data-choices]').hidden = q.kind !== 'fault';
+      if (q.m) $('[data-rows]').innerHTML = table(q.m).map((t: any[]) => `<tr>${t.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('');
+      if (q.kind === 'level') rows.forEach((w) => { w.className = ''; w.querySelectorAll('input').forEach((i) => { i.checked = false; }); });
+      if (q.kind === 'window') { from.value = to.value = ''; $('[data-n1]').textContent = $('[data-n2]').textContent = q.n; }
+      if (q.kind === 'clock') answer.value = '';
+      if (q.kind === 'fault') list = choices($('[data-choices]'), q.options, () => drill.touched(), 'Reasons');
+    },
+    read: () => (now.kind === 'level' ? Object.fromEntries(rows.map((w) => { const c = w.querySelector<HTMLInputElement>('input:checked'); return [w.dataset.wire, c ? Number(c.value) : null]; }))
+      : now.kind === 'window' ? [n(from), n(to)] : now.kind === 'clock' ? n(answer) : list.picked()),
+    mark(q: any, res: any) {
+      if (q.kind === 'level' && !res.blank) rows.forEach((w) => { w.className = res.bad.includes(w.dataset.wire) ? 'bad' : ''; });
+      if (q.kind === 'fault' && !res.blank) list.mark(list.picked(), res.ok);
+    },
+  });
+  for (const i of [answer, from, to]) i.addEventListener('input', () => drill.touched());
+  rows.forEach((w) => w.addEventListener('change', () => { rows.forEach((x) => { x.className = ''; }); drill.touched(); }));
+</script>
