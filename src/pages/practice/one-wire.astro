@@ -33,6 +33,7 @@ const names = ['start', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'stop'];
 <script>
   import { mountDrill } from '../../scripts/drill.js';
   import { choices } from '../../scripts/drill-choices.js';
+  import { number } from '../../lib/drills/number.js';
   import { check, makers } from '../../lib/drills/wire.js';
 
   const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -67,8 +68,7 @@ const names = ['start', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'stop'];
       if (q.kind === 'count') answer.value = '';
       if (q.options) list = choices($('[data-choices]'), q.options, () => drill.touched(), q.kind === 'read' ? 'Bytes' : 'Speeds');
     },
-    // People write big numbers with commas or spaces.
-    read: () => (now.kind === 'send' ? bits : now.options ? list.picked() : answer.value.trim() ? Number(answer.value.replace(/[,\s](?=\d{3}\b)/g, '')) : NaN),
+    read: () => (now.kind === 'send' ? bits : now.options ? list.picked() : number(answer.value, { whole: true })),
     mark(q: any, res: any) { if (q.kind === 'send') draw(res.bad); if (q.options && !res.blank) list.mark(list.picked(), res.ok); },
   });
   btns.forEach((b, i) => b.addEventListener('click', () => { if ($<HTMLElement>('[data-drill]').dataset.state === 'right') return; bits[i] ^= 1; draw(); drill.touched(); }));

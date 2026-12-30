@@ -14,13 +14,14 @@ if (!r.ok) throw new Error(`${lab.file} doesn't compile:\n${r.log.slice(-600)}`)
   <figcaption class="xp-head"><p class="caps">{title}</p><p class="caps quiet" data-side>{side}</p></figcaption>
   <p class="xp-prompt">{prompt}</p>
   <slot />
-  <p class="xp-say" role="status" data-say></p>
+  <p class="xp-say" data-say></p>
+  <p class="sr-only" role="status" data-aloud></p>
   <p class="caps nocase ll-file">{lab.file}</p>
   <div class="editor" data-editor><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={lab.file}>{lab.code}</textarea></div>
   <div class="xp-btns">
     <button type="button" class="btn go sm" data-load>Load it</button>
     <button type="button" class="btn sm" data-reset>Start over</button>
-    <span class="caps" data-state role="status"></span>
+    <span class="caps nocase" data-state role="status"></span>
   </div>
   <ol class="ll-goals" data-goals aria-label="Things to try"></ol>
 </figure>

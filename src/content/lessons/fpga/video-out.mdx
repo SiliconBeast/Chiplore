@@ -41,7 +41,7 @@ Walk along one line and you meet four parts in a fixed order:
 | back porch | 48 | black |
 | **a whole line** | **800** | |
 
-Down the frame it's the same story, counted in lines: 480, 10, 2 and 33, which makes 525.[^1]
+Down the frame it's the same story, counted in lines: 480, 10, 2 and 33, which makes 525.[^1] Not every mode has its pulses going down. Switch the figure to 800 × 600 and they go up.
 
 <Note term="Blanking">All the time when no pixel is on the screen: both porches and the sync pulse. An analog monitor measures its black level there, so the colour wires have to be at zero. Send a colour in that time and the whole picture gets darker.</Note>
 
@@ -75,7 +75,7 @@ wire   on    = x < 640 && y < 480;
 
 After that, a picture is a function. You get `x` and `y`, and you answer with a colour. There's no memory in it anywhere. `x[5]` gives you stripes 32 pixels wide. `x[5] ^ y[5]` is a chessboard.
 
-If you do want a picture from memory, this is where the memory goes. 640 × 480 pixels with 6 bits each is 1.8 million bits, and the whole iCE40UP5K has about 1.2 million. That's why small FPGA projects are full of tiles and sprites. The first game consoles used them for the same reason.
+If you do want a picture from memory, this is where the memory goes. 640 × 480 pixels with 6 bits each is 1.8 million bits, and the whole iCE40UP5K has about 1.2 million. That's why small FPGA projects are full of tiles and sprites. Consoles like the NES were built around them for the same reason.
 
 ## Your own screen
 
@@ -83,13 +83,13 @@ This monitor doesn't get `x` and `y`. It sees `hsync`, `vsync` and `rgb`, like a
 
 <Screen />
 
-Don't stop at the three goals. Break it. Give the line 110 clocks and the monitor gives up. Take the `on ?` away and see what it says. A real monitor would only tell you "no signal", or go back to sleep.
+Don't stop at the three goals. Break it. Give the line 110 clocks and the monitor gives up. Take the `on ?` away and see what it says. A real monitor would tell you "out of range" for the first one. For the second it wouldn't say a word, and you'd get a picture that's darker than it should be.
 
 The third one is worth a second thought. The picture moved, and you never touched a pixel. A monitor has no idea where your picture starts. It knows where the pulse was, and it knows how long the back porch should be.
 
 ## Getting it to a real monitor
 
-On a VGA socket, `hsync` and `vsync` go straight to their pins, and a few resistors turn the colour bits into a voltage. For HDMI there's one more step, because those cables don't have a wire for every bit. Each colour is packed into 10 bits per pixel and sent down one pair of wires, at ten times the pixel clock. That's 252 million bits a second on each pair, for our small mode.
+On a VGA socket, `hsync` and `vsync` go straight to their pins, and a few resistors turn the colour bits into a voltage. For HDMI there's one more step, because those cables don't have a wire for every bit. Each colour is packed into 10 bits per pixel and sent down one pair of wires, at ten times the pixel clock. That's 252 million bits a second on each pair, for 640 × 480.
 
 You can leave that to a chip. The DVI board for the iCEBreaker has one, and it takes the signals from this lesson plus the pixel clock.[^2] The Tang Nano 9K has its HDMI socket wired straight to the FPGA, so there you do the packing in your own design. We haven't built that part yet. The [video project](/Chiplore/capstones/video/) runs on either board without a monitor, and draws its picture in a serial terminal.
 

@@ -178,6 +178,40 @@ test('the monitor draws your Verilog, says what is wrong, and every goal can be 
   await expect(m.locator('[data-state]')).toContainText('ports have to stay', { timeout: 60_000 });
 });
 
+test('the live figures say why a build failed, and go dark when the simulation gives up', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('learn/fpga/video-out/');
+  const m = page.locator('[data-live="screen"]'), state = m.locator('[data-state]'), load = async (code) => { await setCode(m.locator('[data-editor]'), code); await m.locator('[data-load]').click(); };
+  await m.scrollIntoViewIfNeeded();
+  await load(SCREEN.code.replace('module screen', 'module picture'));
+  await expect(state).toContainText('Keep the module called screen', { timeout: 60_000 });
+  await load(SCREEN.code.replace('assign rgb  = ', 'wire [5:0] q = ~(q & {6{on}});\n  assign rgb = q[0] ? 0 : '));
+  await expect(m.locator('[data-dark]')).toHaveText('Stopped', { timeout: 60_000 });
+  await load(SCREEN.code.replace('endmodule', ''));
+  await expect(state).toContainText('Nothing is running', { timeout: 60_000 });
+  await m.locator('[data-reset]').click();
+  await expect(m.locator('[data-say]')).toContainText('Locked.', { timeout: 20_000 });
+  await m.locator('[data-pause]').click();
+  await expect(m.locator('[data-pause]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the terminal takes pasted text, keyboards that build words, and a click, and Start over puts the speed back', async ({ page }) => {
+  await page.goto('learn/fpga/uart/');
+  const t = page.locator('[data-live="terminal"]'), out = t.locator('[data-out]');
+  await t.scrollIntoViewIfNeeded();
+  await out.click();
+  await expect(t.locator('[data-keys]')).toBeFocused();
+  const cdp = await page.context().newCDPSession(page);
+  for (const text of ['k', 'ka', 'kan']) await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  await cdp.send('Input.insertText', { text: 'kan' });
+  await expect(out).toHaveText('kan', { timeout: 20_000 });
+  await cdp.send('Input.insertText', { text: '\u00e9' });
+  await expect(t.locator('[data-state]')).toContainText('plain ASCII');
+  await t.locator('[data-rate="57600"]').click();
+  await t.locator('[data-reset]').click();
+  await expect(t.locator('[data-rate="115200"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('the beam can be dragged and steered', async ({ page }) => {
   await page.goto('learn/fpga/video-out/');
   const b = page.locator('[data-beam]'), say = b.locator('[data-say]');

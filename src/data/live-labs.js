@@ -63,7 +63,9 @@ const top = (clks, reply) => `module talk #(parameter CLKS = ${clks}) (
                                  .tx(tx), .busy());
 endmodule`;
 const lower = (b) => b >= 97 && b <= 122;
-const sentAny = (t, b) => t.sent.some((s) => s.byte === b);
+/** Every byte that came back, with the one that was sent for it. */
+const pairs = (t) => t.got.map((g, i) => ({ sent: t.sent[i]?.byte, got: g.byte, ok: g.ok }));
+const capital = (p) => p.ok && lower(p.sent) && p.got === p.sent - 32;
 
 export const TALK = {
   file: 'talk.v', top: 'talk', lib: SERIAL,
@@ -71,11 +73,12 @@ export const TALK = {
   code: top(104, 'wire [7:0] reply = letter;'),
   goals: [
     { id: 'upper', say: 'Type in small letters and get capitals back.', hint: 'a is 97 and A is 65. The same goes for every other pair: 32 apart.',
-      met: (t) => t.got.some((g) => g.ok && lower(g.byte + 32) && sentAny(t, g.byte + 32) && !sentAny(t, g.byte)) },
-    { id: 'answer', say: 'Make it answer <code>?</code> with <code>!</code>, and leave the rest alone.', hint: 'Verilog lets you write a character as a string: letter == "?".',
-      met: (t) => sentAny(t, 63) && !sentAny(t, 33) && t.got.some((g) => g.ok && g.byte === 33) && t.got.some((g) => g.ok && g.byte !== 33) },
+      met: (t) => { const small = pairs(t).filter((p) => lower(p.sent)); return small.length > 0 && small.every(capital); } },
+    { id: 'answer', say: 'Make it answer <code>?</code> with <code>!</code>, and leave the rest as it was.', hint: 'Verilog lets you write a character as a string: letter == "?". Type a few other keys too, to check.',
+      met: (t) => { const all = pairs(t), asked = all.filter((p) => p.sent === 63), rest = all.filter((p) => p.sent !== 63);
+        return asked.length > 0 && rest.length > 0 && asked.every((p) => p.ok && p.got === 33) && rest.every((p) => (p.ok && p.got === p.sent) || capital(p)); } },
     { id: 'slow', say: 'Bring the terminal and your chip together at 57,600.', hint: 'The clock is 12 MHz, and both ends have to change. Then type a word.',
-      met: (t) => { const got = t.got.slice(-3), sent = t.sent.slice(-3); return t.baud === 57_600 && got.length === 3 && got.every((g, i) => g.ok && [0, 32, 30].includes(sent[i].byte - g.byte)); } },
+      met: (t) => { const all = pairs(t).slice(-3); return t.baud === 57_600 && all.length === 3 && all.every((p) => (p.ok && p.got === p.sent) || capital(p) || (p.ok && p.sent === 63 && p.got === 33)); } },
   ],
   answer: top(208, `wire       small = letter >= "a" && letter <= "z";
   wire [7:0] reply = letter == "?" ? "!" : small ? letter - 8'd32 : letter;`),
@@ -120,11 +123,13 @@ export const SCREEN = {
     { id: 'move', say: 'Make something move.', hint: 'Add a register that steps once a frame, when x and y are both at their last value, and use it in the colour.',
       met: (m) => m.moved >= 5 },
     { id: 'slide', say: 'Slide the whole picture 5 pixels to the left, without touching the colours.', hint: 'The monitor times everything from hsync. Send the pulse later, and keep the line at 100 clocks.',
-      // Five black columns on the right, the picture up to them, and the rest off the left edge.
-      met: (m) => { const f = m.frame, s = m.state(); if (!f || !s.ok || f.line !== LINE || !f.stray) return false;
+      // The pulse comes 5 clocks later than it did, by the learner's own x (one more if hsync goes through a flip-flop).
+      // Without an x to read: five black columns on the right, and the picture up to them.
+      met: (m) => { const f = m.frame, s = m.state(); if (!f || !s.ok || f.line !== LINE) return false;
+        if (m.at === 87 || m.at === 88) return true;
         for (let y = 0; y < H; y++) { for (let x = W - 5; x < W; x++) if (px(f, x, y)) return false; }
-        let lit = 0; for (let y = 0; y < H; y++) if (px(f, W - 6, y)) lit += 1;
-        return lit > H / 2; } },
+        for (let y = 0; y < H; y++) if (px(f, W - 6, y)) return true;
+        return false; } },
   ],
   answer: {
     first: screen(2, 12, 6, `  reg [6:0] move = 0;

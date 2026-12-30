@@ -33,12 +33,12 @@ const wires = [['hsync', 'hsync'], ['vsync', 'vsync'], ['on', 'on']];
 <script>
   import { mountDrill } from '../../scripts/drill.js';
   import { choices } from '../../scripts/drill-choices.js';
+  import { number } from '../../lib/drills/number.js';
   import { check, makers, table } from '../../lib/drills/beam.js';
 
   const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
   const answer = $<HTMLInputElement>('[data-answer]'), from = $<HTMLInputElement>('[data-from]'), to = $<HTMLInputElement>('[data-to]'), rows = [...document.querySelectorAll<HTMLElement>('[data-wire]')];
   let now: any, list: ReturnType<typeof choices>;
-  const n = (i: HTMLInputElement) => (i.value.trim() ? Number(i.value.trim().replace(',', '.')) : NaN);
   const drill = mountDrill({
     makers, check,
     show(q: any) {
@@ -51,7 +51,7 @@ const wires = [['hsync', 'hsync'], ['vsync', 'vsync'], ['on', 'on']];
       if (q.kind === 'fault') list = choices($('[data-choices]'), q.options, () => drill.touched(), 'Reasons');
     },
     read: () => (now.kind === 'level' ? Object.fromEntries(rows.map((w) => { const c = w.querySelector<HTMLInputElement>('input:checked'); return [w.dataset.wire, c ? Number(c.value) : null]; }))
-      : now.kind === 'window' ? [n(from), n(to)] : now.kind === 'clock' ? n(answer) : list.picked()),
+      : now.kind === 'window' ? [from, to].map((i) => number(i.value, { whole: true })) : now.kind === 'clock' ? number(answer.value) : list.picked()),
     mark(q: any, res: any) {
       if (q.kind === 'level' && !res.blank) rows.forEach((w) => { w.className = res.bad.includes(w.dataset.wire) ? 'bad' : ''; });
       if (q.kind === 'fault' && !res.blank) list.mark(list.picked(), res.ok);

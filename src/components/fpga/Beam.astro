@@ -13,8 +13,8 @@ const id = `bm-${Math.random().toString(36).slice(2, 8)}`;
   </div>
   <div class="xp-fig"><svg viewBox="0 0 640 452" role="group" aria-label="The screen, and the dark area around it" data-svg></svg></div>
   <div class="xp-ctrls">
-    <div class="xp-ctrl"><label for={`${id}-x`}>x</label><input id={`${id}-x`} type="range" min="0" value="200" data-x /><output data-ox></output></div>
-    <div class="xp-ctrl"><label for={`${id}-y`}>y</label><input id={`${id}-y`} type="range" min="0" value="150" data-y /><output data-oy></output></div>
+    <div class="xp-ctrl"><label for={`${id}-x`}>x</label><input id={`${id}-x`} type="range" min="0" value="200" data-x /><output aria-live="off" data-ox></output></div>
+    <div class="xp-ctrl"><label for={`${id}-y`}>y</label><input id={`${id}-y`} type="range" min="0" value="150" data-y /><output aria-live="off" data-oy></output></div>
   </div>
   <p class="xp-say" aria-live="polite" data-say></p>
 </figure>
@@ -52,10 +52,10 @@ const id = `bm-${Math.random().toString(36).slice(2, 8)}`;
       el('rect', { x: L, y: T, width: vw, height: vh, fill: 'var(--bg)', stroke: 'var(--text2)', 'stroke-width': 1.5 }, back);
       text(L + vw / 2, T + vh / 2 - 8, 'the picture', { class: 'lbl' }); text(L + vw / 2, T + vh / 2 + 18, m.name);
       // hsync underneath, vsync on the right
-      el('path', { d: `M${L} 396H${X(hs)}V416H${X(hs + m.h.sync)}V396H${X(w)}`, class: 'sig', style: 'stroke: var(--amber)' }, back);
-      text(L, 420, 'hsync', { 'text-anchor': 'start', class: 'lbl' });
+      el('path', { d: `M${L} ${m.high ? 416 : 396}H${X(hs)}V${m.high ? 396 : 416}H${X(hs + m.h.sync)}V${m.high ? 416 : 396}H${X(w)}`, class: 'sig', style: 'stroke: var(--amber)' }, back);
+      text(L, 436, 'hsync', { 'text-anchor': 'start', class: 'lbl' });
       const q = Math.max(1.5, Y(vs + m.v.sync) - Y(vs));
-      el('path', { d: `M602 ${T}V${Y(vs)}H582V${Y(vs) + q}H602V${Y(h)}`, class: 'sig', style: 'stroke: var(--amber)' }, back);
+      el('path', { d: `M${m.high ? 582 : 602} ${T}V${Y(vs)}H${m.high ? 602 : 582}V${Y(vs) + q}H${m.high ? 582 : 602}V${Y(h)}`, class: 'sig', style: 'stroke: var(--amber)' }, back);
       text(634, 14, 'vsync', { class: 'lbl', 'text-anchor': 'end' });
       rx.max = String(w - 1); ry.max = String(h - 1);
     }
@@ -66,8 +66,8 @@ const id = `bm-${Math.random().toString(36).slice(2, 8)}`;
       $('[data-ox]').textContent = String(x); $('[data-oy]').textContent = String(y);
       say.className = `xp-say ${b.de ? 'good' : 'warn'}`;
       const where = b.de ? '<b>In the picture.</b> The colour wires say what this pixel looks like.'
-        : b.vp === 'sync' ? '<b>vsync is 0.</b> A new picture is about to start at the top.'
-          : b.hp === 'sync' ? '<b>hsync is 0.</b> A new line is about to start on the left.'
+        : b.vp === 'sync' ? `<b>vsync is ${b.vsync}, and that's its pulse.</b> A new picture is about to start at the top.`
+          : b.hp === 'sync' ? `<b>hsync is ${b.hsync}, and that's its pulse.</b> A new line is about to start on the left.`
             : b.vp !== 'visible' ? `<b>${b.vp === 'front' ? 'Below the picture, waiting for vsync.' : 'After vsync, waiting for the first line.'}</b> The colour has to be black.`
               : `<b>${b.hp === 'front' ? 'Past the end of the line. This is the front porch.' : 'Between the pulse and the picture. This is the back porch.'}</b> The colour has to be black.`;
       say.innerHTML = `${where} hsync = ${b.hsync}, vsync = ${b.vsync}. You're ${b.us < 1000 ? `${b.us.toFixed(1)} µs` : `${(b.us / 1000).toFixed(2)} ms`} into the frame.`;

@@ -6,6 +6,7 @@ import * as lookup from '../../src/lib/drills/lookup.js';
 import * as placing from '../../src/lib/drills/placing.js';
 import * as wire from '../../src/lib/drills/wire.js';
 import * as beam from '../../src/lib/drills/beam.js';
+import { number } from '../../src/lib/drills/number.js';
 import { runYosys } from '../../src/sim/index.js';
 import { runBoardTool } from '../../src/fpga/engines.js';
 import { BOARDS } from '../../src/fpga/boards.js';
@@ -98,7 +99,7 @@ test('one wire, ten bits', () => {
     passes(wire, q, q.want);
     if (q.kind === 'send') {
       const flip = (...at) => q.want.map((b, i) => (at.includes(i) ? b ^ 1 : b));
-      fails(wire, q, flip(0), /never sees an edge/); fails(wire, q, flip(9), /stop bit/);
+      fails(wire, q, flip(0), /can't tell where/); fails(wire, q, flip(9), /stop bit/);
       fails(wire, q, [0, ...q.want.slice(1, 9).reverse(), 1], /wrong way round/);
       // For a few letters, upside down and back to front are the same thing.
       fails(wire, q, flip(1, 2, 3, 4, 5, 6, 7, 8), /upside down|wrong way round/);
@@ -107,6 +108,7 @@ test('one wire, ten bits', () => {
     } else if (q.options) {
       assert.equal(q.options.length, 4); assert.equal(new Set(q.options).size, 4);
       for (let i = 0; i < 4; i++) if (i !== q.want) fails(wire, q, i);
+      if (q.kind === 'rate') assert.ok(Math.max(...q.values) > q.values[q.want], 'the fastest one is always the answer');
       if (q.kind === 'rate') for (const [i, b] of q.values.entries()) { const e = Math.abs((q.mhz * 1e6) / Math.round((q.mhz * 1e6) / b) / b - 1); assert.ok(i === q.want ? e > 0.05 : e < 0.02); }
       blank(wire, q, -1);
     } else {
@@ -130,7 +132,7 @@ test('aim the beam', () => {
       blank(beam, q, { ...q.want, on: null });
     } else if (q.kind === 'window') {
       const [a, b] = q.want;
-      fails(beam, q, [q.a.visible, b], /between/); fails(beam, q, [a, b - 1], /one short/); fails(beam, q, [a, b + 1]); fails(beam, q, [a + 1, b + 1]); fails(beam, q, [a + 3, b]);
+      fails(beam, q, [q.a.visible, b], /between/); fails(beam, q, [a, b - 1], /one short/); fails(beam, q, [a, b + 1]); fails(beam, q, [a, q.a.sync], /not a length|one short|lasts/); fails(beam, q, [a + 1, b + 1]); fails(beam, q, [a + 3, b]);
       blank(beam, q, [a, NaN]);
     } else if (q.kind === 'clock') {
       passes(beam, q, Number(q.want.toFixed(1)));
@@ -145,4 +147,11 @@ test('aim the beam', () => {
     }
   });
   assert.equal(new Set(beam.FAULTS.map((f) => f.cause)).size, beam.FAULTS.length);
+});
+
+test('numbers can be typed the way people type them', () => {
+  for (const [t, v, w] of [['14.6 MHz', 14.6, 14.6], ['14,6', 14.6, 14.6], ['1,250', 1.25, 1250], ['14 611 800', 14611800, 14611800], ['14,611,800', 14611800, 14611800], ['104 clocks', 104, 104], [' 7 ', 7, 7]]) {
+    assert.equal(number(t), v, t); assert.equal(number(t, { whole: true }), w, t);
+  }
+  for (const t of ['', '  ', 'abc', '1.2.3']) assert.ok(Number.isNaN(number(t)), t);
 });

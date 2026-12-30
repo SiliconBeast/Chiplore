@@ -34,7 +34,8 @@ Both run the learner's Verilog all the time, from the moment the page opens. `co
 
 - **`src/lib/fpga/terminal.js`** has a terminal's own sense of time. Its bits last 104.17 clocks at 115,200 baud, whatever the design counts to, so a wrong count goes wrong the way it does on a desk. Clock and baud rate are both 1,000 times slower than the real ones, so the counts are real.
 - **`src/lib/fpga/monitor.js`** sees only `hsync`, `vsync` and `rgb`. It measures the lines and frames and puts pixels where the pulses say. The mode is 640 × 480 with the numbers across divided by 8 (100 clocks a line, 66 lines). It wants active-low syncs, where a real monitor takes both kinds.
-- The receiver and transmitter behind the terminal are ours (`SERIAL`). The learner builds their own in the serial console project, and the lesson says so.
+- The receiver and transmitter behind the terminal are ours (`SERIAL`). The learner builds their own in the serial console project, and the lesson says so. If they paste a module of theirs with the same name, ours steps aside.
+- Goals look at what came back for each letter sent, or at where `x` stands when hsync falls, so that any right answer counts, not only ours.
 - `tests/fpga/live-labs.test.js` types at the terminal, meets every goal, and checks what the monitor says about six kinds of broken signal.
 
 Nothing here drives a real monitor yet. That needs a PLL in the board build, a DVI board for the iCEBreaker, and 10-bit packing for the Tang Nano 9K's HDMI socket.

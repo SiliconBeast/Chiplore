@@ -36,12 +36,13 @@ function counting(r) {
     hint: `In one second there are ${num(mhz * 1e6)} clocks, and they're shared out over ${num(baud)} bits. Round to the nearest whole number.` };
 }
 
-const FAST = [115_200, 230_400, 250_000, 460_800, 500_000, 921_600, 1_000_000, 1_500_000, 2_000_000, 3_000_000];
+const SLOW = [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18], FAST = [115_200, 230_400, 250_000, 460_800, 500_000, 576_000, 750_000, 921_600, 1_000_000, 1_250_000, 1_500_000, 2_000_000, 2_500_000, 3_000_000];
 /** Three rates this clock can do and one it can't, with a clear gap between the two. */
 function offRate(r) {
   let mhz, good, bad;
-  do { mhz = pick(r, CLOCKS); good = FAST.filter((b) => off(mhz, b) < 0.015); bad = FAST.filter((b) => off(mhz, b) > 0.055); } while (good.length < 3 || !bad.length);
-  const no = pick(r, bad), options = shuffle(r, [no, ...shuffle(r, good).slice(0, 3)]);
+  // Three clocks to a bit is the least anyone could work with. One good rate is faster than the bad one, so "the fastest" isn't the answer.
+  do { mhz = pick(r, SLOW); good = FAST.filter((b) => mhz * 1e6 >= 3 * b && off(mhz, b) < 0.015); bad = FAST.filter((b) => off(mhz, b) > 0.055 && b < Math.max(...good)); } while (good.length < 3 || !bad.length);
+  const no = pick(r, bad), quick = pick(r, good.filter((b) => b > no)), options = shuffle(r, [no, quick, ...shuffle(r, good.filter((b) => b !== quick)).slice(0, 2)]);
   return { kind: 'rate', mhz, values: options, options: options.map((b) => `${num(b)} bits a second`), want: options.indexOf(no),
     ask: `Your clock is <b>${mhz} MHz</b>, and you can only count whole clocks. Which of these speeds can it <b>not</b> do?`,
     hint: `Divide ${mhz},000,000 by each one. If the answer is close to a whole number you're fine. A receiver can take about 5% in all, and that has to cover both ends.` };
@@ -54,7 +55,7 @@ export function check(q, got) {
     if (got.every((b) => b === 1)) return { ok: false, blank: true, say: 'The wire is still at rest. Nobody would notice that as a letter.' };
     const bad = got.flatMap((b, i) => (b === q.want[i] ? [] : [i]));
     if (!bad.length) return { ok: true, bad, say: 'That\'s it. Ten bits for one letter. At 115,200 bits a second they take 87 millionths of a second.' };
-    if (got[0] === 1) return { ok: false, bad: [0], say: 'The start bit is a 1, and so is the wire at rest. The other end never sees an edge, so it never starts to count.' };
+    if (got[0] === 1) return { ok: false, bad: [0], say: 'The start bit is a 1, and so is the wire at rest. The other end can\'t tell where the letter begins. It takes the first 0 in your data for the start bit, and reads the wrong byte.' };
     if (got[9] === 0) return { ok: false, bad: [9], say: 'The stop bit is a 0. The wire has to go back to 1, or the next start bit has nothing to fall from.' };
     const data = got.slice(1, 9).reduce((n, b, i) => n + (b << i), 0);
     if (data === back(q.byte)) return { ok: false, bad, say: 'That\'s the right byte the wrong way round. The lowest bit goes out first, so the number appears back to front on the wire.' };

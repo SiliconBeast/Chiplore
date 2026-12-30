@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { elaborate } from '../../src/sim/index.js';
-import { TALK, SCREEN } from '../../src/data/live-labs.js';
+import { given } from '../../src/scripts/live-lab.js';
+import { SERIAL, TALK, SCREEN } from '../../src/data/live-labs.js';
 import { HZ, RATES, Terminal } from '../../src/lib/fpga/terminal.js';
 import { LINE, LINES, Monitor } from '../../src/lib/fpga/monitor.js';
 
@@ -56,10 +57,12 @@ test('the monitor locks on, and the goals are met one at a time', async () => {
 test('it says what is wrong with a signal it can\'t use', async () => {
   const cases = [
     [(c) => c.replace(/assign hsync = .*;/, 'assign hsync = 1;'), /hsync never drops/],
-    [(c) => c.replace('assign vsync = ~(y >= 61 && y < 63)', 'assign vsync = 1'), /vsync never says/],
+    [(c) => c.replace('assign vsync = ~(y >= 61 && y < 63)', 'assign vsync = 1'), /vsync hasn't dropped/],
     [(c) => c.replace('BACK = 6', 'BACK = 16'), /every 110 clocks/],
     [(c) => c.replace('y == 65', 'y == 79'), /80 lines/],
-    [(c) => c.replace('hsync = ~(', 'hsync = ('), /upside down/],
+    [(c) => c.replace('hsync = ~(', 'hsync = ('), /hsync is upside down/],
+    [(c) => c.replace('vsync = ~(', 'vsync = ('), /vsync is upside down/],
+    [(c) => c.replace('y == 65', 'y == 524').replace('reg [6:0] x = 0, y = 0', 'reg [9:0] x = 0, y = 0'), /hasn't dropped|525 lines/],
     [(c) => c.replace('on ? {', "1'b1 ? {"), /should be dark/],
   ];
   for (const [change, want] of cases) {
@@ -70,4 +73,36 @@ test('it says what is wrong with a signal it can\'t use', async () => {
     assert.match(m.state().say, want);
     assert.deepEqual(met(SCREEN, m), []);
   }
+});
+
+const reply = (expr) => TALK.code.replace('reply = letter', `reply = ${expr}`);
+const after = async (code, text) => { const t = new Terminal(await build(TALK, code), 115_200); say(t, text); return met(TALK, t); };
+test('the terminal goals take any right answer and no wrong one', async () => {
+  const both = TALK.answer.replace('= 208', '= 104');
+  assert.deepEqual(await after(both, 'aA!b?'), ['upper', 'answer']);
+  assert.deepEqual(await after(reply('letter == "?" ? "!" : letter'), 'a?!b'), ['answer']);
+  assert.deepEqual(await after(reply('letter == "?" ? "!" : "x"'), 'hello?'), []);
+  assert.deepEqual(await after(reply('letter == "a" ? "A" : letter'), 'abc'), []);
+});
+
+test('the monitor goals take slow movement, any colours and a registered hsync', async () => {
+  const run = async (code, n = 14) => { const m = new Monitor(await build(SCREEN, code)); frames(m, n); return m; };
+  const slow = SCREEN.answer.first.replace('x + move', 'x + move[6:1]');
+  assert.deepEqual(met(SCREEN, await run(slow)), ['frame', 'move']);
+  for (const colour of ['{6{x[5] ^ y[5]}}', '{6{x[5]}}']) assert.deepEqual(met(SCREEN, await run(SCREEN.answer.slide.replace("{2'b01, y[5:4], x[6:5]}", colour), 4)), ['slide'], colour);
+  // A y that steps where hsync falls puts both edges on one clock. The picture still belongs in the same rows.
+  const other = SCREEN.code.replace(/ {2}always @\(posedge clk\)[\s\S]*?x <= x \+ 1;/, `  always @(posedge clk) begin
+    x <= (x == LINE - 1) ? 0 : x + 1;
+    if (x == 81) y <= (y == 65) ? 0 : y + 1;
+  end`);
+  assert.notEqual(other, SCREEN.code);
+  const m = await run(other, 4);
+  assert.equal(m.frame.stray, 0);
+});
+
+test('a learner\'s own receiver replaces ours', async () => {
+  const mine = `${TALK.code}\n${SERIAL.match(/module serial_in[\s\S]*?^endmodule/m)[0]}`, r = await elaborate({ files: { 'talk.v': mine, ...given(TALK, mine) }, top: 'talk' });
+  assert.ok(r.ok, r.log);
+  assert.deepEqual(given(TALK, SERIAL), {});
+  assert.match(given(TALK, TALK.code)['given.v'], /serial_in[\s\S]*serial_out/);
 });

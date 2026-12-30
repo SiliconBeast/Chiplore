@@ -70,6 +70,7 @@ export function check(q, got) {
     if (got[0] === a && got[1] === b) return { ok: true, say: `${q.n} &gt;= ${a} && ${q.n} &lt; ${b} is true for exactly ${b - a} values. Put a ~ in front and you have the wire.` };
     if (got[0] === q.a.visible) return { ok: false, say: `At ${got[0]} the picture ends, and the pulse doesn't start yet. What comes between them?` };
     if (got[0] === a && got[1] === b - 1) return { ok: false, say: 'With a &lt; there, the pulse is one short. The second number is the first value that\'s <b>outside</b>.' };
+    if (got[1] <= got[0]) return { ok: false, say: `The second number is a position too, not a length. The pulse lasts ${q.a.sync}, so add that to where it starts.` };
     if (got[0] === a) return { ok: false, say: `It starts in the right place. It should last ${q.a.sync}, and yours lasts ${got[1] - a}.` };
     if (Math.abs(got[0] - a) === 1) return { ok: false, say: `You're off by one. ${q.n} starts at 0, so after ${q.a.visible} + ${q.a.front} values it stands at ${a}.` };
     return { ok: false, say: `The start is off. Add the visible part and the front porch: ${q.a.visible} + ${q.a.front}.` };

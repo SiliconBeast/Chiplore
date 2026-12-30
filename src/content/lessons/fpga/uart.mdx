@@ -70,8 +70,8 @@ The start of a receiver, then, looks like this:
 reg [1:0] safe = 2'b11;
 always @(posedge clk) safe <= {safe[0], rx};   // use safe[1], never rx
 
-// Nothing going on, and the wire dropped: count half a bit, then look again
-if (idle && !safe[1]) wait_for <= CLKS / 2 - 1;
+// CLKS is the count for one bit, 104 here. wait_for counts down to the next look.
+if (idle && !safe[1]) wait_for <= CLKS / 2 - 1;   // the wire dropped: look again in half a bit
 ```
 
 That second look, in the middle of the start bit, is there for a reason. If the wire is back at 1, it was only a blip of noise, and you go back to waiting.
@@ -96,7 +96,7 @@ The board page wires `rx` and `tx` to the USB chip by itself. Then you need a te
 
 <InSilicon>
 
-The UART in a microcontroller usually runs on a clock 16 times faster than the bits, and finds the middle by counting to 8 of those.[^1] Many look three times around the middle and go with the majority, so one spike of noise can't flip a bit. You'd think that something this old would be gone by now. But it needs two pins and no driver to speak of, and it works when nothing else on the chip does yet. That's why it's often the first thing that talks when a new chip comes back from the factory.
+The UART in a microcontroller usually runs on a clock 16 times faster than the bits, and finds the middle by counting to 8 of those.[^1] Many look three times around the middle and go with the majority, so one spike of noise can't flip a bit. The old AVR chips on Arduino boards do it that way, for every bit.[^2] You'd think that something this simple would be gone by now. But it needs two pins and hardly any code, so nearly every microcontroller still has one.
 
 </InSilicon>
 
@@ -111,11 +111,12 @@ The UART in a microcontroller usually runs on a clock 16 times faster than the b
 
 <Quiz
   skill="UART"
-  question="Short messages arrive fine. In long ones, sent without a pause, some bytes are wrong from the middle on. The speeds are 1% apart. Why doesn't the 1% add up over the whole message in a good receiver?"
-  options={['It does, so long messages can\'t work', 'Because every start bit makes a new edge, and it starts counting again from there', 'Because the stop bit is longer', 'Because it looks at every bit twice']}
+  question="The two ends are 1% apart, and you send 1,000 bytes without a pause. After 100 bits that's a whole bit. Why do the bytes still arrive?"
+  options={['They don\'t, only the first ten do', 'Because every start bit makes a new edge, and it starts counting again from there', 'Because the stop bit is longer', 'Because it looks at every bit twice']}
   answer={1}
-  right="Right. The error only has ten bits to grow in. If yours goes wrong in the middle of a long message, look for something that doesn't wait for the next edge, or that's still busy when it comes."
+  right="Right. The error only has ten bits to grow in. If yours does go wrong in the middle of a long message, look for something that doesn't wait for the next edge, or that's still busy when it comes."
   wrong="Not quite. When does the receiver set its count back to zero?"
 />
 
 [^1]: Analog Devices (Maxim), [Determining Clock Accuracy Requirements for UART Communications](https://www.analog.com/en/resources/technical-articles/determining-clock-accuracy-requirements-for-uart-communications.html).
+[^2]: Microchip, ATmega8A, [Asynchronous Data Recovery](https://onlinedocs.microchip.com/oxy/GUID-80B1922D-872B-40C8-A8A5-0CBE009FD908-en-US-3/GUID-933461CE-09AE-45E6-8D54-1FB9CA0C114F.html).
