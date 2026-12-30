@@ -7,6 +7,7 @@
 import { buildStimulus, toBits } from './stimulus.js';
 import { grade } from './compare.js';
 import { explain, lint } from './explain.js';
+import { topModule, parseSrc } from '../../sim/netlist.js';
 
 /** Normalize the runtime's port list ([{ name, direction, width }]) to the problem format. */
 export function netlistPorts(result) {
@@ -38,6 +39,18 @@ export function checkPorts(problem, actual) {
   return errs;
 }
 
+/** For problems with `oneClock: true`: every flip-flop has to run on the clock port itself, not on a signal made from logic. */
+export function clockNotes(problem, elaborated) {
+  const { mod } = topModule(elaborated.netlist, problem.top), clk = mod.ports[problem.clock].bits[0], found = new Map();
+  for (const cell of Object.values(mod.cells)) {
+    const bit = cell.connections.CLK?.[0];
+    if (bit === undefined || bit === clk || found.has(bit)) continue;
+    const names = Object.entries(mod.netnames).filter(([n, v]) => !v.hide_name && !n.includes('$') && v.bits.includes(bit)).map(([n]) => n).sort((a, b) => a.length - b.length);
+    found.set(bit, { name: names[0] ?? 'something else', line: parseSrc(cell.attributes?.src)[0]?.line });
+  }
+  return [...found.values()].map(({ name, line }) => ({ severity: 'error', line, title: `A flip-flop is clocked by ${name}`, detail: `This one has to run on ${problem.clock} alone. Write always @(posedge ${problem.clock}), and test ${name} with an if inside it.` }));
+}
+
 /** Input vectors as the runtime wants them: one bit string per cycle. */
 export function simInputs(problem, stim) {
   const ins = problem.ports.filter((p) => p.dir === 'in' && p.name !== problem.clock && !stim.timed[p.name]);
@@ -53,7 +66,7 @@ const refCache = new Map();
  * @param {object} problem   the problem's data (frontmatter)
  * @param {string} code      learner's Verilog
  * @param {{ elaborate: Function, simulate: Function }} sim
- * @returns {Promise<{ status: 'compile-error'|'port-error'|'fail'|'pass', notes: any[], phases?: any[], passed?: number, total?: number, traces?: {user:any, ref:any}, stimulus?: any, log: string }>}
+ * @returns {Promise<{ status: 'compile-error'|'port-error'|'clock-error'|'fail'|'pass', notes: any[], phases?: any[], passed?: number, total?: number, traces?: {user:any, ref:any}, stimulus?: any, log: string }>}
  */
 export async function judge(problem, code, sim, { library = {} } = {}) {
   const top = problem.top;
@@ -74,6 +87,9 @@ export async function judge(problem, code, sim, { library = {} } = {}) {
 
   const portErrs = checkPorts(problem, netlistPorts(mine));
   if (portErrs.length) return { status: 'port-error', notes: sortNotes([...portErrs, ...notes]), log: log.join('\n') };
+
+  const clockErrs = problem.oneClock ? clockNotes(problem, mine) : [];
+  if (clockErrs.length) return { status: 'clock-error', notes: sortNotes([...clockErrs, ...notes]), log: log.join('\n') };
 
   let ref = refCache.get(problem.slug ?? top);
   if (!ref) {

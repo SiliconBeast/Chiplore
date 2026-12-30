@@ -1,0 +1,185 @@
+---
+// One small design followed from its Verilog to the switches in the chip. Every number and every bit is what Yosys and
+// nextpnr produced for it (src/data/placements/wink.json, made by scripts/fpga-placements.mjs).
+import '../explorables/xp.css';
+import { WINK } from '../../data/fpga-designs.js';
+import wink from '../../data/placements/wink.json';
+const steps = ['Verilog', 'Cells', 'Places', 'Bits', 'Speed'];
+const signals = ['n[0]', 'n[1]', 'n[2]', 'n[3]', 'led'];
+const lines = WINK.trimEnd().split('\n');
+---
+<figure class="xp bw" data-buildwalk data-plan={JSON.stringify(wink)}>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · Verilog to switches</p>
+    <p class="caps quiet">real output from Yosys and nextpnr</p>
+  </figcaption>
+  <p class="xp-prompt">Pick a signal and take it through all five steps. It keeps its colour, so you can see what becomes of it.</p>
+  <div class="xp-btns">
+    <span class="xp-k">follow</span>
+    {signals.map((s, i) => <button type="button" class="btn sm mono" data-sig={s} aria-pressed={String(i === 3)}>{s}</button>)}
+  </div>
+  <div class="xp-btns"><div class="xp-seg" role="group" aria-label="Step">{steps.map((s, i) => <button type="button" data-step={i} aria-pressed={String(!i)}><span class="dots">{i + 1}</span> {s}</button>)}</div></div>
+  <pre class="bw-code" data-code tabindex="0" aria-label="wink.v">{lines.map((l, i) => <span class="ln" data-line={i + 1}>{l || ' '}</span>)}</pre>
+  <div class="xp-fig" data-fig hidden><svg viewBox="0 0 640 300" role="img" aria-label="" data-svg></svg></div>
+  <p class="xp-say" aria-live="polite" data-say></p>
+</figure>
+
+<style>
+  .bw-code { margin: 18px 0 0; padding: 0; border: 0; background: none; font-size: 15px; line-height: 23px; min-height: 299px; overflow-x: auto; }
+  .ln { display: block; padding-left: 14px; border-left: 2px solid transparent; color: var(--text2); transition: color var(--base) var(--ease), border-color var(--base) var(--ease); white-space: pre; }
+  .bw-code :global(.ln.on) { color: var(--link); border-color: var(--accent); }
+  .bw :global(.sw) { fill: var(--line2); }
+  .bw :global(.big) { font-size: 14px; }
+</style>
+
+<script>
+  import { el, tween, still, MS } from '../../lib/explorables/kit.js';
+  import { COLS, ROWS, cellBox, readCell, role, tally } from '../../lib/explorables/icebits.js';
+  import { unpack } from '../../fpga/floorplan.js';
+
+  // Where each signal is in the code, and what its lookup table works out.
+  const ABOUT: Record<string, { lines: number[]; fn: string; code: string; cell: string }> = {
+    'n[0]': { lines: [6, 8, 9, 10], fn: '~n[0]', code: 'It flips on every clock. The code says that with <code>n + 1</code>.', cell: 'Adding 1 always flips the lowest bit, so its table is just an inverter.' },
+    'n[1]': { lines: [6, 8, 9, 10], fn: 'n[1] ^ n[0]', code: 'It flips when n[0] is 1. The code says that with <code>n + 1</code>.', cell: 'Its table is an XOR: flip if the bit below was 1.' },
+    'n[2]': { lines: [6, 8, 9, 10], fn: 'n[2] ^ carry', code: 'It flips when both bits below it are 1. The code says that with <code>n + 1</code>.', cell: 'Its table is an XOR with the carry coming up from n[1]. The carry comes up on a wire of its own, and it took no lookup table to work it out.' },
+    'n[3]': { lines: [6, 8, 9, 10], fn: 'n[3] ^ carry', code: 'It flips when all three bits below it are 1. The code says that with <code>n + 1</code>.', cell: 'Its table is an XOR with the carry coming up from n[2]. The carry comes up on a wire of its own, and it took no lookup table to work it out.' },
+    led: { lines: [4, 12], fn: 'n[3] & n[2]', code: 'One comparison, and no memory: whatever n is, led follows.', cell: 'Look at what Yosys did with <code>n &gt; 11</code>. The numbers above 11 are 1100 to 1111, so it\'s enough to check that the top two bits are both 1. Two inputs, one table, and no flip-flop.' },
+  };
+
+  document.querySelectorAll<HTMLElement>('[data-buildwalk]').forEach((root) => {
+    const raw = JSON.parse(root.dataset.plan!), plan = unpack(raw);
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!, fig = root.querySelector<HTMLElement>('[data-fig]')!, code = root.querySelector<HTMLElement>('[data-code]')!, say = root.querySelector<HTMLElement>('[data-say]')!;
+    const cells = plan.cells.map((c: any) => ({ ...c, id: c.name ?? 'start' }));
+    const cell = (id: string) => cells.find((c: any) => c.id === id);
+    let sig = 'n[3]', step = 0, stop = () => {};
+    const on = (id: string) => id === sig;
+    const hue = (yes: boolean, off = 'var(--line3)') => (yes ? 'var(--link)' : off);
+    const text = (x: number, y: number, s: string, o = {}) => { const t = el('text', { x, y, ...o }, svg); t.textContent = s; return t; };
+    const line = (d: string, yes: boolean, o = {}) => el('path', { d, fill: 'none', stroke: hue(yes), 'stroke-width': yes ? 2.2 : 1.4, 'stroke-linejoin': 'round', ...o }, svg) as SVGPathElement;
+    const size = (h: number, label: string) => { svg.setAttribute('viewBox', `0 0 640 ${h}`); svg.setAttribute('aria-label', label); };
+    const run = (p: SVGPathElement) => { if (still()) return; const len = p.getTotalLength(), dash = p.getAttribute('stroke-dasharray'); if (dash) return; p.setAttribute('stroke-dasharray', String(len)); stop = tween(MS.slow, (k: number) => p.setAttribute('stroke-dashoffset', String(len * (1 - k))), () => { p.removeAttribute('stroke-dasharray'); p.removeAttribute('stroke-dashoffset'); }); };
+
+    /** Six logic cells side by side: a table, the carry going right, and a flip-flop under it. */
+    function drawCells() {
+      size(286, 'Six logic cells in a row. One starts the carry, four hold the bits of n, and one works out led.');
+      const order = ['start', 'n[0]', 'n[1]', 'n[2]', 'n[3]', 'led'], X = (i: number) => 8 + i * 106, W = 90;
+      order.forEach((id, i) => {
+        const x = X(i), c = cell(id), yes = on(id), t = id === 'start' ? '' : ABOUT[id].fn;
+        text(x + W / 2, 20, id === 'start' ? 'carry in' : id, { 'text-anchor': 'middle', class: `big ${yes ? 'good' : 'lbl'}` });
+        el('path', { d: `M${x} 34h${W}v196h${-W}z`, fill: 'none', stroke: hue(yes, 'var(--line2)'), 'stroke-width': yes ? 1.8 : 1.2 }, svg);
+        if (c.lut) { el('path', { d: `M${x + 10} 54h70v46h-70z`, fill: 'none', stroke: hue(yes), 'stroke-width': 1.5 }, svg); text(x + 45, 72, 'LUT', { 'text-anchor': 'middle', class: yes ? 'good' : '' }); text(x + 45, 90, t.replace('carry', 'c'), { 'text-anchor': 'middle', style: 'font-size: 10.5px', class: yes ? 'good' : 'lbl' }); }
+        if (c.ff) {
+          line(`M${x + 45} 100V172`, yes);
+          el('path', { d: `M${x + 22} 172h46v42h-46zM${x + 22} 200l7 4l-7 4`, fill: 'none', stroke: hue(yes), 'stroke-width': 1.5 }, svg);
+          text(x + 48, 197, 'FF', { 'text-anchor': 'middle', class: yes ? 'good' : '' });
+          line(`M${x + 45} 214V230`, yes);
+        } else if (c.lut) line(`M${x + 45} 100V230`, yes);
+        else { text(x + 45, 72, 'no LUT', { 'text-anchor': 'middle' }); text(x + 45, 90, 'reads n[0]', { 'text-anchor': 'middle', style: 'font-size: 10.5px' }); }
+      });
+      // The carry runs start -> n[1] -> n[2] -> n[3]. n[0] needs none, so its arrow passes n[0] by.
+      const c = (a: number, b: number, id: string) => { const y = 136; line(`M${X(a) + 78} ${y}H${X(b) + 14}`, on(id), { 'stroke-dasharray': '5 4' }); el('path', { d: `M${X(b) + 14} ${y - 4}l7 4l-7 4z`, style: `fill: ${hue(on(id), 'var(--text3)')}` }, svg); text((X(a) + W + X(b)) / 2, y - 8, 'c', { 'text-anchor': 'middle', class: on(id) ? 'good' : '' }); };
+      c(0, 2, 'n[1]'); c(2, 3, 'n[2]'); c(3, 4, 'n[3]');
+      text(8, 262, 'dashed: the carry wires', {});
+      text(632, 262, 'btn clears all four flip-flops', { 'text-anchor': 'end' });
+      return `<b>${sig} takes one logic cell.</b> ${ABOUT[sig].cell}`;
+    }
+
+    /** The bottom of the chip around the design, tile by tile. */
+    function drawPlaces() {
+      size(330, 'Two logic tiles near the bottom edge of the chip. The counter is in one and led is in the other.');
+      const S = 108, X = (x: number) => 26 + (x - 16) * (S + 12), Y = (y: number) => (y === 1 ? 22 : y === 0 ? 246 : -200), H = 200;
+      const slot = (z: number) => Y(1) + H - 8 - (z + 1) * 22.6;
+      for (let x = 16; x <= 20; x++) {
+        const ram = x === 19;
+        el('path', { d: `M${X(x)} ${Y(1)}h${S}v${H}h${-S}z`, fill: 'none', stroke: 'var(--line2)', 'stroke-width': 1.2 }, svg);
+        el('path', { d: `M${X(x)} ${Y(0)}h${S}v50h${-S}z`, fill: 'none', stroke: 'var(--line2)', 'stroke-width': 1.2 }, svg);
+        text(X(x) + S / 2, 14, `column ${x}`, { 'text-anchor': 'middle' });
+        if (ram) { text(X(x) + S / 2, Y(1) + H / 2, 'memory', { 'text-anchor': 'middle' }); continue; }
+        for (let z = 0; z < 8; z++) {
+          const c = cells.find((k: any) => k.x === x && k.y === 1 && k.z === z), yes = c && on(c.id);
+          el('rect', { x: X(x) + 8, y: slot(z), width: S - 16, height: 18, rx: 2, style: `fill: ${yes ? 'var(--accent)' : 'transparent'}; stroke: ${c ? hue(!!yes, 'var(--text3)') : 'var(--line)'}` }, svg);
+          if (c) text(X(x) + S / 2, slot(z) + 13, c.id === 'start' ? 'carry in' : c.id, { 'text-anchor': 'middle', style: yes ? 'fill: var(--on-accent)' : 'fill: var(--text2)' });
+        }
+      }
+      for (const p of plan.pins) if (p.y === 0) { text(X(p.x) + S / 2, Y(0) + 30, `${p.name} pin`, { 'text-anchor': 'middle', class: p.name === sig ? 'good' : 'lbl' }); }
+      text(6, Y(0) + 72, 'row 0 is the edge of the chip', {});
+      // The two wires that leave the counter's tile, the one to the pin, and the button's.
+      const right = (z: number) => slot(z) + 9, led = right(cell('led').z);
+      const w2 = line(`M${X(17) + S - 8} ${right(2)}H${X(18) - 9}V${led + 4}H${X(18) + 8}`, on('n[2]')), w3 = line(`M${X(17) + S - 8} ${right(3)}H${X(18) - 3}V${led - 4}H${X(18) + 8}`, on('n[3]'));
+      const wl = line(`M${X(18) + S - 8} ${led}H${X(18) + S + 5}V${Y(0) - 12}H${X(17) + S / 2}V${Y(0) + 14}`, on('led'));
+      line(`M${X(19) + 20} ${Y(0) + 14}V${Y(0) - 6}H${X(17) + 20}V${Y(1) + H}`, false);
+      const mine = ({ 'n[2]': w2, 'n[3]': w3, led: wl } as any)[sig];
+      if (mine) { svg.append(mine); run(mine); }
+      const c = cell(sig);
+      const why = sig === 'led' ? 'nextpnr put it one tile over from the counter it reads and next to the pin it drives. Short wires are the whole idea.'
+        : sig === 'n[0]' ? 'It needs no carry, so it could have gone anywhere. nextpnr kept it in the same tile, close to the cells that read it.'
+          : 'The carry wires only run upwards, from one cell to the next, so n[1], n[2] and n[3] have to sit on top of each other in that order. nextpnr moves the whole stack or nothing.';
+      return `<b>${sig} is at column ${c.x}, row ${c.y}, cell ${c.z}.</b> ${why}`;
+    }
+
+    /** Every switch in the tile the signal landed in. */
+    function drawBits() {
+      const c = cell(sig), tile = raw.bits[`${c.x},${c.y}`], S = 11.4, x0 = 12, y0 = 26, n = tally(tile), b = cellBox(c.z);
+      size(y0 + ROWS * S + 46, `The 864 switches of tile ${c.x}, ${c.y}, as 16 rows of 54. ${n.cells + n.wire} are on.`);
+      let off = '';
+      const lit: Record<string, string> = { wire: '', cells: '', mine: '' };
+      for (let r = 0; r < ROWS; r++) for (let k = 0; k < COLS; k++) {
+        const y = y0 + (ROWS - 1 - r) * S, d = `M${x0 + k * S} ${y}h${S - 2.4}v${S - 2.4}h${2.4 - S}z`;
+        if (tile[r][k] !== '1') off += d;
+        else lit[role(r, k) === 'wire' ? 'wire' : r >= b.row && r < b.row + 2 ? 'mine' : 'cells'] += d;
+      }
+      el('path', { d: off, class: 'sw' }, svg);
+      el('path', { d: lit.wire, style: 'fill: var(--text3)' }, svg);
+      el('path', { d: lit.cells, style: 'fill: var(--text)' }, svg);
+      const mine = el('path', { d: lit.mine, style: 'fill: var(--link)' }, svg);
+      el('rect', { x: x0 + b.col * S - 3, y: y0 + (ROWS - b.row - 2) * S - 3, width: b.cols * S + 3.6, height: 2 * S + 3.6, fill: 'none', stroke: 'var(--link)', 'stroke-width': 1.5 }, svg);
+      text(x0 + (b.col + 5) * S, 14, 'cells', { 'text-anchor': 'middle' });
+      text(x0 + 18 * S, 14, 'wiring', { 'text-anchor': 'middle' });
+      const got = readCell(tile, c.z), foot = y0 + ROWS * S + 22;
+      text(x0, foot, `${sig}: LUT ${got.lut.join('')}  flip-flop ${got.ff ? 'on' : 'off'}  carry ${got.carry ? 'on' : 'off'}`, { class: 'good' });
+      if (!still()) { mine.setAttribute('opacity', '0'); stop = tween(MS.morph, (k: number) => mine.setAttribute('opacity', String(k))); }
+      return `<b>This is tile ${c.x}, ${c.y} as the chip gets it.</b> Two rows of ten bits belong to ${sig}: 16 for its table, and the rest say whether to use the flip-flop and the carry. Most of the 864 switches in a tile are for wiring. The whole chip is ${raw.total.toLocaleString('en')} of these, and this design turns on ${raw.ones.toLocaleString('en')}.`;
+    }
+
+    /** The slowest path, piece by piece. */
+    function drawSpeed() {
+      const p = plan.path, steps = p.steps.filter((s: any) => s.ns > 0.01), span = Math.ceil(p.ns), X = (t: number) => 150 + (t / span) * 478;
+      const name = (s: any, i: number) => (s.kind === 'clk-to-q' ? 'clock to Q of n[0]' : s.kind === 'setup' ? 'setup at n[3]' : s.kind === 'logic' ? (i === 2 ? 'into the carry' : 'carry, one bit') : i === 1 ? 'wire: n[0]' : 'wire: carry');
+      size(steps.length * 32 + 62, `The slowest path, ${p.ns.toFixed(2)} nanoseconds from n[0] to n[3].`);
+      let t = 0;
+      steps.forEach((s: any, i: number) => {
+        const y = 12 + i * 32, wire = s.kind === 'routing';
+        text(140, y + 14, name(s, i), { 'text-anchor': 'end', class: 'lbl' });
+        const bar = el('rect', { x: X(t), y, height: 18, width: X(t + s.ns) - X(t), rx: 2, style: `fill: ${wire ? 'var(--text3)' : 'var(--amber)'}` }, svg), wide = t + s.ns > span * 0.85;
+        text(wide ? X(t) - 6 : X(t + s.ns) + 7, y + 14, `${s.ns.toFixed(2)} ns`, { 'text-anchor': wide ? 'end' : 'start' });
+        if (i) el('path', { d: `M${X(t)} ${y - 14}V${y}`, stroke: 'var(--line3)', 'stroke-width': 1.2 }, svg);
+        t += s.ns;
+        bar.setAttribute('data-ns', s.ns);
+      });
+      const y = 12 + steps.length * 32;
+      el('path', { d: `M150 ${y + 4}H628`, stroke: 'var(--line3)' }, svg);
+      for (let k = 0; k <= span; k++) text(X(k), y + 22, k === span ? `${k} ns` : String(k), { 'text-anchor': k === span ? 'end' : 'middle' });
+      el('rect', { x: 150, y: y + 34, width: 10, height: 10, rx: 2, style: 'fill: var(--amber)' }, svg); text(166, y + 43, 'inside cells');
+      el('rect', { x: 280, y: y + 34, width: 10, height: 10, rx: 2, style: 'fill: var(--text3)' }, svg); text(296, y + 43, 'wire between them');
+      return `<b>${p.ns.toFixed(2)} ns, so this design could run at ${Math.floor(p.mhz)} MHz.</b> ${sig === 'led' ? 'led isn\'t on this path. It ends at a pin, and no flip-flop is waiting there.' : 'The slowest path starts at n[0], climbs the carry and ends at n[3].'} ${p.routing.toFixed(1)} ns of it is wire, inside a single tile. The board's clock is 12 MHz, which leaves 83 ns, so there's plenty to spare.`;
+    }
+
+    function draw() {
+      stop();
+      root.querySelectorAll<HTMLElement>('[data-sig]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sig === sig)));
+      root.querySelectorAll<HTMLElement>('[data-step]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.step! === step)));
+      code.hidden = step !== 0; fig.hidden = step === 0;
+      say.className = 'xp-say good';
+      if (step === 0) {
+        root.querySelectorAll<HTMLElement>('[data-line]').forEach((l) => l.classList.toggle('on', ABOUT[sig].lines.includes(+l.dataset.line!)));
+        say.innerHTML = `<b>${sig} lives on ${ABOUT[sig].lines.length > 2 ? 'these four lines' : 'these two lines'}.</b> ${ABOUT[sig].code} So far it's only text.`;
+        return;
+      }
+      svg.replaceChildren();
+      say.innerHTML = [drawCells, drawPlaces, drawBits, drawSpeed][step - 1]();
+    }
+    root.querySelectorAll<HTMLElement>('[data-sig]').forEach((b) => b.addEventListener('click', () => { sig = b.dataset.sig!; draw(); }));
+    root.querySelectorAll<HTMLElement>('[data-step]').forEach((b) => b.addEventListener('click', () => { step = +b.dataset.step!; draw(); }));
+    draw();
+  });
+</script>

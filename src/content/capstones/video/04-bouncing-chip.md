@@ -99,7 +99,7 @@ phases:
   - { name: "It bounces off the right edge", cycles: 1160 }
   - { name: "And keeps going for two more frames", cycles: 2320 }
 payoff: { kind: raster, mode: sync, frames: 24 }
-skills: ["Counters", "Pipelining"]
+skills: ["Counters", "Pipelining", "Video timing"]
 debrief: |
   Registering every output is not decoration. A pin driven straight from logic glitches while the logic settles, and each of the six colour bits settles at a slightly different time. One flip-flop per pin, all clocked together, means the monitor sees clean edges that all change at once. It costs one clock of latency, and as long as every signal pays the same clock, nobody notices.
 

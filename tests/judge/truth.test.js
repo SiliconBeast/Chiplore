@@ -259,6 +259,14 @@ test('three-speeds ticks on every Nth clock since reset', async () => {
   await follow('three-speeds', 1, (n) => ({ by3: +(n % 3 === 0), by5: +(n % 5 === 0), by12: +(n % 12 === 0) }), (n, v) => (v.rst ? 1 : n + 1));
 });
 
+test('kitchen-timer takes the second first, then the five, and stops at 60', async () => {
+  await follow('kitchen-timer', { left: 0, ring: 0 }, (s) => s, ({ left }, v) => {
+    if (v.rst) return { left: 0, ring: 0 };
+    const down = Math.max(0, left - v.tick), now = Math.min(60, down + 5 * v.add);
+    return { left: now, ring: +(left > 0 && now === 0) };
+  });
+});
+
 test('blinky is dark for five clocks, then lit for five', async () => {
   await follow('blinky', 0, (n) => ({ led: Math.floor(n / 5) % 2 }), (n, v) => (v.rst ? 0 : n + 1));
 });

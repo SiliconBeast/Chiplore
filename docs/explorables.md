@@ -41,6 +41,11 @@ Interactive figures that teach by letting you break things. They live in
 | `WideBench.astro` | `<WideBench program="sort" cpu="two" knobs="guess slow rename" on="guess" prompt="..." />` | A program on a CPU that starts one, two or four instructions per clock, in order or not. `knobs` picks the switches, `on` and `off` how they start. Computer architecture unit 6. |
 | `RenameView.astro` | `<RenameView program="reuse" />` | Register renaming, one instruction at a time, with the table of names. |
 | `WidthLimits.astro` | `<WidthLimits />` | Instructions per clock against width, for four programs. Worked out at build time. |
+| `fpga/LutLab.astro` | `<LutLab />` | 16 stored bits and four inputs that pick one. Any function costs the same. FPGA unit 1; see [fpga-course.md](fpga-course.md). |
+| `fpga/ChipView.astro` | `<ChipView />` | Three real designs on an iCE40UP5K, where nextpnr put them: tiles, cells, wires, the slowest path. |
+| `fpga/BuildWalk.astro` | `<BuildWalk />` | One signal from Verilog to cells, to a place, to its own stored bits, to its share of the delay. |
+| `fpga/VirtualBoard.astro` | `<VirtualBoard />` | A drawn iCEBreaker or Tang Nano 9K that runs the learner's Verilog behind the learner's pin file. |
+| `fpga/LateClock.astro` | `<LateClock />` | A copy on a home-made clock reads numbers the counter never held. With an enable it can't. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.

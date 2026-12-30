@@ -13,6 +13,8 @@ import * as timing from '../src/lib/drills/timing.js';
 import * as waves from '../src/lib/drills/waves.js';
 import * as toolchain from '../src/lib/drills/toolchain.js';
 import * as pins from '../src/lib/drills/pins.js';
+import * as lookup from '../src/lib/drills/lookup.js';
+import * as placing from '../src/lib/drills/placing.js';
 
 const radio = (page, i) => page.locator('.dr-opts label').nth(i).click();
 /** How a person answers a round `q` of each exercise, given what the right answer is. */
@@ -44,10 +46,29 @@ const SOLVE = {
     for (const t of toolchain.ORDER) await page.locator(`[data-tool="${t}"]`).click();
   }],
   'write-the-pin-file': [pins, (page, q) => page.locator('[data-file]').fill(q.rows.map(([port, p]) => `set_io ${port} ${p.loc}`).join('\n'))],
+  'sixteen-bits': [lookup, async (page, q) => {
+    if (q.kind === 'read') return radio(page, q.want);
+    if (q.kind !== 'fill') return page.locator('[data-answer]').fill(String(q.want));
+    for (const [n, v] of q.want.entries()) if (v) await page.locator(`[data-row="${n}"]`).click();
+  }],
+  // Pick a cell up, then pick its tile. A tile another cell still sits on comes free on a later turn.
+  'place-it-yourself': [placing, async (page, q) => {
+    if (q.kind === 'rerun') return radio(page, q.want);
+    if (q.kind === 'report') return page.locator('[data-answer]').fill(String(q.want));
+    const at = { ...q.start }, todo = Object.keys(q.cells).filter((id) => !q.cells[id].fixed);
+    for (let turn = 0; turn < 9 && todo.length; turn++) {
+      const id = todo.shift(), [x, y] = q.answer[id];
+      if (at[id][0] === x && at[id][1] === y) continue;
+      if (placing.refuse(q, id, [x, y], at)) { todo.push(id); continue; }
+      await page.locator(`[data-cell="${id}"]`).click();
+      await page.locator(`.tile[data-x="${x}"][data-y="${y}"]`).click();
+      at[id] = [x, y];
+    }
+  }],
 };
 function deal(lib, seed) { const r = rng(seed); r(); r(); return lib.makers().map((make) => make(r)); }
 
-const items = courses[0].units.flatMap((un) => un.items).filter((it) => it.href);
+const courseOf = (d) => courses.find((c) => c.slug === (d.course ?? 'digital-logic'));
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test('every no-code exercise is walked through below', () => {
@@ -74,12 +95,13 @@ for (const [size, viewport] of [['a laptop', { width: 1280, height: 720 }], ['a 
         await go.click();
       }
       await expect(page.locator('[data-end-title]')).toHaveText(`Locked. ${d.skill} is now Synthesized.`);
+      const items = courseOf(d).units.flatMap((un) => un.items).filter((it) => it.href);
       const next = items[items.findIndex((it) => it.href === `/practice/${id}/`) + 1];
       await expect(page.getByRole('link', { name: `Next: ${next.title}` })).toHaveAttribute('href', `/Chiplore${next.href}`);
       expect(await sideways(page)).toBeLessThanOrEqual(1);
       expect(await page.evaluate((s) => JSON.parse(localStorage.getItem('chiplore:mastery:v2'))[s].level, skillId(d.skill))).toBe(2);
 
-      await page.goto('courses/digital-logic/');
+      await page.goto(`courses/${courseOf(d).slug}/`);
       await expect(page.locator(`[data-done="/practice/${id}/"]`)).toBeVisible();
       await page.goto('practice/');
       await expect(page.locator(`[data-solved-mark="${id}"]`)).toHaveClass(/is-solved/);

@@ -88,7 +88,7 @@ export const courses = [
           { kind: 'practice', title: 'Write the pin file', href: '/practice/write-the-pin-file/' },
           { kind: 'practice', title: 'Blinky', href: '/practice/sequential/blinky/' },
           { kind: 'lab', title: 'Run it on a real board', href: '/board/', minutes: 15 },
-          { kind: 'lesson', title: 'Blink an LED on a Tang Nano 9K', minutes: 20 },
+          { kind: 'lesson', title: 'Blink an LED on a real board', minutes: 20, href: '/learn/fpga/blink-an-led/' },
         ],
       },
     ],
@@ -362,11 +362,16 @@ export const courses = [
     units: [
       {
         title: 'Your design on a real board',
-        skills: ['The FPGA build flow', 'Pin constraints', 'Clocks on a board'],
+        skills: ['Lookup tables', 'The FPGA build flow', 'Pin constraints', 'Clock enables'],
         items: [
+          { kind: 'lesson', title: "What's inside an FPGA", minutes: 14, href: '/learn/fpga/inside-an-fpga/' },
+          { kind: 'practice', title: 'Sixteen bits', href: '/practice/sixteen-bits/' },
+          { kind: 'lesson', title: 'From Verilog to a chip full of switches', minutes: 15, href: '/learn/fpga/from-verilog-to-bits/' },
+          { kind: 'practice', title: 'Place it yourself', href: '/practice/place-it-yourself/' },
+          { kind: 'lesson', title: 'Blink an LED on a real board', minutes: 20, href: '/learn/fpga/blink-an-led/' },
           { kind: 'lab', title: 'Run it on a real board', href: '/board/', minutes: 15 },
-          { kind: 'lesson', title: "What's inside an FPGA: LUTs, flip-flops and wiring", minutes: 14 },
-          { kind: 'lesson', title: 'Clock enables, not clocks made from logic', minutes: 12 },
+          { kind: 'lesson', title: 'One clock, many speeds', minutes: 14, href: '/learn/fpga/clock-enables/' },
+          { kind: 'practice', title: 'Kitchen timer', href: '/practice/sequential/kitchen-timer/' },
         ],
       },
       {
@@ -374,13 +379,24 @@ export const courses = [
         skills: ['UART', 'Video timing'],
         items: [
           { kind: 'lesson', title: 'A UART you can type into', minutes: 16 },
+          { kind: 'lab', title: 'Build it: the transmitter', href: '/capstones/serial-console/transmitter/', minutes: 45 },
+          { kind: 'lab', title: 'Build it: the receiver', href: '/capstones/serial-console/receiver/', minutes: 60 },
+          { kind: 'lab', title: 'Build it: reading commands', href: '/capstones/serial-console/command-parser/', minutes: 60 },
+          { kind: 'lab', title: 'Build it: a chip you can type to', href: '/capstones/serial-console/console/', minutes: 60 },
           { kind: 'lesson', title: 'Video out: sync pulses and pixels', minutes: 18 },
+          { kind: 'lab', title: 'Build it: sync pulses', href: '/capstones/video/sync-timing/', minutes: 40 },
+          { kind: 'lab', title: 'Build it: colour bars', href: '/capstones/video/colour-bars/', minutes: 30 },
+          { kind: 'lab', title: 'Build it: a sprite on top', href: '/capstones/video/sprite/', minutes: 45 },
+          { kind: 'lab', title: 'Build it: the whole video card', href: '/capstones/video/bouncing-chip/', minutes: 60 },
         ],
       },
       {
         title: 'A computer of your own',
         skills: ['Soft CPUs'],
-        items: [{ kind: 'lesson', title: 'A small soft CPU on the board', minutes: 20 }],
+        items: [
+          { kind: 'lesson', title: 'A small soft CPU on the board', minutes: 20 },
+          { kind: 'lab', title: 'Build it: a chip around your CPU', href: '/capstones/riscv-soc/soc/', minutes: 60 },
+        ],
       },
     ],
   },
@@ -601,7 +617,7 @@ export const roadmaps = [
     stages: [
       { name: 'Foundations', units: ['Logic gates', 'The D flip-flop'] },
       { name: 'Verilog', units: ['Modules and ports', 'always blocks'] },
-      { name: 'Toolchain', units: ['Open toolchain', 'Pin constraints'] },
+      { name: 'Toolchain', units: ['Open toolchain', 'Lookup tables', 'The FPGA build flow', 'Pin constraints', 'Clock enables'] },
       { name: 'Systems', units: ['UART transmitter', 'Video timing', 'Soft CPUs'] },
     ],
   },

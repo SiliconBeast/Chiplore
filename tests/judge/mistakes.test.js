@@ -118,6 +118,23 @@ test('blocking assignment in a clocked block gets a nudge but can still pass', a
   assert.match(titles(r), /Blocking = in a clocked block/);
 });
 
+test('a second clock is refused by name, even one hidden behind an assign', async () => {
+  const timer = (clock, extra = '') => `module kitchen_timer(input wire clk, input wire rst, input wire tick, input wire add, output reg [5:0] left, output reg ring);
+  ${extra}
+  always @(posedge clk) ring <= tick;
+  always @(posedge ${clock})
+    left <= left - 1;
+endmodule`;
+  let r = await judge(P['kitchen-timer'], timer('tick'), sim);
+  assert.equal(r.status, 'clock-error');
+  assert.match(titles(r), /clocked by tick/);
+  assert.equal(r.notes[0].line, 4);
+  r = await judge(P['kitchen-timer'], timer('slow', 'wire slow = clk & tick;'), sim);
+  assert.match(titles(r), /clocked by slow/);
+  r = await judge(P['kitchen-timer'], timer('c', 'wire c = clk;'), sim);
+  assert.equal(r.status, 'fail', 'another name for clk is still clk');
+});
+
 test('extra output port is reported', async () => {
   const code = P['two-way-switch'].solution.replace('output wire [3:0] y', 'output wire [3:0] y,\n    output wire dbg').replace('endmodule', '  assign dbg = sel;\nendmodule');
   const r = await judge(P['two-way-switch'], code, sim);
@@ -141,6 +158,12 @@ const WRONG = [
   ['blinky', 'flips once a second', 'HALF = 5', 'HALF = 10', 'Dark for the first', 'stuck'],
   ['blinky', 'counts one too far', 'n == HALF - 1', 'n == HALF', 'Dark for the first', 'late'],
   ['blinky', 'led is never reset', "n <= 0; led <= 1'b0;", 'n <= 0;', 'Reset keeps it dark', 'x'],
+  ['kitchen-timer', 'counts on every clock', "tick && left != 0", "left != 0", 'Counts on a tick'],
+  ['kitchen-timer', 'goes below 0', "tick && left != 0", "tick", 'Rings once'],
+  ['kitchen-timer', 'rings on the whole of 0', 'counts && after == 0', 'after == 0', 'add gives five'],
+  ['kitchen-timer', 'a tick wins over an add', "(add ? 7'd5 : 7'd0)", "(add && !tick ? 7'd5 : 7'd0)", 'A tick and an add'],
+  ['kitchen-timer', 'six bits are not enough', 'wire [6:0] after', 'wire [5:0] after', 'Stops at 60'],
+  ['kitchen-timer', 'never rings', 'ring <= counts && after == 0;', '', 'Rings once', 'stuck'],
   ['barrel-rotate', 'shifts in zeros', '{s2[6:0], s2[7]}', "{s2[6:0], 1'b0}", 'Rotate left'],
   ['barrel-rotate', 'ignores the direction', 'right ? -amt : amt', 'amt', 'Rotate right'],
   ['saturating-add', 'wraps', '!sat ? s[7:0] : (s[8] ? -8\'sd128 : 8\'sd127)', 's[7:0]', 'Too big'],

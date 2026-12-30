@@ -99,7 +99,7 @@ phases:
 observe:
   events: [{ on: valid, fields: [data, frame_err] }]
 payoff: { kind: serial, line: rx, baud: 8, show: events }
-skills: ["UART transmitter", "Synchronizers"]
+skills: ["UART transmitter", "UART", "Synchronizers"]
 debrief: |
   Sampling in the middle is the whole trick. Two clocks that are both "115,200 baud" never quite agree: one crystal is 20 ppm fast, the other's divider rounds down. Every bit the receiver is a little early or late, and the error adds up across the frame. Start in the middle of the start bit and you have half a bit of margin to spend by the stop bit, roughly 5% of clock mismatch. Sample on the edge and you have none.
 

@@ -13,6 +13,8 @@ import * as timing from '../../src/lib/drills/timing.js';
 import * as waves from '../../src/lib/drills/waves.js';
 import * as chain from '../../src/lib/drills/toolchain.js';
 import * as pins from '../../src/lib/drills/pins.js';
+import * as lookup from '../../src/lib/drills/lookup.js';
+import * as placing from '../../src/lib/drills/placing.js';
 import { drills } from '../../src/data/drills.js';
 
 const SEEDS = 300;
@@ -43,7 +45,7 @@ test('every drill has a page, and says what to do and where to learn it', () => 
 });
 
 test('the same seed deals the same rounds', () => {
-  for (const lib of [binary, gates, tables, wire, bool, timing, waves, chain, pins]) {
+  for (const lib of [binary, gates, tables, wire, bool, timing, waves, chain, pins, lookup, placing]) {
     const deal = () => { const r = rng(9); return JSON.stringify(lib.makers().map((m) => m(r))); };
     assert.equal(deal(), deal());
   }

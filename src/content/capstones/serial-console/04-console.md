@@ -139,7 +139,7 @@ observe:
   serial: [{ line: tx, baud: 8 }]
   final: [leds]
 payoff: { kind: serial, line: tx, baud: 8, show: terminal }
-skills: ["UART transmitter", "States and transitions"]
+skills: ["UART transmitter", "UART", "States and transitions"]
 debrief: |
   You have a chip with a command line. The protocol you just built, single-letter commands with hex arguments, is how a lot of real hardware gets debugged: bring-up boards, bootloaders and test chips almost always have a UART console on two spare pins, because it needs nothing but a cable and a terminal to talk to.
 

@@ -1,0 +1,109 @@
+---
+title: From Verilog to a chip full of switches
+topic: "FPGA synthesis, place and route, bitstream"
+course: fpga
+unit: 1
+order: 2
+minutes: 15
+art: fpga
+skill: The FPGA build flow
+summary: Follow one small design through Yosys, nextpnr and icepack, down to the single bits that make it work. Then find out what limits its clock.
+next:
+  title: "Practice: Place it yourself"
+  href: /practice/place-it-yourself/
+---
+import BuildWalk from '../../../components/fpga/BuildWalk.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+You press Build, a lot of text scrolls past, and a file comes out. As long as it works you can ignore the text. The day it ends in `Max frequency for clock 'clk': 9.80 MHz (FAIL at 12.00 MHz)`, you have to know which program said that, and what it was doing.
+
+## Four programs in a row
+
+| | reads | works out | writes |
+|---|---|---|---|
+| **Yosys** | your Verilog | which lookup tables and flip-flops it takes | a list of cells and wires |
+| **nextpnr** | that list, and the pin file | where on the chip each cell goes, and which wires join them | a finished layout |
+| **icepack** | the layout | nothing, it only repacks | the bits, as one file |
+| **openFPGALoader** | the bits | nothing | the board, over USB: a flash chip next to the FPGA, or the FPGA itself |
+
+Those are the names for the iCE40. Other chips have their own version of the third one, and for the Gowin chip on the Tang Nano 9K, one of our two boards, it's `gowin_pack`. The jobs stay the same whoever makes the chip.
+
+## Follow a signal all the way
+
+Here's a design with a 4-bit counter, small enough that you can look at every cell. Pick a signal and go through the steps.
+
+<BuildWalk />
+
+There isn't any Verilog left at the end, or any `if` or `+`. There's a grid of switches, and nearly all of them are off.
+
+<Note term="Bitstream">The file with every stored bit of the FPGA in it: all the tables, and all the switches between the wires. It's as big for a blinking light as for a whole computer, because it always describes the whole chip.</Note>
+
+## Placing is the hard part
+
+Yosys has a fairly easy life. nextpnr has to find a spot for each cell, and there are more ways to do that than anyone could ever try. It starts by scattering the cells **at random**, then it moves them again and again so that cells that talk to each other end up close together.
+
+Why does close matter? Because on an FPGA the wires are slow. They aren't plain strips of metal. Every few tiles a signal goes through another switch. We built the blinking light from the next lesson and looked at its slowest path. Out of 13.58 ns, **8.65 ns was wire**.
+
+The random start has a name, the **seed**. With another seed you get another layout, sometimes a slightly faster one. It's a fair thing to try when you're 2% short, and no use at all when you're 40% short.
+
+## The slowest path sets the clock
+
+Between two flip-flops a signal has to leave the first one, get through its tables and wires, and arrive a little before the next clock edge. That's setup time, the same rule as in [Setup and hold](/Chiplore/learn/digital-logic/setup-and-hold/). nextpnr adds this up for every path in the design and prints the worst. This is how such a report reads, with rounded numbers:
+
+```text
+type        ns   total
+clk-to-q   1.4    1.4   the first flip-flop lets go
+routing    3.0    4.4
+logic      1.2    5.6   one lookup table
+routing    2.4    8.0
+setup      0.8    8.8   ready for the next edge
+```
+
+The last total is the shortest clock period that works, and the fastest clock is one over that:
+
+$$
+f_{max} = \frac{1}{T_{min}} = \frac{1}{8.8\ \text{ns}} \approx 114\ \text{MHz}
+$$
+
+A handy way to do it in your head: 1000 divided by nanoseconds gives megahertz.
+
+When that number is too low, you have two ways out. Fewer tables in the path, or a flip-flop in the middle that cuts it in two. The second one costs a clock of delay and nearly always works. You can't fix it by making other paths faster, because only the slowest one counts.
+
+## What has to run again?
+
+A big design can take minutes or hours to build, so it's good to know what a change really touches. Look for the first program whose **input** changed, and start there:
+
+- You changed the Verilog: everything.
+- You moved an LED to another pin: nextpnr and what comes after it. Yosys never saw the pin file.
+- You want another seed: the same.
+- You unplugged the board: often nothing.
+
+That last one depends on the board. The switches in most FPGAs forget everything when the power goes.
+
+<InSilicon>
+
+The iCE40UP5K has nowhere to keep your design except its own configuration memory, and in normal use that's lost at power-off. So each time it wakes up it reads the whole bitstream in again, from a small flash chip next to it on the board. There's also a memory inside it that can be written once and never changed, for products that are finished.[^1] Many FPGAs work like the first case. For a moment after you switch them on, there's no design in there at all.
+
+</InSilicon>
+
+<Quiz
+  skill="The FPGA build flow"
+  question="Your slowest path takes 25 ns. The board's clock is 48 MHz. What now?"
+  options={['Nothing, 25 is less than 48', 'It has to be 20.8 ns or less, so it needs a shorter path or a slower clock', 'Try Yosys again with another seed', 'The LED will be a bit dimmer']}
+  answer={1}
+  right="Right. 1000 / 48 is 20.8 ns between two clock edges, and 25 ns doesn't fit in that. At 40 MHz it would."
+  wrong="Not quite. One of those numbers is a time and the other counts ticks. Turn 48 MHz into nanoseconds first."
+/>
+
+<Quiz
+  skill="The FPGA build flow"
+  question="nextpnr says a pin in your design has no place on the chip. You fix the pin file. Does Yosys have to run again?"
+  options={['No. Yosys never reads the pin file', 'Yes, everything always runs from the top', 'Only if the clock changed']}
+  answer={0}
+  right="Right. The list of cells is the same as before, so you can start at nextpnr."
+  wrong="Not quite. Look at the table again. What does Yosys read?"
+/>
+
+[^1]: Lattice Semiconductor, [iCE40 UltraPlus Family Data Sheet](https://pages.hmc.edu/brake/class/e155/fa23/assets/doc/FPGA-DS-02008-2-0-iCE40-UltraPlus-Family-Data-Sheet.pdf), FPGA-DS-02008, on configuration from an external SPI flash or the internal NVCM.

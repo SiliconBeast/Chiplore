@@ -19,7 +19,7 @@ export const capstones = [
     blurb: 'Make a monitor lock onto your signals: sync pulses, colour bars, a sprite, then the sprite bouncing around the frame.',
     builds: 'A video output that draws colour bars and a bouncing chip sprite on a 32 × 24 screen, timed the same way as a real VGA port.',
     payoff: 'A monitor on the page draws your signals as they come out. Get the porches wrong and you watch the picture tear.',
-    skills: ['Counters', 'Pipelining'],
+    skills: ['Counters', 'Pipelining', 'Video timing'],
     level: 'Intermediate',
     hours: 3,
     board: {
@@ -37,7 +37,7 @@ export const capstones = [
     blurb: 'A UART transmitter, a receiver that survives a sloppy clock, a command parser, and finally a chip you can type to.',
     builds: 'A chip with four registers and eight LEDs that you control by typing commands like W0A5 and R0 into a terminal.',
     payoff: 'A terminal on the page turns your keystrokes into serial bits, runs your design live, and prints whatever your chip sends back.',
-    skills: ['UART transmitter', 'States and transitions'],
+    skills: ['UART transmitter', 'UART', 'States and transitions'],
     level: 'Intermediate',
     hours: 4,
     board: {
@@ -239,7 +239,7 @@ export const capstones = [
     blurb: 'A queue with manners, a bus with two clocks, an alarm, and a CPU that can be stopped mid-program without the program noticing.',
     builds: 'A small microcontroller: your pipelined RISC-V CPU with timer interrupts, and a bus with a timer, a serial port and five LEDs on it.',
     payoff: 'Programs on your chip, one instruction at a time: who is running, what the timer is waiting for, and the letters on their way out.',
-    skills: ['Ready and valid', 'Bus protocols', 'Traps and interrupts'],
+    skills: ['Ready and valid', 'Bus protocols', 'Traps and interrupts', 'Soft CPUs'],
     level: 'Advanced',
     hours: 6,
     board: {

@@ -1,0 +1,108 @@
+---
+// A 4-input lookup table you can fill in: 16 bits on the left, and the four inputs picking one of them.
+import '../explorables/xp.css';
+import { PRESETS } from '../../lib/explorables/lut.js';
+const id = `lut-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp lutlab" data-lutlab>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · One lookup table</p>
+    <p class="caps quiet">16 stored bits, 4 inputs</p>
+  </figcaption>
+  <p class="xp-prompt">Flip the inputs and watch them pick a row. Then click the stored bits to make a gate of your own.</p>
+  <div class="xp-btns">
+    <span class="xp-k">inputs</span>
+    {['a', 'b', 'c', 'd'].map((n) => <button type="button" class="btn sm mono" data-in={n} aria-pressed="false">{`${n} = 0`}</button>)}
+  </div>
+  <div class="xp-btns">
+    <span class="xp-k">store</span>
+    {PRESETS.map((p) => <button type="button" class="btn sm mono" data-preset={p.id}>{p.label}</button>)}
+  </div>
+  <div class="xp-fig"><svg viewBox="0 0 640 448" role="group" aria-label="The table and the path through it" data-svg></svg></div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<style>
+  .lutlab :global(.bit) { cursor: pointer; outline: none; }
+  .lutlab :global(.bit rect) { fill: transparent; stroke: var(--line3); stroke-width: 1.4; }
+  .lutlab :global(.bit.on rect) { fill: var(--accent); stroke: var(--accent); }
+  .lutlab :global(.bit.on text) { fill: var(--on-accent); }
+  .lutlab :global(.bit:hover rect), .lutlab :global(.bit:focus-visible rect) { stroke: var(--text); }
+  .lutlab :global(.bit rect.reach), .lutlab :global(.bit:hover rect.reach), .lutlab :global(.bit:focus-visible rect.reach) { fill: transparent; stroke: none; }
+  .lutlab :global(.bit text) { fill: var(--text2); text-anchor: middle; }
+</style>
+
+<script>
+  import { el, tween, still, MS } from '../../lib/explorables/kit.js';
+  import { INPUTS, PRESETS, fill, init, inputsOf, route, row } from '../../lib/explorables/lut.js';
+
+  const P = 26, Y = (r: number) => 34 + r * P; // middle of row r
+  // The muxes: level 0 (input d) joins pairs of rows, level 3 (input a) joins the two halves.
+  const LX = [178, 292, 406, 520];
+
+  document.querySelectorAll<HTMLElement>('[data-lutlab]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!, say = root.querySelector<HTMLElement>('[data-say]')!;
+    let bits: number[] = fill(PRESETS[0].fn), at: any = { a: 0, b: 0, c: 0, d: 0 }, stop = () => {};
+    const mid = (level: number, k: number) => { const n = 2 ** level; return (Y(k * n) + Y(k * n + n - 1)) / 2; }; // wire k going into mux level `level`
+
+    function draw(what = '') {
+      stop();
+      const focus = (document.activeElement as any)?.dataset?.bit;
+      svg.replaceChildren();
+      const n = row(at), out = bits[n], text = (x: number, y: number, s: string, o = {}) => { el('text', { x, y, ...o }, svg).textContent = s; };
+      text(46, 14, 'abcd', { 'text-anchor': 'middle' });
+      text(110, 14, 'stored', { 'text-anchor': 'middle' });
+      const wire = (d: string, on: boolean) => el('path', { d, fill: 'none', stroke: on ? (out ? 'var(--link)' : 'var(--text2)') : 'var(--line2)', 'stroke-width': on ? 2.4 : 1.2 }, svg);
+      // Everything the inputs didn't pick first, so the lit path lies on top.
+      const later: (() => void)[] = [];
+      for (let level = 0; level < 4; level++) {
+        const count = 16 >> level;
+        for (let k = 0; k < count; k++) {
+          const y = mid(level, k), up = k % 2 === 0, m = mid(level + 1, k >> 1), x0 = level ? LX[level - 1] + 22 : 124, on = n >> level === k;
+          const into = level ? m + (up ? -1 : 1) * Math.min(12, Math.abs(y - m)) : y, bend = LX[level] - 14;
+          const d = `M${x0} ${y}H${bend}V${into}H${LX[level]}`;
+          if (on) later.push(() => wire(d, true)); else wire(d, false);
+          if (up) {
+            const h = level ? 22 : 19;
+            el('path', { d: `M${LX[level]} ${m - h}l22 7v${2 * h - 14}l-22 7z`, fill: 'var(--bg)', stroke: n >> (level + 1) === k >> 1 ? 'var(--text2)' : 'var(--line3)', 'stroke-width': 1.4 }, svg);
+            const side = (n >> level) & 1, my = n >> (level + 1) === k >> 1;
+            if (my) later.push(() => wire(`M${LX[level]} ${level ? m + (side ? 1 : -1) * 12 : y + side * P}L${LX[level] + 22} ${m}`, true));
+          }
+        }
+        const v = 'dcba'[level];
+        text(LX[level] + 11, 444, `${v} = ${at[v]}`, { 'text-anchor': 'middle', class: at[v] ? 'good' : 'lbl' });
+      }
+      later.push(() => wire(`M${LX[3] + 22} ${mid(4, 0)}H586`, true));
+      later.forEach((f) => f());
+      el('text', { x: 594, y: mid(4, 0) + 8, style: `font-family: var(--dots); font-weight: 900; font-size: 24px; fill: ${out ? 'var(--link)' : 'var(--text2)'}` }, svg).textContent = String(out);
+
+      bits.forEach((v, r) => {
+        const i = inputsOf(r), g = el('g', { class: `bit${v ? ' on' : ''}`, 'data-bit': r, role: 'button', tabindex: 0, 'aria-pressed': !!v, 'aria-label': `Row ${INPUTS.map((k) => i[k as 'a']).join('')} stores ${v}` }, svg);
+        text(46, Y(r) + 4, INPUTS.map((k) => i[k as 'a']).join(''), { 'text-anchor': 'middle', class: r === n ? 'good' : '' });
+        el('rect', { x: 84, y: Y(r) - P / 2, width: 52, height: P, class: 'reach' }, g); // big enough for a thumb
+        el('rect', { x: 96, y: Y(r) - 9, width: 28, height: 18, rx: 2 }, g);
+        el('text', { x: 110, y: Y(r) + 4 }, g).textContent = String(v);
+        const flip = () => { bits = bits.map((b, k) => (k === r ? b ^ 1 : b)); draw(r === n ? 'bit' : 'other'); };
+        g.addEventListener('click', flip);
+        g.addEventListener('keydown', (e: any) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+      });
+      if (focus !== undefined) svg.querySelector<SVGElement>(`[data-bit="${focus}"]`)?.focus();
+
+      if (what && what !== 'other' && !still()) {
+        const pts = [[124, Y(n)]];
+        for (let l = 0; l < 4; l++) { const m = mid(l + 1, n >> (l + 1)); pts.push([LX[l] - 14, pts.at(-1)![1]], [LX[l] - 14, l ? m + ((n >> l) & 1 ? 12 : -12) : Y(n)], [LX[l], l ? m + ((n >> l) & 1 ? 12 : -12) : Y(n)], [LX[l] + 22, m]); }
+        const p = el('path', { d: pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('') + `H586`, fill: 'none', stroke: 'none' }, svg) as SVGPathElement, len = p.getTotalLength();
+        const dot = el('circle', { r: 5, style: `fill: ${out ? 'var(--link)' : 'var(--text)'}` }, svg);
+        stop = tween(MS.slow, (k: number) => { const q = p.getPointAtLength(len * k); dot.setAttribute('cx', String(q.x)); dot.setAttribute('cy', String(q.y)); }, () => dot.remove());
+      }
+      root.querySelectorAll<HTMLButtonElement>('[data-in]').forEach((b) => { const k = b.dataset.in!; b.textContent = `${k} = ${at[k]}`; b.setAttribute('aria-pressed', String(!!at[k])); });
+      const code = init(bits), known = PRESETS.find((p) => init(fill(p.fn)) === code), abcd = INPUTS.map((k) => at[k]).join(''), ones = bits.filter(Boolean).length;
+      const [half] = route(n);
+      say.className = `xp-say ${out ? 'good' : ''}`;
+      say.innerHTML = `<b>abcd = ${abcd} picks row ${n}, and row ${n} holds ${out}.</b> ${what === 'other' ? 'You changed a row that isn\'t picked, so the output stayed as it was. ' : `First d chooses inside every pair, then c, then b, and a chooses between rows 0 to 7 and rows 8 to 15. ${half[0] ? 'Here it\'s the lower half. ' : 'Here it\'s the upper half. '}`}${known ? `These 16 bits are <code>${known.label}</code>.` : ones === 0 || ones === 16 ? `Every row is the same, so the inputs make no difference.` : `That's none of the four above, and it works just as well.`} In Yosys output they'd be written <code>${code}</code>.`;
+    }
+    root.querySelectorAll<HTMLButtonElement>('[data-in]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.in!; at = { ...at, [k]: at[k] ^ 1 }; draw('in'); }));
+    root.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((b) => b.addEventListener('click', () => { bits = fill(PRESETS.find((p) => p.id === b.dataset.preset)!.fn); draw('bit'); }));
+    draw();
+  });
+</script>

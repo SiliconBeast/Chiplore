@@ -1,0 +1,31 @@
+/* The chip map. Green is your logic, blue is memory, amber is the path that sets the clock. */
+.die { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(230px, 1fr); gap: 20px 32px; margin-top: 16px; align-items: start; }
+.die[data-chip="gowin"] { grid-template-columns: minmax(0, 1fr); }
+.die-map svg { width: 100%; height: auto; touch-action: manipulation; }
+.die-map svg:focus-visible { outline-offset: 4px; }
+.die .tile { fill: transparent; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.die .slot { fill: var(--line2); }
+.die .strip { fill: none; stroke: var(--line3); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.die .cell { fill: var(--accent); }
+.die .cell.theirs { fill: var(--text3); }
+.die .block { fill: var(--blue); }
+.die .pin { fill: var(--text); }
+.die .net { fill: none; stroke: var(--link); stroke-width: 1.4; stroke-opacity: .75; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.die .slow { fill: none; stroke: var(--amber); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.die .slowdot { fill: var(--amber); }
+.die .cursor { fill: none; stroke: var(--text); stroke-width: 1.8; vector-effect: non-scaling-stroke; pointer-events: none; }
+.die .hit { fill: transparent; cursor: crosshair; }
+.die-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.die-btns [aria-pressed="true"] { border-color: var(--accent); }
+.die p.die-at { margin-top: 18px; min-height: 1.5em; }
+.die-cells { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 13px; }
+.die-cells:empty { display: none; }
+.die-cells li { display: grid; grid-template-columns: 34px 14px 28px minmax(0, 1fr); gap: 6px; align-items: center; min-height: 27px; border-bottom: 1px solid var(--line); color: var(--text2); }
+.die-cells li span { color: var(--line3); }
+.die-cells li span.on { color: var(--link); }
+.die-cells li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--text); }
+.die-cells li.free b { color: var(--text3); }
+.die p.die-note { margin-top: 12px; font-size: 15px; line-height: 1.55; min-height: 3.1em; }
+.die p.die-key { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text2); }
+.die-key span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 2px; background: var(--c); }
+@media (max-width: 760px) { .die { grid-template-columns: minmax(0, 1fr); } }

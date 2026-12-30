@@ -24,7 +24,7 @@ import Drill from '../../components/drills/Drill.astro';
   .cell { padding: 0; }
   .cell button { display: block; width: 76px; height: 38px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
   .cell button:empty::after { content: ''; display: block; width: 18px; height: 1px; margin: 12px auto 0; background: var(--text3); }
-  .cell button:hover { background: var(--panel); }
+  .cell button:hover { background: var(--raised); }
   .cell button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
   :global(.dr-table) tr.bad .cell button { color: var(--red); }
   :global([data-state="right"]) .cell button { pointer-events: none; }

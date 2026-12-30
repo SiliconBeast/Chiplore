@@ -67,6 +67,16 @@ Licences below were checked when the entry was added. If you rely on adapting so
 | [WUSTL CSE 464 metastability notes](https://classes.engineering.wustl.edu/cse464/images/6/60/Metastability.pdf) | Free to read | Worked MTBF numbers |
 | [Resets and Reset Domain Crossings in ASIC and FPGA designs (Berkeley SSL)](https://research.ssl.berkeley.edu/~teq/research/Resets%20and%20Reset%20Domain%20Crossings%20in%20ASIC%20and%20FPGA%20designs.pdf) | Free to read | RDC |
 
+## FPGAs
+
+| Source | Licence | Used for |
+| --- | --- | --- |
+| [iCE40 UltraPlus Family Data Sheet](https://pages.hmc.edu/brake/class/e155/fa23/assets/doc/FPGA-DS-02008-2-0-iCE40-UltraPlus-Family-Data-Sheet.pdf) (Lattice FPGA-DS-02008) | Copyrighted, facts only | Cells, memory and multiplier blocks, global wires, configuration |
+| [Project IceStorm: logic tile documentation](https://prjicestorm.readthedocs.io/en/latest/logic_tile.html) | Free to read | Where each stored bit of a cell sits |
+| [Ken Shirriff, Reverse-engineering the first FPGA chip](https://www.righto.com/2020/09/reverse-engineering-first-fpga-chip.html) | Free to read, link only | The XC2064 |
+| [AMD Versal Premium VP1902](https://www.amd.com/en/products/adaptive-socs-and-fpgas/versal/premium-series/vp1902.html) | Copyrighted, facts only | The size of a very large FPGA |
+| [AMD UG1192, Clocking RTL Best Practices](https://docs.amd.com/r/en-US/conversion-methodology/Clocking-RTL-Best-Practices) | Copyrighted, facts only | Clock enables instead of gated clocks |
+
 ## Verification and formal
 
 | Source | Licence | Use it for |
