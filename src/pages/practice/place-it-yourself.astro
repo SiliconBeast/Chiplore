@@ -1,0 +1,149 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+---
+<Drill id="place-it-yourself" wide>
+  <div class="dr-fig pl" data-place hidden>
+    <svg viewBox="-1 -1 354 222" role="group" aria-label="A piece of the chip, 8 tiles wide and 5 tall" data-svg></svg>
+    <p class="quiet how">Drag a cell, or tap it and then tap a tile. The arrow keys work too. Hatched tiles are full, and the shaded column is memory.</p>
+    <p class="note" data-note aria-live="polite"></p>
+  </div>
+  <div class="rep" data-report hidden tabindex="0" role="group" aria-label="Timing report"><table class="dr-table"><thead><tr><th>type</th><th>ns</th><th>total</th><th class="l">where</th></tr></thead><tbody data-rows></tbody></table></div>
+  <div data-choices hidden></div>
+  <label class="dr-num" data-number hidden><input data-answer inputmode="decimal" autocomplete="off" /><span>MHz</span></label>
+</Drill>
+
+<style is:global>
+  .pl svg { max-width: 600px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .dr-fig.pl text { font-size: 10px; fill: var(--text); text-anchor: middle; pointer-events: none; }
+  .pl .tile { fill: transparent; stroke: var(--line); }
+  .pl .tile.ram { fill: var(--raised); }
+  .pl .hatch { stroke: var(--line3); stroke-width: 1; pointer-events: none; }
+  .pl .wire { fill: none; stroke: var(--text3); stroke-width: 1.6; stroke-linejoin: round; pointer-events: none; }
+  .pl .wire.good { stroke: var(--accent); }
+  .pl .wire.bad { stroke: var(--red); }
+  .pl .cell { outline: none; }
+  .pl .cell rect { fill: var(--bg); stroke: var(--text2); stroke-width: 1.4; }
+  .pl .cell.ff rect { stroke: var(--amber); }
+  .pl .cell.move { cursor: grab; touch-action: none; }
+  .pl .cell.fixed rect { stroke-dasharray: 3 2.5; }
+  .pl .cell.on rect { stroke: var(--text); stroke-width: 2.4; }
+  .pl .cell:focus-visible rect { stroke: var(--link); stroke-width: 2.6; }
+  [data-state="right"] .pl .cell { pointer-events: none; }
+  .pl .how { margin: 14px 0 0; font-size: 14px; }
+  .pl .note { margin: 6px 0 0; min-height: 1.6em; font-size: 15px; color: var(--amber); }
+  .rep { margin-top: 28px; overflow-x: auto; }
+  .rep td:nth-child(2), .rep td:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+  .rep td:first-child, .rep th:first-child { padding-left: 0; text-align: left; }
+  .rep td:last-child, .rep th.l { text-align: left; }
+  .rep td { white-space: nowrap; }
+  @media (max-width: 640px) { .dr-fig.pl text { font-size: 13px; } .rep .dr-table { font-size: 13px; } }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { choices } from '../../scripts/drill-choices.js';
+  import { makers, check, refuse, W, H } from '../../lib/drills/placing.js';
+
+  const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const svg = $<SVGSVGElement>('[data-svg]'), note = $('[data-note]'), answer = $<HTMLInputElement>('[data-answer]');
+  const T = 44, KINDS = { ff: 'flip-flop', lut: 'lookup table', ram: 'memory block' } as Record<string, string>;
+  let q: any, at: Record<string, [number, number]> = {}, held: string | null = null, verdict: any = null, list: ReturnType<typeof choices>;
+  const board = () => q.kind === 'place' || q.kind === 'memory';
+
+  /** A wire leaves from the middle of one cell and turns once. The two paths sit a little apart so they never hide each other. */
+  function wire(a: number[], b: number[], shift: number) {
+    const [x1, y1, x2, y2] = [a[0] * T + T / 2, a[1] * T + T / 2 + shift, b[0] * T + T / 2, b[1] * T + T / 2 + shift];
+    return `M${x1} ${y1}H${x2}V${y2}`;
+  }
+  function draw() {
+    const full = (x: number, y: number) => q.full.some((f: number[]) => f[0] === x && f[1] === y), out: string[] = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      out.push(`<rect class="tile ${x === q.ram ? 'ram' : ''}" data-x="${x}" data-y="${y}" x="${x * T}" y="${y * T}" width="${T}" height="${T}"/>`);
+      if (full(x, y)) out.push(`<path class="hatch" d="M${x * T + 6} ${y * T + 22}l16 -16M${x * T + 6} ${y * T + 38}l32 -32M${x * T + 22} ${y * T + 38}l16 -16"/>`);
+    }
+    q.paths.forEach((p: string[], i: number) => {
+      const late = verdict ? (verdict[i].ns > q.period + 1e-6 ? 'bad' : 'good') : '';
+      for (let k = 1; k < p.length; k++) out.push(`<path class="wire ${late}" d="${wire(at[p[k - 1]], at[p[k]], i ? 3 : -3)}"/>`);
+    });
+    for (const [id, c] of Object.entries<any>(q.cells)) {
+      const [x, y] = at[id], where = `column ${x + 1}, row ${y + 1}`;
+      out.push(`<g class="cell ${c.kind} ${c.fixed ? 'fixed' : 'move'} ${held === id ? 'on' : ''}" data-cell="${id}" ${c.fixed ? 'role="img"' : `role="button" tabindex="0" aria-pressed="${held === id}"`} aria-label="${id}, ${KINDS[c.kind]}, ${where}${c.fixed ? ', fixed' : ''}"><rect x="${x * T + 4}" y="${y * T + 9}" width="${T - 8}" height="${T - 18}" rx="${c.kind === 'lut' ? 13 : 2}"/><text x="${x * T + T / 2}" y="${y * T + T / 2 + 4}">${id}</text></g>`);
+    }
+    const back = document.activeElement?.getAttribute?.('data-cell');
+    svg.innerHTML = out.join('');
+    if (back) svg.querySelector<SVGGElement>(`[data-cell="${back}"]`)?.focus({ preventScroll: true });
+  }
+  const done = () => document.querySelector<HTMLElement>('[data-drill]')!.dataset.state === 'right';
+  function move(id: string, to: [number, number]) {
+    if (done()) return false;
+    const no = refuse(q, id, to, at);
+    note.textContent = no ?? '';
+    if (no) return false;
+    at[id] = to; verdict = null; draw(); drill.touched();
+    return true;
+  }
+  const tileAt = (e: PointerEvent): [number, number] | null => {
+    const b = svg.getBoundingClientRect(), k = 354 / b.width, x = Math.floor(((e.clientX - b.left) * k - 1) / T), y = Math.floor(((e.clientY - b.top) * k - 1) / T);
+    return x >= 0 && y >= 0 && x < W && y < H ? [x, y] : null;
+  };
+  let from: { id: string; x: number; y: number; was: boolean } | null = null;
+  svg.addEventListener('pointerdown', (e) => {
+    const id = (e.target as Element).closest<SVGGElement>('.cell.move')?.dataset.cell;
+    if (!id || done()) return;
+    from = { id, x: e.clientX, y: e.clientY, was: held === id };
+    held = id;
+    // Mark it without drawing again: a finger's touch goes to the element it landed on, so that has to stay.
+    svg.querySelectorAll<SVGGElement>('.cell.move').forEach((g) => { const on = g.dataset.cell === id; g.classList.toggle('on', on); g.setAttribute('aria-pressed', String(on)); if (on) g.focus({ preventScroll: true }); });
+    e.preventDefault();
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!from) return;
+    const { id, x, y, was } = from, spot = tileAt(e);
+    from = null;
+    if (Math.hypot(e.clientX - x, e.clientY - y) < 6) { if (was) { held = null; draw(); } return; }
+    held = null;
+    if (!spot || (spot[0] === at[id][0] && spot[1] === at[id][1]) || !move(id, spot)) draw();
+  });
+  // A finger on a cell drags the cell. Anywhere else on the chip it scrolls the page.
+  svg.addEventListener('touchstart', (e) => { if ((e.target as Element).closest('.cell.move') && e.cancelable) e.preventDefault(); }, { passive: false });
+  window.addEventListener('pointercancel', () => { from = null; });
+  svg.addEventListener('click', (e) => {
+    const t = (e.target as Element).closest<SVGRectElement>('.tile');
+    if (!t || !held) return;
+    if (move(held, [Number(t.dataset.x), Number(t.dataset.y)])) { held = null; draw(); }
+  });
+  svg.addEventListener('keydown', (e) => {
+    const id = (e.target as Element).closest<SVGGElement>('.cell.move')?.dataset.cell, d = ({ ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] } as Record<string, number[]>)[e.key];
+    if (!id || done()) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); held = held === id ? null : id; draw(); }
+    if (!d) return;
+    e.preventDefault();
+    // Hop over anything in the way.
+    let [x, y] = at[id], why = '';
+    for (;;) {
+      x += d[0]; y += d[1];
+      if (x < 0 || y < 0 || x >= W || y >= H) { note.textContent = why || 'That\'s the edge of the chip.'; return; }
+      why = refuse(q, id, [x, y], at) ?? '';
+      if (!why) { move(id, [x, y]); return; }
+    }
+  });
+
+  const drill = mountDrill({
+    makers, check,
+    show(round: any) {
+      q = round; held = verdict = null; note.textContent = ''; answer.value = '';
+      $<HTMLElement>('[data-place]').hidden = !board();
+      $<HTMLElement>('[data-report]').hidden = $<HTMLElement>('[data-number]').hidden = q.kind !== 'report';
+      $<HTMLElement>('[data-choices]').hidden = q.kind !== 'rerun';
+      if (board()) { at = { ...q.start }; draw(); }
+      if (q.kind === 'rerun') list = choices($('[data-choices]'), q.options, () => drill.touched(), 'Tools');
+      if (q.kind === 'report') $('[data-rows]').innerHTML = q.rows.map((r: any) => `<tr><td>${r.type}</td><td>${r.ns.toFixed(2)}</td><td>${r.total.toFixed(2)}</td><td>${r.text}</td></tr>`).join('');
+    },
+    read: () => (board() ? at : q.kind === 'rerun' ? list.picked() : answer.value.trim() ? Number(answer.value.replace(',', '.')) : NaN),
+    mark(_q: any, res: any) {
+      if (board()) { verdict = res.paths; held = null; note.textContent = ''; draw(); }
+      if (q.kind === 'rerun' && !res.blank) list.mark(list.picked(), res.ok);
+    },
+  });
+  answer.addEventListener('input', () => drill.touched());
+</script>

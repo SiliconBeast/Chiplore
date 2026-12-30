@@ -1,0 +1,86 @@
+---
+import Drill from '../../components/drills/Drill.astro';
+---
+<Drill id="sixteen-bits" wide>
+  <div class="sb">
+    <div data-bits hidden>
+      <p class="caps">abcd, and the bit stored for it</p>
+      <div class="grid" data-grid role="group" aria-label="The sixteen bits of the lookup table">
+        {[...Array(16).keys()].map((n) => (
+          <button type="button" data-row={n}><span class="in">{n.toString(2).padStart(4, '0')}</span><span class="bit" data-bit></span></button>
+        ))}
+      </div>
+    </div>
+    <pre class="src" data-code tabindex="0" aria-label="The design" hidden></pre>
+    <div data-choices hidden></div>
+    <label class="dr-num" data-number hidden><span data-unit>tables</span><input data-answer inputmode="numeric" autocomplete="off" /></label>
+  </div>
+</Drill>
+
+<style>
+  .sb { margin-top: 28px; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 520px; margin-top: 10px; border-top: 1px solid var(--line2); }
+  .grid button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 0 16px 0 2px; border: 0; border-bottom: 1px solid var(--line); background: none; font-family: var(--mono); cursor: pointer; }
+  .grid button:not(:nth-child(4n + 1)) { padding-left: 16px; border-left: 1px solid var(--line); }
+  .grid .in { font-size: 14px; color: var(--blue); }
+  .grid .bit { font-size: 20px; color: var(--text3); }
+  .grid button[aria-pressed="true"] .bit { color: var(--link); font-weight: 600; }
+  .grid button:hover:not(:disabled) { background: var(--raised); }
+  .grid button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+  .grid button.bad .bit { color: var(--red); }
+  .grid button:disabled { cursor: default; }
+  :global([data-state="right"]) .grid button { pointer-events: none; }
+  .src { margin: 0; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: 15px; line-height: 1.6; color: var(--text2); white-space: pre; overflow-x: auto; }
+  @media (max-width: 480px) {
+    .grid button, .grid button:not(:nth-child(4n + 1)) { flex-direction: column; justify-content: center; gap: 0; min-height: 58px; padding: 4px; }
+    .src { font-size: 13px; }
+  }
+</style>
+
+<script>
+  import { mountDrill } from '../../scripts/drill.js';
+  import { choices } from '../../scripts/drill-choices.js';
+  import { makers, check } from '../../lib/drills/lookup.js';
+
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const cells = [...document.querySelectorAll<HTMLButtonElement>('[data-row]')], answer = $<HTMLInputElement>('[data-answer]');
+  let bits: number[] = [], now: any, list: ReturnType<typeof choices>;
+
+  function draw(bad: number[] = []) {
+    cells.forEach((c, n) => {
+      c.querySelector('[data-bit]')!.textContent = String(bits[n]);
+      c.setAttribute('aria-pressed', String(!!bits[n]));
+      c.setAttribute('aria-label', `Row ${n.toString(2).padStart(4, '0')} stores ${bits[n]}`);
+      c.classList.toggle('bad', bad.includes(n));
+      c.disabled = now.kind !== 'fill';
+    });
+  }
+  const drill = mountDrill({
+    makers, check,
+    show(q: any) {
+      now = q;
+      const table = q.kind === 'fill' || q.kind === 'read';
+      $('[data-bits]').hidden = !table;
+      $('[data-code]').hidden = $('[data-number]').hidden = table;
+      $('[data-choices]').hidden = q.kind !== 'read';
+      if (table) { bits = q.kind === 'read' ? [...q.bits] : Array(16).fill(0); draw(); }
+      else { $('[data-code]').textContent = q.code; answer.value = ''; $('[data-unit]').textContent = q.kind === 'count' ? 'lookup tables' : 'logic cells'; }
+      if (q.kind === 'read') list = choices($('[data-choices]'), q.options, () => drill.touched(), 'Expressions');
+    },
+    read: () => (now.kind === 'fill' ? bits : now.kind === 'read' ? list.picked() : answer.value.trim() ? Number(answer.value) : NaN),
+    mark(q: any, res: any) {
+      if (q.kind === 'fill') draw(res.bad);
+      if (q.kind === 'read' && !res.blank) list.mark(list.picked(), res.ok);
+    },
+  });
+  cells.forEach((c, n) => {
+    c.addEventListener('click', () => { if (document.querySelector<HTMLElement>('[data-drill]')!.dataset.state === 'right') return; bits[n] ^= 1; draw(); drill.touched(); });
+    c.addEventListener('keydown', (e) => {
+      const step = ({ ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 } as Record<string, number>)[e.key];
+      if (!step) return;
+      e.preventDefault();
+      cells[n + step]?.focus();
+    });
+  });
+  answer.addEventListener('input', () => drill.touched());
+</script>

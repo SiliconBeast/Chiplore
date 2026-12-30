@@ -51,6 +51,7 @@ difficulty: easy                   # warmup | easy | medium | hard
 tags: [interview, counter]         # 'interview' puts it in the interview filter
 top: dec_count                     # module name the learner must keep
 clock: clk                         # omit for combinational problems
+oneClock: true                     # optional: refuse a design with a flip-flop on any other clock
 summary: One line for the list.
 ports:                             # the table on the page, and what the judge checks
   - { name: clk, dir: in, about: "Clock" }
@@ -109,9 +110,11 @@ PROBLEM=decade-counter node --test tests/judge/problems.test.js
 
 ### Two clocks, or both edges
 
-The judge drives one clock (`clock:`, 10 ns) and compares outputs once per cycle of it. There are two ways to go beyond that.
+The judge drives one clock (`clock:`, 10 ns) and compares outputs once per cycle of it. There are three ways to change that.
 
 **A second clock.** Give the other clock input `{ clock: 14 }` in **every** phase. It runs on its own time, and an edge that would land on a judged-clock edge moves half a nanosecond later, so results never depend on which came first. Judge on the clock that the inputs belong to, use a slower, a faster and a nearly equal ratio, and spell out every register in the statement, because the compare is exact. `cdc/async-fifo.md` is the one to copy.
+
+**One clock and no other.** `oneClock: true` looks at the flip-flops in the learner's netlist before anything runs. If one is clocked by anything but the clock port, the result is `clock-error` and the message names the signal and the line. Say so in the statement. See `sequential/kitchen-timer.md`.
 
 **No judged clock.** Leave `clock:` out and drive the clock as an ordinary input: `clk: { seq: [0, 1] }`. Each "cycle" is then one step, and outputs are compared on every step, so half periods and glitches show. Make each phase a whole number of clock periods (every `seq` restarts per phase), and never change another input on the step where an edge that samples it happens. See `sequential/divide-by-three.md` and `cdc/clock-switch.md`.
 

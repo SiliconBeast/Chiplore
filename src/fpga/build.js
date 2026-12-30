@@ -12,6 +12,7 @@
 import { elaborate, runYosys } from '../sim/index.js';
 import { makeWrapper, autoMap } from './wrap.js';
 import { runBoardTool } from './engines.js';
+import { readPlacement, summary } from './floorplan.js';
 
 export const STAGES = [
   { id: 'check', label: 'Check', tool: 'Yosys' },
@@ -67,7 +68,7 @@ export function readReport(log, board) {
  * @param {(ev: object) => void} [o.onStage]  { stage, state: 'run'|'done'|'fail', detail?, progress? }
  */
 export async function buildForBoard({ files, top, board, map, clockMode = 'board', onStage = () => {} }) {
-  const result = { ok: false, board, stages: {}, warnings: [], errors: [], logs: {}, files: {}, bitstream: null, report: null, ports: [] };
+  const result = { ok: false, board, stages: {}, warnings: [], errors: [], logs: {}, files: {}, bitstream: null, report: null, placement: null, ports: [] };
   const stage = (id, state, extra = {}) => { result.stages[id] = { state, ...extra }; onStage({ stage: id, state, ...extra }); };
   const fail = (id, message, log) => { result.errors.push(message); if (log) result.logs[id] = log; stage(id, 'fail', { detail: message }); return result; };
 
@@ -111,11 +112,11 @@ export async function buildForBoard({ files, top, board, map, clockMode = 'board
   let pnr;
   if (board.family === 'ice40') {
     pnr = await runBoardTool('ice40', 'nextpnr-ice40',
-      [...board.pnr, '--json', 'chiplore.json', '--pcf', wrap.constraints, '--asc', 'chiplore.asc', '--freq', mhz, '--timing-allow-fail', '--seed', '1'],
+      [...board.pnr, '--json', 'chiplore.json', '--pcf', wrap.constraints, '--asc', 'chiplore.asc', '--write', 'chiplore.pnr.json', '--report', 'chiplore.report.json', '--freq', mhz, '--timing-allow-fail', '--seed', '1'],
       { 'chiplore.json': y.files['chiplore.json'], [wrap.constraints]: wrap.files[wrap.constraints] }, { onProgress });
   } else {
     pnr = await runBoardTool('gowin', 'nextpnr-himbaechel-gowin',
-      [...board.pnr, '--json', 'chiplore.json', '--write', 'chiplore.pnr.json', '--vopt', `cst=${wrap.constraints}`, '--freq', mhz, '--timing-allow-fail', '--seed', '1'],
+      [...board.pnr, '--json', 'chiplore.json', '--write', 'chiplore.pnr.json', '--report', 'chiplore.report.json', '--vopt', `cst=${wrap.constraints}`, '--freq', mhz, '--timing-allow-fail', '--seed', '1'],
       { 'chiplore.json': y.files['chiplore.json'], [wrap.constraints]: wrap.files[wrap.constraints] }, { onProgress });
   }
   result.logs.pnr = pnr.log;
@@ -126,9 +127,13 @@ export async function buildForBoard({ files, top, board, map, clockMode = 'board
   }
   const report = readReport(pnr.log, board);
   result.report = report;
-  const lutText = report.lut ? `${report.lut.used.toLocaleString('en')} of ${report.lut.total.toLocaleString('en')} logic cells` : 'placed';
   const fText = report.fmax ? `, fast enough for ${Math.floor(report.fmax)} MHz` : '';
   if (!report.timingOk) result.warnings.push(`The longest path through your logic is too slow for ${mhz} MHz (it manages ${report.fmax?.toFixed(1)} MHz). It may still work on a slow clock, but expect glitches at full speed. The timing course explains why.`);
+  // Where everything went, for the map on the page. A design can be built without it, so it never stops a build.
+  try { result.placement = readPlacement(pnr.files['chiplore.pnr.json'], pnr.files['chiplore.report.json'], board.family); } catch (e) { console.warn('No map for this build:', e); }
+  // The map leaves out the cells nextpnr adds to make a constant 0 and 1, so count the same way here.
+  const cellsUsed = result.placement ? summary(result.placement) : report.lut;
+  const lutText = cellsUsed ? `${cellsUsed.used.toLocaleString('en')} of ${cellsUsed.total.toLocaleString('en')} logic cells` : 'placed';
   stage('pnr', 'done', { detail: `${lutText}${fText}.` });
 
   // 4. Pack: turn the placed-and-routed design into the bits the FPGA loads.

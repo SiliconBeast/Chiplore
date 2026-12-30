@@ -1,0 +1,74 @@
+---
+// The same copy done two ways: with a clock made out of a flip-flop, which arrives late, and with an enable.
+import '../explorables/xp.css';
+const id = `lc-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp" data-lateclock>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · The clock that arrives late</p>
+    <p class="caps quiet">one edge, in nanoseconds</p>
+  </figcaption>
+  <p class="xp-prompt">A counter goes from 7 to 8 on this clock edge, and the copy should get the 7. Drag the home-made clock later and read what it gets. Then switch to the enable and try again.</p>
+  <div class="xp-btns"><div class="xp-seg" role="group" aria-label="How the copy is clocked">
+    <button type="button" data-way="clock" aria-pressed="true">Clock made from logic</button>
+    <button type="button" data-way="enable" aria-pressed="false">Clock enable</button>
+  </div></div>
+  <div class="xp-fig"><svg viewBox="0 0 640 318" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <div class="xp-ctrls"><div class="xp-ctrl"><label for={`${id}-r`} data-label>slow arrives</label><input id={`${id}-r`} type="range" min="0.2" max="7" step="0.05" value="3.4" data-late /><output data-out></output></div></div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<script>
+  import { dragToRange, el } from '../../lib/explorables/kit.js';
+  import { ARRIVE, FROM, TO, capture } from '../../lib/explorables/lateclock.js';
+
+  const X = (t: number) => 150 + ((t + 1.4) / 8.9) * 480; // -1.4 to 7.5 ns
+  const ROW = (i: number) => 34 + i * 38;
+  document.querySelectorAll<HTMLElement>('[data-lateclock]').forEach((root) => {
+    const svg = root.querySelector<SVGSVGElement>('[data-svg]')!, range = root.querySelector<HTMLInputElement>('[data-late]')!, say = root.querySelector<HTMLElement>('[data-say]')!;
+    let way = 'clock';
+    const still = el('g', {}, svg), handle = el('g', { class: 'handle' }, svg);
+    el('rect', { class: 'hit', width: 40, height: 40 }, handle); el('circle', { class: 'knob', r: 6 }, handle);
+    dragToRange(svg, handle, range, (x: number) => ((x - 150) / 480) * 8.9 - 1.4);
+
+    function draw() {
+      const late = +range.value, own = way === 'clock', t = own ? late : 0, got = capture(t);
+      still.replaceChildren();
+      const text = (x: number, y: number, s: string, o = {}) => { el('text', { x, y, ...o }, still).textContent = s; };
+      const wave = (row: number, at: number, from: number, to: number, stroke: string) => { const y = (v: number) => ROW(row) + (v ? -11 : 11); el('path', { d: `M${X(-1.4)} ${y(from)}H${X(at)}V${y(to)}H${X(7.5)}`, fill: 'none', stroke, 'stroke-width': 2, 'stroke-linejoin': 'round' }, still); };
+      const name = (row: number, s: string, o = {}) => text(134, ROW(row) + 4, s, { 'text-anchor': 'end', class: 'lbl', ...o });
+      // When the copy looks
+      el('path', { d: `M${X(t)} 14V${ROW(5) + 22}`, class: 'edge' }, still);
+      text(X(t), 10, 'the copy looks', { 'text-anchor': t > 6 ? 'end' : t < 0.4 ? 'start' : 'middle', class: 'warn' });
+      name(0, 'clk'); wave(0, 0, 0, 1, 'var(--text2)');
+      name(1, own ? 'slow' : 'tick'); wave(1, late, own ? 0 : 1, own ? 1 : 0, own ? 'var(--amber)' : 'var(--blue)');
+      for (const [k, bit] of [3, 2, 1, 0].entries()) {
+        const row = 2 + k, at = ARRIVE[bit], v = got.bits[bit];
+        name(row, `n[${bit}]`); wave(row, at, (FROM >> bit) & 1, (TO >> bit) & 1, 'var(--blue)');
+        const seen = v === 'x' ? 'warn' : v === ((FROM >> bit) & 1) ? 'good' : 'bad', y = ROW(row) + (v === 'x' ? 0 : v ? -11 : 11);
+        el('circle', { cx: X(t), cy: y, r: 4.5, class: seen, style: 'fill: var(--bg); stroke-width: 2' }, still);
+      }
+      for (let k = -1; k <= 7; k++) text(X(k), ROW(6) + 10, k === 7 ? '7 ns' : String(k), { 'text-anchor': 'middle' });
+      name(7, 'copy');
+      el('path', { d: `M150 ${ROW(6) + 20}H630`, stroke: 'var(--line)' }, still);
+      const shown = got.bits.map((b) => (b === 'x' ? '?' : b)).reverse().join(''), good = got.kind === 'right';
+      el('text', { x: 152, y: ROW(7) + 10, style: `font-family: var(--dots); font-weight: 900; font-size: 24px; fill: ${good ? 'var(--link)' : got.kind === 'caught' ? 'var(--amber)' : 'var(--red)'}` }, still).textContent = `${shown} = ${got.value ?? '?'}`;
+      const hy = ROW(1);
+      handle.querySelector('.hit')!.setAttribute('x', String(X(late) - 20)); handle.querySelector('.hit')!.setAttribute('y', String(hy - 20));
+      handle.querySelector('.knob')!.setAttribute('cx', String(X(late))); handle.querySelector('.knob')!.setAttribute('cy', String(hy));
+
+      root.querySelector('[data-label]')!.textContent = own ? 'slow arrives' : 'tick changes';
+      root.querySelector('[data-out]')!.textContent = `${late.toFixed(2)} ns`;
+      say.className = `xp-say ${good ? 'good' : got.kind === 'caught' ? 'warn' : 'bad'}`;
+      const news = got.bits.filter((b, i) => b !== ((FROM >> i) & 1)).length;
+      say.innerHTML = !own ? `<b>It gets the 7, wherever you put tick.</b> The copy is on clk like everything else, so it looks at time 0, before anything has moved. tick only has to be steady by the next clk edge, and at 12 MHz that is 83 ns away.`
+        : got.kind === 'right' ? `<b>It gets the 7. This time.</b> slow got there before any bit of the counter had changed. Nothing holds it to that, though. Build again and the tool may route it differently.`
+          : got.kind === 'caught' ? `<b>One bit was moving just as the copy looked.</b> That flip-flop can land on 0 or on 1, and it can take its time deciding.`
+            : got.kind === 'next' ? `<b>It gets the 8.</b> slow is so late that the counter has already moved on, so the copy is one ahead. Our simulator gives this answer every time, because its wires take no time at all. It can't show you the mixed-up ones.`
+              : `<b>It gets a ${got.value}. The counter never was ${got.value}.</b> ${news} of the four bits had already changed and the rest hadn't. The counter only ever held 7 and then 8.`;
+    }
+    range.addEventListener('input', draw);
+    root.querySelectorAll<HTMLElement>('[data-way]').forEach((b) => b.addEventListener('click', () => { way = b.dataset.way!; root.querySelectorAll<HTMLElement>('[data-way]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); }));
+    draw();
+  });
+</script>

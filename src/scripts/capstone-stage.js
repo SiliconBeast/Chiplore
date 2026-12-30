@@ -138,7 +138,7 @@ export function mountWorkbench(root) {
         verdict(`${allPass(r.total)} ${first ? (P.last ? 'That finishes the build. The debrief is now under the instructions.' : 'Passed. Later stages will build on this code.') : 'Still passing.'}`, 'var(--link)');
         showTab(P.payoff ? 'payoff' : 'waves');
       } else {
-        showTab(r.status === 'compile-error' || r.status === 'port-error' ? 'notes' : 'checks');
+        showTab(r.status.endsWith('-error') ? 'notes' : 'checks');
       }
       ed.setNotes(r.notes);
       split.reveal();
@@ -162,9 +162,9 @@ export function mountWorkbench(root) {
     const list = $('[data-checks]');
     const label = $('[data-checks-label]');
     if (!r.phases) {
-      list.innerHTML = `<li>${ICON.fail}<span>Didn't get as far as the checks<span class="detail">Fix the ${r.status === 'port-error' ? 'ports' : 'errors'} in the Messages tab first.</span></span></li>`;
+      list.innerHTML = `<li>${ICON.fail}<span>Didn't get as far as the checks<span class="detail">Fix the ${r.status === 'port-error' ? 'ports' : r.status === 'clock-error' ? 'clock' : 'errors'} in the Messages tab first.</span></span></li>`;
       label.textContent = 'Checks';
-      verdict(r.status === 'port-error' ? 'Your module builds, but its ports don’t match the table.' : 'Your code doesn’t build yet.', 'var(--red)');
+      verdict(r.status === 'port-error' ? 'Your module builds, but its ports don’t match the table.' : r.status === 'clock-error' ? 'Your module builds, but it has more than one clock.' : 'Your code doesn’t build yet.', 'var(--red)');
       return;
     }
     label.textContent = `Checks ${r.passed}/${r.total}`;

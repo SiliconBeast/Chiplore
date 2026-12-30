@@ -1,0 +1,103 @@
+---
+title: What's inside an FPGA
+topic: "LUTs, flip-flops and wiring"
+course: fpga
+unit: 1
+order: 1
+minutes: 14
+art: fpga
+skill: Lookup tables
+summary: A chip that can become any circuit has no AND gates in it. It has thousands of tiny memories. Fill one in by hand and see how it turns into logic.
+next:
+  title: "Practice: Sixteen bits"
+  href: /practice/sixteen-bits/
+---
+import LutLab from '../../../components/fpga/LutLab.astro';
+import ChipView from '../../../components/fpga/ChipView.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+A chip factory needs months and a lot of money to turn your Verilog into silicon. An FPGA does it in a minute, on your desk, and tomorrow the same chip can be something else. But nobody can move transistors around once a chip is made. So what changes?
+
+Memory changes. An FPGA is a sea of small memories that were wired up in the factory so that **what they hold decides what the circuit is**. Load different bits and you have a different circuit.
+
+## A gate is only a table
+
+You know that any logic function can be written as a truth table. With four inputs there are 16 rows. So take a memory with 16 bits, one for each row, and let the four inputs choose which bit comes out. Now you have a gate, and which gate it is depends only on the bits you stored.
+
+That's a **lookup table**, or LUT. This is one:
+
+<LutLab />
+
+Nothing in there computes anything. It looks up the answer. An AND of four inputs and the oddest function you can think of take exactly the same hardware and the same time.
+
+<Note term="LUT">A lookup table. A k-input LUT stores $2^k$ bits and can be any function of k inputs. The FPGAs in this course use 4-input ones. Many bigger chips use 6.</Note>
+
+How many functions is "any"? Each of the 16 bits can be 0 or 1, so there are
+
+$$
+2^{2^4} = 2^{16} = 65{,}536
+$$
+
+different tables. That's every function of four inputs that exists.
+
+## More than four inputs
+
+Real designs need wider logic, and then the tool chains tables together. Say you want the AND of 8 wires. One table takes four wires in and gives one back, so each table leaves you with **three wires fewer**. To get from $n$ wires down to 1 you have to lose $n - 1$ of them:
+
+$$
+\text{tables} \ge \left\lceil \frac{n - 1}{3} \right\rceil
+$$
+
+For 8 wires that's $7 / 3$, rounded up: 3 tables. For 16 wires it's 5.
+
+It's the fewest you can hope for, not a promise. We gave Yosys, the tool you'll use, an AND of 22 wires. Seven tables would do, and it used 9. It had good reasons to be quick rather than perfect, and you'll rarely miss two tables.
+
+What you will miss is time. Every table a signal goes through adds delay, and so does every wire between two of them. Sixteen wires fit through two layers of tables. Seventeen need three.
+
+## The logic cell
+
+A circuit with no memory of its own isn't much use, so each LUT comes with a **flip-flop** right behind it. The pair is called a **logic cell**. On the iCE40, the small Lattice FPGA you'll see on this page, there's a third part in the cell: a bit of fast carry logic that lets a row of cells add numbers without going through the ordinary wires.[^1]
+
+One of the stored bits decides what the cell gives you: the table's output directly, or the same thing after the flip-flop. That one detail explains a lot of what you'll see in reports:
+
+- `q <= a & b;` takes **one** cell per bit. The AND goes in the table and `q` is the flip-flop behind it.
+- `q <= a;` takes one cell per bit as well. There's no logic, but the flip-flops live in cells.
+- `q <= a; assign y = q ^ b;` takes **two**. The XOR comes after the flip-flop, and in a cell the table comes before it.
+
+## The chip from above
+
+Eight cells make a tile, and the tiles sit in a grid. Between them run wires, thousands of them, with small switches wherever two could connect. Those switches are set by stored bits too. Here are three designs from this site on the same chip, exactly where the tools put them.
+
+<ChipView />
+
+Some columns have no logic in them. They hold **memory blocks**. You could build a memory out of flip-flops, but a single 4-kilobit block would then eat 4,096 cells, most of this chip. The iCE40UP5K has 30 of those blocks, four much larger ones, and eight **multiplier blocks**, for the same reason: some things are so common, and so expensive in LUTs, that it pays to put real ones on the chip.[^1]
+
+<InSilicon>
+
+The first FPGA you could buy, Xilinx's XC2064, had 64 logic blocks in an 8 by 8 grid.[^2] The iCE40 on this page has 5,280 cells and sits on hobby boards. At the far end, AMD's VP1902 has 18.5 million logic cells and is sold for one job in particular: pretending to be somebody's unfinished chip, so they can run software on it before it's made.[^3]
+
+</InSilicon>
+
+<Quiz
+  skill="Lookup tables"
+  question="You replace a 4-input AND with (a ^ b) | (c & ~d). It fits in one LUT, like the AND did. What happens to the delay through it?"
+  options={['It gets slower, there are more gates now', 'Nothing. The table is read the same way', 'It gets faster', 'It depends on which bits are 1']}
+  answer={1}
+  right="Right. Four inputs pick one of 16 bits, whatever the bits are. The expression only decided what to store."
+  wrong="Not quite. Think about what's in the LUT. Are there any gates in it that could get more numerous?"
+/>
+
+<Quiz
+  skill="Lookup tables"
+  question="How many logic cells does this take, if q and a are 8 bits wide? always @(posedge clk) q <= ~a;"
+  options={['16: eight inverters and eight flip-flops', '8', '1', '4']}
+  answer={1}
+  right="Right. Each bit's inverter goes in the table in front of its own flip-flop, in the same cell."
+  wrong="Not quite. Do one bit first. It needs a table for the inverter and a flip-flop. Where in a cell are those two?"
+/>
+
+[^1]: Lattice Semiconductor, [iCE40 UltraPlus Family Data Sheet](https://pages.hmc.edu/brake/class/e155/fa23/assets/doc/FPGA-DS-02008-2-0-iCE40-UltraPlus-Family-Data-Sheet.pdf), FPGA-DS-02008. Cells, carry logic, memory and multiplier blocks. The 4,096 is ours: one flip-flop for each bit of a 4-kilobit block.
+[^2]: Ken Shirriff, [Reverse-engineering the first FPGA chip, the XC2064](https://www.righto.com/2020/09/reverse-engineering-first-fpga-chip.html).
+[^3]: AMD, [Versal Premium VP1902](https://www.amd.com/en/products/adaptive-socs-and-fpgas/versal/premium-series/vp1902.html).

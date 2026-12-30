@@ -98,5 +98,6 @@ The cloud test machine has no USB. The build is tested end to end (unit tests bu
 
 ## Tests
 
+- After a build the page draws the chip with the design on it ("Where it landed"), from nextpnr's `--write` and `--report` files; see [fpga-course.md](fpga-course.md).
 - `tests/fpga/board.test.js`: pin guessing, wrapper errors, the wrapper simulated (active-low inversion, synchronizer delay, power-on reset), build script, tar trimming, report parsing, and a real build for each board.
 - `e2e/board.spec.js`: both boards build in the browser with the shipped engines; the loader tab opens isolated; a bad pin map is refused; a chip on the Lab's bench hands its code over.

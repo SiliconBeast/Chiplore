@@ -13,10 +13,10 @@ export function topModule(netlist, name) {
   throw new Error(`Couldn't tell which module is the top. Modules: ${names.join(', ') || 'none'}.`);
 }
 
-/** Top-level ports in declaration order: [{ name, direction, width }]. */
+/** Top-level ports in declaration order: [{ name, direction, width }]. A range that isn't [N:0] adds `offset` (its lowest index) or `upto` ([0:N]). */
 export function ports(netlist, top) {
   const { mod } = topModule(netlist, top);
-  return Object.entries(mod.ports ?? {}).map(([name, p]) => ({ name, direction: p.direction, width: p.bits.length }));
+  return Object.entries(mod.ports ?? {}).map(([name, p]) => ({ name, direction: p.direction, width: p.bits.length, ...(p.offset && { offset: p.offset }), ...(p.upto && { upto: true }) }));
 }
 
 /** Parameter strings in Yosys JSON are binary; numbers may also appear. */

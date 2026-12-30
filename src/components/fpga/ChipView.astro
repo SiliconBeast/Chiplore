@@ -1,0 +1,42 @@
+---
+// Three real designs on the same chip, placed by nextpnr. Data: scripts/fpga-placements.mjs
+import '../explorables/xp.css';
+import Die from './Die.astro';
+const designs = [
+  { id: 'blink', label: 'A blinking light' },
+  { id: 'console', label: 'A serial console' },
+  { id: 'computer', label: 'A whole computer' },
+];
+---
+<figure class="xp" data-chipview>
+  <figcaption class="xp-head">
+    <p class="caps">Explorable · The chip from above</p>
+    <p class="caps quiet"><span class="nocase">Lattice iCE40UP5K</span> · 5,280 cells</p>
+  </figcaption>
+  <p class="xp-prompt">Put three designs on the same chip. Point at a tile to see its eight cells, and look for the columns that aren't logic.</p>
+  <div class="xp-btns"><div class="xp-seg" role="group" aria-label="Design">{designs.map((d, i) => <button type="button" data-design={d.id} aria-pressed={String(i === 0)}>{d.label}</button>)}</div></div>
+  <Die />
+</figure>
+
+<script>
+  import { mountDie } from '../../scripts/die.js';
+  import { unpack } from '../../fpga/floorplan.js';
+  const load: Record<string, () => Promise<any>> = {
+    blink: () => import('../../data/placements/blink.json'),
+    console: () => import('../../data/placements/console.json'),
+    computer: () => import('../../data/placements/computer.json'),
+  };
+  document.querySelectorAll<HTMLElement>('[data-chipview]').forEach((root) => {
+    const die = mountDie(root.querySelector('[data-die]'));
+    const btns = [...root.querySelectorAll<HTMLButtonElement>('[data-design]')];
+    let want = '';
+    async function pick(id: string) {
+      want = id;
+      btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.design === id)));
+      const plan = unpack((await load[id]()).default);
+      if (want === id) die.show(plan);
+    }
+    btns.forEach((b) => b.addEventListener('click', () => pick(b.dataset.design!)));
+    pick('blink');
+  });
+</script>

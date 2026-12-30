@@ -1,0 +1,125 @@
+---
+title: One clock, many speeds
+topic: "clock enables in Verilog"
+course: fpga
+unit: 1
+order: 4
+minutes: 14
+art: clock
+level: Intermediate
+skill: Clock enables
+summary: Half your design should run slowly. The obvious way is to make a slow clock, and it works until it doesn't. Watch it fail, then do it the way that always works.
+next:
+  title: "Problem: Kitchen timer"
+  href: /practice/sequential/kitchen-timer/
+---
+import LateClock from '../../../components/fpga/LateClock.astro';
+import Verilog from '../../../components/sim/Verilog.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+You have a 12 MHz clock and a stopwatch that should move once a second. You already know how to divide a clock: count, and flip a bit. So this looks natural:
+
+```verilog
+always @(posedge clk)  if (n == HALF - 1) begin n <= 0; slow <= ~slow; end
+                       else n <= n + 1;
+
+always @(posedge slow) seconds <= seconds + 1;   // don't
+```
+
+It simulates perfectly. On the board it may well work too, for a week. Then you add something at the other end of the design, build again, and now and then the stopwatch shows a time that was never there.
+
+## Two clocks that should have been one
+
+`clk` gets special treatment. It travels on wires made for clocks, which reach every flip-flop on the chip at very nearly the same moment. `slow` is only the output of a flip-flop. It leaves after `clk` ticks, and then it has to find its way through the ordinary wires. So it always arrives **late**, and how late depends on where the tools happened to put things.
+
+That would be fine if the two halves never spoke to each other. But they do. Here `slow` copies a counter that runs on `clk`:
+
+<LateClock />
+
+This isn't a rare accident of analog electronics. The bits of a counter don't all change at the same moment, and anyone who looks in the middle of it sees a mixture. The rule that protects you, the one about setup and hold, only works when both sides look at **the same clock edge**.
+
+## Keep one clock, and add a question
+
+So leave every flip-flop on `clk`, and let a signal say whether this is a tick that matters. Here a counter goes from 0 to 9, `tick` is 1 on the last of those, and `slow` only moves then.
+
+<Verilog
+  file="slow_and_fast.v"
+  code={`module slow_and_fast (
+    input  wire       clk,
+    output reg  [3:0] n = 0,
+    output wire       tick,
+    output reg  [2:0] slow = 0
+  );
+    // Fast: counts every clock
+    always @(posedge clk)
+      n <= (n == 9) ? 0 : n + 1;
+
+    // 1 for one clock out of ten
+    assign tick = (n == 9);
+
+    // Slow: looks at every clock, moves on one in ten
+    always @(posedge clk)
+      if (tick) slow <= slow + 1;
+  endmodule`}
+  sim={{ inputs: {}, cycles: 34 }}
+  order={['clk', 'n', 'tick', 'slow']}
+  radix={{ n: 'dec', slow: 'dec' }}
+/>
+
+`slow` moves ten times slower than `n`, and there's still only one clock on the page. Two things to try:
+
+1. Make `tick` true for two clocks, with `n >= 8`. How far does `slow` get now?
+2. Put `slow` back on its own clock: `always @(posedge tick) slow <= slow + 1;`. The waves look almost the same, one clock earlier. That's what makes this bug so nasty. A simulator with no wire delays can't show you the difference.
+
+<Note term="Clock enable">A signal that decides whether a flip-flop takes its new value on this clock edge or keeps the old one. The flip-flop still gets every edge.</Note>
+
+It costs next to nothing. Flip-flops in an FPGA have an input for exactly this, so `if (tick)` usually takes no lookup table at all.
+
+## How to make a tick
+
+To do something $f$ times a second with a clock of $f_{clk}$, count to
+
+$$
+N = \frac{f_{clk}}{f}
+$$
+
+and tick on the last count. Once a second at 12 MHz, that's $N = 12{,}000{,}000$. For a serial port at 115,200 bits a second it's about 104.
+
+Two rules keep you out of trouble:
+
+- **A tick lasts one clock.** If it stays at 1 for two, whatever listens to it moves twice.
+- **A tick is data.** Put it in an `if`, never after `posedge`. If you catch yourself typing `posedge` and anything that isn't a clock or a reset, stop.
+
+You can have as many ticks as you like, at any speeds, and everything still agrees on what "now" means.
+
+## When you really need a second clock
+
+Sometimes you do. A video signal wants its own exact speed, or data arrives with a clock from somebody else's board. Then you get the second clock from a **PLL**, a block on the chip that makes proper clocks and puts them on the clock wires. And wherever the two sides meet, you treat it as a real crossing, with synchronizers. The timing course has [a lesson on those](/Chiplore/learn/timing/crossing-a-bus/).
+
+<InSilicon>
+
+AMD's guide for people moving designs onto its FPGAs puts it bluntly: avoid gated clocks, use clock enables, and keep clocks on the wires that were made for them.[^1] It needs saying because those designs often come from chips, where turning clocks off is normal. It saves power, it's done with a special cell that can't produce half a pulse, and the clock wires are then drawn around it. On an FPGA the clock wires were drawn years ago, by somebody else.
+
+</InSilicon>
+
+<Quiz
+  skill="Clock enables"
+  question="You want a display to change 100 times a second. Your clock is 27 MHz. What do you build?"
+  options={['A 100 Hz clock from a counter bit, and posedge on that', 'A counter to 270,000 that gives a one-clock tick, and if (tick) on clk', 'An if on the top bit of the counter', 'A second crystal']}
+  answer={1}
+  right="Right. 27,000,000 / 100 is 270,000. Everything stays on clk, and the display moves when tick says so."
+  wrong="Not quite. There should be one clock, and a signal that's 1 for a single tick of it. An if on the counter's top bit would be true for thousands of clocks in a row."
+/>
+
+<Quiz
+  skill="Clock enables"
+  question="always @(posedge btn) passed simulation. Why is it still a bad idea on a board?"
+  options={['Buttons are active-low', 'btn arrives on ordinary wires at any moment, so it has nothing to do with clk and what runs on clk', 'The simulator is wrong about posedge', 'It uses too many lookup tables']}
+  answer={1}
+  right="Right. And a real button bounces, so it would clock those flip-flops several times per press as well."
+  wrong="Not quite. What does the simulator leave out, compared with a chip full of real wires?"
+/>
+
+[^1]: AMD, [Clocking RTL Best Practices](https://docs.amd.com/r/en-US/conversion-methodology/Clocking-RTL-Best-Practices), UG1192.
