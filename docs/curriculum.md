@@ -104,7 +104,7 @@ Short refreshers a learner can jump into from any course.
 
 ## The Verilog language (course `verilog`)
 
-Eight units, from a first module to timing checks. Units 1 to 3 are live. The outline, the lab format and the simulator are in [verilog-course.md](verilog-course.md).
+Eight units, from a first module to timing checks. Units 1 to 4 are live. The outline, the lab format and the simulator are in [verilog-course.md](verilog-course.md).
 
 ## 2. Timing and synthesis (course `timing`)
 

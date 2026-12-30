@@ -34,6 +34,7 @@ const cfg = { code: L.code, view, show: L.show, radix: L.radix, labels: L.labels
   <div class="editor" data-editor>
     <textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={`Verilog code, ${L.file}`}>{L.code}</textarea>
   </div>
+  {Object.entries(L.run?.files ?? {}).map(([name, text]) => <div class="extra"><p class="quiet"><span class="mono">{name}</span>, a file next to it. It can't be edited here.</p><pre tabindex="0" aria-label={name}>{text}</pre></div>)}
   <div class="task">
     <p class="rule green"><b>Your turn.</b> <span set:html={L.task}></span></p>
     {L.hint && <details class="more"><summary>Show a hint</summary><p set:html={L.hint}></p></details>}

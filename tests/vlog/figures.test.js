@@ -10,6 +10,9 @@ import { LINES, bitMatch, pick } from '../../src/scripts/vfigs/cases.js';
 import { moment } from '../../src/scripts/vfigs/queue.js';
 import { race } from '../../src/scripts/vfigs/race.js';
 import { stages } from '../../src/scripts/vfigs/unroll.js';
+import { flop } from '../../src/scripts/vfigs/reset.js';
+import { machine } from '../../src/scripts/vfigs/machine.js';
+import { ram } from '../../src/scripts/vfigs/ram.js';
 import { runVerilog } from '../../src/lib/vlog/index.js';
 
 test('the width tree ends in the value the simulator gives the whole line', () => {
@@ -72,4 +75,17 @@ test('numbers quoted in unit 3', () => {
   assert.equal(out('initial begin y = 0; for (i = 0; i < 4; i = i + 1) if (a[i]) y = i; $display("%0d", y); end', "integer i, y; reg [3:0] a = 4'b0110;"), '2');
   // A clock made with <=: the block on the slow clock sees d too early.
   assert.equal(out('always @(posedge clk) begin slow <= ~slow; d <= d + 1; end always @(posedge slow) q <= d; initial begin #1 clk = 1; #1 $display("%0d", q); end', 'reg clk = 0, slow = 0; integer d = 0, q = 9;'), '1');
+});
+
+test('unit 4 figures', () => {
+  // A reset in slot 5 sits between two rising edges: only the async flip-flop sees it.
+  const pins = { rst: [...'100001000000'], en: [...'001111110000'], d: [...'001111111100'] };
+  assert.equal(flop('sync', pins).q.slice(10, 13).join(''), '111');
+  assert.equal(flop('async', pins).q.slice(10, 13).join(''), '000');
+  const press = { button: [...'01000100'], top: [...'00010000'], bottom: [...'00000010'] }, is = (r) => r.state.map((s) => (s === 'RISE' ? '1' : '0')).join('');
+  for (const s of ['two', 'three', 'flop']) assert.equal(machine(s, press).up.join(''), is(machine(s, press)), s);
+  assert.equal(machine('one', press).up.join(''), `0${is(machine('one', press)).slice(0, -1)}`);
+  const same = [['ra', 2], ['clk']];
+  assert.deepEqual(['now', 'old', 'fresh'].map((r) => ram(r, same).rd), ['a0', 'c1', 'a0']);
+  assert.equal(ram('old', same).mem[2], 'a0');
 });

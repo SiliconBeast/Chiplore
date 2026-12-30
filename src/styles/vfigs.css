@@ -97,3 +97,20 @@
 .vfig .vf-late { animation: vfDrop var(--morph) var(--ease) both; animation-delay: calc(var(--i) * 90ms); }
 @media (max-width: 640px) { .vf-two { grid-template-columns: minmax(0, 1fr); gap: 20px; } .vf-case > div { grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .vf-parts p, .vfig .vf-late { animation: none; } }
+/* Unit 4: waves you can draw on, and a small memory. */
+.vfig .vf-hit { fill: transparent; cursor: pointer; }
+.vfig .vf-hit:hover { fill: var(--blue); fill-opacity: .12; }
+.vfig .vf-hit:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.vfig .vf-bus { fill: none; stroke: var(--link); stroke-width: 1.5; }
+.vfig text.bus { font-size: 12px; fill: var(--text); }
+.vf-code.two { min-height: 45px; } .vf-code.four { min-height: 113px; }
+@media (max-width: 640px) { .vfig .vf-row.tight .xp-seg { gap: 0; justify-content: space-between; } .vfig .vf-row.tight button { padding-inline: 6px; } }
+.vf-mem { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); margin-top: 18px; font-family: var(--mono); }
+.vf-mem div { display: grid; gap: 4px; justify-items: center; padding: 8px 0; border-top: 1px solid var(--line3); border-bottom: 1px solid var(--line3); }
+.vf-mem span { font-size: 12px; color: var(--text3); }
+.vf-mem b { font-weight: 400; font-size: 17px; color: var(--text); }
+.vf-mem .rd { border-bottom: 3px solid var(--link); padding-bottom: 6px; } .vf-mem .wr { border-top: 3px solid var(--blue); padding-top: 6px; }
+.vf-mem .new b { animation: vfDrop var(--morph) var(--ease) both; }
+.vfig .vf-mem p { grid-column: span 4; margin: 10px 0 0; font-size: 14px; color: var(--body); }
+.vf-mem b.wd { color: var(--blue); } .vf-mem b.out { color: var(--link); } .vf-mem b.x { color: var(--red); }
+@media (prefers-reduced-motion: reduce) { .vf-mem .new b { animation: none; } }

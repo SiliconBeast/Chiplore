@@ -153,3 +153,35 @@ test('the figures of unit 3 answer', async ({ page }) => {
   await f.getByRole('button', { name: 'a[0], 0' }).click();
   await expect(f.locator('[data-say]')).toContainText('n comes out as 3');
 });
+
+test('the figures of unit 4 answer, and a lab shows its file', async ({ page }) => {
+  await at(page, 'registers');
+  let f = page.locator('[data-vfig="reset"]');
+  await expect(f.locator('[data-say]')).toContainText('never noticed');
+  await f.locator('[data-row="rst"][data-i="5"]').click();
+  await expect(f.locator('[data-say]')).toContainText('waits for the next rising edge');
+  await f.locator('[data-row="rst"][data-i="5"]').press('ArrowRight');
+  await expect(f.locator('[data-row="rst"][data-i="6"]')).toBeFocused();
+  await f.getByRole('button', { name: 'async rst' }).click();
+  await expect(f.locator('[data-say]')).toContainText('as soon as rst goes up');
+
+  await at(page, 'state-machines');
+  f = page.locator('[data-vfig="machine"]');
+  await expect(f.locator('[data-say]')).toContainText('one clock behind');
+  await f.getByRole('button', { name: 'two + flop' }).click();
+  await expect(f.locator('.miss')).toHaveCount(0);
+
+  await at(page, 'memories');
+  f = page.locator('[data-vfig="ram"]');
+  await f.getByRole('group', { name: 'Read from' }).getByRole('button', { name: '2' }).click();
+  await f.locator('[data-clk]').click();
+  await expect(f.locator('[data-say]')).toContainText('rd got the old one, c1');
+  await f.getByRole('button', { name: 'clock, newest' }).click();
+  await expect(f.locator('.out')).toHaveText('a0');
+  const l = lab(page, 'picture');
+  await expect(l.locator('.extra')).toContainText('heart.hex');
+  await setCode(l, solved(labs.picture));
+  await l.locator('[data-run]').click();
+  await expect(l).toHaveAttribute('data-passed', '');
+  await expect(l.locator('[data-log]')).toContainText('.##..##.');
+});

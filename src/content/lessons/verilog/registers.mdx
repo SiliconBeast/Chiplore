@@ -1,0 +1,119 @@
+---
+title: Registers with reset and enable
+topic: "Verilog flip-flop with synchronous or asynchronous reset"
+course: verilog
+unit: 4
+order: 1
+minutes: 13
+level: Intermediate
+skill: Resets and enables
+art: flipflop
+summary: Four lines decide whether a register can be cleared, when, and what wins if everything happens at once. Learn the shape to use, and the mistake that ties one register's reset to another.
+next:
+  title: Four ways to write a state machine
+  href: /learn/verilog/state-machines/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+You press reset, and nothing happens. The button works, the wire is fine, and the code says `if (rst)`. But the reset came and went between two clock edges, and the flip-flop only looks at the edges.
+
+Most registers need more than `q <= d`. They have to start somewhere, and they have to hold still when there's nothing new to store. In Verilog, both come down to the order of a few `if`s, and what's in the list at the top.
+
+<VerilogFig fig="reset" title="Draw on the inputs" prompt="Press rst, en or d to flip it at that spot. Make a reset so short that the sync flip-flop misses it, then switch to async." />
+
+## The four shapes
+
+**Enable.** Take `d` only when you're told to:
+
+```verilog
+always @(posedge clk)
+  if (en) q <= d;
+```
+
+There's no `else`, and in a clocked block that's fine. Not setting `q` means keeping it, and keeping things is a flip-flop's job.
+
+**Synchronous reset.** Reset is one more input that gets looked at on the edge:
+
+```verilog
+always @(posedge clk)
+  if (rst)     q <= 0;
+  else if (en) q <= d;
+```
+
+**Asynchronous reset.** Reset wakes the block up by itself:
+
+```verilog
+always @(posedge clk or posedge rst)
+  if (rst)     q <= 0;
+  else if (en) q <= d;
+```
+
+The body is the same. One extra event in the list makes it another flip-flop, with a reset pin that works whether the clock runs or not.
+
+Synthesis tools know this last shape by heart, so stick to it closely. The reset has to be in the list *and* be the first thing the block asks about. If it's active when low, write `negedge rst_n` and `if (!rst_n)`. The two must agree.
+
+## Whoever is asked first wins
+
+`if ... else if` is a priority list. What you ask about first beats everything below it. So write the order you mean: usually reset, then load or clear, then the everyday work.
+
+<VerilogLab lab="egg" skill="Resets and enables" />
+
+Look at how the first run ends up: `x` from start to finish. `left` never got a value, and `x - 1` is `x`. The reset was the only way out, and it missed its edge.
+
+## Don't let a register ride along
+
+This looks tidy, and has a mistake in it:
+
+```verilog
+always @(posedge clk)
+  if (rst)
+    valid <= 0;
+  else begin
+    valid <= in_valid;
+    data  <= in_data;
+  end
+```
+
+Only `valid` needs a reset. `data` can hold rubbish as long as `valid` is 0. So `data` was left out of the reset. But read what the block says about `data` when `rst` is 1: nothing. So it *holds*. You've built an enable for `data`, wired to the reset, on every bit of a bus that didn't need either.
+
+Yosys does just what it says. It gives `data` flip-flops with an enable pin, and connects that to `rst`. The cure is one block for the registers that have a reset, and another for the ones that don't.
+
+## Sync or async?
+
+Both are used, and people have strong opinions.
+
+| | Synchronous | Asynchronous |
+| --- | --- | --- |
+| Works with no clock | no | yes |
+| Misses a short pulse | yes | no |
+| Reacts to a glitch on the reset wire | only at an edge | any time |
+| Letting go of it | like any other signal | has to be kept away from the clock edge |
+
+The last row catches people. An async reset can *start* whenever it likes. But if it *ends* right at a clock edge, some flip-flops see that edge and some don't, and your design starts up in pieces. So the usual recipe is: start at once, end on a clock edge. A little circuit of two flip-flops takes care of the second half.
+
+<Note term="reg q = 0;">Many FPGAs load every flip-flop with a value when they switch on, so a starting value in the code really works there. On an ordinary chip nothing does that. The simulator will show you a nice 0, and the silicon wakes up with whatever it likes.</Note>
+
+<InSilicon>
+Every extra pin costs area. In SKY130, an open 130 nm process, the smallest plain flip-flop takes 20.0 µm². With an asynchronous reset it's 25.0, a quarter more. With an enable built in, it's 30.0.[^1] For a few bits nobody cares. A chip with a million flip-flops does, and so wide data registers often have no reset at all. lowRISC settled the sync or async question for its own chips in one line: all resets are asynchronous, and active when low.[^2]
+</InSilicon>
+
+<Quiz
+  skill="Resets and enables"
+  question="always @(posedge clk) if (en) q <= d; else if (rst) q <= 0;   en and rst are both 1 at an edge. What happens?"
+  options={[
+    'q goes to 0, because reset always wins',
+    'q takes d',
+    'q becomes x',
+    'q holds its value',
+  ]}
+  answer={1}
+  right="Right. en is asked first, so rst never gets a turn. The name rst doesn't mean anything to Verilog."
+  wrong="Read the ifs from the top. Which question gets a yes first?"
+/>
+
+[^1]: SKY130 high-density library: the sizes of `dfxtp_1`, `dfrtp_1` and `edfxtp_1`, from their LEF files. [Link](https://github.com/google/skywater-pdk-libs-sky130_fd_sc_hd/tree/main/cells)
+[^2]: lowRISC, "Verilog Coding Style Guide", under resets, CC BY 4.0. [Link](https://github.com/lowRISC/style-guides/blob/master/VerilogCodingStyle.md)

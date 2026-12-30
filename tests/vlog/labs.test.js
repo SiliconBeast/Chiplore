@@ -9,7 +9,7 @@ import { toSteps } from '../../src/lib/vlog/steps.js';
 
 const icarus = JSON.parse(readFileSync(new URL('./icarus.json', import.meta.url)));
 const run = (code, lab) => runVerilog(code, { record: 2500, maxTime: 1e7, ...lab.run });
-const judge = (r, code, lab) => lab.check(r, code, (extra, top) => runVerilog(`${code}\n${extra}`, { top, maxTime: 1e6 }));
+const judge = (r, code, lab) => lab.check(r, code, (extra, top) => runVerilog(`${code}\n${extra}`, { top, maxTime: 1e6, files: lab.run?.files }));
 const printed = (r) => r.log.map((l) => l.text).join('\n');
 
 for (const [id, lab] of Object.entries(labs)) {
