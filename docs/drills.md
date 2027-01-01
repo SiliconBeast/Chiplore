@@ -30,6 +30,8 @@ The numbers are new every time (all but "Draw the waveform", which is older). Th
 | Write the pin file | Pin constraints | `pins.js` |
 | Sixteen bits (FPGA) | Lookup tables | `lookup.js` |
 | Place it yourself (FPGA) | The FPGA build flow | `placing.js` |
+| One wire, ten bits (FPGA) | UART | `wire.js` |
+| Aim the beam (FPGA) | Video timing | `beam.js` |
 
 ## Adding one
 

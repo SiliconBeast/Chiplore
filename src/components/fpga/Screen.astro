@@ -1,0 +1,54 @@
+---
+// A monitor on the end of the learner's hsync, vsync and rgb. The model is src/lib/fpga/monitor.js.
+import LiveLab from './LiveLab.astro';
+import { SCREEN } from '../../data/live-labs.js';
+import { H, W } from '../../lib/fpga/monitor.js';
+---
+<LiveLab name="screen" lab={SCREEN} title="Explorable · A monitor on your chip" side={`${W} × ${H} pixels`} prompt="This monitor gets three things from your Verilog: hsync, vsync and a colour. It has to work out the picture from those.">
+  <div class="sc"><canvas width={W} height={H} role="img" aria-label="The picture your Verilog draws" data-canvas></canvas><p class="caps" data-dark hidden></p></div>
+  <div class="xp-btns"><button type="button" class="btn sm" data-pause aria-pressed="false">Pause</button></div>
+</LiveLab>
+
+<style>
+  .sc { position: relative; margin-top: 14px; max-width: 480px; aspect-ratio: 4 / 3; background: #000; border: 1px solid var(--line3); }
+  .sc canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  .sc p { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text2); }
+  .sc p[hidden] { display: none; }
+</style>
+
+<script>
+  import { H, LINE, LINES, Monitor, W } from '../../lib/fpga/monitor.js';
+  import { SCREEN } from '../../data/live-labs.js';
+  import { mountLiveLab } from '../../scripts/live-lab.js';
+
+  document.querySelectorAll<HTMLElement>('[data-live="screen"]').forEach((root) => {
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-canvas]')!, dark = root.querySelector<HTMLElement>('[data-dark]')!, side = root.querySelector<HTMLElement>('[data-side]')!;
+    const ctx = canvas.getContext('2d')!, img = ctx.createImageData(W, H);
+    let t0 = 0, n0 = 0;
+    function paint(m: any) {
+      const s = m.state(), px = m.frame?.px;
+      dark.hidden = s.ok;
+      dark.textContent = s.ok ? '' : s.wait ? 'Waiting' : /Out of range/.test(s.say) ? 'Out of range' : 'No signal';
+      for (let i = 0; i < W * H; i++) { const c = s.ok && px ? px[i] : 0; img.data.set([85 * (c >> 4), 85 * ((c >> 2) & 3), 85 * (c & 3), 255], 4 * i); }
+      ctx.putImageData(img, 0, 0);
+    }
+    const pause = root.querySelector<HTMLElement>('[data-pause]')!;
+    let held = false;
+    function hold(on: boolean) { held = on; t0 = 0; pause.setAttribute('aria-pressed', String(on)); pause.textContent = on ? 'Go on' : 'Pause'; }
+    pause.addEventListener('click', () => hold(!held));
+    mountLiveLab(root, SCREEN, {
+      stopped() { dark.hidden = false; dark.textContent = 'Stopped'; ctx.clearRect(0, 0, W, H); },
+      open(design: any) { hold(false); const m = new Monitor(design); m.run(2.4 * LINE * LINES); paint(m); return m; },
+      tick(m: any) {
+        if (held) return;
+        const start = performance.now();
+        let news = 0;
+        while (performance.now() - start < 8) news += m.run(200);
+        if (news || !m.state().ok) paint(m);
+        if (!t0) { t0 = start; n0 = m.count; }
+        if (start - t0 > 2000) { const fps = (1000 * (m.count - n0)) / (start - t0); side.textContent = `${W} × ${H} pixels, ${fps < 1 ? 'under 1 frame' : `${Math.round(fps)} frame${Math.round(fps) === 1 ? '' : 's'}`} a second here`; t0 = start; n0 = m.count; }
+      },
+      tell(m: any) { const s = m.state(); return [s.say, s.wait ? '' : !s.ok ? 'bad' : s.odd ? 'warn' : 'good']; },
+    });
+  });
+</script>

@@ -1,0 +1,38 @@
+---
+// The frame around a figure that runs the learner's own Verilog all the time: the figure, what it says, the editor,
+// and a few things to try. SerialTerminal and Screen use it; src/scripts/live-lab.js runs it.
+import '../explorables/xp.css';
+import { elaborate } from '../../sim/index.js';
+interface Props { name: string; lab: any; title: string; side: string; prompt: string }
+const { name, lab, title, side, prompt } = Astro.props;
+// Built with the page, so it runs before Yosys has loaded.
+const r = await elaborate({ files: { [lab.file]: lab.code, ...(lab.lib ? { 'given.v': lab.lib } : {}) }, top: lab.top });
+if (!r.ok) throw new Error(`${lab.file} doesn't compile:\n${r.log.slice(-600)}`);
+---
+<figure class="xp ll" data-live={name}>
+  <script type="application/json" data-built set:html={JSON.stringify({ netlist: r.netlist, ports: r.ports }).replace(/</g, '\\u003c')}></script>
+  <figcaption class="xp-head"><p class="caps">{title}</p><p class="caps quiet" data-side>{side}</p></figcaption>
+  <p class="xp-prompt">{prompt}</p>
+  <slot />
+  <p class="xp-say" data-say></p>
+  <p class="sr-only" role="status" data-aloud></p>
+  <p class="caps nocase ll-file">{lab.file}</p>
+  <div class="editor" data-editor><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label={lab.file}>{lab.code}</textarea></div>
+  <div class="xp-btns">
+    <button type="button" class="btn go sm" data-load>Load it</button>
+    <button type="button" class="btn sm" data-reset>Start over</button>
+    <span class="caps nocase" data-state role="status"></span>
+  </div>
+  <ol class="ll-goals" data-goals aria-label="Things to try"></ol>
+</figure>
+
+<style>
+  .ll-file { margin-top: 22px !important; }
+  .ll .editor { margin-top: 6px; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); font-size: 14px; }
+  .ll :global(.cm-editor) { max-height: 420px; }
+  .ll-goals { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .ll-goals :global(li) { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .ll-goals :global(li i) { width: 11px; height: 11px; border: 1.5px solid var(--line3); border-radius: 50%; }
+  .ll-goals :global(li.met i) { background: var(--accent); border-color: var(--accent); }
+  .ll-goals :global(li span) { color: var(--text3); font-size: 15px; }
+</style>

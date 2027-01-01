@@ -1,0 +1,78 @@
+---
+// One letter on a wire, and a receiver that has only the falling edge to go on. Speed the sender up and its looks slide.
+import '../explorables/xp.css';
+const id = `sf-${Math.random().toString(36).slice(2, 8)}`;
+---
+<figure class="xp sf" data-serialframe>
+  <figcaption class="xp-head"><p class="caps">Explorable · Ten bits, no clock</p><p class="caps quiet">time in bits</p></figcaption>
+  <p class="xp-prompt">The marks are where the receiver looks. It starts counting at the first edge and trusts its own clock from there. Make the sender faster or slower and see how long that goes well.</p>
+  <div class="xp-btns sf-top">
+    <label class="sf-key"><span class="caps">Letter</span><input data-key value="C" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+    <div class="xp-seg" role="group" aria-label="Where in a bit it looks">
+      <button type="button" data-at="0.5" aria-pressed="true">Middle of the bit</button>
+      <button type="button" data-at="0.1" aria-pressed="false">Just after the edge</button>
+    </div>
+  </div>
+  <div class="xp-fig"><svg viewBox="0 0 640 176" role="img" aria-labelledby={`${id}-say`} data-svg></svg></div>
+  <div class="xp-ctrls"><div class="xp-ctrl"><label for={`${id}-r`}>Sender is</label><input id={`${id}-r`} type="range" min="-10" max="10" step="0.1" value="0" data-off /><output data-out></output></div></div>
+  <p class="xp-say" id={`${id}-say`} aria-live="polite" data-say></p>
+</figure>
+
+<style>
+  .sf-top { justify-content: space-between; }
+  .sf-key { display: flex; align-items: center; gap: 12px; }
+  .sf-key input { width: 46px; height: 38px; border: 0; border-bottom: 1px solid var(--line3); background: none; color: var(--text); font-family: var(--mono); font-size: 20px; text-align: center; outline: none; }
+  .sf-key input:focus { border-color: var(--accent); }
+</style>
+
+<script>
+  import { el } from '../../lib/explorables/kit.js';
+  import { BITS, frame, margin, receive, show } from '../../lib/explorables/uart.js';
+
+  const X = (t: number) => 34 + t * 54, HI = 46, LO = 92;
+  const hex = (b: number) => `0x${b.toString(16).toUpperCase().padStart(2, '0')}`;
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  document.querySelectorAll<HTMLElement>('[data-serialframe]').forEach((root) => {
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
+    const svg = $<SVGSVGElement>('[data-svg]'), off = $<HTMLInputElement>('[data-off]'), key = $<HTMLInputElement>('[data-key]'), say = $('[data-say]');
+    let byte = 67, at = 0.5;
+    function draw() {
+      const pct = +off.value, r = receive(byte, pct / 100, at), bits = frame(byte), lim = margin(at);
+      svg.replaceChildren();
+      const text = (x: number, y: number, s: string, o = {}) => { el('text', { x, y, 'text-anchor': 'middle', ...o }, svg).textContent = s; };
+      // The frame, with the start of the next one after it
+      const line = [1, ...bits, 0], xs = [-0.6, ...Array.from({ length: 11 }, (_, i) => i), 11.1], y = (v: number) => (v ? HI : LO);
+      let d = '';
+      line.forEach((v, i) => { d += `${i ? 'V' : `M${X(xs[0])} `}${y(v)}H${X(xs[i + 1])}`; });
+      for (let k = 0; k <= 11; k++) el('path', { d: `M${X(k)} 30V104`, stroke: 'var(--line)', 'stroke-width': 1 }, svg);
+      el('path', { d, class: 'sig', style: 'stroke: var(--blue)' }, svg);
+      BITS.forEach((n, i) => { text(X(i + 0.5), 20, n); });
+      text(X(10.55), 20, 'next');
+      for (const l of r.looks) {
+        const cls = l.slipped ? 'bad' : 'good';
+        el('path', { d: `M${X(l.t)} 34V112`, class: cls, 'stroke-width': 1.4, 'stroke-dasharray': '3 3' }, svg);
+        el('circle', { cx: X(l.t), cy: y(l.v), r: 4.5, class: cls, style: 'fill: var(--bg); stroke-width: 2' }, svg);
+        text(X(l.t), 128, String(l.v), { class: cls, style: 'font-size: 15px' });
+      }
+      text(X(0), 160, 'Reads', { 'text-anchor': 'start' });
+      const right = r.got === byte && r.stop === 1;
+      el('text', { x: X(1.1), y: 163, style: `font-family: var(--dots); font-weight: 900; font-size: 24px; fill: ${r.ok ? 'var(--link)' : right ? 'var(--amber)' : 'var(--red)'}` }, svg).textContent = `${r.got > 32 && r.got < 127 ? `${String.fromCharCode(r.got)} = ` : ''}${hex(r.got)}`;
+      $('[data-out]').textContent = pct ? `${Math.abs(pct).toFixed(1)}% ${pct > 0 ? 'fast' : 'slow'}` : 'on time';
+      const first = r.looks.find((l) => l.slipped);
+      say.className = `xp-say ${r.ok ? 'good' : right ? 'warn' : 'bad'}`;
+      const name = esc(show(r.got));
+      say.innerHTML = r.ok
+        ? pct ? `<b>It still works.</b> The last look is ${Math.abs(r.looks[9].t - 9 - at).toFixed(2)} of a bit away from where it was aimed. From here it can take anything from ${(-100 * lim.slow).toFixed(1)}% slow to ${(100 * lim.fast).toFixed(1)}% fast.`
+          : `<b>Every look lands where it was aimed.</b> The first bit after the start is the lowest one, so ${hex(byte)} goes out as ${bits.slice(1, 9).join('')}, back to front.`
+        : right ? `<b>${name}, by luck.</b> From ${first!.name === 'stop' ? 'the stop bit' : first!.name} on it was looking at the wrong bit, and the wrong ones happened to have the right values. Another letter would come out broken.`
+          : r.stop ? `<b>It reads ${name}, and it has no idea that's wrong.</b> ${first!.name} was the first one it got from the bit ${pct > 0 ? 'after' : 'before'}. There was a 1 where it expected the stop bit, so nothing looks odd.`
+            : `<b>It finds a 0 where the stop bit should be.</b> So it knows that something is wrong with this byte. That's called a framing error.`;
+    }
+    key.addEventListener('focus', () => key.select());
+    key.addEventListener('input', () => { const c = key.value.slice(-1); if (c && c.charCodeAt(0) < 128) { byte = c.charCodeAt(0); key.value = c; draw(); } });
+    key.addEventListener('blur', () => { key.value = String.fromCharCode(byte); });
+    off.addEventListener('input', draw);
+    root.querySelectorAll<HTMLElement>('[data-at]').forEach((b) => b.addEventListener('click', () => { at = Number(b.dataset.at); root.querySelectorAll<HTMLElement>('[data-at]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); }));
+    draw();
+  });
+</script>

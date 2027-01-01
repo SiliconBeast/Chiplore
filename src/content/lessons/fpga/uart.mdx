@@ -1,0 +1,122 @@
+---
+title: A UART you can type into
+topic: "how a UART works in Verilog"
+course: fpga
+unit: 2
+order: 5
+minutes: 18
+art: mcu
+level: Intermediate
+skill: UART
+summary: One wire, no clock next to it, and a letter still gets across. See how the other end knows when to look, then type to a chip that runs your Verilog.
+next:
+  title: "Practice: One wire, ten bits"
+  href: /practice/one-wire/
+---
+import SerialFrame from '../../../components/fpga/SerialFrame.astro';
+import SerialTerminal from '../../../components/fpga/SerialTerminal.astro';
+import BoardSend from '../../../components/fpga/BoardSend.astro';
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+
+An LED can tell you yes or no. Sooner or later you want your chip to say something longer, like a number, or which state it's stuck in. The cheapest way to do that is a serial port. It takes one wire each way, and the computer end already exists, because most FPGA boards have one behind the USB socket.
+
+The strange part is what's missing. Every flip-flop you've used so far had a clock telling it when to look. This wire goes to another machine, and no clock comes with it.
+
+## A deal made in advance
+
+Instead of sending a clock, both ends agree on a speed before they start. 115,200 bits a second is a common one. After that the sender only has to say **when it begins**.
+
+So the wire rests at 1. To send a byte, the sender pulls it to 0 for one bit. That's the **start bit**, and it carries no data. Its only job is to make an edge. Then come the eight data bits, lowest first, and then a 1, the **stop bit**, which puts the wire back at rest so the next start bit has something to fall from.
+
+The receiver sees the edge and starts counting. One and a half bits later it should be in the middle of the first data bit. It looks, waits one more bit, and looks again.
+
+<SerialFrame />
+
+Try it with the marks in the middle first, and then just after the edge. The two clocks are never equal, and the error grows with every bit until the next start bit. In the middle you have half a bit of room on either side.
+
+## How much room is that?
+
+The last look, at the stop bit, comes 9.5 bits after the edge. It has to land somewhere between 9 and 10. So the whole thing can be off by
+
+$$
+\frac{0.5}{9.5} \approx 5\%
+$$
+
+That's for perfect edges and both ends together. Real edges aren't perfect. On a long cable they get so slow that only the middle half of a bit is safe to look at, and then about 2% is left.[^1]
+
+<Note term="UART">Universal asynchronous receiver-transmitter. "Asynchronous" is the interesting word: there's no shared clock. The speed is called the baud rate, and for a wire like this one it's the same as bits per second.</Note>
+
+## Your clock probably doesn't divide
+
+The iCEBreaker's clock is 12 MHz. To stay on one bit for the right time, count
+
+$$
+\frac{12{,}000{,}000}{115{,}200} = 104.17
+$$
+
+clocks. You can't count 0.17 of a clock, so count 104. Now your bits come out 0.16% too fast, and nobody will ever notice. At 27 MHz the answer is 234.4, and 234 is off by the same 0.16%.
+
+It gets worse as the bits get shorter. If you want 5 million bits a second from 12 MHz, you need 2.4 clocks per bit. You can have 2 or 3, and both are hopeless.
+
+## Look before you trust it
+
+One more thing before you use that wire. It changes when the **other** machine feels like it, not on your clock edge. So it goes through two flip-flops first, and only the second one is safe to use. The timing course has [a whole lesson on why](/Chiplore/learn/timing/metastability/).
+
+The start of a receiver, then, looks like this:
+
+```verilog
+reg [1:0] safe = 2'b11;
+always @(posedge clk) safe <= {safe[0], rx};   // use safe[1], never rx
+
+// CLKS is the count for one bit, 104 here. wait_for counts down to the next look.
+if (idle && !safe[1]) wait_for <= CLKS / 2 - 1;   // the wire dropped: look again in half a bit
+```
+
+That second look, in the middle of the start bit, is there for a reason. If the wire is back at 1, it was only a blip of noise, and you go back to waiting.
+
+## Now type to it
+
+Here's a chip with a receiver, a transmitter, and one line in between that decides what to answer. For now it answers with whatever you typed. We wrote the two ends for you, since building them is what the project after this lesson is about. `got` is 1 for one clock when a letter has arrived. That's the same kind of tick as in the last lesson.
+
+<SerialTerminal />
+
+What you see on the screen has been down one wire, through your Verilog, and back up the other. A terminal program doesn't show what you type by itself. If the chip didn't send it back, you'd be typing blind.
+
+Now change the speed of the terminal and leave the chip alone. You get rubbish, or nothing. On a real board, rubbish is almost always this. Nothing at all usually means that the two wires are swapped, because one end's `tx` has to go to the other end's `rx`.
+
+## On a real board
+
+The same design, with the right count for each crystal:
+
+<BoardSend design="talk" />
+
+The board page wires `rx` and `tx` to the USB chip by itself. Then you need a terminal program on your computer. PuTTY does it on Windows, and `screen` or `tio` on a Mac or Linux. Set it to 115200, 8 data bits, no parity, 1 stop bit, usually written as **8N1**. Parity is an extra bit for catching errors, and hardly anyone turns it on.
+
+<InSilicon>
+
+The UART in a microcontroller usually runs on a clock 16 times faster than the bits, and finds the middle by counting to 8 of those.[^1] Many look three times around the middle and go with the majority, so one spike of noise can't flip a bit. The old AVR chips on Arduino boards do it that way, for every bit.[^2] You'd think that something this simple would be gone by now. But it needs two pins and hardly any code, so nearly every microcontroller still has one.
+
+</InSilicon>
+
+<Quiz
+  skill="UART"
+  question="A 50 MHz clock, 115,200 bits a second. How many clocks do you count for one bit?"
+  options={['115', '434', '576', '43']}
+  answer={1}
+  right="Right. 50,000,000 / 115,200 is 434.03, so 434 is as good as exact."
+  wrong="Not quite. How many clock ticks fit into one 115,200th of a second?"
+/>
+
+<Quiz
+  skill="UART"
+  question="The two ends are 1% apart, and you send 1,000 bytes without a pause. After 100 bits that's a whole bit. Why do the bytes still arrive?"
+  options={['They don\'t, only the first ten do', 'Because every start bit makes a new edge, and it starts counting again from there', 'Because the stop bit is longer', 'Because it looks at every bit twice']}
+  answer={1}
+  right="Right. The error only has ten bits to grow in. If yours does go wrong in the middle of a long message, look for something that doesn't wait for the next edge, or that's still busy when it comes."
+  wrong="Not quite. When does the receiver set its count back to zero?"
+/>
+
+[^1]: Analog Devices (Maxim), [Determining Clock Accuracy Requirements for UART Communications](https://www.analog.com/en/resources/technical-articles/determining-clock-accuracy-requirements-for-uart-communications.html).
+[^2]: Microchip, ATmega8A, [Asynchronous Data Recovery](https://onlinedocs.microchip.com/oxy/GUID-80B1922D-872B-40C8-A8A5-0CBE009FD908-en-US-3/GUID-933461CE-09AE-45E6-8D54-1FB9CA0C114F.html).

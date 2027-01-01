@@ -1,10 +1,11 @@
 // The FPGA course: its figures work by hand and from the keyboard, and the board page shows where a design landed.
 import { test, expect, setCode } from './helpers.js';
 import { LABS } from '../src/data/blink-labs.js';
+import { SCREEN, TALK } from '../src/data/live-labs.js';
 
-const lessons = ['inside-an-fpga', 'from-verilog-to-bits', 'blink-an-led', 'clock-enables'];
+const lessons = ['inside-an-fpga', 'from-verilog-to-bits', 'blink-an-led', 'clock-enables', 'uart', 'video-out'];
 for (const width of [1280, 320]) {
-  test(`the four lessons fit a ${width} px screen`, async ({ page }) => {
+  test(`the lessons fit a ${width} px screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     for (const l of lessons) {
       await page.goto(`learn/fpga/${l}/`);
@@ -125,4 +126,109 @@ test('the chip map can be read tile by tile from the keyboard', async ({ page })
   await expect(chip.locator('[data-read]')).toContainText('Column 16, row 13');
   const inView = await chip.locator('[data-map]').evaluate((svg) => { const [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number), b = svg.querySelector('.cursor').getBBox(); return b.x >= x - 1 && b.y >= y - 1 && b.x + b.width <= x + w + 1 && b.y + b.height <= y + h + 1; });
   expect(inView).toBe(true);
+});
+
+test('a frame survives a small error and breaks on a big one', async ({ page }) => {
+  await page.goto('learn/fpga/uart/');
+  const f = page.locator('[data-serialframe]'), say = f.locator('[data-say]'), off = f.locator('[data-off]');
+  await f.locator('[data-key]').fill('U');
+  await off.fill('5');
+  await expect(say).toContainText('still works');
+  await off.fill('6');
+  await expect(say).toHaveClass(/bad/);
+  await off.fill('-2');
+  await expect(say).toContainText('still works');
+  await f.locator('[data-at="0.1"]').click();
+  await expect(say).toHaveClass(/bad/);
+});
+
+test('the terminal types to your Verilog, and every goal can be met', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('learn/fpga/uart/');
+  const t = page.locator('[data-live="terminal"]'), keys = t.locator('[data-keys]'), out = t.locator('[data-out]');
+  await t.scrollIntoViewIfNeeded();
+  await keys.pressSequentially('hey');
+  await expect(out).toHaveText('hey', { timeout: 20_000 });
+  await t.locator('[data-rate="57600"]').click();
+  await expect(out).toHaveText('');
+  await keys.pressSequentially('hey');
+  await expect(t.locator('[data-say]')).not.toHaveClass(/good/);
+  await setCode(t.locator('[data-editor]'), TALK.answer);
+  await t.locator('[data-load]').click();
+  await expect(t.locator('[data-state]')).toHaveText('Loaded', { timeout: 60_000 });
+  await keys.pressSequentially('ok?yes');
+  await expect(out).toHaveText('OK!YES', { timeout: 30_000 });
+  await expect(t.locator('li.met')).toHaveCount(3);
+});
+
+test('the monitor draws your Verilog, says what is wrong, and every goal can be met', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('learn/fpga/video-out/');
+  const m = page.locator('[data-live="screen"]'), say = m.locator('[data-say]'), load = async (code) => { await setCode(m.locator('[data-editor]'), code); await m.locator('[data-load]').click(); };
+  await m.scrollIntoViewIfNeeded();
+  await expect(say).toContainText('Locked.', { timeout: 20_000 });
+  await load(SCREEN.answer.first);
+  await expect(m.locator('li.met')).toHaveCount(2, { timeout: 60_000 });
+  await load(SCREEN.answer.slide);
+  await expect(m.locator('li.met')).toHaveCount(3, { timeout: 60_000 });
+  await load(SCREEN.code.replace('BACK = 6', 'BACK = 16'));
+  await expect(say).toContainText('every 110 clocks', { timeout: 60_000 });
+  await expect(m.locator('[data-dark]')).toHaveText('Out of range');
+  await load(SCREEN.code.replace('output wire [5:0] rgb', 'output wire [2:0] rgb'));
+  await expect(m.locator('[data-state]')).toContainText('ports have to stay', { timeout: 60_000 });
+});
+
+test('the live figures say why a build failed, and go dark when the simulation gives up', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('learn/fpga/video-out/');
+  const m = page.locator('[data-live="screen"]'), state = m.locator('[data-state]'), load = async (code) => { await setCode(m.locator('[data-editor]'), code); await m.locator('[data-load]').click(); };
+  await m.scrollIntoViewIfNeeded();
+  await load(SCREEN.code.replace('module screen', 'module picture'));
+  await expect(state).toContainText('Keep the module called screen', { timeout: 60_000 });
+  await load(SCREEN.code.replace('assign rgb  = ', 'wire [5:0] q = ~(q & {6{on}});\n  assign rgb = q[0] ? 0 : '));
+  await expect(m.locator('[data-dark]')).toHaveText('Stopped', { timeout: 60_000 });
+  await load(SCREEN.code.replace('endmodule', ''));
+  await expect(state).toContainText('Nothing is running', { timeout: 60_000 });
+  await m.locator('[data-reset]').click();
+  await expect(m.locator('[data-say]')).toContainText('Locked.', { timeout: 20_000 });
+  await m.locator('[data-pause]').click();
+  await expect(m.locator('[data-pause]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the terminal takes pasted text, keyboards that build words, and a click, and Start over puts the speed back', async ({ page }) => {
+  await page.goto('learn/fpga/uart/');
+  const t = page.locator('[data-live="terminal"]'), out = t.locator('[data-out]');
+  await t.scrollIntoViewIfNeeded();
+  await out.click();
+  await expect(t.locator('[data-keys]')).toBeFocused();
+  const cdp = await page.context().newCDPSession(page);
+  for (const text of ['k', 'ka', 'kan']) await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  await cdp.send('Input.insertText', { text: 'kan' });
+  await expect(out).toHaveText('kan', { timeout: 20_000 });
+  await cdp.send('Input.insertText', { text: '\u00e9' });
+  await expect(t.locator('[data-state]')).toContainText('plain ASCII');
+  await t.locator('[data-rate="57600"]').click();
+  await t.locator('[data-reset]').click();
+  await expect(t.locator('[data-rate="115200"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the beam can be dragged and steered', async ({ page }) => {
+  await page.goto('learn/fpga/video-out/');
+  const b = page.locator('[data-beam]'), say = b.locator('[data-say]');
+  await b.locator('[data-x]').fill('700');
+  await expect(say).toContainText('hsync is 0');
+  await b.locator('[data-y]').fill('491');
+  await expect(say).toContainText('vsync is 0');
+  const knob = await b.locator('.hit').boundingBox();
+  await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2); await page.mouse.down();
+  await page.mouse.move(knob.x - 200, knob.y - 150, { steps: 6 }); await page.mouse.up();
+  await expect(say).toContainText('In the picture');
+});
+
+test('the serial design goes to the board page with the count for that board', async ({ page }) => {
+  await page.goto('learn/fpga/uart/');
+  await page.getByRole('button', { name: 'Build it for the Tang Nano 9K' }).click();
+  await expect(page).toHaveURL(/\/board\/$/);
+  await expect(page.locator('select[data-clock]')).toHaveValue('board');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('chiplore:board-design')).files['talk.v'])).toContain('CLKS = 234');
 });

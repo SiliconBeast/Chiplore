@@ -75,4 +75,16 @@ export const drills = [
     learn: { title: 'From Verilog to a chip full of switches', href: '/learn/fpga/from-verilog-to-bits/' },
     after: 'You moved three cells. The computer in our <a href="/capstones/riscv-soc/">RISC-V project</a> has about 2,500, and nextpnr has them all placed and wired in under a minute. When it still misses the clock, the fix is usually a flip-flop in the middle of the long path.',
   },
+  {
+    id: 'one-wire', title: 'One wire, ten bits', skill: 'UART', course: 'fpga', unit: 2,
+    summary: 'Put a letter on a serial wire by hand, read one back, and find the count that gets the speed right.',
+    learn: { title: 'A UART you can type into', href: '/learn/fpga/uart/' },
+    after: 'Next time a terminal shows rubbish, you know what to do: look at one byte on the wire, find the start bit, and measure how long it lasts.',
+  },
+  {
+    id: 'aim-the-beam', title: 'Aim the beam', skill: 'Video timing', course: 'fpga', unit: 2,
+    summary: 'Read a timing table, write the sync pulse, and work out what went wrong with a picture.',
+    learn: { title: 'Video out: sync pulses and pixels', href: '/learn/fpga/video-out/' },
+    after: 'The tables were made up, and that\'s fine. Real ones work the same way: four numbers across, four numbers down, and a clock.',
+  },
 ];

@@ -46,6 +46,10 @@ Interactive figures that teach by letting you break things. They live in
 | `fpga/BuildWalk.astro` | `<BuildWalk />` | One signal from Verilog to cells, to a place, to its own stored bits, to its share of the delay. |
 | `fpga/VirtualBoard.astro` | `<VirtualBoard />` | A drawn iCEBreaker or Tang Nano 9K that runs the learner's Verilog behind the learner's pin file. |
 | `fpga/LateClock.astro` | `<LateClock />` | A copy on a home-made clock reads numbers the counter never held. With an enable it can't. |
+| `fpga/SerialFrame.astro` | `<SerialFrame />` | One letter on a wire, and where a receiver looks. Speed the sender up and the looks slide into the wrong bits. |
+| `fpga/SerialTerminal.astro` | `<SerialTerminal />` | A terminal wired to the learner's rx and tx, at three speeds. |
+| `fpga/Beam.astro` | `<Beam />` | A whole frame to scale, blanking and all. Drag the beam and read both syncs. |
+| `fpga/Screen.astro` | `<Screen />` | A monitor that works out the picture from the learner's hsync, vsync and rgb. |
 
 Import with a relative path from the lesson, for example
 `import SetupHold from '../../../components/explorables/SetupHold.astro';`.
