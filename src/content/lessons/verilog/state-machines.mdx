@@ -1,0 +1,101 @@
+---
+title: Four ways to write a state machine
+topic: "Verilog state machine: one, two or three always blocks"
+course: verilog
+unit: 4
+order: 2
+minutes: 14
+level: Intermediate
+skill: State machine styles
+art: board
+summary: One block, two, or three? They can all describe the same machine. What really differs is when the outputs move, and that can leave a motor running a clock too long.
+next:
+  title: Memories, and filling them from a file
+  href: /learn/verilog/memories/
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+A garage door reaches the top. The end stop clicks, the state machine goes to OPEN, and the motor pushes on for one more clock. At 50 MHz that's 20 nanoseconds, and nobody will ever know. If the clock ticks ten times a second, the door hits the frame.
+
+[Your first state machine](/Chiplore/learn/digital-logic/first-state-machine/) shows how to get from a drawing to states. This is about how you write one down, because the way you write it decides **when the outputs move**.
+
+## One door, four ways
+
+There are four states: SHUT, RISE, OPEN and FALL. There's a button, and an end stop at each end. `up` runs the motor, and it should be on while the door is in RISE.
+
+<VerilogFig fig="machine" title="When does the motor turn on?" prompt="Compare up with the state in each of the four. Press button or top to change what happens." />
+
+**One block.** The state and the outputs are all set in one clocked block. It's short, and everything comes out of flip-flops. The trap is in the figure. In the line for RISE you write `up <= 1`, and it reads as "in RISE, up is 1". What it means is "if we're *already* in RISE when the edge comes, up will be 1 *after* it". So `up` lags one clock behind, going on and going off. To get it right you have to set `up` on the way *into* the state, at every line that leads there. Miss one, and you have a bug that shows up only on that route.
+
+**Two blocks.** One small clocked block holds the state. An `@(*)` block works out `next` and the outputs. The outputs belong to the state you're in now, so what you read is what you get.
+
+**Three blocks.** The same, with the outputs taken out and put in `assign` lines. For a machine with a few simple outputs this is the easiest to read.
+
+**An output flip-flop.** Two or three blocks, plus this:
+
+```verilog
+always @(posedge clk)
+  up <= (next == RISE);
+```
+
+It asks about `next`, not `state`. So `up` changes at the same edge as the state does. It costs a flip-flop, and you get a clean signal for it.
+
+## Why would you want a clean signal?
+
+`up = (state == RISE)` is a gate behind two or more flip-flops. When the state goes from 1 to 2, both bits change, and they never change at quite the same time. For a moment the gate can see 3, or 0. If another value would turn an output on, you may get a **glitch**: a spike far shorter than a clock.
+
+Inside your design that's harmless. It's over long before the next edge, and the next flip-flop never sees it. It matters when the signal goes where no clock is watching: a motor, a pin on the chip, a reset, or another clock. Those should come straight out of a flip-flop.
+
+## What good ones have in common
+
+```verilog
+always @(*) begin
+  next = state;             // stay, unless told otherwise
+  up   = 0;                 // off, unless told otherwise
+  case (state)
+    SHUT: if (button) next = RISE;
+    RISE: begin
+      up = 1;
+      if (top) next = OPEN;
+    end
+    // ...
+    default: next = SHUT;   // a state that shouldn't exist
+  endcase
+end
+```
+
+- Every output and `next` get a value on the first lines. That rules out the [latch](/Chiplore/learn/verilog/if-and-case/), and each state only has to say what's different.
+- States have names, from `localparam`. A `2'd3` in the middle of a file tells nobody anything.
+- `state` has a reset. Without one it wakes up as `x` in the simulator, and as anything at all on the chip.
+- There's a `default` when there are codes left over. With five states in three bits, three codes mean nothing.
+
+<VerilogLab lab="garage" skill="State machine styles" />
+
+So which one? I'd start with two blocks, and add a flip-flop to the outputs that leave the design. One block is fine for a machine with three states and no outputs to speak of. Whatever your team does already beats all of this.
+
+<Note term="Naming the pair">You'll see state and next, state and next_state, or state_q and state_d. The last pair comes from the pins of a flip-flop: d is what goes in, q is what comes out.</Note>
+
+<InSilicon>
+Someone who wants into a security chip can try to flip a bit in it, with a laser or a dip in the supply, and hope that the state machine jumps to "unlocked". With states numbered 0, 1, 2, 3, one flipped bit always lands on another real state. OpenTitan, an open-source security chip, has a script that picks the state codes for exactly this. It makes them long and far apart, so that at least three bits have to flip to get from one state to another, and recommends four or five for the parts that matter.[^1] Any code in between is a sign of an attack. Their style guide asks for two blocks.[^2]
+</InSilicon>
+
+<Quiz
+  skill="State machine styles"
+  question="You want busy to be 1 exactly while state is WORK, and to come out of a flip-flop. Which line does it?"
+  options={[
+    'always @(posedge clk) busy <= (state == WORK);',
+    'always @(posedge clk) busy <= (next == WORK);',
+    'assign busy = (state == WORK);',
+    'always @(*) busy = (next == WORK);',
+  ]}
+  answer={1}
+  right="Right. At the edge where state becomes WORK, next is already WORK, so the two change together."
+  wrong="A flip-flop shows what its input was just before the edge. Which signal already says WORK by then?"
+/>
+
+[^1]: OpenTitan, `sparse-fsm-encode.py`. lowRISC contributors, Apache-2.0. [Link](https://github.com/lowRISC/opentitan/blob/master/util/design/sparse-fsm-encode.py)
+[^2]: lowRISC, "Verilog Coding Style Guide", under finite state machines, CC BY 4.0. [Link](https://github.com/lowRISC/style-guides/blob/master/VerilogCodingStyle.md)

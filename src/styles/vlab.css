@@ -63,3 +63,7 @@
 @media (max-width: 720px) { .vst-body { grid-template-columns: minmax(0, 1fr); } .vst-code { max-height: 300px; } }
 @media (max-width: 480px) { .vlab .bar > .hint { display: none; } }
 @media (prefers-reduced-motion: reduce) { .vst-tok, .vst-ruler .now { transition: none; } .vst-side li .v.hot { animation: none; } }
+/* A file that comes with a lab, such as the words for a memory. */
+.vlab .extra { padding: 12px 0; border-top: 1px solid var(--line); }
+.vlab .extra p { margin: 0 0 6px; font-size: 14px; }
+.vlab .extra pre { overflow-x: auto; margin: 0; padding: 0; border: 0; background: none; font-family: var(--mono); font-size: 14px; line-height: 1.6; color: var(--body); }

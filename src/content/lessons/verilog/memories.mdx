@@ -1,0 +1,103 @@
+---
+title: Memories, and filling them from a file
+topic: "Verilog memory array, RAM inference and $readmemh"
+course: verilog
+unit: 4
+order: 3
+minutes: 14
+level: Intermediate
+skill: Memory arrays
+art: chip
+summary: One line of Verilog can be a tiny block of RAM or four thousand flip-flops. Learn which lines the tools recognise, why the answer comes a clock late, and how to load one from a file.
+---
+import Note from '../../../components/Note.astro';
+import Quiz from '../../../components/Quiz.astro';
+import InSilicon from '../../../components/InSilicon.astro';
+import VerilogLab from '../../../components/VerilogLab.astro';
+import VerilogFig from '../../../components/explorables/VerilogFig.astro';
+
+Two memories, 512 bytes each. In the code, one line is different: the first is read in an `always @(posedge clk)`, the second in an `always @(*)`. We built both with Yosys for the iCE40UP5K, a small FPGA you'll find on hobby boards. The first takes a single one of its RAM blocks. The second takes 4,096 flip-flops and about 4,200 lookup tables, which is about four fifths of the chip.
+
+## An array of words
+
+```verilog
+reg [7:0] mem [0:511];
+```
+
+The part before the name is the width of a word. The part after it is how many there are: 512 words of 8 bits. `mem[5]` is a whole word, and `mem[5][0]` is its lowest bit.
+
+You can't do much with `mem` as a whole. You can't compare two memories, add them, or connect one to a port in plain Verilog. It's one word at a time, as on the real thing. An address that doesn't exist reads as `x`, and a write to it goes nowhere.
+
+Writing always happens on the clock:
+
+```verilog
+always @(posedge clk)
+  if (we) mem[wa] <= wd;
+```
+
+Reading is where you have a choice.
+
+<VerilogFig fig="ram" title="A memory with two sides" prompt="Press the clock a few times. Then read from the word you're writing to, and compare the three ways to read." />
+
+## Why the clocked read is so much cheaper
+
+A block of RAM on a chip is a grid of cells that share their wires. It can't show you all its words at once. You give it an address, and at the clock edge it opens *one* row and sends that to the output. There's no other way in.
+
+So if your code wants the word **in the same clock** as the address, a RAM block can't do it. The tool builds the memory from separate flip-flops, with a giant multiplexer on top. For 32 words that's normal, and a CPU's registers are often made that way. For 512 it's a disaster, and you may only notice when the design doesn't fit any more.
+
+The other thing a RAM block can't do is clear itself. This looks innocent:
+
+```verilog
+if (rst)
+  for (i = 0; i < 512; i = i + 1) mem[i] <= 0;
+```
+
+[You know what a loop builds](/Chiplore/learn/verilog/loops/). It writes 512 words at once, and no RAM has 512 ways in. That one also came out as 4,096 flip-flops. If a memory has to be cleared, let a counter walk through it, one word per clock.
+
+## Reading and writing the same word
+
+What if you read address 2 at the very edge that writes to it?
+
+With two `<=`, the code is clear. Everybody reads first, so you get the **old** word. The new one can be read a clock later. If you need the **new** one straight away, you have to say so, by handing `wd` past the memory when the addresses match.
+
+Whatever you pick, know that real RAM blocks differ. Some give the old word, some the new one, and some give you garbage. When the block can't do what your code says, the tool adds logic around it. That's what happened with our first memory: it came with 27 extra flip-flops and 19 lookup tables, just to get this one case right. Yosys has a way to say "I promise it never happens", `(* no_rw_check *)`,[^1] and with that, all of the extra logic goes away.
+
+## Filling it from a file
+
+A font, a sine table, a program for a small CPU: nobody types those into the code. `$readmemh` reads words in hex, and `$readmemb` reads them in binary.[^2]
+
+```verilog
+initial $readmemh("heart.hex", mem);
+```
+
+The file is plain text. Words are split by spaces or new lines, and `//` comments are allowed. `@1F` means "carry on from address 1F", in hex. Words that the file doesn't mention stay `x`.
+
+Although it says `initial`, this isn't only for tests. FPGA tools read the file while they build, and put its words in the RAM block, so the memory is full from the moment the chip wakes up. On an ordinary chip there's nothing to load it, and you'd use a ROM.
+
+<VerilogLab lab="picture" skill="Memory arrays" />
+
+You'll meet this bug again with every memory you use. The word comes one clock after the address, so **anything that belongs to it has to wait a clock as well**: the line number, a "this is valid" bit, all of it. Send them through a flip-flop side by side.
+
+<Note term="When the file isn't found">The simulator prints a warning and goes on, with a memory full of x. The name is looked up from the folder you run in, not the folder the Verilog file is in. That's the reason nine times out of ten.</Note>
+
+<InSilicon>
+On an ordinary chip you don't get RAM by writing `reg` arrays. You ask a program called a memory compiler for a block of the size you need, and place it in your design like any other module. OpenRAM is an open-source one, and there are ready-made blocks from it for SKY130.[^3] A block like that packs its bits far closer than flip-flops could, because each bit needs only six transistors. The smallest plain flip-flop in that same process has 24.
+</InSilicon>
+
+<Quiz
+  skill="Memory arrays"
+  question="mem is read with always @(posedge clk) q <= mem[a];   a changes from 3 to 4 just after an edge. When does q show word 4?"
+  options={[
+    'At once',
+    'After the next rising edge',
+    'After two rising edges',
+    'When something writes to word 4',
+  ]}
+  answer={1}
+  right="Right. The address is looked at on the next edge, and the word comes out right after it."
+  wrong="q only changes at a rising edge. What's a when the next one comes?"
+/>
+
+[^1]: Yosys documentation, "Memory handling", which lists the patterns it recognises. [Link](https://yosyshq.readthedocs.io/projects/yosys/en/latest/using_yosys/synthesis/memory.html)
+[^2]: IEEE Std 1800-2023, SystemVerilog, clause 7.4 (arrays) and clause 21.4 (`$readmemb` and `$readmemh`). Free through the IEEE GET program: https://accellera.org/news/press-releases/394-accellera-announces-ieee-1800-2023-standard-available-through-ieee-get-program
+[^3]: OpenRAM, BSD-3-Clause. [Link](https://github.com/VLSIDA/OpenRAM)

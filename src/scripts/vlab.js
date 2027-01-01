@@ -105,7 +105,8 @@ export function mountVlab(root) {
   btn.addEventListener('click', () => go());
   $('[data-reset]').addEventListener('click', () => { ed.reset(cfg.code); draft.clear(); verdicts.innerHTML = ''; root.removeAttribute('data-passed'); go(false); });
 
-  // Fill in the waves and the steps when the lab comes near the screen. That run isn't an attempt.
-  const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); go(false); } }, { rootMargin: '400px' });
+  // Fill in the waves and the steps when the lab comes near the screen. That run isn't an attempt,
+  // and it's skipped if somebody has pressed Run already.
+  const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { near.disconnect(); if (!turn) go(false); } }, { rootMargin: '400px' });
   near.observe(root);
 }

@@ -5,7 +5,7 @@
 //   view      which result opens first: 'console', 'waves' or 'steps'
 //   show      signals for the waves and the step-through, by their full name. Left out: the testbench's own.
 //   radix     'bin', 'dec' or 'hex' for a signal
-//   run       extra options for runVerilog(), such as maxTime
+//   run       extra options for runVerilog(), such as maxTime. files: { name: text } are shown under the editor
 //   task      what to do; hint is behind a button
 //   check     (run, code, again) => [[passed, sentence], ...]. again(module, top) runs the learner's code
 //             with one more module added, for a test they can't see or edit
@@ -664,6 +664,198 @@ initial begin stop = 0; for (i = 0; i < 512 && !stop; i = i + 1) begin p = i * 3
         'The count is right for all 256 ways to vote.')];
     },
     solution: [['      for (i = 0; i < 7;', '      yes = 0;\n      for (i = 0; i < 8;']],
+  },
+
+  egg: {
+    file: 'egg_timer.v',
+    view: 'waves',
+    radix: { 'tb.left': 'dec', 'tb.minutes': 'dec' },
+    task: 'Fix the order of the <code>if</code>s and the list. <code>rst</code> beats everything, and works at once, without waiting for the clock. Then <code>load</code>. Then <code>tick</code>, which counts down and stops at 0.',
+    hint: 'The register needs <code>@(posedge clk or posedge rst)</code>, and the first question in the block has to be <code>if (rst)</code>. After that, <code>else if (load)</code>, and only then the counting.',
+    code: `module egg_timer (
+  input  wire       clk, rst,
+  input  wire       load, tick,
+  input  wire [3:0] minutes,
+  output reg  [3:0] left
+);
+  always @(posedge clk)
+    if (tick)
+      left <= left - 1;
+    else if (load)
+      left <= minutes;
+    else if (rst)
+      left <= 0;
+endmodule
+
+module tb;
+  reg        clk = 0, rst = 0, load = 0, tick = 0;
+  reg  [3:0] minutes = 3;
+  wire [3:0] left;
+
+  egg_timer dut (.clk(clk), .rst(rst), .load(load), .tick(tick), .minutes(minutes), .left(left));
+
+  always #5 clk = ~clk;
+  always @(negedge clk) $display("%3d ns: rst=%b load=%b tick=%b  left=%0d", $time, rst, load, tick, left);
+
+  initial begin
+    #2  rst = 1;              // on and off again before the first edge
+    #2  rst = 0;
+    #8  load = 1; tick = 1;   // both at once: load should win
+    #10 load = 0;
+    #50 $finish;
+  end
+endmodule
+`,
+    check(r, code, again) {
+      const test = (body, good) => hidden(again, `module hidden_tb; reg clk, rst, load, tick; reg [3:0] m, want; wire [3:0] l; egg_timer u(.clk(clk), .rst(rst), .load(load), .tick(tick), .minutes(m), .left(l)); integer i; reg stop; reg [31:0] s;
+task edge_; begin #1 clk = 1; #1; #1 clk = 0; #1; end endtask
+task set(input [3:0] v); begin load = 1; tick = 0; m = v; edge_; load = 0; end endtask
+initial begin stop = 0; clk = 0; rst = 0; load = 0; tick = 0; m = 0; #1 rst = 1; #1; edge_; rst = 0; #1; ${body} if (!stop) $display("ok"); $finish; end endmodule`, good);
+      return [
+        test('set(9); rst = 1; #1; if (l !== 0) begin stop = 1; $display("bad: With 9 minutes left, rst goes up between two edges and left stays at %0d.", l); end', 'rst works at once, without a clock edge.'),
+        test('set(9); rst = 1; load = 1; tick = 1; m = 5; edge_; if (l !== 0) begin stop = 1; $display("bad: With rst, load and tick all on, left is %0d. rst should win.", l); end', 'rst beats load and tick.'),
+        test('set(9); load = 1; tick = 1; m = 5; edge_; if (l !== 5) begin stop = 1; $display("bad: With load and tick both on and minutes at 5, left is %0d.", l); end', 'load beats tick.'),
+        test('set(3); tick = 1; for (i = 0; i < 5; i = i + 1) edge_; if (l !== 0) begin stop = 1; $display("bad: Five ticks after 3, left is %0d. It should stop at 0.", l); end tick = 0; if (!stop) begin set(7); edge_; edge_; if (l !== 7) begin stop = 1; $display("bad: With nothing on, left went from 7 to %0d.", l); end end', 'It counts down, stops at 0, and holds still when nothing is on.'),
+      ];
+    },
+    solution: [['always @(posedge clk)\n    if (tick)\n      left <= left - 1;\n    else if (load)\n      left <= minutes;\n    else if (rst)\n      left <= 0;', 'always @(posedge clk or posedge rst)\n    if (rst)\n      left <= 0;\n    else if (load)\n      left <= minutes;\n    else if (tick && left != 0)\n      left <= left - 1;']],
+  },
+
+  garage: {
+    file: 'garage.v',
+    view: 'waves',
+    show: ['tb.clk', 'tb.button', 'tb.top', 'tb.bottom', 'tb.dut.state', 'tb.up', 'tb.down'],
+    radix: { 'tb.dut.state': 'dec' },
+    task: 'Two problems. The motor keeps pushing for a whole clock after the door has reached the top. And if somebody presses the button while the door is coming down, it should go back up. Fix both, and keep <code>up</code> and <code>down</code> coming straight out of flip-flops.',
+    hint: '<code>up</code> is worked out from <code>state</code> at the same edge that changes <code>state</code>, so it sees the old one. Work it out from <code>next</code> instead. For the other one, the <code>FALL</code> line needs a second way out, back to <code>RISE</code>.',
+    code: `module garage (
+  input  wire clk, rst,
+  input  wire button,        // 1 for one clock when it's pressed
+  input  wire top, bottom,   // 1 when the door is all the way there
+  output reg  up, down       // the motor
+);
+  localparam SHUT = 2'd0, RISE = 2'd1, OPEN = 2'd2, FALL = 2'd3;
+  reg [1:0] state, next;
+
+  always @(*) begin
+    next = state;                       // stay, unless something below says go
+    case (state)
+      SHUT: if (button) next = RISE;
+      RISE: if (top)    next = OPEN;
+      OPEN: if (button) next = FALL;
+      FALL: if (bottom) next = SHUT;
+    endcase
+  end
+
+  always @(posedge clk)
+    if (rst) begin
+      state <= SHUT;
+      up    <= 0;
+      down  <= 0;
+    end else begin
+      state <= next;
+      up    <= (state == RISE);
+      down  <= (state == FALL);
+    end
+endmodule
+
+module tb;
+  reg  clk = 0, rst = 1, button = 0, top = 0, bottom = 1;
+  wire up, down;
+
+  garage dut (.clk(clk), .rst(rst), .button(button), .top(top), .bottom(bottom), .up(up), .down(down));
+
+  always #5 clk = ~clk;
+  always @(negedge clk) $display("%3d ns: button=%b top=%b bottom=%b  up=%b down=%b", $time, button, top, bottom, up, down);
+
+  initial begin
+    #12 rst = 0; button = 1;
+    #10 button = 0;
+    #10 bottom = 0;
+    #20 top = 1;              // it's all the way up
+    #20 button = 1;
+    #10 button = 0;
+    #10 top = 0;
+    #10 button = 1;           // somebody is under it!
+    #10 button = 0;
+    #30 $finish;
+  end
+endmodule
+`,
+    check(r, code, again) {
+      const test = (sig, want, word, extra, good) => hidden(again, `module hidden_tb; reg clk, rst, b, t, m; wire up, down; garage u(.clk(clk), .rst(rst), .button(b), .top(t), .bottom(m), .up(up), .down(down));
+reg [1:0] s; integer i, seed; reg stop; reg was; wire ${sig}_ = ${want};
+initial begin stop = 0; seed = 7; clk = 0; rst = 1; b = 0; t = 0; m = 0; s = 0; #1 clk = 1; #1 clk = 0; rst = 0;
+for (i = 0; i < 400 && !stop; i = i + 1) begin {b, t, m} = $random(seed); ${extra} was = ${sig}; #1; if (${sig} !== was) begin stop = 1; $display("bad: ${sig} moved when only an input did. It should come straight out of a flip-flop."); end
+clk = 1; case (s) 0: if (b) s = 1; 1: if (t) s = 2; 2: if (b) s = 3; 3: if (b) s = 1; else if (m) s = 0; endcase #1; if (!stop && ${sig} !== ${sig}_) begin stop = 1; $display("bad: The door is ${word}, and ${sig} is %b.", s == 0 ? "shut" : s == 1 ? "going up" : s == 2 ? "open" : "coming down", ${sig}); end clk = 0; #1; end if (!stop) $display("ok"); $finish; end endmodule`, good);
+      return [
+        test('up', 's == 1', '%0s', 'if (s == 3) b = 0;', 'up is on exactly while the door is going up.'),
+        test('down', 's == 3', '%0s', 'if (s == 3) b = 0;', 'down is on exactly while it\'s coming down.'),
+        hidden(again, `module hidden_tb; reg clk, rst, b, t, m; wire up, down; garage u(.clk(clk), .rst(rst), .button(b), .top(t), .bottom(m), .up(up), .down(down)); task e; begin #1 clk = 1; #1 clk = 0; end endtask
+initial begin clk = 0; rst = 1; {b, t, m} = 0; e; rst = 0; b = 1; e; b = 0; t = 1; e; e; b = 1; e; b = 0; t = 0; e; b = 1; e; b = 0; e; if (up !== 1 || down !== 0) $display("bad: The button was pressed on the way down, and now up is %b and down is %b.", up, down); else begin t = 1; e; e; if (up !== 0) $display("bad: It went back up, and didn't stop at the top."); else $display("ok"); end $finish; end endmodule`, 'Press the button on the way down, and it goes back up.'),
+      ];
+    },
+    solution: [['(state == RISE)', '(next == RISE)'], ['(state == FALL)', '(next == FALL)'], ['FALL: if (bottom) next = SHUT;', 'FALL: if (button)      next = RISE;\n            else if (bottom) next = SHUT;']],
+  },
+
+  picture: {
+    file: 'picture.v',
+    view: 'console',
+    radix: { 'tb.row': 'dec', 'tb.line': 'dec', 'tb.dots': 'bin' },
+    run: { files: { 'heart.hex': '// one word for each line of the picture\n66 FF FF FF\n7E 3C 18\n00\n' } },
+    task: 'The heart sits too low, and its empty last line is up at the top. The memory answers a clock after you ask, and by then <code>line</code> is already the next one. Make <code>line</code> match the dots, and leave the memory\'s read on the clock.',
+    hint: 'By the time <code>dots</code> comes out, <code>row</code> has moved on. Send the row through a flip-flop too, <code>always @(posedge clk) line &lt;= row;</code>, and the two come out side by side.',
+    code: `module picture (
+  input  wire       clk,
+  input  wire [2:0] row,     // which word to read
+  output reg  [7:0] dots,    // the word
+  output reg  [2:0] line     // which line of the screen it's for
+);
+  reg [7:0] mem [0:7];       // 8 words of 8 bits
+
+  initial $readmemh("heart.hex", mem);
+
+  always @(posedge clk)
+    dots <= mem[row];
+
+  always @(*)
+    line = row;
+endmodule
+
+module tb;
+  reg        clk = 0;
+  reg  [2:0] row = 0;
+  wire [7:0] dots;
+  wire [2:0] line;
+  reg  [7:0] screen [0:7];
+  integer    y, x;
+
+  picture dut (.clk(clk), .row(row), .dots(dots), .line(line));
+
+  always #5 clk = ~clk;
+  always @(posedge clk) row <= row + 1;
+  always @(negedge clk) screen[line] = dots;
+
+  initial begin
+    #81;                     // eight clocks, eight lines
+    for (y = 0; y < 8; y = y + 1) begin
+      for (x = 7; x >= 0; x = x - 1)
+        $write("%s", screen[y][x] ? "#" : ".");
+      $write("\\n");
+    end
+    $finish;
+  end
+endmodule
+`,
+    check(r, code, again) {
+      const test = (body, good) => hidden(again, `module hidden_tb; reg clk; reg [2:0] row; wire [7:0] dots; wire [2:0] line; picture u(.clk(clk), .row(row), .dots(dots), .line(line)); reg [7:0] m [0:7]; reg [7:0] was; integer i, seed; reg stop;
+initial begin $readmemh("heart.hex", m); stop = 0; seed = 3; clk = 0; row = 0; #1; ${body} if (!stop) $display("ok"); $finish; end endmodule`, good);
+      return [
+        test('for (i = 0; i < 60 && !stop; i = i + 1) begin #1 clk = 1; #1 row = $random(seed); #1 clk = 0; #1; if (dots !== m[line]) begin stop = 1; $display("bad: line says %0d, and the dots are another line\'s.", line); end end', 'The dots and their line number arrive together, in any order you ask for them.'),
+        test('for (i = 0; i < 8 && !stop; i = i + 1) begin row = i; #1 clk = 1; #1 clk = 0; #1 was = dots; row = i + 3; #1; if (dots !== was) begin stop = 1; $display("bad: dots changed without a clock edge. Leave the read on the clock."); end if (!stop && dots !== m[i]) begin stop = 1; $display("bad: Asked for word %0d, and got %h.", i, dots); end end', 'The memory still reads on the clock.'),
+      ];
+    },
+    solution: [['  always @(*)\n    line = row;', '  always @(posedge clk)\n    line <= row;']],
   },
 };
 

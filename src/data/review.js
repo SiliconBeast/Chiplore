@@ -966,6 +966,66 @@ export const cards = {
       why: 'A loop with a wait in it takes time. You\'ll see this one in nearly every test.',
     },
   ],
+  'resets-and-enables': [
+    {
+      q: 'What makes a reset asynchronous in Verilog?',
+      options: ['The word async', 'The reset is in the list at the top, next to the clock edge', 'Using = instead of <=', 'Putting if (rst) last'],
+      answer: 1,
+      why: 'always @(posedge clk or posedge rst). The block then wakes up for the reset itself, clock or no clock.',
+    },
+    {
+      q: 'In a clocked block, a is set in both the reset branch and the else, b only in the else. What does b do during reset?',
+      options: ['Goes to 0', 'Holds its value, which takes an enable', 'Keeps following its input', 'Becomes x'],
+      answer: 1,
+      why: 'The block says nothing about b in that branch, so b holds. Give registers without a reset a block of their own.',
+    },
+    {
+      q: 'Which end of an asynchronous reset has to be lined up with the clock?',
+      options: ['The start', 'The end', 'Both', 'Neither'],
+      answer: 1,
+      why: 'If it lets go right at an edge, some flip-flops catch that edge and others don\'t.',
+    },
+  ],
+  'state-machine-styles': [
+    {
+      q: 'In one clocked block, the line for state RUN says motor <= 1. When does motor go on?',
+      options: ['Together with the state', 'One clock after the state becomes RUN', 'One clock before', 'At once, with no clock'],
+      answer: 1,
+      why: 'The block has to find itself in RUN at an edge before it can act on it.',
+    },
+    {
+      q: 'How do you get a registered output that changes together with the state?',
+      options: ['Work it out from next', 'Work it out from state', 'Use a latch', 'Use #0'],
+      answer: 0,
+      why: 'next already holds the coming state just before the edge, so both flip-flops change at once.',
+    },
+    {
+      q: 'Which outputs should come straight out of a flip-flop?',
+      options: ['All of them, always', 'Those that leave the clocked world: pins, motors, resets', 'None', 'Only the ones wider than a bit'],
+      answer: 1,
+      why: 'Gates can glitch for a moment after the edge. A flip-flop further on won\'t notice. A motor or a pin might.',
+    },
+  ],
+  'memory-arrays': [
+    {
+      q: 'What is reg [7:0] mem [0:255];',
+      options: ['256 words of 8 bits', '8 words of 256 bits', 'A 256-bit register', 'A 2,048-word memory'],
+      answer: 0,
+      why: 'The width comes before the name, and the number of words after it.',
+    },
+    {
+      q: 'Why did a big memory turn into thousands of flip-flops?',
+      options: ['It was read without a clock, or cleared by a loop', 'It used $readmemh', 'It had too few words', 'It used <='],
+      answer: 0,
+      why: 'A RAM block opens one row per clock edge. Anything that needs more than that can\'t be a RAM block.',
+    },
+    {
+      q: 'At one edge you write word 5 and read word 5, both with <=. What do you read?',
+      options: ['The new word', 'The old word', 'x', '0'],
+      answer: 1,
+      why: 'All the reading happens before any <= lands. The new word is there from the next edge.',
+    },
+  ],
 };
 
 /** Pick a card for a skill, avoiding the one shown last time (index stored by the caller). */

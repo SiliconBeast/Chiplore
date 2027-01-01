@@ -134,11 +134,11 @@ export const courses = [
       },
       {
         title: 'State and memory',
-        skills: [],
+        skills: ['Resets and enables', 'State machine styles', 'Memory arrays'],
         items: [
-          { kind: 'lesson', title: 'Registers with reset and enable' },
-          { kind: 'lesson', title: 'Four ways to write a state machine' },
-          { kind: 'lesson', title: 'Memories, and filling them from a file' },
+          { kind: 'lesson', title: 'Registers with reset and enable', href: '/learn/verilog/registers/', minutes: 13 },
+          { kind: 'lesson', title: 'Four ways to write a state machine', href: '/learn/verilog/state-machines/', minutes: 14 },
+          { kind: 'lesson', title: 'Memories, and filling them from a file', href: '/learn/verilog/memories/', minutes: 14 },
         ],
       },
       {
